@@ -3781,3 +3781,19 @@ lost+found——genimage 注释里"empty = true 否则灌 rootpath"只有注释�
 ② 批344 11-30 03:00 UTC `release-anon` 首跑归因；③ 批345 下次 `v*` 后
 OTA/buildroot/distro 入匿名回读；④ 批353 镜像内 brain 系统级运行证据（硬件）；
 ⑤ 批354 三线收口与再拟下轮。
+
+**2026-11-29 批352 出厂空分区不变量断言**：事实——`data.ext4`/`rr_staging.ext4` 靠
+genimage `empty = true` 产出空文件系统；该键一旦漏写/写错会把整个 rootpath 灌进分区
+（genimage.cfg 注释与 `base/os/buildroot/patches/README.md` 第 8 条记录的病形），而
+卷标与 e2fsck 全绿——分区内容此前无人看。处置——镜像断言新增 `rr3_br_empty_fs`：
+debugfs 列两分区根目录，除 `.`/`..`/`lost+found` 外出现任何条目即 `br-empty` 红
+（限量打印 5 条现场）。判据——head `ad205463`：buildroot run `46196550803` 全绿
+（image step 22 success；scope job 按批351 新规放行全量）、gate `46196550704`、
+integration `46196550705`、platforms `46196550779` 同头全绿。边界——断言证明"出厂
+镜像是空分区"，不证明板上首启后数据目录可写（目录自建归批349 单测，板上回执归
+硬件窗口）；顺带核对：仓库默认分支为 `dev/hubs-01`（schedule 会从该分支取 workflow，
+批344 的 11-30 首跑有效）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（按注解记
+tag/类别/签名三面，红按镜像/固件/签名定位）；② 批345 下次 `v*` 发布后把
+OTA/buildroot/distro 纳入匿名回读；③ 批353 镜像内 brain 系统级运行证据（硬件）；
+④ 批354 三线收口与再拟下轮。
