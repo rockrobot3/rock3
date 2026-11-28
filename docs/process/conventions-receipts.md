@@ -3761,3 +3761,23 @@ shell 展开截断门命中新行 `$m（`（变量后紧接非 ASCII，bash 3.2 
 ③ 批344 11-30 03:00 UTC `release-anon` 首跑归因；④ 批345 下次 `v*` 后
 OTA/buildroot/distro 入匿名回读；⑤ 批353 镜像内 brain 系统级运行证据（硬件）；
 ⑥ 批354 三线收口与再拟下轮。
+
+**2026-11-29 批351 buildroot 镜像面准入（漏 marker 必红）**：事实——image job 是
+小时级重活，准入原先只看提交信息 marker / `v*` 标签 / 手动触发；改了 board、configs
+或镜像判据脚本却漏 marker 时，run 只跑 dtb 门仍报 success（批350 首推 head `554fc15d`
+的 run `46179219176` 实证）——"改了镜像面却没跑镜像"是静默假绿，靠人记得 marker
+不是机制。处置——判定收成单点 `tools/ci/platform/buildroot-scope.sh`（`before..head`
+差集 × 镜像面路径 × 提交 marker；五例自检：漏标记必红 / 带标记放行 / 非镜像面不要
+标记 / 无基点按触及 / 发布标签免标记），工作流新增 `scope` job（先跑自检再判定，
+输出 `image`），image job 改 `needs: [dtb-backport, scope]` 且条件吃 scope 输出；
+脚本路径同批进 `push.paths`（判据改了必须触发）。判据——head `fc34fc25`：
+buildroot run `46189985884` 全绿——scope job success（自检 step 3 + 判定 step 4）、
+image job success（step 22 与 step 15 同绿）、gate `46189985846`、integration
+`46189985912`、platforms `46189985829` 同头全绿；本批自带 `[buildroot-full]`，即按
+新规走通"触及镜像面 → 必跑镜像"。边界——判定只覆盖本流水线 `paths` 列出的面；
+Rust 载荷变更仍靠 marker / dispatch 触发（成本裁定：每次全量约 1h）。
+**下轮任务拟定**：① 批352 出厂空分区不变量断言（`data`/`rr_staging` 必须只含
+lost+found——genimage 注释里"empty = true 否则灌 rootpath"只有注释没有判据）；
+② 批344 11-30 03:00 UTC `release-anon` 首跑归因；③ 批345 下次 `v*` 后
+OTA/buildroot/distro 入匿名回读；④ 批353 镜像内 brain 系统级运行证据（硬件）；
+⑤ 批354 三线收口与再拟下轮。
