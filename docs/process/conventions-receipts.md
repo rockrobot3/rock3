@@ -3739,3 +3739,25 @@ buildroot.yml 新增「内核 devtmpfs 自动挂载断言（.config 实值）」
 在跑）；② 批344 11-30 03:00 UTC `release-anon` 首跑归因；③ 批345 下次 `v*` 后
 OTA/buildroot/distro 入匿名回读；④ 批351 镜像内 brain 系统级运行证据（硬件）；
 ⑤ 批352 三线收口与再拟下轮。
+
+**2026-11-29 批350 出厂镜像断言补装配全覆盖**：事实——镜像内容断言此前只查 brain 的
+manifest+binary；装配单 enabled_slots 声明的其余五模块、`profiles/distro.toml`、
+契约册、平台事实表、接线档、`rr3-ctl`/`rr3-ota-ctl` 全部"装了却没有断言看"——任一
+漏装时 rrd 装载门判 assemble_broken 拒起，镜像断言仍绿（批320 brain 漏装正是此病形）。
+处置——断言脚本按职责重切：`rr3_br_need`（单件在场单点）、`rr3_br_modules`（六模块
+逐件）、`rr3_br_install`（装配单/契约册/平台表/接线档＋两运维入口）、`rr3_br_fstab`、
+`rr3_br_s99`，`rr3_br_rootfs` 只留工具与两件基线（各函数 ≤29 行）。判据——head
+`de934e7c`：buildroot run `46184642904`（job `141101877974`）step 22 镜像内容断言
+success、step 15 `.config` 断言 success；gate `46184642934`、integration `46184642944`、
+platforms `46184642901` 同头全绿。审计修复——首推 head `554fc15d` 的 gate **红**：⑬
+shell 展开截断门命中新行 `$m（`（变量后紧接非 ASCII，bash 3.2 下 unbound），改
+`${m}` 后 gate 复绿（`46184642934`）——已有机制真拦住了新缺陷的实证。边界——镜像断言
+证明"装配真落进镜像"，不证明"模块在板上跑起来"（归 M1 硬件窗口）。
+**下轮任务拟定**：① 批351 buildroot 镜像 job 触发面治理（image job 只在
+`[buildroot-full]`/tag/dispatch 跑；本批首推 `554fc15d` 的 buildroot run `46179219176`
+只跑 dtb 就 success——"改了镜像面却没跑镜像"今日靠人记得 marker，属假绿面；改为
+自动进入或显式红/警告，含成本裁定）；② 批352 出厂空分区不变量断言（data/rr_staging
+必须只含 lost+found——genimage 注释里"empty=true 否则灌 rootpath"只有注释没有判据）；
+③ 批344 11-30 03:00 UTC `release-anon` 首跑归因；④ 批345 下次 `v*` 后
+OTA/buildroot/distro 入匿名回读；⑤ 批353 镜像内 brain 系统级运行证据（硬件）；
+⑥ 批354 三线收口与再拟下轮。
