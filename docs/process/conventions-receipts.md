@@ -4164,3 +4164,25 @@ check-runs success；`rustfmt --check` 通过；`ensure_fail_loudly` 仍断言�
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-30 批378 两个 linux 后端头注的验证面订正**：事实——`linux_gpio.rs` /
+`linux_power.rs` 头注写"主机 CI 不编译；验证 = aarch64 musl 交叉 check + 板上
+`cargo test`"，与 `check.sh` ①b/①d 实际面不符：宿主 x86_64-linux 同过
+`target_os = "linux"` 门，`cargo check/test --all-targets --workspace` 与 clippy
+都真编译本文件并跑其单测；交叉腿是随 `rrd` 依赖编译。后果——读注的人会以为
+宿主侧没有覆盖，给"跳过本地验证"留下借口。处置——两处头注改为真实三面（宿主
+gate / 交叉腿 / 板上），代码零改动。判据——head `d8b13c0b` 全部 25 个 check-runs
+success。边界——注释订正，无行为变化。
+
+**2026-11-30 批379 网络与时间面裁定材料补时钟门状态**：事实——批346 材料 §1.4
+仍写"brain 代码里无时钟门"，而批347 已落 `modules/rr3-brain/src/clock.rs` 并把门
+挂在唯一 HTTP 出口 `cloud/http.rs`；decisions §3 该行缺省态也只写到"以证书时间错
+失败"。这是"文档停在落门之前"的漂移，会让评审按过期事实估价。处置——材料
+§1.4/§5 加日期补注（保留批346 时点事实，注明已由批347 收口、仍缺授时机制），
+decisions §3 行同口径补一句；不改三选项、触发条件与裁定状态。判据——head
+`7bc4c83c` 的 gate success（docs 面 paths-ignore，integration/platforms 最新一条
+仍为 `d8b13c0b` success，无漂红）。边界——文档对表，裁定项仍待拍板。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
