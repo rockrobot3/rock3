@@ -4230,3 +4230,16 @@ check-runs success；`rustfmt --check` 通过。边界——注释订正，无�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批383 tools/sim 默认演练判据面拆分**：事实——`tools/sim/src/run.rs`
+448 行，编排（夹具/起 rrd/发布者轮询/收尾）与判据（rr3-ctl 的 status/状态表/
+health/logs/ota 巡检、sim 源不变量）挤在一处；判据面只读，改巡检不动进程编排
+这条边界从文件里读不出来。处置——判据九函数迁 `run/audit.rs`（114 行），
+`rr3_ctl_audit`/`rr3_prove_stream` 标 `pub(super)`，import 按新文件重算（assemble
+四符号里三项随判据走，`rr3_ctl_rows` 编排侧另有共用、留 run）；`run.rs` 346 行
+保留编排并在头注补 audit 指针。判据——head `15db6c1d` 全部 25 个 check-runs
+success（integration 的 sim-assemble/sim-chain 真跑默认演练）；`rustfmt --check`
+通过。边界——纯移动，巡检输出与失败文案逐字不变。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
