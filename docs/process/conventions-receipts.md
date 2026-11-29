@@ -4064,3 +4064,35 @@ brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`che
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-30 批371 brain boot 模型行拆分 + 首推红修复**：事实——`modules/rr3-brain/
+src/boot.rs` 449 行，config 解析内含两个子域（cloud/bus/dialog 段投影 vs
+`[[rr3-brain.model]]` 模型行解析与 base_url 裁决）。处置——模型行子域迁
+`boot/model.rs`（205 行），`boot.rs` 258 行保留段投影/组合入口与再导出
+（`rr3_brain_model_row`/`rr3_base_url_check` 路径不变）。**首推 `7e4ef4cc` 3 项红**
+（conventions/matrix/host-macos，E0425 `rr3_model_api_root`）：根因——`boot/tests.rs`
+经 `use super::*` 借父模块 glob 直接调私有辅助，拆分后该函数已不在父模块；修法——
+model 内升 `pub(super)` + tests 显式 `use super::model::rr3_model_api_root`（测试不靠
+父模块 glob 借私有件）。判据——`6ae9326b` 24/25 绿（余 supply 红为上游新公告，
+批372 处置）；`rustfmt --check` 通过。边界——纯移动 + 可见性/导入修正，无行为变化。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
+（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批372 供应链红根因：ed25519-dalek 升至 3.0（curve25519-dalek 5.1.0）**：
+事实——`supply` job 红：`error[vulnerability]: Scalar Multiplication Arithmetic Bug in
+AVX-512 Backend`（base/runtime 与 base/ota/rr3-ota-ctl 两工程）。取证——RUSTSEC-2026-0620
+（2026-11-29 发布）影响 curve25519-dalek 1.1.0–5.0.0，`patched = [">= 5.1.0"]`；触发面 =
+AVX-512 后端（4.0–4.1.3 需 nightly 编译 + 运行时 CPU 带 avx512ifma/avx512vl；本项目
+stable 1.100.0 构建不触发），后果 = 攻击者选点可致验签假阴性（非私钥泄露）。处置——
+`ed25519-dalek` 2.2.0 → 3.0.0（依赖 curve25519-dalek ^5.0），锁到 5.1.0；先核对 3.0 API
+同形（`SigningKey::from_bytes(&[u8;32])` / `VerifyingKey::from_bytes` / `verify_strict` /
+`Signature::from_bytes(&[u8;64])` 全部兼容），features 由 `std + zeroize` 改 `zeroize`
+（3.0 已无 `std`）；两工程 Cargo.lock 同批更新。判据——head `61f1fc5c` 全部 25 个
+check-runs success（含 supply 转绿、ota-sign/ota-bundle 正负例、gate 全量编译）；
+签名/验签语义未变（Ed25519 64B 线与 manifest 字节不改）。边界——不升 MSRV 声明
+（构建工具链钉 1.100.0；依赖 MSRV 1.85 低于实编版本，resolver 2 不拦）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
