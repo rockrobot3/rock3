@@ -253,5 +253,23 @@ buildroot 两条流水线；`oras manifest fetch ghcr.io/<owner>/rockrobot3-firm
   等于把治理面掏空；需要"允许失败"的探针应显式落 `|| true` 并自行点名，不走
   `continue-on-error`。
 
+**供应链公告红的处置（2026-11-30 批372 实证）**：`supply` job 拉
+rustsec/advisory-db 的最新公告，**上游发新公告即可让推送变红**（本轮
+RUSTSEC-2026-0620：curve25519-dalek AVX-512 标量乘缺陷，`patched ≥ 5.1.0`）。
+处置按序三步，不跳步：
+
+1. **取公告原文判影响面**：读 `crates/<包>/<ID>.md` 的 `[versions] patched/unaffected`
+   与触发条件（架构 / 特性 / 工具链），逐条写下"本项目构建是否满足触发面"，
+   不凭印象。
+2. **优先按根因升级**：找直接依赖里能拉到 patched 版本的路径（本轮
+   `ed25519-dalek` 2.2 → 3.0 拉到 curve25519-dalek 5.1.0）；先核对 API 同形与
+   features 差异，再改锁文件；判据 = gate 全量 + 相关正负例腿（OTA 签名/验签）。
+3. **只有"升级不可行"才登记 ignore**：`.cargo/deny.toml` 的 `[advisories].ignore`
+   须带理由（为何本构建不触发、升级阻塞点、复审条件）随评审入库；不得静默
+   关闭整类公告。
+
+反例口径：本轮曾考虑"stable 构建不触发 AVX-512，直接 ignore"——被否：签名实现
+是发布面的安全依赖，清依赖比留豁免稳；与"不打补丁式修复"同一纪律。
+
 **门禁的确定性执行入口始终是本地 `bash tools/ci/check.sh`**——合入前必须
 本地跑绿，不依赖远端流水线。
