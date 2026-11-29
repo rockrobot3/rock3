@@ -3957,3 +3957,17 @@ head `d58b6aa5` 的 buildroot run `46263369214` 全绿（step 22 success，含�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
 （硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-29 ghcr 制品例行实测与定性订正**：事实——按"每次任务都复核正式制品"做
+匿名回读：`rockrobot3:v0.0.8`/`edge` 200、`rockrobot3-firmware:v0.0.8` 200、
+`rockrobot3-ota:0.0.8` 200，而 `rockrobot3-distro`（`v0.0.8`/`0.0.8`）403。取证——
+`git show v0.0.8:.github/workflows/publish.yml` 对 `distro-bundle` **零命中**，该 job 于
+2026-11-27（`7e11e299`）才引入，v0.0.8 的 publish 作业集只有 build×2/riscv64/merge/
+firmware。结论——不是包私有回归，而是 distro 包**从未随 `v*` 发布过**；原记录
+"四包公开匿名可读"与事实不符。处置——计划册 §2 单列"distro 容器包：尚无 v* 正回执"
+（归批345），P0 2 表述订正为三枚容器包；下轮优先序同步。边界——下次 `v*` 发布后
+才能给 distro 首个正回执；不提前拿 dev 构建冒充发布证据。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读（含 distro 首个正回执）；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
