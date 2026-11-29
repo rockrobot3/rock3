@@ -4186,3 +4186,22 @@ decisions §3 行同口径补一句；不改三选项、触发条件与裁定状
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-29 批380 批344 预演：无凭据复跑 release-anon 计划命令**：事实——周程
+`release-anon` 从未跑过（`total_count=0`），首跑在 03:00 UTC；此前只有批367 的
+"逐项 curl 前件预检"，没有整条命令的实跑证据，命令拼错/参数漂移只能在首跑
+（且是周程）暴露。处置——本机装工作流同版工具（oras 1.4.0 对应
+`setup-oras@v2`，cosign 2.6.5 对应固定版）到仓外临时目录，逐字复跑 workflow 的
+那一条：`release-verify.sh --tag auto --with-signature --repo rockrobot3/rockrobot3
+--classes image,firmware`。结果——`--tag auto` 解析 `v0.0.8`；镜像索引三架构齐、
+三条腿各自的 SLSA provenance + SPDX SBOM 齐、总账 keyless 签名验证通过；固件
+9 件成员齐、签名验证通过；结论"发布面齐套"（脚本该分支返回 0）；digest 镜像
+`sha256:07d1895675e036487ae0178dbffa3be8ecaef887df0569e7866651e1b6ef9b3e`、固件
+`sha256:39cc0f9f70feff6dcc7d9537afce4c8552a8aa1bb3e5e5b85c871db9b83f0315`；同时
+GitHub API 查得 workflow `state=active`。边界——预演证"命令、工具版本与判据在
+无凭据环境成立"，不等于
+周程已跑；正式回执仍待 03:00 UTC 的 runs>0。未改动任何 workflow 与脚本。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执（预演已
+绿，若红按网络/权限/制品三类归因）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro
+入匿名回读；③ 批362 镜像内 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、
+`check.sh` + 度量、信息打印与冗余清理。
