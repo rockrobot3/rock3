@@ -27,6 +27,17 @@ jobs:
         with:
           cosign-release: "v2.6.5"
       - name: 匿名齐套回读（镜像三架构 + 固件 + 签名，tag 取已发布最新正式版）
+        # 失败摘要经 error 注解回传：job 日志匿名不可读（403 已实证），周程红若只留
+        # "exit 1"，无凭据侧无法定位是哪一类缺件/签名问题。单点判据仍在
+        # release-verify.sh，本段只压缩输出、不改判据。
         run: |
-          bash tools/ci/lib/release-verify.sh --tag auto --with-signature \
-            --repo "${{ github.repository }}" --classes image,firmware
+          set -uo pipefail
+          out="${RUNNER_TEMP}/release-anon.log"
+          if bash tools/ci/lib/release-verify.sh --tag auto --with-signature \
+               --repo "${{ github.repository }}" --classes image,firmware 2>&1 | tee "$out"; then
+            echo "::notice title=release-anon::匿名回读通过（--tag auto，image,firmware）"
+            exit 0
+          fi
+          fails=$(grep -E '^FAIL' "$out" | head -5 | tr '\n' '；')
+          echo "::error title=release-anon::匿名回读失败：${fails:-无 FAIL 行（见脚本输出）}"
+          exit 1

@@ -56,7 +56,10 @@ check-runs/{id}/annotations`，无需 token；取数收成单点
 `--assert` 按定稿阈值逐键判据，缺键/越界退 3——积压丢帧/写超时/慢写必须为 0；
 `log_max_us` 只观测不判（共享 runner 落盘峰值长尾，slow 计数已按 50ms 慢写线执法）；
 `--summary` 判本地摘要，`sim-chain.sh` 在 job 内用它做硬门，越界即红——阈值口径见
-status 的"实时性基线"段）。
+status 的"实时性基线"段）。**周程 `release-anon` 同口径（2026-11-30 批393）**：job 日志
+匿名不可读，故成功打 `notice`、失败把前 5 条 `FAIL` 行压成一条 `error` 注解（判据仍在
+`release-verify.sh`，注解段只压缩输出），无凭据侧可据 check-run annotations 定位缺件/
+签名问题。
 | `publish.yml`（4） | build ×2 / build-riscv64 / merge / firmware | 发布面：原生架构双腿构建 + riscv64 交叉腿（QEMU）→ merge 去重（三架构）→ firmware 双芯片（release asset + ghcr OCI） |
 | `buildroot.yml`（3） | dtb-backport / image / release | Buildroot 装配轨：交叉工具链与装配冒烟、出厂镜像轨 |
 
