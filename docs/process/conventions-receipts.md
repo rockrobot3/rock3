@@ -3971,3 +3971,21 @@ firmware。结论——不是包私有回归，而是 distro 包**从未随 `v*`
 `v*` 发布后 OTA/buildroot/distro 入匿名回读（含 distro 首个正回执）；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-29 批365 reject 按职责拆分 + 实时性硬门 log 判据修正**：事实——`profile/boot/
+reject.rs` 469 行、四类职责（校验族编排/证据核/装配扫描/⑨⑩ 预算）挤在一处，逼近 500
+行上限。处置——按职责拆五段：`reject.rs` 82 行门面（判据序编排 + 再导出），
+`reject/{chain,evidence,assemble,power,memory}.rs` 41/35/82/227/52 行；调用方路径不变
+（`pub(crate) use` 保持）。**同批真红**：拆分提交 `dc50db72` 的 sim-chain 红，注解
+`sim-chain 实时性：log_max_us=27463 > 10000`——不是拆分回归（gate 全绿、since 200 /
+peak 201 / fd/wr/slow=0 / boot 56 全正常），而是硬门判据与被测对象错位：`log_max_us`
+是单次落盘峰值，双峰分布（正常拍 31–464µs、共享 runner 抖动拍 27ms），且 >50ms 必让
+slow 非零（慢写线已执法）——峰值硬门把基础设施抖动判成产品退化。修法——硬门移除
+`log_max_us` 判据（数值仍原样回传注解，退化靠 slow 与人工读峰值），不动 since/peak/
+boot/阻塞面判据。判据——本地正负例（抖动拍 27463µs 绿；since/slow/boot 越界各退 3）；
+head `fd0729a4` 全部 check-runs success（sim-chain 绿）；`check.sh` 全绿。
+边界——拆分是纯移动（无行为变化，gate 单测全过即证）；硬门判据面收窄一条已在 status
+与 ci-workflows 同步。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
+（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
