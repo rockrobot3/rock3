@@ -3866,3 +3866,15 @@ head `2db0ff52`：gate run `46224641603` success（含 ②c 与 ⑰ 改判）、
 tag/类别/签名三面）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；
 ③ 批357 镜像内 brain 系统级运行证据（硬件）；④ 批358 三线收口与再拟下轮。
 另：计划册逼近 500 行，下轮优先做归档（P2）。
+
+**2026-11-29 批357 计数目录自建 daemon 端到端（e2e）**：事实——批349 的修复只有
+store 层单测；`RR3_DATA_DIR` 指向不存在目录时，完整 daemon 链（启动加载 → boots
+回写 → 心跳落盘）无用例覆盖，回归只能等真板首启才发现。处置——新增
+`counters_creates_dir` e2e：注入 `<tmp>/missing/nested`（出厂 rr_data 分区为空的
+同病形），启动 rrd 到"持久化已启用 + boots 自增已回写"日志行，断言目录被自建、
+`counters.json` 合法且 `boots=1`；无批349 修复时该用例会超时红。判据——head
+`b4bf0d21`：`ci-status` 退出 0（gate/integration/platforms 均 success，gate ①b 含
+新用例）。边界——仍不替代真板首启回执（硬件窗口）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批358 镜像内 brain 系统级运行证据
+（硬件）；④ 批359 三线收口与再拟下轮（含计划册归档——现 464 行）。
