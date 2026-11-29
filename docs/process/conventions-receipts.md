@@ -4036,3 +4036,17 @@ success（含 NIST 向量单测经 gate 真跑）；`rustfmt --check` 通过。�
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-29 批369 ghcr 五包例行核对（补 buildroot 包）**：事实——此前只匿名核过
+主镜像/firmware/OTA，`rockrobot3-buildroot` 未核。实测（ghcr 匿名 API）：主镜像
+`v0.0.8` 200、firmware `v0.0.8` 200、OTA `0.0.8` 200、buildroot `0.0.8` 200，
+distro 仍无 v* 制品（job 于 v0.0.8 后引入，§2 行）。buildroot 包成员 = 整盘
+`rock3-zero3.img`（4,311,764,992 B）+ `rk3566-radxa-zero-3w/3e.dtb` + `checksums.txt`，
+齐套。命名事实——OTA/buildroot 首发 tag 为 `0.0.8`（无 `v`），v0.0.8 之后的推送步
+已统一 `v${VER}` 并在 buildroot.yml 注释登记"该版制品以 0.0.8 名留存；向后统一"；
+批345 的"现在纳入即假红"正指这一历史命名。处置——status 版本口径行补五包账与
+命名事实。边界——不回溯重命名历史 tag（不可变标签纪律）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。

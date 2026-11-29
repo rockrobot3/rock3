@@ -16,6 +16,10 @@
 - **版本口径（2026-11-25 批46 裁定）**：产品版本唯一真源是仓根 `VERSION` = `0.0.8`；
   旧高号 tag（v0.0.9–v0.0.23，含 rc）不代表发布，已归档为 `archive/v0.0.x/*`；
   `v0.0.8` 于 2026-11-26 作为治理后首个发布点打出（publish 五作业全绿、九件资产）；
+  **容器包面（2026-11-29 批369 匿名实测）**：主镜像 `v0.0.8`（三架构）、firmware
+  `v0.0.8`、OTA `0.0.8`、buildroot `0.0.8`（整盘 `rock3-zero3.img` 4.3GB + 两 dtb +
+  checksums）均可匿名读取；OTA/buildroot 首发漏 `v` 前缀的事实与"向后统一 `v<VER>`"
+  见 buildroot.yml 推送步注释，distro 包待下次 `v*` 首发（计划册 §2）；
   下一次发布从 `v0.0.9` 起，发布点由 `tools/ci/lib/release-tag.sh` 执法
   （tag 必须与 `VERSION` 同源且指向 `release(vX.Y.Z)` 提交，见
   [`process/conventions.md`](process/conventions.md) §7）。此前按高号 tag 烧录的板
