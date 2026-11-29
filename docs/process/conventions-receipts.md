@@ -4205,3 +4205,14 @@ GitHub API 查得 workflow `state=active`。边界——预演证"命令、工�
 绿，若红按网络/权限/制品三类归因）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro
 入匿名回读；③ 批362 镜像内 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、
 `check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批381 三个 linux 后端头注验证面口径统一**：事实——批378 订正
+`linux_gpio`/`linux_power` 后，`linux_oled`/`linux_pwm`/`linux_display` 仍写
+"验证 = aarch64 musl 交叉 check + 板上 `cargo test`"，同一类不完整口径（漏宿主
+gate：x86_64-linux 同过平台门，`cargo check/test --workspace` 与 clippy 真跑其
+单测）。处置——三处头注统一为三面口径（宿主 gate / 交叉腿随 `rrd` 编译 / 板上），
+各文件保留自身的板上判据描述；代码零改动。判据——head `d419c86e` 全部 25 个
+check-runs success；`rustfmt --check` 通过。边界——注释订正，无行为变化。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
