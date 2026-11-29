@@ -4111,3 +4111,15 @@ OTA manifest 的字节形制（另有 rr3_manifest_* 用例群）。
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-30 批374 rrd log/sink 目录权限段拆分**：事实——`rrd/src/log/sink.rs` 456 行，
+两类职责（per-unit 日志目录派生/0750/属组 vs 常持句柄+字节预算+冷却重试）挤在一处。
+处置——目录权限段迁 `log/sink/perm.rs`（76 行），`sink.rs` 392 行保留落盘核心，
+`rr3_unit_log_dir`/`rr3_log_dir_ensure` 经门面再导出（`log/mod.rs` 与 `lib.rs` 路径
+不变）。**首推 `79d37891` 14 项红**（E0425 `OnceLock`）：根因——搬移函数时漏搬其
+依赖的 `use std::sync::OnceLock`（函数依赖不随函数自动迁移，import 面须按新文件
+重算）；修法——`perm.rs` 显式补导入。判据——head `e41fc850` 全部 25 个 check-runs
+success；`rustfmt --check` 通过。边界——纯移动，无行为变化。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
+（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
