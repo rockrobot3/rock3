@@ -4257,3 +4257,13 @@ success（integration 的 sim-assemble/sim-chain 真跑默认演练）；`rustfm
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批385 文件头 SPDX 首行化（16 个集成测试）**：事实——16 个集成测试
+文件把 `#![cfg(unix)]` 放首行、SPDX 落到第二行；仓内其余 642 个 `.rs` 与 Linux
+社区头注惯例都是 SPDX 首行（Rust 允许注释先于内层属性，两序无编译语义差异）。
+处置——16 文件原位交换两行，零代码改动。判据——head `decb66ae` 全部 25 个
+check-runs success（①b 真编译并跑这些集成用例）；`rustfmt --check` 通过。
+边界——纯注释顺序，行为与用例判据不变。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
