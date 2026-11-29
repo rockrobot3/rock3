@@ -261,7 +261,7 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 [`../../contracts/README.md`](../../contracts/README.md) 演进登记 2026-09-30 条）：
 `0` = 非代理（普通发布 / 直发帧的缺省值）；**`rr3.call` 转发帧的 `trace_id` = 调用方 task**。
 被调方应答必须把 `trace_id` 原样带回——客户端侧的成对助手是
-`rr-bus/src/client.rs` 的 `rr3_reply_call`（它拒绝 `trace_id = 0` 的转发帧，回 `Err`）。
+`rr-bus-api/src/client/mod.rs` 的 `Rr3BusClient::rr3_reply_call`（它拒绝 `trace_id = 0` 的转发帧，回 `Err`）。
 
 请求方向（`conn/route.rs` 的 `rr3_route_call`；分派点 `conn.rs` 的 `rr3_serve_request`）：
 
@@ -286,8 +286,9 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 （如 `{"error":"缺 params.text（要求非空字符串）"}`），JSON-RPC `error` 槽留给 rrd 的
 路由拒绝——业务失败与传输失败在线上是两个槽位。
 
-模块侧的完整闭环（连接 / 注册 / 收点名 / 应答）由 `rr-bus` 同步客户端承载
-（`base/runtime/rr-bus/src/client.rs`，模块与 rrd 之间唯一的标准说话方式）；线级钉住
+模块侧的完整闭环（连接 / 注册 / 收点名 / 应答）由 `rr-bus-api` 的同步客户端承载
+（`base/runtime/rr-bus-api/src/client/mod.rs`，模块与 rrd 之间唯一的标准说话方式；
+`rr-bus` 本体只是语义常量 re-export 层）；线级钉住
 "头三处改写 + 三种拒法不断连"的是 `base/runtime/rrd/tests/module_call.rs`，
 三真进程端到端（TTS / 表情 / 坏参数折 `result.error`）的是
 `base/runtime/rrd/tests/e2e_audio_chain.rs`。

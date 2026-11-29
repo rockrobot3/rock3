@@ -4050,3 +4050,17 @@ distro 仍无 v* 制品（job 于 v0.0.8 后引入，§2 行）。buildroot 包�
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-29 批370 参考文档过期路径订正（文档-代码一致性扫描）**：事实——对 docs
+全量做两类机器人扫描：① 相对链接可达性（reference/process/design/architecture 四目录）
+零断链；② 行内代码里的仓内路径（`tools|base|modules|contracts|profiles/...`）存在性，
+命中 `docs/reference/rrd-rpc.md` 两处仍指 `rr-bus/src/client.rs`——该客户端已按
+基-35 窄化② 迁至 `rr-bus-api/src/client/mod.rs`（`rr-bus` 只剩语义常量 re-export），
+参考文档未随代码同批变。处置——两处订正为 `rr-bus-api/src/client/mod.rs` 与
+`Rr3BusClient::rr3_reply_call`，并补一句"rr-bus 本体只是语义常量 re-export 层"。
+其余命中均为历史档案（回执/ADR/设计索引的旧时点陈述）或示例路径，按"历史原文不改写"
+不动。判据——`check.sh` 全绿（⑤ 文档门）；订正后两处路径在仓内存在。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
