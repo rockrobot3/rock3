@@ -3878,3 +3878,16 @@ store 层单测；`RR3_DATA_DIR` 指向不存在目录时，完整 daemon 链（
 **下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批358 镜像内 brain 系统级运行证据
 （硬件）；④ 批359 三线收口与再拟下轮（含计划册归档——现 464 行）。
+
+**2026-11-29 批358 镜像可执行位断言**：事实——镜像断言只查"文件在不在"（debugfs
+Inode），不查 Mode；入口或模块二进制若丢了可执行位（`install` 掉 `-m`、`fs::copy`
+丢位），板上 rrd/模块 spawn 直接 EACCES，而在场断言仍绿。处置——新增
+`rr3_br_exec`（debugfs stat 的 `Mode:` 取权限三位，属主可执行位不在即 `br-exec` 红）；
+覆盖 rr_a 的 rrd/S99rrd、装配单列出的六模块二进制、rr3-ctl/rr3-ota-ctl、以及
+rr_b/rr_factory 的 rrd/S99rrd（换槽后必须能起）。判据——head `588ddf40`：buildroot
+run `46231937377` 全绿（step 9 清单注入、step 13 brain、step 22 内容断言 success）；
+`ci-status` 同头退出 0（gate/integration/platforms 均 success）。边界——只证镜像位元，
+不证板上真能执行（ELF 依赖/架构归真板）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批359 镜像内 brain 系统级运行证据
+（硬件）；④ 批360 三线收口与再拟下轮（含计划册归档——现 466 行）。
