@@ -4024,3 +4024,15 @@ in-toto 层 = `https://slsa.dev/provenance/v1` + `https://spdx.dev/Document`（�
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-29 批368 contracts 自持 SHA-256 拆子模块**：事实——`rrd/src/contracts.rs`
+444 行，两类职责（契约四册记账/自检/应答 + FIPS 180-4 自持 SHA-256 实现）挤在一处。
+处置——sha 实现迁 `contracts/sha256.rs`（106 行，含 NIST 向量所钉的纯函数），
+`contracts.rs` 349 行只留记账/自检/应答与 `pub use`；外部路径
+`crate::contracts::rr3_sha256*` 不变。判据——head `800ac4ce` 全部 25 个 check-runs
+success（含 NIST 向量单测经 gate 真跑）；`rustfmt --check` 通过。边界——纯移动，
+无行为变化。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
