@@ -4216,3 +4216,17 @@ check-runs success；`rustfmt --check` 通过。边界——注释订正，无�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批382 rrctl 命令渲染面拆分**：事实——`tools/rrctl/src/commands/mod.rs`
+465 行，命令流（白名单/信封分流/错误判据）、UDS 传输（连接/帧/回应）与约 270 行
+人读渲染（等宽表/附加行/五命令格式化）挤在一处；渲染是纯函数面，与连接机制
+无关，改表格不动命令流这条边界读不出来。处置——`render_table` 到 `format_reboot`
+整段迁 `commands/render.rs`（280 行，`use serde_json::Value` 单依赖），对
+`surface.rs`/测试暴露的 8 项标 `pub(super)`；`mod.rs` 197 行保留命令流与传输，
+`surface.rs` 改 `use super::render::{...}`，测试显式 `use super::render::{...}`。
+判据——head `8dfdc321` 全部 25 个 check-runs success（gate ⑥ 真跑 rrctl 用例）；
+`rustfmt --check` 通过；度量 0.41% / CC 2.47 不变。边界——纯移动，CLI 输出与
+错误文案逐字不变。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
