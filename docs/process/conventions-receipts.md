@@ -4267,3 +4267,19 @@ check-runs success（①b 真编译并跑这些集成用例）；`rustfmt --chec
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批386 出厂镜像网络面 connect 失效形态订正**：事实——裁定材料 §1.2、
+计划 §2 网络行、decisions §3 该行都写"镜像缺 nmcli 时 connect 仍能起到，但链路
+读数失败"；核对代码：`rr3_connect_probe` 首读 `dev.state()` 失败即 Err
+（`modules/rr3-connect/src/boot.rs`），`rr3_connect_run` 上抛、`main` 打印后
+exit(1)——显式 `RR3_HAL_BACKEND=linux` 档是**开机探活即退出、模块不注册**，不是
+"起到后读数失败"；只有 sim 缺省档（connect 的 rr-hal 未开 alsa feature、未置 env
+时平台默认 sim）才起到但读数为假值。处置——三处按两档如实改写，裁定项与触发条件
+不动（批379 同口径的后续）。判据——head `b4515312` 的 gate success（docs 面
+paths-ignore，integration/platforms 最新仍 `decb66ae` success，无漂红）；取证点
+= `boot.rs` 的 probe 首读与 `main.rs` 的 Err→exit(1)。边界——文档订正，不改代码、
+不改选型；对选型的实际含义：若拍板走 linux 后端，nmcli 必须同批进镜像，否则
+connect 起不来。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
