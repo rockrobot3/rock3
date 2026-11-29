@@ -3989,3 +3989,20 @@ head `fd0729a4` 全部 check-runs success（sim-chain 绿）；`check.sh` 全绿
 **下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
 （硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-29 批366 rr-ota sign 按职责拆分 + 首推编译红根因**：事实——`rr-ota/src/sign.rs`
+463 行，四类职责（manifest 解析/渲染与词法、Ed25519 签名验签与期望门、镜像摘要、
+十六进制编解码）挤在一处。处置——拆四段：`sign.rs` 60 行门面（常量/公开类型/再导出），
+`sign/manifest.rs` 231、`crypto.rs` 91、`image.rs` 66、`hex.rs` 53 行；调用方路径
+`sign::rr3_*` 全部不变。**首推 `ef3067f7` 大红（25 项中 13 项失败）**：两处根因——
+① 门面 `pub(super) use` 想再导出 `manifest` 里 `pub(super)` 的 `rr3_u64_parse`，
+re-export 可见性超过原项（E0364）；修法——原项与再导出同升 `pub(crate)`（保持原
+"crate 级"语义，不放大到对外）。② `sign/tests.rs` 的 `Sha256` 原靠父模块私有
+`use sha2::...` 经 `use super::*` 透传——拆分后父模块不再持有该导入即 `E0433`；
+修法——测试文件显式 `use sha2::{Digest, Sha256}`（测试不依赖父模块私有导入）。
+判据——head `07eb2080` 全部 25 个 check-runs success；`check.sh` 全绿；度量重复率 /
+CC / 长函数 / panic / 长名 / 长睡全部守线。边界——纯移动 + 两处可见性/导入修正，
+无行为变化（sign 全部单测随 gate 真跑）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
+（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
