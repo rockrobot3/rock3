@@ -4327,3 +4327,18 @@ integration 的 sim 链实测六模块自述首行）；`rustfmt --check` 通过
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批390 版本域口径随构建版本单点修订**：事实——conventions §7 原裁定
+"启动横幅是组件版本域，不随产品 tag 漂移"；批384/389 按现场可诊断性把横幅与六
+模块自述改印构建版本（`rr-ipc` 单点嵌入 `VERSION`），代码与裁定文本直接冲突；
+同时 architecture ⑤ 的横幅内容清单漏了版本字段、rrd-cli 的 `{version}` 来源仍
+指向旧的 rrd 本地常量。处置——§7 该条按日期修订：产品版本唯一真源扩到"启动
+自述"，组件版本域收窄为 Cargo `version` / `module.toml`；写明原口径作废的理由
+（`0.0.1` 实证）与替代保证（单点 include，而非"横幅不印产品版本"）；
+architecture ⑤ 补版本字段，rrd-cli 改指 `rr-ipc` 常量与 rrd 再导出。判据——
+head `1c7a2e76` 的 gate success（docs 面）；integration/platforms 最新仍
+`9cbd9619` success，无漂红。边界——只改规约与参考文本，不改版本值、不改发布
+流程。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
