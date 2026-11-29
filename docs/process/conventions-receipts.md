@@ -3901,3 +3901,18 @@ run `46231937377` 全绿（step 9 清单注入、step 13 brain、step 22 内容�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批360 镜像内 brain 系统级运行证据
 （硬件）；④ 批361 三线收口与再拟下轮。
+
+**2026-11-29 批360 S99rrd 语法门与内容型取数根因**：事实——镜像断言只 pin 字符串，
+看不见语法错；板上 BusyBox ash 遇语法错整脚本拒跑、rrd 根本不启而字符串断言仍绿。
+处置——`rr3_br_s99` 增 `sh -n` 语法门（宿主 POSIX 判面），首跑 head `b9a4c1ec`
+（run `46237992952`）step 22 即红：注解 `br-s99rrd`「语法不过 sh -n」。根因不是脚本
+语法，而是**内容型取数把 stderr 并进内容**：debugfs 版本横幅走 stderr，`2>&1` 后成为
+"第一条语句"，`sh -n` 如实判红。修法——内容型取数统一只收 stdout（S99rrd、`/etc/fstab`、
+`/etc/inittab` 三处；在场判据 `grep Inode:` 取成功标志，保留 `2>&1` 不动）。
+判据——head `3d71a817`（S99rrd+fstab）run `46243089454` 全绿；head `46afdc29`（三处
+统一）run `46247823154` 全绿（image step 22 success）；`ci-status` 同头四线 success。
+边界——语法门判宿主 POSIX 语法面，目标 BusyBox ash 的语法子集差异不在覆盖内（真板
+复跑归硬件窗口）；本批同时证明断言脚本自身的取数缺陷会被它自己的语义判据抓到。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批361 镜像内 brain 系统级运行证据
+（硬件）；④ 批362 三线收口与再拟下轮。
