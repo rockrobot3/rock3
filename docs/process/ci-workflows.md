@@ -52,8 +52,10 @@ check-run annotation 是唯一无需凭据的取数通道。`sim-chain` 的稳�
 `peak_max` / `wd_min` / `fd` / `wr` / `slow` / `log_max_us` / `boot_max`）以 notice
 注解回传（失败拍以 error + 失败拍摘要回传）；读法 = `GET /repos/{owner}/{repo}/
 check-runs/{id}/annotations`，无需 token；取数收成单点
-`python3 tools/ci/audit/ci_steady.py [--head <sha>] [--assert]`（只读；`--assert` 按暂行
-阈值逐键判据，缺键/越界退 3——积压丢帧/写超时/慢写必须为 0）。
+`python3 tools/ci/audit/ci_steady.py [--head <sha>] [--assert] [--summary <file|->]`（只读；
+`--assert` 按定稿阈值逐键判据，缺键/越界退 3——积压丢帧/写超时/慢写必须为 0；
+`--summary` 判本地摘要，`sim-chain.sh` 在 job 内用它做硬门，越界即红——阈值口径见
+status 的"实时性基线"段）。
 | `publish.yml`（4） | build ×2 / build-riscv64 / merge / firmware | 发布面：原生架构双腿构建 + riscv64 交叉腿（QEMU）→ merge 去重（三架构）→ firmware 双芯片（release asset + ghcr OCI） |
 | `buildroot.yml`（3） | dtb-backport / image / release | Buildroot 装配轨：交叉工具链与装配冒烟、出厂镜像轨 |
 

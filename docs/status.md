@@ -126,8 +126,8 @@
 判据载体：`rr3-sim --chain` 报告新增"启动基线"行（rrd 注册日志的 `boot_ms`，不含演练
 观察者 rr3-obs），CI `integration` 的 sim-chain job 每拍把稳态摘要打成 check-run 注解
 （`boot_max`，续轮二十八；annotations 接口匿名可读）。基线既做观测也可判：
-`tools/ci/audit/ci_steady.py --assert` 按暂行阈值判读稳态摘要（缺键/越界退 3，口径见下方
-"实时性基线"段）；阈值待跨环境多点后定稿，CI 硬门暂不接入。
+`tools/ci/audit/ci_steady.py` 按定稿阈值判读稳态摘要（缺键/越界退 3，口径见下方
+"实时性基线"段）；2026-11-29 批361 起阈值定稿并接入 sim-chain 硬门（`--summary`）。
 
 | 环境 | 产品模块注册 boot_ms（全列） | 读法 |
 |---|---|---|
@@ -160,12 +160,16 @@ CI runner 单次 `boot_max=60ms` 佐证同一结论）。跨环境比较只看"�
 µs 级（阈值口径 50ms，慢写恒 0），写超时恒 0——"日志落盘/扇出写"两条阻塞面在稳态下
 不构成心跳延迟来源。
 
-**判据化（2026-11-19）**：`tools/ci/audit/ci_steady.py --assert` 把同一份稳态摘要逐键对照
-暂行阈值（续命/峰值 ≤500ms、积压丢帧/写超时/慢写恒 0、单次落盘 ≤50ms——与
-`RR3_SINK_SLOW_US` 同源、冷启动 ≤2s），缺键同判不达标、越界退 3；head `6ff48ec2`
-实测 `since_max=200ms peak_max=201ms wd_min=1000ms fd=0 wr=0 slow=0
-log_max_us=66 boot_max=60`，续命余量 2.5×、落盘余量约 750×。阈值口径"暂行"，
-待跨环境多点后收紧并决定是否接入 CI 硬门。
+**判据化与阈值定稿（2026-11-19 立，2026-11-29 批361 定稿并接硬门）**：
+`tools/ci/audit/ci_steady.py` 把同一份稳态摘要逐键对照定稿阈值——`since_max`/`peak_max`
+≤300ms（心跳周期 200ms 的 1.5×）、积压丢帧/写超时/慢写恒 0、单次落盘 ≤10ms（比
+`RR3_SINK_SLOW_US`=50ms 慢写线严 5×）、冷启动 ≤500ms；缺键同判不达标、越界退 3。
+定稿依据＝9 个连续 CI 成功拍（runs `46224078469`…`46255606295` 与 `de1b064f` 拍）实测
+`since 198–200 / peak 201–202 / log 31–464µs / boot 57–62ms / wd_min 恒 1000`，阈值取
+设计周期倍数与观测 8–21× 余量，不把观测极值当阈值。接入面＝`sim-chain.sh` 在 job 内以
+`--summary` 本地判（不经注解回读，无 API 依赖），越界 `sim-chain 实时性` 注解 + job 红；
+`--assert` 保留为本地/审计侧按 head 回读。硬门首拍 `de1b064f` 的 sim-chain success
+（注解 `since_max=198 peak_max=201 log_max_us=396 boot_max=60`）。
 
 ---
 

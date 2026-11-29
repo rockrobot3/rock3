@@ -3916,3 +3916,21 @@ run `46231937377` 全绿（step 9 清单注入、step 13 brain、step 22 内容�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批361 镜像内 brain 系统级运行证据
 （硬件）；④ 批362 三线收口与再拟下轮。
+
+**2026-11-29 批361 实时性阈值定稿并接硬门**：事实——`ci_steady.py --assert` 自
+2026-11-19 起"可判"，但**没有任何调用方**：稳态摘要每拍回传、阈值始终"暂行"，
+退化只被人眼看注解才可能发现——机制在位、没装到门上。处置——① 取 9 个连续 CI
+成功拍的注解数据（runs `46224078469`…`46255606295` 与 `de1b064f` 拍）：since
+198–200 / peak 201–202 / log 31–464µs / boot 57–62ms / wd_min 恒 1000；② 阈值定稿
+（since/peak ≤300ms = 心跳 1.5×；log ≤10ms = 慢写线 1/5；boot ≤500ms；fd/wr/slow=0），
+依据是设计周期倍数与观测 8–21× 余量，不拿观测极值当阈值；③ 新增 `--summary`
+本地判模式（读 stdin/文件，不经 API、不依赖注解上传时序），`sim-chain.sh` 在 job
+内成功路径调用，越界 `sim-chain 实时性` 注解 + job 红；`RR3_SIM_HOLD_MS=0` 显式
+跳过（不把"没测"当健康）。判据——本地正例 1 / 负例 7（since/peak/log/boot/fd/wr/slow
+各越界退 3）、缺键退 3、文件不可读退 2；硬门首拍 head `de1b064f` sim-chain success
+（注解 `since_max=198 peak_max=201 log_max_us=396 boot_max=60`）；check.sh 全绿。
+边界——阈值取自单日 9 拍同环境（ubuntu-latest），跨硬件环境（esp32/rock3/x86）的
+稳态档尚无对应载体，不在本批冒领。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
+（硬件）；④ 批363 三线收口与再拟下轮。
