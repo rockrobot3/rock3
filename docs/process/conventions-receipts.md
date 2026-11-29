@@ -4006,3 +4006,21 @@ CC / 长函数 / panic / 长名 / 长睡全部守线。边界——纯移动 + �
 **下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
 （硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-29 批367 release-anon 首跑前件预检（不改判结果）**：事实——cron 为
+`0 3 * * 1`（UTC 周一 03:00，2026-11-30 正是周一），workflow 在默认分支
+`dev/hubs-01`，`--tag auto --with-signature --classes image,firmware`。逐项前件核
+（本机无 oras/cosign，用 ghcr 匿名 API 复刻 `release-verify.sh` 判据）：① `--tag auto`
+取 `rockrobot3` 的 semver 集 → `v0.0.8`；② 镜像索引三架构齐（amd64/arm64/riscv64），
+每架构 tag 为 index 且含 `attestation-manifest` 条目；③ attestation manifest 内两枚
+in-toto 层 = `https://slsa.dev/provenance/v1` + `https://spdx.dev/Document`（与脚本
+`predicates_of` 期望逐字一致）；④ firmware `v0.0.8` 附件九件与 `check_firmware` 清单
+逐名一致（含 rr3-partitions.csv / FLASHING.md / firmware-sha256.txt）；⑤ 签名 tag
+两包都在且与 digest 逐字对应（`sha256-07d189…sig` ↔ 镜像 index、
+`sha256-39cc0f…sig` ↔ firmware）。结论——首跑前件齐套，未发现会必然红的面。
+边界——这是判据复刻，不等于 `release-anon` 实跑；明早 03:00 UTC 以 run 结论归因，
+预检不预写绿。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
