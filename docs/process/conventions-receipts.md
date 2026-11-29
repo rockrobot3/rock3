@@ -4243,3 +4243,17 @@ success（integration 的 sim-assemble/sim-chain 真跑默认演练）；`rustfm
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批384 rrd 启动横幅版本根因修复**：事实——`rr3_banner` 把版本写死为
+`rrd 0.0.1`（首版提交起未动），仓根 `VERSION` 已 0.0.8；板上每启一次就在印错版本，
+现场据此判断不出装的是哪个发布版。处置——新增 `RR3_BUILD_VERSION`
+（`include_str!` 嵌入仓根 `VERSION`，与 `rr3-pack` 的 deb 版本同一口径）与
+`rr3_build_version()`（trim 尾换行），横幅改用嵌入值；`tests/socket_banner.rs` 的
+就绪判据同步改嵌入值；rrd-cli 参考页补 `{version}` 说明（历史实测证据 0010 不改写）。
+判据——head `9300599d` 全部 25 个 check-runs success（①b 真跑新增
+`banner_version_embedded` 与 socket_banner 集成用例）；`rustfmt --check` 通过。
+边界——只影响横幅版本字段，schema 版本/bus/主题数三字段逐字不变；本地开发构建
+也显示仓根 `VERSION`（版本唯一真源口径不变）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
