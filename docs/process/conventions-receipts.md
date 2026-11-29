@@ -4283,3 +4283,18 @@ connect 起不来。
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批387 rr3-interact 协议层按载荷族拆分**：事实——
+`modules/rr3-interact/src/rpc.rs` 442 行，TTS 载荷/播放门、表情载荷、PCM 对账三
+族与 ops 快照挤在一处；三族只共享"信封 → Value"这一层，改表情不动 TTS 的边界
+读不出来。处置——拆 `rpc/tts.rs`（160 行）、`rpc/face.rs`（53）、`rpc/pcm.rs`（42），
+`rpc.rs` 215 行只留 ops 与再导出；`pub(crate) use` 只导出生产消费面（dispatch 的
+六个符号），测试改用 `super::tts/face/pcm` 显式导入。**首推 `6617d223` gate 红**：
+再导出面含仅测试消费的五个符号，非测试构建下触发 `unused_imports`（clippy
+-D warnings）——根因是"再导出面按测试需要而不是生产需要划定"；修法为收窄再导出
++ 测试显式导入子模块，`e4403e9b` 复绿。判据——head `e4403e9b` 全部 25 个
+check-runs success；`rustfmt --check` 通过。边界——纯移动，线上载荷与错误文案
+逐字不变。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
