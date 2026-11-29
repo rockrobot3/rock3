@@ -3798,3 +3798,18 @@ tag/类别/签名三面，红按镜像/固件/签名定位）；② 批345 下�
 OTA/buildroot/distro 纳入匿名回读；③ 批353 A/B 双槽与出厂恢复槽内容断言
 （`rr_b`/`rr_factory` 各带 rrd 与 S99rrd——B 槽空则首次 OTA 切换即 brick）；
 ④ 批354 镜像内 brain 系统级运行证据（硬件）；⑤ 批355 三线收口与再拟下轮。
+
+**2026-11-29 批353 A/B 双槽与出厂恢复槽内容断言**：事实——镜像断言只验 `rr_a`；
+`rr_b`（OTA 对侧槽）与 `rr_factory`（恢复镜像）虽同 `srcpath` 却无任何内容判据——
+B 槽缺 rrd 时首次 OTA 切换即 brick、恢复槽空则兜底失效，而卷标与 e2fsck 全绿。
+处置——`rr3_br_need` 加镜像名参数（判据单点复用），新增 `rr3_br_slots`：两槽各带
+`/usr/bin/rrd`、`/etc/init.d/S99rrd`、`profiles/distro.toml`（换槽后能起的最小集）。
+判据——head `871421a9`：buildroot run `46203511703` 全绿（image step 22 success；
+scope job 按批351 规矩放行全量）；`ci-status` 于同头退出 0（gate/integration/
+platforms 均 success）。边界——内容在场只证"槽里有能起的东西"，不证 U-Boot 真能
+引导该槽（引导链与 A/B 切换语义归板上窗口）。
+**下轮任务拟定**：① 批354 引导面断言（`boot.vfat` 的 extlinux.conf：kernel/fdt 行
+指向文件必须存在，append 必须保住 `root=LABEL=rr_a` 与 `console=ttyS2`——漂移只会
+在板上现形）；② 批344 11-30 03:00 UTC `release-anon` 首跑归因；③ 批345 下次
+`v*` 后 OTA/buildroot/distro 入匿名回读；④ 批355 镜像内 brain 系统级运行证据
+（硬件）；⑤ 批356 三线收口与再拟下轮。
