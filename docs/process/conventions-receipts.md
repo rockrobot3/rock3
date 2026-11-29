@@ -4096,3 +4096,18 @@ check-runs success（含 supply 转绿、ota-sign/ota-bundle 正负例、gate �
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-30 批373 补 RFC 8032 标准向量（签名实现替换的盲区）**：事实——sign 的
+10 条单测全部是自签自验（同一实现），只能证"内部自洽"；批372 把 `ed25519-dalek`
+2.2 换成 3.0 后，若编码/校验语义漂移，自签自验仍会全绿，而既有 `v0.0.8` 制品的
+签名验签与跨实现互通恰是发布面的真实依赖。处置——`sign/tests.rs` 增
+`rfc8032_vectors_hold`：RFC 8032 §7.1 TEST 1（空消息）与 TEST 3（两字节 `af82`）
+的标准向量，断言 `rr3_pubkey`/`rr3_sign` 输出与标准逐字节一致，并用
+`VerifyingKey::verify_strict` 复核；向量先从 rfc-editor 原文程序化比对后再落盘
+（sk/pk 各 64 hex、sig 128 hex 与原文逐字一致）。判据——head `f8c6cd85` 全部 25 个
+check-runs success（gate 真跑该用例）。边界——只证 Ed25519 标准符合性，不覆盖
+OTA manifest 的字节形制（另有 rr3_manifest_* 用例群）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
