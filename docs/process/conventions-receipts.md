@@ -3813,3 +3813,35 @@ platforms 均 success）。边界——内容在场只证"槽里有能起的东�
 在板上现形）；② 批344 11-30 03:00 UTC `release-anon` 首跑归因；③ 批345 下次
 `v*` 后 OTA/buildroot/distro 入匿名回读；④ 批355 镜像内 brain 系统级运行证据
 （硬件）；⑤ 批356 三线收口与再拟下轮。
+
+**2026-11-29 批354 引导面断言（extlinux.conf 指向与 append 保真）**：事实——
+`boot.vfat` 此前只被 GPT 断言"分区存在"，其内的 `extlinux.conf` 从未回读；
+kernel/fdt 行指向不存在的文件 = 板上 Missing FDT，append 丢 `root=LABEL=rr_a` 或
+`console=ttyS2` = 挂错槽/无串口控制台，而镜像断言全绿。处置——新增
+`rr3_br_extlinux`：用 Buildroot 选入的 host-mtools 回读（`MTOOLS_SKIP_CHECK=1`，
+与 genimage 同口径），断言 kernel/fdt 指向的文件真在分区内、append 含
+`root=LABEL=rr_a` 与 `console=ttyS2`；失败时把 `mdir ::/` 根目录清单打进注解
+（自诊断"文件在但路径错"与"文件真缺"）。判据——首跑 head `7f6371db`（run
+`46211743294`）step 22 **红**：注解 `br-extlinux boot.vfat 缺
+/extlinux/extlinux.conf`——断言当场逮到真缺陷（根因与修复见批355）。
+**下轮任务拟定**：① 批355 修复 extlinux 落位根因后复绿；② 批344 11-30 03:00 UTC
+`release-anon` 首跑归因；③ 批345 下次 `v*` 后 OTA/buildroot/distro 入匿名回读；
+④ 批356 镜像内 brain 系统级运行证据（硬件）；⑤ 批357 三线收口与再拟下轮。
+
+**2026-11-29 批355 extlinux.conf 落位根因修复（files 列表摊平）**：事实——genimage
+v18 `image-vfat.c` 的 `files` 条目 `part->name` 恒为空，mcopy 目标是 `::`（根），
+带路径的源按 basename 摊平：boot.vfat 里只有 `/extlinux.conf`；而 U-Boot distro
+boot 只扫 `/extlinux/extlinux.conf` 与 `/boot/extlinux/extlinux.conf`——出厂镜像上板
+会停在"找不到启动项"，此前卷标/GPT/rootfs 断言全绿。处置——genimage.cfg 改用
+`file extlinux/extlinux.conf { image = "extlinux/extlinux.conf" }`（显式目标路径，
+genimage 先 `mmd` 建目录再 mcopy）；断言侧 mtools 调用统一加
+`MTOOLS_SKIP_CHECK=1`（与 genimage 同口径）并在缺件时输出根目录清单。判据——head
+`f92bfe52`：buildroot run `46218410244` 全绿（image step 22 success——extlinux 断言
+与其余全过）、step 21/15 同绿；`ci-status` 同头退出 0（gate/integration/platforms
+均 success）。边界——"启动项在正确路径"已证；U-Boot 实际引导与 fdt 名匹配仍归硬件
+（extlinux.conf 文件头三问）。
+**下轮任务拟定**：① 批356 模块名单单点——`rr3-pack` 增 `--print-slots` 读口（复用
+rrd 装配单解析），buildroot.yml 的注入循环与镜像断言都吃同一份槽位清单，去掉
+`rr3_br_modules` 里手抄的六件；② 批344 11-30 03:00 UTC `release-anon` 首跑归因；
+③ 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；④ 批357 镜像内 brain
+系统级运行证据（硬件）；⑤ 批358 三线收口与再拟下轮。另：计划册 463 行，P2 归档候选。
