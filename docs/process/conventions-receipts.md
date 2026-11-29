@@ -3845,3 +3845,24 @@ rrd 装配单解析），buildroot.yml 的注入循环与镜像断言都吃同�
 `rr3_br_modules` 里手抄的六件；② 批344 11-30 03:00 UTC `release-anon` 首跑归因；
 ③ 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；④ 批357 镜像内 brain
 系统级运行证据（硬件）；⑤ 批358 三线收口与再拟下轮。另：计划册 463 行，P2 归档候选。
+
+**2026-11-29 批356 模块名单单点（--print-slots 驱动注入与断言）**：事实——镜像装配
+的模块名单在 buildroot.yml 注入循环与镜像断言里各手抄一份（六件）；加模块时两处漏改
+即静默缺件，⑰ 的对拍也只能核到手抄面。处置——`rr3-pack` 增 `--print-slots` 读口
+（复用 rrd 装配单解析，打印 enabled_slots 模块名，空清单/缺单点名拒）；step 9 先产出
+`/tmp/rr3-slots.txt` 再驱动注入循环（brain 仍按 glibc 工具链另步，但由清单判定启用），
+镜像断言 `rr3_br_modules` 改读同一份清单（缺席/为空即 `br-slots` 红）；`release_sets.py`
+的 buildroot 对拍从"字面量循环 vs 装配单"改判"机制在位"（`--print-slots`、注入循环
+吃清单、断言吃清单、brain 步按清单），自检同步为 1 正例 / 13 负例。同批补盲：
+rr3-pack 单测此前从未在任何门里跑（④ 只 `cargo check --all-targets`），check.sh 新增
+②c 真跑并同批登记 `gate_steps.txt`。判据——head `356177b1`：buildroot run
+`46224078401` 全绿（step 22 success；step 9 清单注入、step 13 brain 按清单放行）；
+head `2db0ff52`：gate run `46224641603` success（含 ②c 与 ⑰ 改判）、integration
+`46224641606`、platforms `46224641622` success。审计修复——首推 `356177b1` 的 gate 红：
+⑰ 报"缺字面量装配循环"、scripts 腿报步骤清单漂移；前者按新机制改判并补自检负例，
+后者补 `gate_steps.txt` ②c。边界——名单单点覆盖镜像装配与断言；发布策略
+（`PUBLISH_MODULES`）仍是独立策略声明，由 ⑰ 与装配单对拍。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（按注解记
+tag/类别/签名三面）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；
+③ 批357 镜像内 brain 系统级运行证据（硬件）；④ 批358 三线收口与再拟下轮。
+另：计划册逼近 500 行，下轮优先做归档（P2）。
