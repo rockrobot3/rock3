@@ -4298,3 +4298,18 @@ check-runs success；`rustfmt --check` 通过。边界——纯移动，线上�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批388 五个正式包的匿名面复核**：事实——发布面匿名可读性此前分散在
+批276/335/380：镜像与固件有签名半边实测，OTA/buildroot 只有 11-28 的状态记录，
+distro 无 v* 制品。处置——用批380 的工作流同版 oras 1.4.0 无凭据复读：
+`rockrobot3-ota:0.0.8` manifest 200（6 件：镜像/manifest/sig/公钥/checksums/
+bundle，digest `sha256:440e2516b226…81ee`）、`rockrobot3-buildroot:0.0.8` 200
+（4 件：整盘镜像/双 dtb/checksums，digest `sha256:49d82be42c4b…df12`），成员名
+逐件核对；`rockrobot3-distro:v0.0.8` 匿名 denied = 未发布，与批345 待办一致。
+两类制品无 cosign 签名（buildroot.yml 无签名步；OTA 包内自带 ed25519 `.sig`
+与公钥），匿名判据 = 可拉 + 成员齐，不冒充签名面。判据——head `eba507b6` 的
+gate success（docs 面，integration/platforms 最新仍 `e4403e9b` success，无漂红）；
+status 敞口第 30 行同批回填。边界——只读复核，不改制品、不改 workflow。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
