@@ -4342,3 +4342,15 @@ head `1c7a2e76` 的 gate success（docs 面）；integration/platforms 最新仍
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批391 rrd wiring 跨档判据拆分**：事实——`rrd/src/wiring.rs` 434 行，
+装载解析（九字段读取/位序/feeds 档内闭合）与跨档判据（⑦-a pin_id / ⑦-b domains /
+⑦-d mate，三份外部真值由调用方携带）挤在一处；换判据要跨过解析读，边界不显。
+处置——跨档判据迁 `wiring/check.rs`（69 行，`impl Rr3Wiring` 分块 + 四个私有件），
+`wiring.rs` 377 行保留解析与 `rr3_wiring_is_empty`；`rr3_wiring_check` 是固有方法，
+调用方与 `wiring/tests.rs` 零改动。判据——head `f44aa4a0` 全部 25 个 check-runs
+success（①b 真跑接线档用例）；`rustfmt --check` 通过。边界——纯移动，判据文案与
+装载错误次序不变。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
