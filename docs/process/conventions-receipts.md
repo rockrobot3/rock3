@@ -3945,3 +3945,15 @@ integration/platforms `de1b064f` 全部 success；buildroot `46afdc29` 全部 su
 **下轮任务拟定**：① 批344 `release-anon` 首跑归因（窗口一到即做）；② 批345 下次
 `v*` 扩面；③ 批362 硬件窗口；④ P2 25 Intel/AMD 拆腿只补成本数据、不擅拆；⑤ 每轮
 例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。计划册 §3 已同步优先序。
+
+**2026-11-29 批364 S99rrd 语法门交目标解释器复判**：事实——批360 的语法门跑在宿主
+`sh -n`，而板上解释 S99rrd 的是 BusyBox ash：宿主通过不等于板上可解析（ash 的语法
+子集与 host sh 不同），解释器差异仍会留到真板首启才现形。处置——新增
+`rr3_br_s99_ash`：用镜像同源目标根的 `/bin/busybox` 在 qemu-aarch64（`-L` 目标根）
+下 `ash -n` 复判；qemu 或 busybox 缺位即 `br-tool` 红（不吃"跳过"当通过）。判据——
+head `d58b6aa5` 的 buildroot run `46263369214` 全绿（step 22 success，含新增门）；
+本地 `bash -n` 与负例构造面复核。边界——qemu 用户态只证解释器语法面，不证启动序与
+真板 shell 行为（硬件窗口）。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因；② 批345 下次
+`v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级运行证据
+（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
