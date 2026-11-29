@@ -4136,3 +4136,18 @@ success；`rustfmt --check` 通过。边界——纯移动，无行为变化。
 批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
 冗余清理。
+
+**2026-11-30 批376 rr-hal linux_power I2C 传输原语拆分**：事实——`linux_power.rs`
+452 行，纯 fd 面的传输原语（`I2C_SLAVE` 定址 / 写帧 / 读寄存器）与器件面（INA219
+寄存器表、契约判据、校准策略、充电判定）挤在同一文件，改传输不动器件语义的边界
+读不出来。处置——原语迁 `linux_power/i2c.rs`（86 行：`I2C_SLAVE_IOCTL`、
+`rr3_bad_text`、`rr3_slave_set`、`rr3_reg_frame/send/read/write_u16`），父文件 389 行
+只留器件面与换算纯函数；`mod i2c;` 保持私有，子项 `pub(super)`（可见面不超原项，
+批366 的 E0364 教训），测试显式 `use super::i2c::{rr3_reg_frame, I2C_SLAVE_IOCTL};`
+（不借父模块 glob 拿私有件——批371/374 教训）。判据——head `3c736f07` 全部 25 个
+check-runs success（gate 的 clippy/单测 + 三条交叉腿真编译该模块）；`rustfmt
+--check` 通过。边界——纯移动，错误文案、调用路径与测试判据不变。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC `release-anon` 首跑归因（前件已预检，
+批367）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内
+brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与
+冗余清理。
