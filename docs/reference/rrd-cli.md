@@ -182,9 +182,11 @@ rrd 在 `<RR3_DATA_DIR>/counters.json` 维护**心跳计数聚合账**（`rr3.ct
 ### 5.1 横幅（逐字）
 
 ```text
-rrd 0.0.1 (contracts schema v{contract}, manifest schema v{manifest}, bus {bus}, {topics} topics)
+rrd {version} (contracts schema v{contract}, manifest schema v{manifest}, bus {bus}, {topics} topics)
 ```
 
+- `{version}` = 编译期嵌入的仓根 `VERSION`（`lib.rs` 的 `RR3_BUILD_VERSION`，`include_str!`
+  单点）——随发布推进，不在源码里写死（此前印 `0.0.1` 而仓根已 0.0.8，属已修缺陷）。
 - `{contract}` = `RR3_CONTRACT_SCHEMA_VERSION`，`{manifest}` = `RR3_MANIFEST_SCHEMA_VERSION`。
 - `{bus}` 必须是**解析后的绝对路径**，与 `UnixListener::bind` 同一个值
   （`main` 的套接字绝对化段；行为由 `tests/socket_banner.rs` 从线上钉住）。
