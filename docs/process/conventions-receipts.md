@@ -4313,3 +4313,17 @@ status 敞口第 30 行同批回填。边界——只读复核，不改制品、
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批389 发布版本真值单点（六模块自述）**：事实——批384 修了 rrd 横幅，
+六个模块的启动自述仍各自写死 `0.0.1`（sense/power/interact/act/connect/brain），
+发布推进到 0.0.8 后 per-unit 日志第一行仍印旧号；同一事实在七处各写一份。处置——
+`RR3_BUILD_VERSION` / `rr3_build_version()` 上移 `rr-ipc`（rrd 与六模块唯一的
+共同底座），`include_str!` 只此一处；rrd 改为再导出（`rrd::rr3_build_version`
+路径不变，`banner_version_embedded` 用例继续守形状），六个自述改用嵌入值。
+判据——head `9cbd9619` 全部 25 个 check-runs success（①b 真跑各模块单测与 e2e，
+integration 的 sim 链实测六模块自述首行）；`rustfmt --check` 通过。边界——只改
+自述版本字段，各模块 SURFACE 与 config 就绪行逐字不变；生产面余下的 `0.0.1`
+命中均为注释/回环地址，无版本横幅。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
+下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
+运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
