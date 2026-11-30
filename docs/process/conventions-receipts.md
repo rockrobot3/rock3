@@ -5331,3 +5331,20 @@ manifest 路径；判据/阈值零改动。边界——只改失败可见性；`
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批452
 发布面（publish.yml）构建步骤注解面复查——tag 窗口外日志不可匿名读，评估是否
 同口径包 guarded-run（先出裁定，不动发布语义）；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批452 发布面构建注解面复查（裁定：维持现状）**：事实——publish.yml
+五作业里 riscv / merge / firmware / distro / release-verify 的关键失败面已有
+`::error`（riscv-publish / merge-digest / fw-build / fw-immutable /
+distro-immutable / verify 等）；唯一裸面是 `build` 的原生多命令 `cargo build`
+循环与 `stage-image` 步（tag 窗口外日志不可匿名读）。裁定——**不改**，理由：
+① 原生构建是多命令序列，直接套 `guarded-run`（内部 `bash -c`，无 `-e`）会弱化
+现有 `run:` 的 fail-fast；要先抽 `publish-build.sh`（`set -euo pipefail`），
+而这会动 `release_sets` 对 publish.yml 字面构建循环的判据面，发布语义风险大于
+收益；② 发布失败时批440 的作业级点名已能到 job 与失败步骤名，匿名面可定位到
+步骤；③ 该面只在 tag 触发，失败由发布窗口复盘。触发条件——下次发布红且步骤名
+不足以归因时，按"抽构建脚本 ＋ guarded-run ＋ 同批改 release_sets 判据"施工。
+判据——本批只做裁定与登记，不改 workflow；`workflows_audit.py` 与
+`release_sets.py` 维持 PASS（发布面零改动）。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批453
+度量失败可定位性——生产 panic 回涨时打印落点 `file:line`（当前只报计数，排障
+需人工搜）；③ 批362 硬件窗口；④ 每轮例行。
