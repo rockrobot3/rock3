@@ -49,7 +49,7 @@
 | ⑫ | 质量度量门：重复率 ≤3%（W=10 有效行）、CC 均值 ≤2.50 / 最大 ≤8、生产函数 >80/>60/>50 行均 =0、生产 panic ≤2、>20B 生产函数名 0、≥1000ms 长睡 0；基线只降不升 | `python3 tools/ci/audit/metrics.py`（真值 `tools/ci/baseline/metrics-baseline.json`） |
 | ⑬ | 仓面卫生门：追踪文件无本机绝对路径、无 `target/`/`build/`/`node_modules/`、源码类新件必须入册（`??` 即红）、shell `$name` 后接非 ASCII 即红、**提交信息与提交身份无本机标识**（提交对象不在 `git grep` 扫面内，判据在 `commit_msg_audit.py`；豁免表 `baseline/commit-msg-allow.txt` 只减不增，新增命中或表内失效均红） | `check.sh` ⑬ 段（git grep + git status + 提交对象扫描） |
 | ⑭ | 装载门体量基线门：装配单锚函数的块行数、`read_to_string` 样板数、rr-registry 同形函数数按 `tools/ci/baseline/gate-size-baseline.txt` 只降不升；锚函数缺失或基线形状坏即红（fail-closed） | `steps/14.sh` |
-| ⑮ | 锁内 I/O 门：`lock·log` 同行 / 条件位临时 guard 延寿到块体 / 直调会写待落盘日志的 registry 方法（fanout/shadow/ctr_merge）；扫面打空即门禁失效 | `python3 tools/ci/audit/lockio_audit.py`（先 `--self-test` 三负例） |
+| ⑮ | 锁内 I/O 门：`lock·log` 同行 / 条件位临时 guard 延寿到块体 / 直调会写待落盘日志的 registry 方法（fanout/shadow/ctr_merge，单行与跨行方法链同禁）；扫面打空即门禁失效 | `python3 tools/ci/audit/lockio_audit.py`（先 `--self-test` 四负例） |
 | ⑯ | 源文件行数门：每个 `.rs/.py/.sh` <500 行（铁律，2026-11-22 由 600 收紧）；按 `tools/ci/baseline/gate-lines-baseline.txt` 只降不升 | `steps/16.sh` |
 | ⑰ | 发布/部署面清单对拍：仓内真值（`modules/rr3-*/module.toml`）/ 发布策略（`PUBLISH_MODULES` + `publish.yml` 构建循环）/ 镜像（`stage-image.sh` 两处装机 + `image-smoke.sh` 起齐与阈值）/ 板侧派生（`pack-bundle.sh`、`pack-arm64.sh` 走 `runtime-members.sh` 且留 brain 例外）必须同一集合；并核真值面成对（`Cargo.toml` 与 `module.toml` 缺一即点名） | `python3 tools/ci/audit/release_sets.py`（自检在 gate `scripts`） |
 
