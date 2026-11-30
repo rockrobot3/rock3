@@ -5315,3 +5315,19 @@ guarded-run`、`with.title` 与 `command` 中脚本名齐全；步骤注释写�
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批451
 构建步骤失败面复查——五腿里 `cargo build` 前置步骤仍为裸 `run:`（失败无注解），
 评估统一包进 guarded-run（env 内联）还是维持；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批451 集成腿构建步骤失败面收口（与判据步骤同口径）**：事实——批450
+把五条判据步骤改经 `guarded-run` 后，`ota-sign` 与 `buildroot-assembly` 的前置
+`cargo build` 仍是裸 `run:`（带 step env）；构建失败时匿名读面只看到 job/步骤名
+（批440 可到步骤名），rustc 根因仍在需鉴权的 job 日志里。处置——两步改
+`uses: ./.github/actions/guarded-run`（title `ota-build` / `pack-build`），
+`CARGO_TARGET_DIR=/tmp/rr3-build` 写进命令串（composite action 的步骤只稳定继承
+job 级 env）；命令、manifest 路径与产物位置不变。覆盖面——`sim-assemble` /
+`sim-chain` 的构建在脚本内（已随 450 覆盖）、`rk3566-onboard` 无构建、`matrix`
+自带 `::error`：集成面裸构建归零。判据——`workflows_audit.py` PASS；Ruby YAML
+解析确认两 job 的构建步 `uses=./.github/actions/guarded-run` 且 command 含原
+manifest 路径；判据/阈值零改动。边界——只改失败可见性；`guarded-run` 仅对镜像类
+网络失败退避，代码错误当场红。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批452
+发布面（publish.yml）构建步骤注解面复查——tag 窗口外日志不可匿名读，评估是否
+同口径包 guarded-run（先出裁定，不动发布语义）；③ 批362 硬件窗口；④ 每轮例行。

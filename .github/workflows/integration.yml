@@ -81,11 +81,12 @@ jobs:
           # 缺 workspaces 会扫仓库根（本仓根无 Cargo.toml）→ 缓存空转；锚到唯一清单。
           workspaces: base/ota/rr3-ota-ctl
       - name: 构建 rr3-ota-ctl
-        env:
-          CARGO_TARGET_DIR: /tmp/rr3-build
-        run: |
-          cargo build -q --locked --release \
-            --manifest-path base/ota/rr3-ota-ctl/Cargo.toml
+        # 构建失败同样需要匿名可读的根因（rustc 错误只在 job 日志里）；env 内联，
+        # 与判据步骤同走 guarded-run（批451）。
+        uses: ./.github/actions/guarded-run
+        with:
+          title: ota-build
+          command: CARGO_TARGET_DIR=/tmp/rr3-build cargo build -q --locked --release --manifest-path base/ota/rr3-ota-ctl/Cargo.toml
       - name: 签名/验签演练（正例 + 四负例）
         # 经 guarded-run：失败时把错误行压成单行注解（job 日志需鉴权，注解是
         # 匿名读面；批450 与 distro-smoke/install-smoke 同口径）。
@@ -123,9 +124,10 @@ jobs:
           workspaces: base/runtime
           cache-all-crates: "true"
       - name: 构建宿主 rr3-pack（两轨同一装配程序）
-        env:
-          CARGO_TARGET_DIR: /tmp/rr3-build
-        run: cargo build -q --locked --release --manifest-path tools/rr3-pack/Cargo.toml
+        uses: ./.github/actions/guarded-run
+        with:
+          title: pack-build
+          command: CARGO_TARGET_DIR=/tmp/rr3-build cargo build -q --locked --release --manifest-path tools/rr3-pack/Cargo.toml
       - name: 保底轨装配冒烟（post-build.sh → rr3-pack）
         uses: ./.github/actions/guarded-run
         with:
