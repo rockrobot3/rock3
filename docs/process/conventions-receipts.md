@@ -4899,3 +4899,44 @@ head `1188d3d9` gate/integration success（⑬ 在 scripts 步真跑），platfo
 3 天）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；③ 批431 拆点台账
 重扫（评估 `rrd/profile/model.rs` 393 是否按"模型形状/派生"分界，或登记不拆
 理由）；④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-11-30 批431 wifi/scan 后端准入 + profile model.rs 不拆裁定**：事实——
+`rr3_handle_wifi_scan` 不论链路后端都返回确定性模拟列表（backend=sim 诚实标注，
+但内容恒为假 AP 表）。sim 档这是设计；链路后端一旦换成 linux/mac，面板会把假 AP
+当真网展示——"演示性数据"比报错更危险，与"严禁演示性功能"的纪律相悖。处置——
+handler 收后端名（Dispatcher 既有 `backend` 字段透传），仅 `sim` 放行；其余后端
+点名失败并说明"未接真扫描（P4 待办）、拒绝返回模拟列表冒充结果"；新增单测钉
+两态（sim 放行且标注不变、linux 拒且文案含后端名/P4/冒充）。判据——head
+`b8ad35ba` gate/integration success（rr3-connect 单测真跑），platforms 由同头
+复跑；`rustfmt --check` 三文件零 diff；metrics 0.41% / CC 2.47 / 长函数三档 0 /
+panic 2 与基线一致；⑬ 卫生门与 include 路径门 fail=0。边界——只动 scan 臂的
+后端准入与文案，sim 列表内容/sim 档行为/其余四臂零改动。
+**同批裁定：`rrd/profile/model.rs`（393）不拆**——该文件按既有三分（模型/解析/
+装载）就是纯"形状"面：schema 版本、键词表、六型结构与两个渲染小件，全部是数据
+声明加字段注记，没有可分离的第二职责；按型拆会打断 `use super::model::*` 的单点
+导入，只增跳转不降耦合。它的增长由 schema 演进驱动（每加一键是字段不是逻辑），
+远未触 500 行硬线；若将来出现模型派生逻辑（如从形状推默认值）再按"形状/派生"
+重评。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（12:33 UTC runs 仍 0）；② 批345
+下次 `v*` 发布后扩面；③ 批432 esp 腿窗口——`esp32-periph-base/dialog.rs`（49 行
+内联测试体）与 `playout.rs`（12 行）抽取，esp 五腿在 CI 全覆盖可验；④ 批362
+硬件窗口；⑤ 每轮例行。
+
+**2026-11-30 批344 release-anon 首跑回执（P0 结项）**：事实——周程 `release-anon`
+（cron 周一 03:00 UTC）在 12:43:12Z 由 `schedule` 事件触发首跑：run `46421318084`，
+head `b8ad35ba`、branch `dev/hubs-01`、**conclusion=success**；job `anon` 五步全
+success（checkout / setup-oras / cosign-installer 2.6.5 / 匿名齐套回读 / Complete
+job），check-run notice 注解逐字 `匿名回读通过（--tag auto，image,firmware）`。
+三面记账（不预写，按实际触发后取数）：① tag 面 = 命令中的 `--tag auto`（解析最新
+正式版，本仓现行 `v0.0.8`）；② 类别面 = `--classes image,firmware` 全部齐套；
+③ 签名面 = 同命令带 `--with-signature` 且 job 通过（keyless 身份约束按
+`release-verify.sh` 的 canonical 判据）。调度延迟实测 9h43m（03:00 → 12:43），
+超出同仓 coverage 早期的 5–6h 观测，属 GitHub 调度侧延迟；默认分支
+（`dev/hubs-01`）与 workflow `state=active` 已核，仓内触发面无缺陷。distro 类别
+按发布面现状不在本轮类别集（下次 `v*` 发布后归批345 扩面）。判据——run 结论 +
+五步 + 注解三件同源；同头 gate/integration/platforms 全 success（批431 收口）。
+边界——本轮只取回执与记账，不改 workflow/判据/命令。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后把 OTA/buildroot/distro 纳入匿名回读并
+取正回执（批403 分类基线在案）；② 批432 esp 腿窗口——`esp32-periph-base/dialog.rs`
+（49 行内联测试体）与 `playout.rs`（12 行）抽取；③ 批362 硬件窗口；④ 每轮例行：
+两级巡检、`check.sh` + 度量、信息打印与冗余清理。
