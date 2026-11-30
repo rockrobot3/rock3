@@ -4513,3 +4513,20 @@ imports 三件：`toml::Value` 全路径本就无需 use；`Rr3FaceCfg` / `Rr3Pl
 取数失败）；③ 批408 结构候选：`modules/rr3-brain/src/rpc/ops.rs`（428 行）按 RPC
 方法族分层，实施前核对 dispatch 表与 tests；④ 批362 硬件窗口；⑤ 每轮例行：
 两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批408 rrd axis 按解析/落盘分层（424→98+334）**：事实——`axis.rs`
+424 行混两职责：装载解析（字段/域判/外键/自洽，约 320 行）与序列化+原子落盘+读档
+（约 70 行），换解析判据要跨过写盘面读。处置——拆 `axis/parse.rs` 与 `axis.rs`
+（`Rr3AxisFile` + 序列化/store/load + `pub use parse::rr3_act_prof_parse`）；
+`crate::axis::{…}` 与 axis/tests.rs 四个入口零改动；函数数 21→21。判据——首推
+`4b24065e` 全矩阵红：`Rr3AxisFile` 未定义（拼装式重建文件时漏掉夹在导入后的结构体）
+＋ `Rr3ActHold/HardStop/Source` 不在作用域（测试经 `use super::*` 借父模块导入，
+导入随解析面迁走）；补回结构体与三型导入后 `75ca5d1c` 仍红一笔：
+`RR3_ACT_PROFILE_FIELDS`（词表序断言用例）同因未补；`8063a7d5` gate/integration/
+platforms success（五芯片矩阵），`rustfmt --check` 零 diff。边界——纯移动与导入
+收窄，判据文案/落盘语义零改动。教训——"拼装式重建"必须逐段核对原文件的结构体与
+常量定义；测试面依赖父模块导入时，拆件后按"测试直接用到的名字"逐项显式导入。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（04:58 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
+③ 批409 结构候选 `modules/rr3-brain/src/rpc/ops.rs`（428 行）按读面/写臂分层；
+④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
