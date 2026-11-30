@@ -5498,3 +5498,17 @@ buildroot 全量镜像回执（批458 的验证：`7dc0a86b` 的 `image` job）�
 **下轮任务拟定**：① 批462 收口 buildroot 全量镜像回执（`7dc0a86b` 的 `image` job），
 红按镜像/内容断言归因修复，绿则记入 status；② 批345 下次 `v*` 发布后按批460 清单
 扩面；③ 批362 硬件窗口；④ 每轮例行（两级巡检、度量、打印面与冗余清理）。
+
+**2026-12-01 批464 三件判据自检接入流水线（让已有机制真正执行）**：事实——把仓内
+全部带 `--self-test` 的判据件与流水线调用点对表，发现三件只有实现与执法点、自检
+从未被 CI 执行：`audit/cargo_deps.py`（⑨-w 的 TOML 形态核）、`platform/bundle-contract.sh`
+（部署包 A10 契约）、`platform/manifest-platforms.py`（多架构清单架构集）。判据腐化
+时执法仍以 0 退出——"门在跑、判据已漂"是现有机制自身覆盖不到的静默面。处置——三件
+自检各加一步到 gate `scripts` job（只读夹具 / 不编译 / 不触网）：本机实跑四例
+（内联 / 段形式 / target 专属 / 干净）、五例（合规 / 缺 config / 非 ELF / commit 不符 /
+`any` 跳过 commit）、三例（三架构＋attestation / 缺架构 / 非 index），全 PASS。
+判据——`workflows_audit.py` PASS、`path_scan` PASS；流水线回执由本提交的 gate run 给出。
+边界——三件机制本身不变，只把自检接进常跑面；未取证面清单不变（⑥/①b/④ 编译面与
+release-verify 发布窗）。
+**下轮任务拟定**：① 批462 收口 buildroot 全量镜像回执（`7dc0a86b` 的 `image` job）；
+② 批345 下次 `v*` 发布后按批460 清单扩面；③ 批362 硬件窗口；④ 每轮例行。

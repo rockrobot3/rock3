@@ -366,4 +366,13 @@ jobs:
         run: python3 tools/ci/audit/release_sets.py --self-test
       - name: 发布面清单对拍（真值 / 发布策略 / 镜像 / 板侧派生）
         run: python3 tools/ci/audit/release_sets.py
+      # 判据件自检补欠（批464）：三件判据此前只有实现与执法点，没有流水线自检回执——
+      # 判据一旦腐化（解析口径、契约项、架构集合），执法仍会以 0 退出而静默放行。
+      # 三件都只读夹具、不编译、不触网，几秒级。
+      - name: 依赖键形态核自检（内联/段形式/target 表/干净四例）
+        run: python3 tools/ci/audit/cargo_deps.py --self-test
+      - name: 部署包契约自检（合规/缺config/非ELF/commit不符/any 五例）
+        run: bash tools/ci/platform/bundle-contract.sh --self-test
+      - name: 多架构清单判据自检（三架构+attestation/缺架构/非index 三例）
+        run: python3 tools/ci/platform/manifest-platforms.py --self-test
 
