@@ -5512,3 +5512,15 @@ buildroot 全量镜像回执（批458 的验证：`7dc0a86b` 的 `image` job）�
 release-verify 发布窗）。
 **下轮任务拟定**：① 批462 收口 buildroot 全量镜像回执（`7dc0a86b` 的 `image` job）；
 ② 批345 下次 `v*` 发布后按批460 清单扩面；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批462 第 13 拍全量镜像收口（构建面，非板上）**：事实——批458 的
+`[buildroot-full]` 推送（head `7dc0a86b`）触发全量镜像 run `46465723277`，`scope` /
+`dtb-backport` / `image` 三 job 全 success，`image` 24 步无失败：全量 make、内核
+devtmpfs `.config` 实值、brain 动态依赖在目标根齐套、brain 以目标根 sysroot 走
+qemu-aarch64 加载自证、出厂轨坏档拒起负例、GPT 分区 + dtb、ext4/fstab/FIT 只读断言、
+槽位与空分区、执行位、引导面；artifact `rock3-zero3-image` 209,414,797 B；`release`
+腿按非 tag 跳过。处置——status 的 Buildroot OS 行追加第 13 拍记录并明写"构建面证据
+不是板上证据"；计划册 §2 行与批次 29 同批对表（第 12 拍 `44035094772` 原文保留）。
+判据——串口出 shell / maskrom 实烧 / 分区容量定型三件仍缺（硬件未采购），不冒领。
+**下轮任务拟定**：① 批465 代码质量例行（度量复扫、残留件与冗余名普查）；② 批345
+下次 `v*` 发布后按批460 清单扩面；③ 批362 硬件窗口；④ 每轮例行两级巡检。
