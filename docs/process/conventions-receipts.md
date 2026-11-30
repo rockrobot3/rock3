@@ -4862,3 +4862,40 @@ head `8647950a` gate/integration success（rrd boot 与装配快照真跑），p
 **下轮任务拟定**：① 批344 release-anon 首跑归因（11:04 UTC runs 仍 0）；② 批345
 下次 `v*` 发布后扩面；③ 批429 评估 `rrd/profile/model.rs`（393）是否按"模型形状/
 派生"分界，或登记不拆理由；④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-11-30 批429 profile 测试共享夹具拆分（457→146+325）**：事实——
+`profile/tests.rs` 457 行里 312 行是共享夹具（真档文本 `GOOD`/`ESP32_GOOD`、接线
+底稿、`Root` 临时仓与五类构造器、`boot_inputs*` 装载助手），判据用例早已按被试面
+分居 `tests/` 六个子模块；夹具与三处本文件用例混排，且文件距 500 行硬线只剩 43 行，
+schema 演进时夹具必然增长。处置——夹具整段原样迁 `tests/fixtures.rs`（父文件
+`mod fixtures; use fixtures::*;`），夹具项统一 `pub(super)`；`impl Drop for Root`
+的 `drop` 保持无可见性限定（trait impl 不允许可见性修饰）；父文件 `PathBuf` 导入
+随夹具收窄为 `Path`。判据——夹具块规范化后与原文逐字相等（差异仅 `pub(super)`
+前缀与一处因加长由 rustfmt 折行的签名）；"父 glob → 子 `use super::*`"链路经
+scratch crate 实测成立；`rustfmt --check` 两文件零 diff；⑬ fail=0。
+**同批真红与根因修复（`ea0a7f40` → `0e2db30e`）**：首推 gate `conventions`+`release`
+红、platforms `host-macos`+`host-windows` 红，注解逐条点名
+`couldn't read rrd/src/profile/tests/../testdata/...`——`include_str!` 按所在文件
+目录解析，迁层后 7 处 testdata 与 1 处 contracts 路径整体落空。修法是把路径补一级
+（`../../testdata/`、六级上跳 contracts），不复制文件、不改 testdata 布局；修后
+`0e2db30e` gate/integration success、platforms 11 个作业全 success（含 host 两腿
+与五芯片）。教训：搬层类重构必须同批重算 `include_str!/include_bytes!` 相对路径，
+已由批430 做成推送前静态门。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（12:04 UTC runs 仍 0）；② 批345
+下次 `v*` 发布后扩面；③ 批430 ⑬ 补 include 相对路径门；④ 批362 硬件窗口；
+⑤ 每轮例行。
+
+**2026-11-30 批430 ⑬ 仓面卫生补 include 相对路径门**：事实——批429 的真红证明
+"搬层后 include 相对路径落空"只在编译期炸，三面流水线各烧一轮才收口；搬层是本
+项目常态动作（416–429 已做八次），缺一把推送前就显形的静态判据。处置——新增
+`tools/ci/audit/include_paths.py`：`git ls-files '*.rs'` 扫纯字符串字面量的
+`include_str!/include_bytes!`，按所在文件目录解析，缺件逐条点名，扫面打空
+fail-closed；作为既有 ⑬ 仓面卫生门的第六条（不新增门号），`steps/13.sh` 编排与
+README 表格同批对表。判据——正例 `40 处引用全部可解析`、⑬ fail=0；负例临时入册
+一处 `include_str!("no-such-file.toml")` 后逐条点名并退出 1，还原后工作树干净；
+head `1188d3d9` gate/integration success（⑬ 在 scripts 步真跑），platforms 由
+同头复跑。边界——只加静态解析判据与文档，不改源码路径与构建行为。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（12:04 UTC runs 仍 0，入册已
+3 天）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；③ 批431 拆点台账
+重扫（评估 `rrd/profile/model.rs` 393 是否按"模型形状/派生"分界，或登记不拆
+理由）；④ 批362 硬件窗口；⑤ 每轮例行。
