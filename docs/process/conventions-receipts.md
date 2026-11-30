@@ -5367,3 +5367,19 @@ CC 2.47 / 长函数三档 0；负例（`git add -N` 一份含 unwrap 的临时�
 Markdown 剥码单点统一——⑤ 用逐行 sed、⑬ 用 `path_scan.py`，两套实现；
 多行行内代码里的链接在 ⑤ 仍会误报（与批445 同族），把剥码收敛到一个单点；
 ③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批454 Markdown 剥码单点统一（⑤ 跨行代码误报根因）**：事实——⑤ 的
+`doc_link_targets` 用逐行 `sed` 剥行内代码，看不到上一行的开引号：跨行行内代码
+里的 `](missing.md)` 被当成真链接（批454 实测 `links` 输出 `missing-454.md`），
+与批445 单行误报同族而未修；⑬ 的 `path_scan.py` 另有一套剥码，两套实现语义
+漂移。处置——新建单点 `audit/md_prose.py`：围栏代码块整段剥、行内代码按等长
+反引号配对（DOTALL、可跨行）、等量换行保持行号；`path_scan.py` 改为
+`from md_prose import strip_code`（删掉本地副本，93→77 行）；⑤ 的
+`doc_link_targets` 改为调 `md_prose.py --links`（python3 缺位/单点缺位均
+fail-closed 报错）。判据——多行夹具实测只输出真实链接 `real-454.md`；⑤ 自检
+新增"跨行行内代码"一行仍 PASS（十例）；实仓 ⑤ PASS、⑬ 六检 PASS、
+`path_scan.py` 自检五例 PASS；`md_prose.py` 71 行、`5.sh` 194 行（<500）。
+边界——链接排除口径（外链/锚点/绝对路径）不变，只修剥码面。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批455
+失败归因单点复查——`guarded-run` 内联 grep 与 `lib/log-digest.sh` 两套失败摘要
+实现，评估收敛（先出裁定，避免注解质量回退）；③ 批362 硬件窗口；④ 每轮例行。
