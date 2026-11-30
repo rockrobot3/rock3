@@ -47,7 +47,7 @@
 
 | ⑩ | 面板覆盖率对账（门 d）：分子 = covers 申报 + applies 生效路径，分母 = 字段级五路并集；红账 0、分母下限 83，缩分母即红 | `check.sh` ⑩ 段（读 contracts 快照与分母基线） |
 | ⑫ | 质量度量门：重复率 ≤3%（W=10 有效行）、CC 均值 ≤2.50 / 最大 ≤8、生产函数 >80/>60/>50 行均 =0、生产 panic 落点 0、>20B 生产函数名 0、≥1000ms 长睡 0；基线只降不升 | `python3 tools/ci/audit/metrics.py`（真值 `tools/ci/baseline/metrics-baseline.json`） |
-| ⑬ | 仓面卫生门：追踪文件无本机绝对路径（规则正文/回执存档**仅行内代码里的反例**豁免，代码外出现即红，批447）、无 `target/`/`build/`/`node_modules/`、源码类新件必须入册（`??` 即红）、shell `$name` 后接非 ASCII 即红、**提交信息与提交身份无本机标识**（提交对象不在 `git grep` 扫面内，判据在 `commit_msg_audit.py`；豁免表 `baseline/commit-msg-allow.txt` 只减不增，新增命中或表内失效均红） | `check.sh` ⑬ 段（git grep + git status + 提交对象扫描） |
+| ⑬ | 仓面卫生门：追踪文件无本机绝对路径（规则正文/回执存档**仅行内代码里的反例**豁免，判据单点 `audit/path_scan.py` 剥围栏代码块与等长反引号配对，代码外出现即红，批447）、无 `target/`/`build/`/`node_modules/`、源码类新件必须入册（`??` 即红）、shell `$name` 后接非 ASCII 即红、**提交信息与提交身份无本机标识**（提交对象不在 `git grep` 扫面内，判据在 `commit_msg_audit.py`；豁免表 `baseline/commit-msg-allow.txt` 只减不增，新增命中或表内失效均红） | `check.sh` ⑬ 段（git grep + git status + 提交对象扫描） |
 | ⑭ | 装载门体量基线门：装配单锚函数的块行数、`read_to_string` 样板数、rr-registry 同形函数数按 `tools/ci/baseline/gate-size-baseline.txt` 只降不升；锚函数缺失、基线形状坏、同形函数扫面打空或计数为 0 即红（fail-closed） | `steps/14.sh` |
 | ⑮ | 锁内 I/O 门：`lock·log` 同行 / 条件位临时 guard 延寿到块体 / 直调会写待落盘日志的 registry 方法（fanout/shadow/ctr_merge，单行与跨行方法链同禁）；扫面打空即门禁失效 | `python3 tools/ci/audit/lockio_audit.py`（先 `--self-test` 四负例） |
 | ⑯ | 源文件行数门：每个 `.rs/.py/.sh` <500 行（铁律，2026-11-22 由 600 收紧）；按 `tools/ci/baseline/gate-lines-baseline.txt` 只降不升 | `steps/16.sh` |
