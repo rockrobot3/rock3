@@ -4821,3 +4821,27 @@ cancel-in-progress 取消同 ref 的旧 run；若取消后没有后续推送，�
 入册天数显形）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；③ 批427
 拆点台账余项复核（`brain/dispatch/turn.rs` 404 按媒体/唤醒两面评估，拆或登记
 不拆理由）；④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量。
+
+**2026-11-30 批427 depends 抽取面拆分 + turn.rs 不拆裁定（401→323+86）**：事实——
+`rr-registry/src/depends.rs` 401 行同时承担两件事：① 从 manifest 文本抽取仲裁
+事实（名字/provides/required/start_priority 与坏形状逐项点名，纯解析零仲裁）；
+② 拓扑与可满足性仲裁（Kahn 序、环分流、cap 边、剔除与 plan_boot）。两面失败语义
+不同（"文本坏"vs"全集不自洽"），混排后读仲裁要跨过整段解析助手。处置——抽取面
+整体迁 `depends/parse.rs`（父文件 `mod parse; pub use parse::*;`），
+`rr_registry::depends::{rr3_depends_parse, Rr3DependsFacts}` 与 `lib.rs` 再导出
+路径逐字不变；父文件删掉只为解析服务的 `toml::Value` 与 `rr3_get_by_path` 导入。
+判据——两段迁移块与原文逐字节相等且保持原序；父文件不再含解析符号、仲裁面原样
+保留；head `b0e29ab5` gate/integration success（契约测试与 rrd boot 真跑），
+platforms 由同头复跑；`rustfmt --check` 两文件零 diff；⑬ fail=0；metrics 0.41% /
+CC 2.47 / 长函数三档 0 / panic 2 / 长名 0 / 长睡 0 与基线一致。边界——纯移位 +
+导入收窄，文案与语义零改动。
+**同批裁定：`brain/dispatch/turn.rs`（404）不拆**——该文件是一条整轮管线的顺序
+实现（event/tick 两臂 → finish_turn 五段 → 轮末入账/广播），14 个方法全部 <50 行、
+共享同一 `self` 状态与一个泛型总线契约；按"媒体/唤醒"拆会把一条可从头读到尾的
+流程切成三处跳转，增加阅读成本而不降耦合（媒体助手与唤醒判决都只服务这一条
+管线，没有第二个消费者）。登记为"不拆项"，阈值内（<500）不再动；若将来出现
+第二条消费者或方法超 50 行，再按"机制/策略"重评。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（10:35 UTC runs 仍 0，默认分支与
+workflow state 已核）；② 批345 下次 `v*` 发布后扩面；③ 批428 拆点台账重扫并
+评估 `rrd/profile/boot/load.rs`（395）与 `profile/model.rs`（393）两面是否按
+"装载/模型"分界；④ 批362 硬件窗口；⑤ 每轮例行。
