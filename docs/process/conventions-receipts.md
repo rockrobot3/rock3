@@ -4746,3 +4746,35 @@ gate/integration success（scripts 步真跑 `--self-test`），platforms 复跑
 已在巡检显形为"入册 N 天"）；② 批345 下次 `v*` 发布后扩面；③ 批422 拆点台账
 余项复核（重扫 ≥400 行，候选 `tools/sim/src/drill.rs` 403 / `brain/dispatch/turn.rs`
 404，均宿主面、gate 快反馈覆盖）；④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-11-30 批422 sim drill 参数裁决面拆分（403→228+183）**：事实——
+`tools/sim/src/drill.rs` 403 行里 177 行是旗标组合与取值域裁决（三演练模式互斥、
+`--hold-ms` 范围、音频双后端白名单与板面约束、云模式/端点形状），与参数解析编排
+（默认值/逐参步进/赋值表）同文件；判据面零 IO、零进程，是可独立成篇的纯函数族，
+混排后"解析改一行要跨过整段判据"。处置——判据面整段原样迁 `drill/check.rs`
+（父文件 `mod check; use check::*;`），入口 `rr3_sim_args_check` 标 `pub(super)`
+供 parse 调用，内部 helpers 保持私有；解析面与赋值表留父文件。判据——迁移块
+177 行与原文逐字相等（仅入口可见性一处差异），父文件解析面与抽取前逐字节相等；
+`rustfmt --check` 两文件零 diff；⑬ 卫生门 fail=0；head `2837b6e7`（同树含 423）
+gate/integration/platforms 全 success（platforms 11 个作业含 esp32 classic/S3、
+瑞芯微、英特尔/AMD、进迭时空全绿）；metrics 0.41% / CC 2.47 / 长函数三档 0 /
+panic 2 / 长名 0 / 长睡 0 与基线一致。边界——纯移位 + 可见性收口，判据/文案/
+白名单零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（09:26 UTC runs 仍 0，workflow
+state=active）；② 批345 下次 `v*` 发布后扩面；③ 批423 修 421 引入的匿名限额
+白烧（周程取数 TTL 缓存）；④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-11-30 批423 周程取数加 30 分钟 TTL 缓存（限额根因修复）**：事实——批421
+让巡检每拍为未在窗口里的周程（coverage/release-anon）各补一次请求；实测连续
+推送巡检叠加人工 curl 后匿名限额 60 次/小时被打满，巡检自身退化为"响应不可解析
+（API rate limit exceeded）"，一小时内失去漂红判读能力。周程以"天"为尺度，每拍
+重取是白烧限额。处置——周程取数结果落 `$TMPDIR/rr3-ci-sched/` 缓存，TTL 30 分钟，
+缓存键含 repo（`<owner>_<name>-<workflow>.json`）；窗口/门禁补取已有的仍优先复用，
+过期或缺失才发请求、取到回填。判据——`bash -n` 通过；`ci-status.sh --self-test`
+12 例全 PASS；限流恢复后实跑 `ci-status.sh` 退出 0、四线全 OK、周程四行逐条点名
+（release-anon 显示"工作流入册 2 天前"）；稳态请求数回到 1–2 次/拍，周程 30 分钟
+内零请求。边界——只改巡检取数层与文档，判据（宽限 14 天/退出码 2）不变。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（09:26 UTC runs 仍 0）；② 批345
+下次 `v*` 发布后扩面（批403 分类基线在案）；③ 批424 拆点台账余项复核（候选
+`brain/dispatch/turn.rs` 404，宿主面 gate 快反馈覆盖）；④ 批362 硬件窗口；
+⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
