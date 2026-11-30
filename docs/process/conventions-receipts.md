@@ -4592,6 +4592,11 @@ success（①b 真跑 rr3-ota-ctl 单测含验签正负例与安装原子落位�
 frame→log/mod→control→audio lib→connect rpc）；纯生产面留到 esp 腿窗口或契约级
 评审。判据——行数与"内联测试"判定来自一次性脚本（`#[cfg(test)]` 后紧跟
 `mod tests` 记内联），台账数值即当拍值；本轮不改代码。
+**同日口径订正（批415）**：上述"8 件含内联测试体、5 件 ≥150 行"有误——脚本把
+`mod tests;`（外部测试件声明）也判成内联。按"`#[cfg(test)]` 后紧跟 `mod tests {`"
+复扫：当拍真实内联测试体 6 件（audio lib 216、connect rpc 193、power boot 131、
+dialog 49、control 16、playout 12）；frame/log 两件已在 413/414 抽出，故 ≥400 行
+非测试文件为 24 件。台账与下一拆点顺序已按复扫值改写。
 
 **2026-11-30 批413 rr-ipc frame 测试体抽取（408→137+274）**：事实——`transport/
 frame.rs` 408 行里 270 行是帧收发单测（读满一帧/半帧/超帽/整帧一次提交的字节
@@ -4619,4 +4624,18 @@ success（①b 真跑 rrd 单测，sim-chain 覆盖日志落盘与摘要行）�
 **下轮任务拟定**：① 批344 release-anon 首跑归因（06:59 UTC runs 仍 0，调度延迟
 5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
 ③ 批415 按台账抽 `rr-mech/control.rs` 测试体（416→253）；④ 批362 硬件窗口；
+⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批415 rr-audio-mech 测试体抽取（415→201+217）**：事实——`lib.rs`
+415 行里 213 行是内联单测（VAD 起始/尾沿、静音窗、speech_ms 结算），生产面
+199 行；crate 根文件同时承担再导出面与测试载体，边界不清。处置——测试模块原样
+抽到 `src/tests.rs`（父文件只留 `#[cfg(test)] mod tests;`），用例体 213 行 dedent
+后与抽取前逐字相等；`lib.rs` 仅有 `pub use` 再导出，无被测试独占的私有导入
+（VecDeque/Vec 计数为 0）。判据——head `dcf355e1` gate success（①b 真跑
+rr-audio-mech 单测），integration/platforms 复跑（sim-chain 覆盖 VAD 边沿链）；
+`rustfmt --check` 两文件零 diff。边界——只动测试文件位置，生产函数/常量/文案
+零改动。同批订正批412 的拆点台账口径（见该条"同日口径订正"）。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（07:26 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
+③ 批416 按台账抽 `rr3-connect/rpc.rs` 测试体（402→209）；④ 批362 硬件窗口；
 ⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
