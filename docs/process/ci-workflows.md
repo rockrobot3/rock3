@@ -255,6 +255,10 @@ buildroot 两条流水线；`oras manifest fetch ghcr.io/<owner>/rockrobot3-firm
 - 任何 `continue-on-error` 非 `false` 即红：漂红巡检与门禁都读退出码，掩码
   等于把治理面掏空；需要"允许失败"的探针应显式落 `|| true` 并自行点名，不走
   `continue-on-error`。
+- **失败摘要单点**：`guarded-run`（ESP/集成腿）与 gate/buildroot/apt-retry 的
+  失败注解统一走 `tools/ci/lib/log-digest.sh`——信号词形与上下文行数由调用方给
+  （`--sig`/`--ctx`），信号提取/噪音过滤/单行注解/900 字符上限只有一份
+  （2026-12-01 批455 收敛；此前 guarded-run 内联一份 grep 模板）。
 
 **供应链公告红的处置（2026-11-30 批372 实证）**：`supply` job 拉
 rustsec/advisory-db 的最新公告，**上游发新公告即可让推送变红**（本轮

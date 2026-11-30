@@ -5383,3 +5383,21 @@ fail-closed 报错）。判据——多行夹具实测只输出真实链接 `rea
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批455
 失败归因单点复查——`guarded-run` 内联 grep 与 `lib/log-digest.sh` 两套失败摘要
 实现，评估收敛（先出裁定，避免注解质量回退）；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批455 失败摘要收敛到 log-digest 单点**：事实——`guarded-run` 内联一份
+`grep -A3 -iE 'error...|^FAIL...'` 模板，与 `lib/log-digest.sh` 的提取/静噪/单行/
+900 上限并行；两处同类失败在不同腿可能给出不同归因（且内联的 `-i` 会把
+"0 failed" 当成信号行）。处置——`log-digest.sh` 增 `--ctx N`（每信号行带 N 行
+上下文，缺省 0，含参数校验与自检）；`guarded-run` 失败分支改为调用
+`$GITHUB_WORKSPACE/tools/ci/lib/log-digest.sh --sig 'error(\[|:)|^FAIL|错误|failed'
+--ctx 3 --tail 0`——保留原有 rustc `-->`/expected 上下文与"调用方 --sig 即大小写
+敏感"口径，静噪与"无信号取末段"兜底由单点统一；网络镜像重试策略仍留在
+guarded-run（策略面）。判据——`log-digest --self-test` 六例全 PASS（新增 `--ctx`
+正例）；本地对 rustc 式夹具实得单行
+`::error title=ota-build::error: mismatched types --> src/lib.rs:10:5 = note: expected u8`；
+action 内嵌脚本经 Ruby YAML 提取后 `bash -n` PASS；`workflows_audit.py` PASS。
+边界——成功路径零变化；失败注解只在真红时出现（不人为造红），真实失败回执随
+下一次红验。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批456
+代码质量例行——度量复扫（重复率/CC/长函数/panic/长名/长睡）＋ 打印面抽查 ＋
+过时/冗余代码普查；③ 批362 硬件窗口；④ 每轮例行。
