@@ -5186,3 +5186,21 @@ tools/ci/README.md 一张表，并列出尚未取证的机制（⑤ 文档门/�
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批444
 按上述边界执行 header.rs 拆分（搬块逐行比对、再导出消费方核对、esp/宿主腿
 编译由流水线验证）；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批444 rr-ipc header.rs 拆 CRC32 族（408→365+53）**：事实——
+`protocol/header.rs`（408）里 CRC32 算法族（`rr3_crc32` / `rr3_crc32_init` /
+`rr3_crc32_update` / `rr3_crc32_final` / `rr3_crc_byte`，46 行）与 128B 头的
+偏移/长度常量、编译期布局断言、编解码同住；前者是校验算法，后者是字节契约
+编解码，两种职责。处置——CRC 族整段迁 `protocol/header/crc.rs`（新 53 行），
+header 保留常量/断言/编解码，顶部 `mod crc;` ＋
+`pub use crc::{rr3_crc32, rr3_crc32_final, rr3_crc32_init, rr3_crc32_update};`
+再导出；`lib.rs` 的 `pub use protocol::header::{…}` 与 rr-ota 的
+`protocol::header::rr3_crc32` 消费方零改动（再导出链保持，30 处引用面不变）。
+判据——搬块逐行与原文 `diff` 为空（原 266–311 行）；两文件 `rustfmt --check`
+零 diff；metrics 重复 0.41% / CC 2.47、长函数三档 0、panic 0、长名/长睡 0；
+⑯ 803 源文件硬线 0；⑬ 六检全过；include 路径 40 处全可解析；header 365、
+crc 53（<500）。边界——纯移位 ＋ 模块声明/再导出，函数体/文档/断言零改动；
+编译由 gate/platforms 流水线腿验证（本地不构建）。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批445
+运行面例行——sim 档启动/实时性读数复核 ＋ rrd 主循环打印面抽查（卡住能定位），
+并按 443 台账复评余下 ≥400 件是否到拆点；③ 批362 硬件窗口；④ 每轮例行。
