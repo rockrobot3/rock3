@@ -4940,3 +4940,20 @@ job），check-run notice 注解逐字 `匿名回读通过（--tag auto，image,
 取正回执（批403 分类基线在案）；② 批432 esp 腿窗口——`esp32-periph-base/dialog.rs`
 （49 行内联测试体）与 `playout.rs`（12 行）抽取；③ 批362 硬件窗口；④ 每轮例行：
 两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批432 connect 回执改取动作后链路读数**：事实——`rr3_wifi_connect`
+在持久化与状态机转移**之前**读一次链路，并把这份读数当作 `connected` 回执；sim
+档链路恒定看不出问题，但真后端上"连之前"几乎必然 down，客户端拿到的是动作前的
+假结论，与"回执如实"的契约相反。处置——动作前读数保留为探活（读不到就不动状态机，
+fail-closed 语义不变）；持久化 + 转 station 之后再读一次作为回执来源；动作后
+读数失败单独点名"已配网（凭据在册、状态机已转 station），但动作后链路读数失败"，
+不把部分成功说成完全失败。新增单测：动作前恒 down、存储写入即转 up 的链路/存储
+双桩（原子布尔满足 `Rr3WifiStore: Send + Sync`），断言回执 connected=true。
+判据——head `2424a44c` gate/integration success（rr3-connect 单测真跑，原
+connect_together / store_fail_untouched 语义不变），platforms 由同头复跑；
+`rustfmt --check` 两文件零 diff；metrics 0.41% / CC 2.47 / 长函数三档 0 / panic 2
+与基线一致；⑬ 与 include 路径门 fail=0。边界——只动 connect 臂的读数时点与错误
+文案，forget/scan/session 臂与 HAL 零改动。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批433
+esp 腿窗口——`esp32-periph-base/dialog.rs`（49 行内联测试体）与 `playout.rs`
+（12 行）抽取，esp 五腿在 CI 全覆盖可验；③ 批362 硬件窗口；④ 每轮例行。
