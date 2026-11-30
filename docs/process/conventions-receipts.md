@@ -5057,3 +5057,25 @@ R3 只按单行匹配）；`scan_text` 改按 `chain_from` 三行窗口判定（
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批437
 流水线侧机制负例（`gate_steps_audit.py` / `workflows_audit.py` /
 `release_sets.py` 各一次临时负例，盲区同批修）；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批437 流水线三审计的真实路径负例（自检绿 ≠ 真实路径会红）**：
+事实——`gate_steps_audit`（八例自检）、`workflows_audit`（37 条断言）、
+`release_sets`（1 正例 / 13 负例自检）都有夹具自检，但自检只证判据函数，
+不证"执法入口读真仓时真会红"。处置与判据（临时件/临时根，即时还原）：
+**步骤清单**——给 `tools/ci/baseline/gate_steps.txt` 临时追加 `⑳ zz`，实得
+`FAIL 第 32 步缺失：清单有「⑳ zz」，check.sh 没有`、rc=1；还原后
+`PASS（31 步，顺序/名称逐字相同）`。**流水线结构**——`--root` 指向复制出的
+临时根（`.github/workflows` ＋ `.github/actions`），只削 `gate.yml` 的
+`scripts` job 的 `timeout-minutes`，实得
+`FAIL .github/workflows/gate.yml job scripts 缺 timeout-minutes`、rc=1，
+其余结构面零误报（定位到 job 级）。**发布面清单**——临时根只铺真值模块清单
+（`module.toml` ＋ `Cargo.toml`）与六份被核文件，正例
+`真值 6 件 · 策略 6 件 · 镜像同集` rc=0；再从 `stage-image.sh` 首个装机循环
+删 `power`，实得 `FAIL stage-image.sh:50 装机循环与发布策略不一致：缺 power`
+rc=1（行号级定位）。**同批信息面订正**：`gate.yml` 的发布面自检步骤名与注释
+原写"六负例"，而自检已 13 负例——硬编码条数本身会漂成假信息；改为
+"正例 + 负例族（条数以自检输出为准）"，不再维护会漂的计数。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批438
+代码质量例行：度量复扫（重复率/CC/长函数/panic/长名）＋ 生产面 >50 行函数逐件
+评估 ＋ 打印面可定位性抽查（FAIL 行是否点名文件/行/判据）＋ 过时冗余普查；
+③ 批362 硬件窗口；④ 每轮例行。
