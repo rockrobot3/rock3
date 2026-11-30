@@ -4548,3 +4548,18 @@ platforms success（integration 的 sim-chain 真跑观察者取证），`rustfm
 ③ 批410 `modules/rr3-brain/src/rpc/ops.rs`（428 行）按读面/写臂分层，实施前核对
 `rpc.rs` 再导出面；④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、
 信息打印与冗余清理。
+
+**2026-11-30 批410 brain RPC ops 写臂值域校验抽 value 子模块（428→327+116）**：
+事实——`rpc/ops.rs` 428 行里值域校验链（组/槽白名单、字符串/数值/秒域/正整数、
+整值判据，约 105 行）与读面快照、写源落位、模型行再解析混在一处；换一条域判要
+跨过读面与落位读。处置——抽 `rpc/ops/value.rs`（两个入口 `pub(super)`，内部辅助
+私有），`ops.rs` 顶部 `mod value; use value::{…};`；`rpc.rs` 的再导出面零改动；
+函数数 31→31 逐件核对，被移动件对父模块五个渲染/白名单符号引用逐项计数（各 >1）。
+判据——head `44a5fd8e` gate/integration/platforms success（①b 真跑 brain 单测、
+sim-chain 覆盖 ops 读写链、五芯片矩阵），`rustfmt --check` 零 diff。边界——纯移动
+与可见性标注，错误文案/域判次序零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（05:58 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
+③ 批411 结构候选 `base/ota/rr3-ota-ctl/src/sign_cmd.rs`（432 行）：五子命令参数面
+（args 结构/解析）与执行面分层，io/tests 已是子件，实施前核对调用与测试引用；
+④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
