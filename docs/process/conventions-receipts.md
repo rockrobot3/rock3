@@ -4710,3 +4710,39 @@ esp32 腿真跑）；`rustfmt --check` 两文件零 diff；metrics 0.41% / CC 2.
 5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
 ③ 批420 拆点台账余项复核（≥400 行清单重扫 + 纯生产面择一件按职责拆）；④ 批362
 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批420 sim brain 进程/日志原语拆分（416→304+121）**：事实——
+`tools/sim/src/brain/state.rs` 416 行里 113 行是两份演练（`--brain`/`--chain`）共用
+的进程与日志原语（带日志起子进程、收尾杀进程、套接字/日志有界等待、整行查找与
+超时尾部），其余是 `--brain` 演练策略面（起什么进程、等哪一句、报告怎么拼）；
+机制与策略同文件，`--chain` 的消费点只能隔着演练策略找原语。处置——原语整段原样
+迁 `brain/state/procs.rs`（父文件 `mod procs;` + `pub(crate) use procs::*;`，
+`brain.rs` 的 `pub(crate) use state::*;` 再导出链不变，`crate::brain::*` 五个消费
+点零改动）；`Instant` 导入随原语迁出，父文件收窄为 `Duration`。判据——迁移块
+113 行与原文逐字节相等；head `23d9cf74` gate/integration success（`tools/sim` 单测
+与 sim-chain/sim-assemble 真跑），platforms 由 `0d76242a` 同树补覆盖；
+`rustfmt --check` 两文件零 diff；metrics 0.41% / CC 2.47 / 长函数三档 0 / panic 2 /
+长名 0 / 长睡 0 与基线一致。边界——纯移位 + 再导出，原语行为/文案/超时值零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（08:40 UTC runs 仍 0，workflow
+state=active、created_at 11-27）；② 批345 下次 `v*` 发布后扩面；③ 批421 漂红巡检
+补周程活性判据（schedule 静默失活显形）；④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-11-30 批421 漂红巡检补周程活性判据**：事实——`schedule:` 触发的流水线
+不跑不会有任何门变红：runs 列表里没有它，巡检按"本分支无新 run"放过；GitHub 还会
+在仓库长期无活动后停用 schedule，失活是静默的。release-anon 首跑（批344）即实例：
+cron 在册、03:00 UTC 后 5 小时 59 分 runs 仍为 0，巡检却全绿。处置——新增机制单点
+`tools/ci/lib/ci_sched.py`：每个带 `schedule:` 的 workflow 以"最新 run 的
+created_at"为锚，从未跑过则以工作流入册日（`git log --diff-filter=A`）为锚，锚龄
+超过 `STALE_DAYS=14`（两倍周期间隔，含实测 5–6 小时调度延迟）即判失活；
+`ci-status.sh` 以仓内 workflow 文件为真值自动枚举（不维护第二份名单），窗口内已有
+的复用、缺的按 workflow 补一条，失活或取数失败退出 2 且不覆盖已有的 1（红优先）。
+判据——`ci-status.sh --self-test` 12 例全 PASS（原 6 例 + 周程 6 例：14 天边界放行、
+15 天失活、无 run 新入册放行、无锚点 fail-closed）；实跑输出逐周程点名，当前
+`release-anon：工作流入册 2 天前（宽限 14 天）`——首跑缺失从此在每次巡检可见；
+⑬ 卫生门 fail=0（`${name}周程` 的展开截断写法按 4 条铁律收口）；head `0d76242a`
+gate/integration success（scripts 步真跑 `--self-test`），platforms 复跑同头。
+边界——只改巡检工具与该入口文档，不碰源码与流水线定义；额外请求 2–4 次/拍。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（08:58 UTC runs 仍 0，周程活性
+已在巡检显形为"入册 N 天"）；② 批345 下次 `v*` 发布后扩面；③ 批422 拆点台账
+余项复核（重扫 ≥400 行，候选 `tools/sim/src/drill.rs` 403 / `brain/dispatch/turn.rs`
+404，均宿主面、gate 快反馈覆盖）；④ 批362 硬件窗口；⑤ 每轮例行。
