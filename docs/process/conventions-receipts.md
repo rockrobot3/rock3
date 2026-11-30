@@ -4957,3 +4957,24 @@ connect_together / store_fail_untouched 语义不变），platforms 由同头复
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批433
 esp 腿窗口——`esp32-periph-base/dialog.rs`（49 行内联测试体）与 `playout.rs`
 （12 行）抽取，esp 五腿在 CI 全覆盖可验；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批433 esp32-periph-base 内联测试体抽出（423→376+50、454→444+13）**：
+事实——`dialog.rs`/`playout.rs` 尾部各有一段纯测试体（dialog 46 行：WAV/裸 PCM
+整样本校验、采样率与声道拒收、字符边界截断；playout 9 行：估算误差百分比取整），
+与生产面同文件；台账里它们是 esp 面最后两处真实内联测试体。处置——测试体原样迁
+`dialog/tests.rs`、`playout/tests.rs`（父文件只留 `#[cfg(test)] mod tests;`），
+去一层缩进后与原文逐字相等；生产面逐字节未动。交叉核对：两文件只在
+`tools/esp32-periph-base/src/main.rs` 以 `mod dialog; mod playout;` 声明，无跨 crate
+的 `#[path]` 复用。判据——head `183233e2` gate/integration success；编译验证走
+esp32 腿（`esp32-periph-base-check.sh` 的 `cargo +esp test --no-run`
+features spk-tone,autonomy 会编译 `cfg(test)` 模块），platforms 同头复跑；
+`rustfmt --check` 四文件零 diff；include 路径门 40 处全可解析；⑬ fail=0；
+metrics 0.41% / CC 2.47 / 长函数三档 0 / panic 2 与基线一致。边界——只动测试载体
+位置，判据/文案/生产面零改动。
+**台账收口**：批412 登记的"真实内联测试体 6 件"至此全部有归属——audio lib
+（415 抽）、rpc（416 抽）、boot（417 抽）、rr-mech/control 的嵌套用例（418 随
+parity 模块迁入 `control/parity.rs`）、dialog（433 抽）、playout（433 抽）。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批434
+按台账重扫 ≥400 行纯生产面，评估 `rrd/conn.rs`（403）与
+`rr-bus-api/client/conn.rs`（420）是否具备契约级评审条件（否则登记不拆）；
+③ 批362 硬件窗口；④ 每轮例行。
