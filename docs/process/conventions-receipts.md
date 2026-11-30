@@ -4373,3 +4373,70 @@ success（①b 真跑接线档用例）；`rustfmt --check` 通过。边界—�
 可读性验证）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362
 镜像内 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、
 信息打印与冗余清理。
+
+**2026-11-30 批395 镜像面纯注释变更也受 marker 准入（scope 机制在真实推送面生效）**：
+事实——`df4c46a0` 只给 `tools/ci/lib/release-verify.sh` 的 `--repo` 语义补一行注释，
+提交信息未带 `[buildroot-full]`；buildroot 的 `scope` job 当场红（判定单点
+`tools/ci/platform/buildroot-scope.sh`：镜像面路径差集 × marker，五例自检自带）。
+处置——同内容重提为 `b9eda4bf` 并带 marker，scope 转绿、image job 获准入。判据——
+同内容两次推送的 scope 结论对照（无 marker 红 / 有 marker 绿）。边界——纯注释计入
+镜像面触发面是设计意图：判据脚本"改了没人跑"正是最该防的假绿形态，不是误报。
+
+**2026-11-30 批396 brain 加载自证判据不写死版本（根因修复）**：事实——`b9eda4bf`
+的全量镜像构建在 step 17 红，注解 `br-brain-run | 未打印版本行…rc=1`。根因——批389
+把六模块启动自述的版本改为 `include_str!(VERSION)` 单点后，step 17 仍
+`grep -q 'rr3-brain 0\.0\.1'`：判据写死旧版本，与版本单点直接冲突，发布版一升就
+假红。处置——判据改读仓根 `VERSION`（`v=$(cat VERSION)` + `grep -qF "rr3-brain $v"`），
+失败注解印出期望版本；提交信息带 marker。判据——head `57937672` buildroot 三 job
+全 success（scope / dtb-backport / image），image 的 step 17（brain 加载自证）与
+step 14 全量 make、step 21/22 镜像与内容断言同批 success；gate/integration 同头
+success。边界——判据语义不放宽：版本行仍必须出现，动态加载失败与目标根缺件各有
+独立红径。
+
+**2026-11-30 批397 度量核头注释不再复述基线数值**：事实——`metrics_core.py` 头注释
+写"panic 基线 60""存量 14 个 rr3_reg_* 长名""下一档 >50 存量 4"，而
+`tools/ci/baseline/metrics-baseline.json` 当前是 2 / 0 / 0；注释随清理下降而不跟，
+读者会拿旧数字做判断。处置——三处改为只给判据语义与基线键名（`unwrap_max` /
+`long_names_max` / `fn_over50_max`），数值唯一真值留在基线文件；阈值常量仍在代码。
+判据——head `0a794ace` gate success；`metrics.py` 与 `--self-test` 本地 rc=0（重复率
+0.41%、CC 均值 2.47 / 最大 8、长函数三档 0、panic 2、长名 0、长睡 0）。边界——不改
+阈值、基线值或扫面口径。
+
+**2026-11-30 批398 linux_pwm 测试体抽取（441→247 + 197）**：事实——`linux_pwm.rs`
+441 行里 196 行是假 sysfs 树用例（映射/反演/ensure/Drop 四组），生产面 245 行，距
+500 行硬线余量 59 行。处置——测试模块原样抽到 `linux_pwm/tests.rs`（父文件只留
+`#[cfg(all(test, target_os = "linux"))] mod tests;`），用例体 193 行 dedent 后与
+抽取前逐字相等。判据——首推 `4eeb91e6` gate 红（`cargo fmt --all -- --check`），
+根因＝测试体从 `mod tests {` 内层平移到子模块顶层后两行折行已能单行容纳；对文件跑
+rustfmt 后 `9a98cd15` gate/integration success（①b 在 Linux 宿主真跑 rr-hal 六例）。
+边界——只动测试文件位置与一处折行，生产函数、常量、文案零改动。
+
+**2026-11-30 批399 漂红巡检长跑失明根因修复（逐 workflow 取最新）**：事实——
+`ci-status.sh` 单请求取分支最近 10 条再按名分组；连续推送（每拍 3 条 run）把仍
+`in_progress` 的 buildroot run 挤出窗口，巡检只输出三条 workflow 并倾向 OK——对最长
+最重的流水线失明，若它是红同样漏看（实测 4 次推送后 image job 已不可见）。处置——
+取数改为"逐 workflow 最新一条"，判据侧新增 `ci_verdict.py --merge` 合并多响应，
+`WORKFLOWS` 显式列全七条。判据——head `135f3662` gate success；`--self-test` 五例
+全过（新增"gate 绿 + buildroot 红两文件合并仍判红"回归钉）；实跑恢复两条此前不可见
+的流水线（buildroot RUNNING head 5793767、publish OK head a7cc7c8），退出 2 与事实
+一致。边界——红/未定/cancelled 三分类不变。
+
+**2026-11-30 批400/401 巡检清单自守 + 两级取数守匿名限额**：事实——批399 的
+`WORKFLOWS` 清单成为新单点（新增流水线漏登记即静默失明）；逐 workflow 全取 7 次
+请求在"每拍核对"频率下打满匿名 60 次/小时（实测 403 限流，工具按未定退出）。处置
+——① self_test 增加"清单与 `.github/workflows/*.yml` 集合相等"一例（多列/漏列都红）；
+② 取数改两级：先取最近 20 条窗口（1 次），四条门禁流水线
+（gate/integration/platforms/buildroot）缺席时各补一条 `per_page=1`；窗口响应先验形，
+解析失败按未定退出，不把空集当全绿。判据——`--self-test` 六例全过；临时树加
+`extra.yml` 实测清单检查点名差集、退出 3；`bash -n` 通过；限额恢复后实跑（1 次窗口 +
+1 次 buildroot 补取）输出 buildroot OK head 5793767 / gate、integration OK head
+`eb1dd7a8` / platforms RUNNING，退出 2 与事实一致。边界——判据不变；周程/发布面
+流水线只在窗口内出现时参与判读。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（03:00 UTC 后读 annotations，按
+tag/类别/签名三面记账，成功回填 status 敞口第 30 行）；② 批345 下次 `v*` 发布后
+OTA/buildroot/distro 入匿名回读（含 distro 首发回执）；③ 批402 结构拆分：
+`tools/rr3-sentinel-harness/src/probe.rs`（462 行）按"上游帧形状门"与"rt/parity
+探测循环"分两件，恢复 500 行硬线余量；④ 批403 扩面前判据基线：本机 oras 对
+`v0.0.8` 跑 `--classes ota,buildroot`，确认两个无 `v` 前缀的包按"缺件"（退出 1）
+而非"取数失败"（退出 2）报，为批345 的扩面留对照；⑤ 每轮例行：两级巡检漂红、
+`check.sh` + 度量、文档对表。
