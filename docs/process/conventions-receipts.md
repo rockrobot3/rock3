@@ -5297,3 +5297,21 @@ status 敞口逐行对表（归属批次与下一证据复核，不冒领结项�
 集成腿失败注解覆盖复查——sim-chain / sim-assemble / distro-smoke 等红时是否
 有匿名可读的 `::error` 归因面（日志需鉴权，注解是唯一匿名读面）；③ 批362
 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批450 集成腿失败注解覆盖补齐（日志需鉴权，注解是唯一匿名读面）**：
+事实——`integration.yml` 八作业里只有 `distro-smoke` / `install-smoke` 经
+`guarded-run` 出失败注解、`matrix` 自带 `::error`；`ota-sign` / `rk3566-onboard` /
+`buildroot-assembly` / `sim-assemble` / `sim-chain` 五条腿直接 `run:` 脚本，失败时
+匿名读面只看到"job 红"（批440 的作业级点名能到 job 与失败步骤名，但失败原因只在
+需鉴权的 job 日志里）。处置——五条腿的判据步骤统一改 `uses:
+./.github/actions/guarded-run`，给 `title` 与 `command`（与既有两腿同口径）；
+`buildroot-assembly` 的 `RR3_PACK_BIN` 写进命令串（composite action 的步骤只稳定
+继承 job 级 env，避免 step env 丢失）；脚本名与命令不变——`workflows_audit` 的
+`INTEGRATION_STEPS` 仍逐腿命中验证脚本。判据——`workflows_audit.py` PASS（八作业、
+结构/入口/命令钉住均过）；Ruby YAML 解析确认五步 `uses=./.github/actions/
+guarded-run`、`with.title` 与 `command` 中脚本名齐全；步骤注释写明匿名读面动机。
+边界——只改失败可见性，不改任何判据/阈值；网络重试语义随 guarded-run 既有实现
+（仅镜像类失败退避），不掩盖代码错误。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批451
+构建步骤失败面复查——五腿里 `cargo build` 前置步骤仍为裸 `run:`（失败无注解），
+评估统一包进 guarded-run（env 内联）还是维持；③ 批362 硬件窗口；④ 每轮例行。
