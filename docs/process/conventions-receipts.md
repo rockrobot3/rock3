@@ -5414,3 +5414,17 @@ action 内嵌脚本经 Ruby YAML 提取后 `bash -n` PASS；`workflows_audit.py`
 **下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批457
 status 敞口逐行对表——每行归属批次与下一证据复核，不冒领结项（历史原文不改写）；
 ③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批457 自检例数口径清扫（文档-代码一致性）**：事实——四处硬编码
+例数与实际不符：⑫ 度量自检已 10 条判据（批453 新增 panic 落点行号例），
+gate.yml 仍写"九例"；⑤ 自检已 10 例，`docs_gate_selftest.sh` 仍写"夹具四例"；
+`path_scan.py` 自检 5 例，docstring 写"四例"。已核对 `buildroot-scope.sh` 五例、
+`cargo_deps.py` 四例、`commit_msg_audit.py` 五例与实际相符，不改。处置——
+gate.yml 的度量自检步骤名/注释改"判据族（条数以自检输出为准）"，`docs_gate_selftest.sh`
+注释改"判据族（核心七 + 豁免三）"，`path_scan.py` docstring 修正为五例——
+会随用例增加而漂的硬编码不再维护。判据——`metrics.py --self-test`、`path_scan.py
+--self-test`、`docs_gate_selftest.sh` 均实跑 PASS；`workflows_audit.py` PASS；
+⑤/⑬ 实跑 PASS；只动注释与步骤名，判据零改动。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批458
+status 敞口逐行对表——归属批次与下一证据复核，不冒领结项（历史原文不改写）；
+③ 批362 硬件窗口；④ 每轮例行。
