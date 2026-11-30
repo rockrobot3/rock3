@@ -4530,3 +4530,21 @@ platforms success（五芯片矩阵），`rustfmt --check` 零 diff。边界—�
 5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
 ③ 批409 结构候选 `modules/rr3-brain/src/rpc/ops.rs`（428 行）按读面/写臂分层；
 ④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批409 sim 演练步按观察者/进程命令面分层（421→211+222）**：事实——
+`chain/step.rs` 421 行混两职责：总线观察者（裸 UDS 注册、两路一次性广播取证、
+超时点名、取证后排空，约 200 行）与进程/命令装配（起 rrd、三外部模块环境接线、
+日志巡检与报告行，约 190 行）。处置——观察者面抽 `chain/step/obs.rs`，`step.rs`
+只留命令面并 `pub(crate) use obs::*;`；`chain.rs` 的 `pub(crate) use step::*;`
+与 plan/report/tests 三处调用零改动；函数数 29→29，两边导入逐项计数核对。判据——
+首推 `28aa415a` gate/integration 红：`super::Rr3ChainFix` 等三个名字层级差一层
+（obs 的 `super` 是 `chain::step`，名字住在 `chain`），unreachable pattern /
+unused variable 是连带；改 `use crate::chain::…` 后 `3deddf15` gate/integration/
+platforms success（integration 的 sim-chain 真跑观察者取证），`rustfmt --check`
+零 diff。边界——纯移动与门面再导出，判据文案/超时窗口/排空语义零改动。教训——
+拆到更深一层时 `use super::…` 的层级要重算，跨层名字优先写 `crate::<域>::…`。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（05:30 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
+③ 批410 `modules/rr3-brain/src/rpc/ops.rs`（428 行）按读面/写臂分层，实施前核对
+`rpc.rs` 再导出面；④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、
+信息打印与冗余清理。
