@@ -5535,3 +5535,21 @@ qemu-aarch64 加载自证、出厂轨坏档拒起负例、GPT 分区 + dtb、ext
 `workflows_audit` 与三件自检实跑 PASS。判据——无需强拆任何存量件；指标红线未动。
 **下轮任务拟定**：① 批345 下次 `v*` 发布后按批460 清单扩面；② 批362 硬件窗口；
 ③ 每轮例行（两级巡检、度量、打印面与冗余清理）；④ 发布窗口待用户拍板。
+
+**2026-12-01 批466 host-macos 外部取消归因与巡检点名修复**：事实——head `86da60c9`
+的 platforms run `46479246006` 判红，作业级取数显示唯一未过的是 `host-macos`：结论
+`cancelled`、steps 为空、`runner_name` 空，注解原文 "The job was not acquired by
+Runner of type hosted even after multiple attempts"（同一 check-run 另有 capacity
+notice）——外部 runner 容量问题，非代码失败；该腿的 macOS 覆盖仍未发生。处置——
+① 巡检把 `cancelled` 作业纳入点名并单列原因（`runner 未获取/外部取消，非代码失败；
+须下一拍补覆盖`），不再落进"作业级未命中（可能刚转红…）"的误导分支；② 渲染从
+`red_jobs_note` 抽出为纯函数 `red_jobs_render`，自检可直接喂夹具（此前渲染面零覆盖）；
+③ 修一处真根因：三列以制表符分隔时，`cancelled` 的空步骤列被 IFS 空白折叠，实测
+把"被取消"渲染成"失败步骤 cancelled"——改 `\x1f` 非空白分隔，并加"红步骤 + 取消
+标因"渲染自检钉死。判据——自检 19 条 PASS；对真 run 响应复跑判据输出
+`host-macos  cancelled`，巡检实跑输出"job host-macos 被取消（…）"。代码面 gate /
+integration 在 `86da60c9` 已 success，platforms 的 macOS 覆盖由本提交的新一拍补
+（容量受限时仍可能排队）。
+**下轮任务拟定**：① 每拍复查 platforms 是否补上 macOS 覆盖；② 批467 运行流畅度
+读面复扫（sim-chain 稳态数据对表，不改阈值）；③ 批345 下次 `v*` 发布后按批460
+清单扩面；④ 批362 硬件窗口。
