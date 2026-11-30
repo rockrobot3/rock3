@@ -4563,3 +4563,21 @@ sim-chain 覆盖 ops 读写链、五芯片矩阵），`rustfmt --check` 零 diff
 ③ 批411 结构候选 `base/ota/rr3-ota-ctl/src/sign_cmd.rs`（432 行）：五子命令参数面
 （args 结构/解析）与执行面分层，io/tests 已是子件，实施前核对调用与测试引用；
 ④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批411 ota-ctl 验签判据族抽 verify.rs（432→367+82）**：事实——
+`sign_cmd.rs` 432 行里验签判据族（公钥/镜像路径解析、策略视图、唯一验签链
+`rr3_check_pkg`、验签后制品视图，69 行）与五子命令参数面/执行面/安装落位混在
+一处；ADR-0026 裁定 3 的"verify 与 install 共用唯一验签链"在文件层面不可见。
+处置——抽 `sign_cmd/verify.rs`（`rr3_check_pkg` 与 `Rr3Checked` 及字段
+`pub(super)`，内部路径解析私有），`sign_cmd.rs` 顶部
+`mod verify; use verify::rr3_check_pkg;`；`Rr3Checked` 只作返回类型、调用方不按名
+引用，故不导入（避免无消费者导入）。函数数 19→19 逐件核对；移动体 69 行与原文
+逐行相等（仅可见性标注差异）。判据——head `937f73e9` gate/integration/platforms
+success（①b 真跑 rr3-ota-ctl 单测含验签正负例与安装原子落位；五芯片矩阵），
+`rustfmt --check` 零 diff。边界——纯移动与可见性标注，错误文案/验签顺序/落位
+语义零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（06:26 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
+③ 批412 拆点审计：把剩余 >400 行的非测试文件按"职责可读性 + 距 500 行余量"
+排序，标明下一拆点（esp32 固件面需 esp 腿反馈，rrd 核心面优先 gate 快反馈）；
+④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
