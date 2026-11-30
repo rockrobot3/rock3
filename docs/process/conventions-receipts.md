@@ -4487,3 +4487,29 @@ annotations 并回填 status 第 30 行）；② 批345 下次 `v*` 发布后扩
 按"缺件"退 1、distro 待首发后纳入——批403 已留基线）；③ 批406 结构候选：
 `modules/rr3-interact/src/boot.rs`（428 行，config 解析与探活编排分层）；④ 批362
 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批406 interact boot 接入层分层（428→21 + 383 + 38）**：事实——
+`boot.rs` 428 行混两职责：config schema 四段活值面解析（约 370 行）与播放/显示面
+选择+开机探活（28 行，持 `rr_hal::backend` 直依）；⑨-w 的"唯一装配位"在文件层面
+不可见。处置——拆 `boot/parse.rs`（config）与 `boot/probe.rs`（探活，模块内唯一持
+HAL 直依的文件），`boot.rs` 只留门面与再导出；`crate::boot::{…}` 与 main.rs 两处
+调用零改动；函数数 28→28 核对。判据——首推 `939f3fe2` gate clippy 红（unused
+imports 三件：`toml::Value` 全路径本就无需 use；`Rr3FaceCfg` / `Rr3PlayDispDevs`
+只做字段/签名类型、crate 内没有按名引用 → 门面再导出即无消费者导入）；清理后
+`5a5d30a0` gate/integration success、`rustfmt --check` 零 diff。边界——纯移动与
+导入收窄，判据文案/探活行为零改动。
+
+**2026-11-30 批407 rr-audio-mech doa 测试体抽取（428→266 + 165）**：事实——
+`doa.rs` 428 行里 161 行是内联单测（确定性宽带源判向/亚样本插值/能量门/三通道
+边界），生产面 265 行；距 500 行硬线余量 72 行。处置——测试模块原样抽到
+`doa/tests.rs`，父文件只留 `#[cfg(test)] mod tests;`；用例体 161 行 dedent 后与
+抽取前逐字相等；`use alloc::vec;` 显式带入测试文件（`vec!` 在断言里用，不依赖
+父模块 glob）。判据——head `6593e7a0` gate success（①b 真跑 rr-audio-mech 单测）；
+`rustfmt --check` 两文件零 diff。边界——只动测试文件位置，生产函数、常量、文案
+零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（04:14 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立；runs>0 后读 annotations 回填 status 第 30 行）；② 批345
+下次 `v*` 发布后扩面（批403 已留分类基线：ota/buildroot 404 缺件、distro token 空
+取数失败）；③ 批408 结构候选：`modules/rr3-brain/src/rpc/ops.rs`（428 行）按 RPC
+方法族分层，实施前核对 dispatch 表与 tests；④ 批362 硬件窗口；⑤ 每轮例行：
+两级巡检、`check.sh` + 度量、信息打印与冗余清理。
