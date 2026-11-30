@@ -4354,3 +4354,17 @@ success（①b 真跑接线档用例）；`rustfmt --check` 通过。边界—�
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执；② 批345
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批393 release-anon 失败摘要注解化**：事实——周程 job 日志匿名不可读
+（403 已实证），check-run annotations 是唯一无凭据取数通道；原步骤失败只留
+"Process completed with exit code 1"，每周红一次也无法从注解定位是缺件、架构还是
+签名。处置——run 段改 `set -uo pipefail` + `tee` 捕获输出：成功打 `notice`；失败把
+前 5 条 `FAIL` 行用 `；` 连接压成一条 `error` 注解（换行已消除，无注解注入面）；
+判据仍在 `release-verify.sh`，本段只压缩输出；ci-workflows 的"数值回传面"补同口径。
+判据——head `b47f2153` 全部 25 个 check-runs success（actionlint 与 workflows_audit
+同批过，03:00 UTC 首跑即按新段执行）；`workflows_audit.py` 本地复跑 PASS。
+边界——不改判据、不改 tag/类别；注解内容仅为 FAIL 行摘要。
+**下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执（含注解
+可读性验证）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362
+镜像内 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、
+信息打印与冗余清理。
