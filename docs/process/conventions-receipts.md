@@ -4581,3 +4581,28 @@ success（①b 真跑 rr3-ota-ctl 单测含验签正负例与安装原子落位�
 ③ 批412 拆点审计：把剩余 >400 行的非测试文件按"职责可读性 + 距 500 行余量"
 排序，标明下一拆点（esp32 固件面需 esp 腿反馈，rrd 核心面优先 gate 快反馈）；
 ④ 批362 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批412 拆点审计台账（26 件 ≥400 行非测试文件）**：事实——多轮拆分后
+重扫 `git ls-files '*.rs'`：≥400 行非测试文件 26 件，其中 8 件含内联测试体、5 件
+测试体 ≥150 行（`transport/frame.rs` 272、`rr-audio-mech/lib.rs` 216、
+`rr3-connect/rpc.rs` 193、`rrd/log/mod.rs` 185、`rr-mech/control.rs` 163）；纯生产
+≥400 的 18 件分三面：esp32 面 8 件（需 esp 腿反馈）、
+`rr3-interact/atoms/face/mech/frames_glyph.rs` 440（字模数据，不拆）、核/协议/总线
+面 9 件。处置——台账与"先抽测试体、再按职责拆"的顺序写进计划册 §3（下一拆点
+frame→log/mod→control→audio lib→connect rpc）；纯生产面留到 esp 腿窗口或契约级
+评审。判据——行数与"内联测试"判定来自一次性脚本（`#[cfg(test)]` 后紧跟
+`mod tests` 记内联），台账数值即当拍值；本轮不改代码。
+
+**2026-11-30 批413 rr-ipc frame 测试体抽取（408→137+274）**：事实——`transport/
+frame.rs` 408 行里 270 行是帧收发单测（读满一帧/半帧/超帽/整帧一次提交的字节
+契约），生产面 135 行，距 500 行余量 92 行。处置——测试模块原样抽到
+`transport/frame/tests.rs`，父文件只留 `#[cfg(test)] mod tests;`；用例体 270 行
+dedent 后与抽取前逐字相等，测试自带的显式导入（header 偏移常量/golden/format/
+Cursor）随体原样保留。判据——head `ec2610a6` gate/integration success（①b 真跑
+rr-ipc 单测、sim-chain 全链经帧收发），platforms 复跑（ipct003 四路字节对拍）；
+`rustfmt --check` 两文件零 diff。边界——只动测试文件位置，生产函数/常量/文案
+零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（06:47 UTC runs 仍 0，调度延迟
+5–6 小时的实测继续成立）；② 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；
+③ 批414 按台账抽 `rrd/log/mod.rs` 测试体（417→232）；④ 批362 硬件窗口；
+⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
