@@ -4978,3 +4978,32 @@ parity 模块迁入 `control/parity.rs`）、dialog（433 抽）、playout（433
 按台账重扫 ≥400 行纯生产面，评估 `rrd/conn.rs`（403）与
 `rr-bus-api/client/conn.rs`（420）是否具备契约级评审条件（否则登记不拆）；
 ③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批434 esp32-periph-base 运动命令面拆分（432→289+149）**：事实——
+`commands.rs` 432 行里 140 行是运动命令族（PAN/TILT/SERVO/SCAN/WANDER、串行让位
+`claim_motion`、角度解析），与行面/帧面指令循环、运维命令（FACE/UI/OLED/RAIL/
+AUDIO/FONT）同文件；运动族只置位并排队作业，与"解析-应答"运维面是两种职责。
+处置——运动族整段迁 `commands/motion.rs`（父文件 `mod motion; use motion::*;`），
+入口 `rr3_cmd_motion` 标 `pub(super)`；父文件删掉只为运动族服务的 `crate::servo`
+导入与 `esp_random_u32`。判据——迁移块逐行与原文相等（差异仅入口可见性前缀与
+一处 rustfmt 去空行）；两侧导入逐项有消费者；`rustfmt --check` 两文件零 diff；
+include 路径门 40 处全可解析；⑬ fail=0；metrics 0.41% / CC 2.47 / 长函数三档 0 /
+panic 2 与基线一致；编译验证走 esp 腿（build + clippy all-targets +
+`cargo +esp test --no-run`），platforms 同拍复跑。边界——纯移位 + 导入收窄，
+命令词/应答文案/队列语义零改动。
+**同批裁定（拆点台账收口）**：① `rrd/conn.rs`（403）不拆——它已是 conn 六向拆分
+（handshake/ctl/publish/beat/route/read）后的共享中枢：帧构造/应答、入站路由、
+上行方法表、收尾与主流程同住一条 serve 路径，再切会把单条路径拆成跨文件跳转；
+② `rr-bus-api/client/conn.rs`（420）不拆——连接生命周期（Rr3Inner/Rr3BusClient/
+Drop/reader guard/register）与客户端本为一体，心跳已独立成 `conn/hb.rs`；
+按"建立/编解码"切会让 `Rr3BusClient` 的字段可见性横跨两文件、只增耦合。至此
+台账剩余的纯生产面候选全部有裁定，不再有"待评估"项。
+**同批清理普查（无改动项）**：全仓 `#[allow(dead_code)]` 六处逐条核对——pi 板三处
+是"共享 ESP 源码子集消费"、面板两常量由 check.sh ⑩ awk 消费、bt `Connected` 是
+骨架期相位（文档写明移除条件）；`alsa` 特性由 gate.yml 专用作业
+`--features alsa` 消费（不在 src 里出现 `cfg(feature="alsa")`，属实）。未发现
+过时/废弃代码，本批不做清理改动。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批435
+esp 面剩余 ≥400 生产文件评估（`esp32-periph-base` 的 httpd/serve、serve/wifi、
+state、runtime、boot、mic 六件，按"请求面/状态面/引导面"分界择一）；③ 批362
+硬件窗口；④ 每轮例行。
