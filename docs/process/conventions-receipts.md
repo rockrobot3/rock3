@@ -4364,6 +4364,11 @@ success（①b 真跑接线档用例）；`rustfmt --check` 通过。边界—�
 判据——head `b47f2153` 全部 25 个 check-runs success（actionlint 与 workflows_audit
 同批过，03:00 UTC 首跑即按新段执行）；`workflows_audit.py` 本地复跑 PASS。
 边界——不改判据、不改 tag/类别；注解内容仅为 FAIL 行摘要。
+**本地双分支预演（批394）**：按 GitHub 的 bash 段逐字复跑——成功路径打印
+`::notice title=release-anon::匿名回读通过（--tag auto，image,firmware）`（rc=0）；
+用 `--classes ota` 造缺件走失败路径，打印
+`::error title=release-anon::匿名回读失败：FAIL  缺件 ghcr.io/…/rockrobot3-ota:v0.0.8；`
+（rc=1）——注解摘要与脚本 FAIL 行逐字一致，03:00 首跑前两条分支均已实证。
 **下轮任务拟定**：① 批344 11-30 03:00 UTC 后取 `release-anon` 首跑回执（含注解
 可读性验证）；② 批345 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362
 镜像内 brain 系统级运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、
