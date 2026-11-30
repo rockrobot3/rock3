@@ -252,7 +252,16 @@ jobs:
       # 出厂轨守护壳自检（批475）：重启/退出/日志/控制台都是行为面，宿主可跑。
       # 放快反馈面：判据漂移不必等小时级镜像才显形（批474 首次红即此例漏在镜像侧）。
       - name: 出厂轨守护壳自检（重启/退出/日志/控制台，条数以输出为准）
-        run: sh base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test
+        run: |
+          set -o pipefail
+          if ! out=$(sh base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test 2>&1); then
+            # 失败逐行压注解：作业日志要鉴权，注解是唯一匿名归因面。
+            printf '%s\n' "$out" | head -10 | while IFS= read -r line; do
+              printf '::error title=rrd-supervise-selftest::%s\n' "${line:0:900}"
+            done
+            exit 1
+          fi
+          printf '%s\n' "$out"
       # 归因脚本自身的判据也要有回执：噪音过滤/信号提取写成"看起来跑过了"
       # 时，构建失败会更难读；自检用 --plain 不产生假注解。
       - name: log-digest 自检（正例 + 四条负例）
