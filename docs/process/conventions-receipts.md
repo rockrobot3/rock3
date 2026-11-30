@@ -4455,3 +4455,35 @@ OTA/buildroot/distro 入匿名回读（含 distro 首发回执）；③ 批402 �
 distro 入匿名回读（distro 首发正回执同批）；③ 批403 扩面前判据基线（本机 oras 对
 `v0.0.8` 跑 `--classes ota,buildroot`，确认"缺件"退出 1 而非"取数失败"退出 2）；
 ④ 批362 硬件窗口；⑤ 每轮例行：两级巡检漂红、`check.sh` + 度量、信息打印与冗余清理。
+
+**2026-11-30 批403 匿名扩面的分类基线（真实 registry 取证）**：事实——批345 要把
+OTA/buildroot/distro 纳入 `release-anon`，但判据对"缺件（退 1）"与"取数失败（退 2）"
+分账，两类包在 registry 上的真实响应未取证；本机 github.com 下载 oras 两次超时，
+改走匿名 registry 直读。处置——对 `v0.0.8` 逐仓做匿名 token + manifest 请求（只读）：
+`rockrobot3-ota` / `rockrobot3-buildroot` 均 404 + `MANIFEST_UNKNOWN`（oras 错误文案
+含 manifest unknown/404 ⇒ `fetch()` 判"缺件"退 1）；`rockrobot3-distro` 匿名 token
+为空（仓不存在/未公开 ⇒ oras 报 DENIED/403 ⇒ 判"取数失败"退 2）。判据——HTTP 码与
+响应体逐仓在案；分类规则单点在 `tools/ci/lib/release-verify.sh` 的 `fetch()`。边界——
+扩面后首日会红是判据正确：OTA/buildroot 待下次 `v*` 发布产生 `v` 前缀，distro 待
+首发后纳入；本轮不装 oras、不改脚本。
+
+**2026-11-30 批404 漂红巡检自检进 gate scripts 步**：事实——`ci-status.sh` 是"推后
+查漂红"唯一入口，其 `--self-test`（三类退出码 + 合并判红 + 清单集合自守）此前只在
+人工本地跑，工具腐化没有 CI 回执；与 `release-verify.sh` 自检已在 scripts 步的口径
+不一致。处置——gate 的 scripts 步加一条自检调用（不触网，纯夹具）。判据——head
+`ce7ff33f` gate success（新步真跑六例）；`workflows_audit.py` PASS（结构 / 版本矩阵 /
+五芯片覆盖不变）。边界——只加自检调用，不改巡检实现与判据。
+
+**2026-11-30 批405 manifest 未知键断言抽件（430→315+127）**：事实——
+`validate/manifest.rs` 430 行里 119 行是未知字段反向断言（从字段规格重建允许键树，
+段集/键集双对账，atom 与 module 共用），与字段/类型/申报面主链混在一处；换对账规则
+要穿过主链读。处置——抽到 `validate/manifest/unknown.rs`，`manifest.rs` 留
+`mod unknown; pub use unknown::rr3_no_unknown_keys;`——`crate::validate::` 再导出
+路径与 atom.rs/tests 两处调用零改动。判据——head `2c9dd0ca` gate/integration success
+（①b 真跑 rr-registry 契约与 atom 未知键用例）；`rustfmt --check` 两文件零 diff；
+导入符号逐项核对仍在用。边界——纯移动，文案与判据次序不变。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（调度延迟 5–6 小时，runs>0 后读
+annotations 并回填 status 第 30 行）；② 批345 下次 `v*` 发布后扩面（OTA/buildroot
+按"缺件"退 1、distro 待首发后纳入——批403 已留基线）；③ 批406 结构候选：
+`modules/rr3-interact/src/boot.rs`（428 行，config 解析与探活编排分层）；④ 批362
+硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
