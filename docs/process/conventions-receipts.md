@@ -5007,3 +5007,27 @@ Drop/reader guard/register）与客户端本为一体，心跳已独立成 `conn
 esp 面剩余 ≥400 生产文件评估（`esp32-periph-base` 的 httpd/serve、serve/wifi、
 state、runtime、boot、mic 六件，按"请求面/状态面/引导面"分界择一）；③ 批362
 硬件窗口；④ 每轮例行。
+
+**2026-11-30 批435 ⑨-w 依赖键补 TOML 形态核（判据被段形式绕过）+ esp ≥400 面维持现状裁定**：
+事实——⑨-w 的板侧禁令与承载面判据用 `名 =` 行形状匹配，只认内联键；负例实测：
+给 `tools/esp32-periph-base/Cargo.toml` 追加合法的 `[dependencies.rr-hal]` 段后，
+`rr3_step_9w` 仍判 `fail=0`——段形式、`dependencies.rr-hal = …` 点键、
+`[target.'cfg(...)'.dependencies.rr-hal]` 专属表全都旁路，"板侧零实现 crate 依赖"
+的纪律可被无声绕过。处置——新增 `tools/ci/audit/cargo_deps.py`：tomllib 收集
+`dependencies/dev/build` 与 `target.*` 全部依赖表键名，重执三条判据（板侧禁
+rr-hal/rr-bus/rrd；单元必依 rr-hal-api；单元必依 rr-bus-api 且禁 rr-bus）；作为
+⑨-w 第七条判据 `dep_toml_forms` 接入（python3 缺位按既有 SKIP 纪律，bash 内联键
+判据仍兜底），README ⑨-w 行同批对表。判据——`cargo_deps.py --self-test` 四例全
+PASS；正例 `⑨-w 依赖键 TOML 形态核：6 单元 + 板侧全合规`、整体 fail=0；板侧段
+形式负例 `fail=1` 并逐条点名，单元侧 `[dependencies.rr-bus]` 负例同样 exit 1；
+head `9f840f22` gate/integration success（⑨-w 在 scripts 步真跑），platforms 同头
+复跑；include 路径门与 ⑬ 全过；还原后工作树干净。
+**同批裁定：esp32-periph-base 剩余 ≥400 的六件维持现状**（httpd/serve 428、
+serve/wifi 410、state 408、runtime 407、boot 406、mic 404）——它们是单设备/单
+职责的 bring-up 与驱动面（FFI unsafe 壳、ISR 上下文、I2S/UART 生命周期），均
+<500 行硬线；按"请求/状态/引导"再切会把驱动内部借用与中断契约拆到跨文件，风险
+大于阅读收益。触 500 行或出现第二消费者时再按职责重评；本轮台账不再排新的 esp
+拆分项。
+**下轮任务拟定**：① 批345 下次 `v*` 发布后扩面（批403 分类基线在案）；② 批436
+机制有效性复核：对 ⑨-w 之外尚未取证的门（⑭ 装载门体量基线 / ⑮ 锁内 I/O / ⑩
+面板覆盖）各做一次负例或自检取证；③ 批362 硬件窗口；④ 每轮例行。
