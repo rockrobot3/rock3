@@ -5575,3 +5575,19 @@ True`），计划册原位留指针并注明"最新口径以 `git ls-files` 实�
 与 `path_scan` 随 gate 跑；迁出内容与 HEAD 原文逐字相等已在本机比对。
 **下轮任务拟定**：① 批345 下次 `v*` 发布后按批460 清单扩面；② 批362 硬件窗口；
 ③ 每轮例行（两级巡检、度量、打印面与冗余清理）；④ 发布窗口待用户拍板。
+
+**2026-12-01 批469 出厂轨崩溃自愈（rrd-supervise）**：事实——出厂轨（BusyBox init 的
+S99rrd）只起一次 rrd：panic / 被 OOM 杀掉后整机再没有守护进程，只能人工重启；发行版轨
+（systemd）是 Restart=always + RestartSec=2——两轨在"死亡后是否回来"上不一致。处置——
+新增板级 `rrd-supervise.sh`（起—等—退避—再起；rc=0 不再拉起；TERM/INT 转交子进程；
+重启间隔/日志/子 pid 路径可注入，自带两例宿主行为自检：失败一次后恰好拉起两次、
+TERM 转交后退出 0）；S99rrd 改经壳起 rrd，启动自检从"壳 pid"改为"子进程 pid"并指向
+`/var/log/rrd-supervise.log`（壳会持续重试，"壳活着"不等于"rrd 活着"）；镜像断言补
+壳在场/可执行、S99 接线串（`rrd-supervise` / `rrd-child.pid`）、宿主 sh 与目标
+BusyBox ash 双语法、壳自检。判据——buildroot run `46492309865`（head `c17d3599`）
+`scope`/`dtb-backport`/`image` 全 success，步骤 22 success，artifact 209,429,917 B；
+gate/integration/platforms 同头全绿。边界——死锁（进程活着但不响应）不由本壳判定
+（仍靠 rrd 内部模块 watchdog）；崩溃环日志当前无上界（2s 一次落在 /var/log tmpfs），
+与 S99rrd 双启防抖一并归批470；真板串口复验归 M1。
+**下轮任务拟定**：① 批470 守护面收口（日志上界 + 双启防抖，需全量镜像回执）；
+② 批345 下次 `v*` 发布后按批460 清单扩面；③ 批362 硬件窗口；④ 每轮例行。
