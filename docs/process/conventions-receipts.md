@@ -4440,3 +4440,18 @@ OTA/buildroot/distro 入匿名回读（含 distro 首发回执）；③ 批402 �
 `v0.0.8` 跑 `--classes ota,buildroot`，确认两个无 `v` 前缀的包按"缺件"（退出 1）
 而非"取数失败"（退出 2）报，为批345 的扩面留对照；⑤ 每轮例行：两级巡检漂红、
 `check.sh` + 度量、文档对表。
+
+**2026-11-30 批402 sentinel probe 分层（462→15 + 203 + 273）**：事实——`probe.rs`
+462 行混两职责：上行帧形状门/收帧还原/四种下行帧构造（up）与 round-trip/parity 的
+逐帧裁决与结果汇总（live），距 500 行硬线余量 38 行。处置——拆 `probe/up.rs`（203）
+与 `probe/live.rs`（273），`probe.rs` 只留门面与再导出（15 行），调用方
+`crate::probe::{…}` 路径不变（main/run/tests 三处零改动）；函数数 40→40 逐件核对。
+判据——首推 `56bde1ee` gate clippy 红（unused imports 四件：拆件后只剩 `cfg(test)`
+消费，门面却无条件 `pub(super) use`；拆件前的定义式 `pub(super) fn` 不触发该告警）；
+四件再导出收进 `#[cfg(test)]` 后 `c3d3ec8f` gate/integration success、`rustfmt
+--check` 零 diff。边界——纯移动与可见性标注，判据文案与探测节奏零改动。
+**下轮任务拟定**：① 批344 release-anon 首跑归因（调度实测延迟 5–6 小时，runs>0
+后取 annotations 并回填 status 第 30 行）；② 批345 下次 `v*` 发布后 OTA/buildroot/
+distro 入匿名回读（distro 首发正回执同批）；③ 批403 扩面前判据基线（本机 oras 对
+`v0.0.8` 跑 `--classes ota,buildroot`，确认"缺件"退出 1 而非"取数失败"退出 2）；
+④ 批362 硬件窗口；⑤ 每轮例行：两级巡检漂红、`check.sh` + 度量、信息打印与冗余清理。
