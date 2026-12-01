@@ -5935,3 +5935,24 @@ head，属当时值）；本批不新增任何计数型数字，未来 job 增�
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批491 scripts job 逐件自检入册**：事实——`GATE_STEPS`
+（`tools/ci/audit/workflow_rules.py`）对 gate 的 `scripts` job 只钉四个主审计入口
+（workflows_audit / metrics / release_sets / gate_steps_audit），而该 job 实际跑
+**19 条**判据入口（其余是 skip / release-tag / release-verify / log-digest /
+ci-status / unsafe / baselines / commit-msg / path-scan / lockio / cargo-deps /
+docs-gate / bundle-contract / manifest-platforms / 出厂守护壳 的 `--self-test`）。
+删掉其中任意一条步骤，job 依旧全绿——"判据件从此无人守"是比单腿失效更隐蔽的空转
+形态，与本清单存在的目的正相反。处置——`scripts` 清单扩到 19 条，并在注释里写明
+纪律："新增判据自检须同批登记（README 台账同纪律）"；自检加"自检步骤被删被抓"
+（bad5 夹具的 scripts 只有四条主审计，天然是靶子）。判据——**真仓注入**：删
+`run: bash tools/ci/ci-status.sh --self-test` 一行 → `job scripts 缺判据入口
+tools/ci/ci-status.sh（门禁空转）` 精确点名、rc=1；`git checkout` 恢复后 rc=0、
+工作树干净；`workflows_audit.py --self-test` **41 条全 PASS**；真仓 audit rc=0
+（gate.yml 确实包含全部 19 个入口，扩表是零误报的紧贴合）。边界——清单钉"入口
+是否还在 job 里"，不钉步骤的**执行顺序/条件**（`if:` 门控的步骤仍算在位，由评审
+把关）；非判据类步骤（如 checkout、apt）不入册；扩表后新增自检必须改本表，这是
+有意的成本——它换来"删步骤即红"。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
