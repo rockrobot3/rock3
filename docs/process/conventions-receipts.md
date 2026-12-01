@@ -5978,3 +5978,27 @@ job 的入口确实都在）；`workflows_audit.py --self-test` **42 条全 PASS
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批493 非矩阵平台腿判据入口入册（含遍历面根因）**：事实——`JOB_STEPS`
+此前只覆盖 `cross-artifacts` / `arm64-deb` / `esp32-gates` 三条矩阵腿；宿主等价面
+（host-macos：`cargo test --locked --workspace` ＋ `cargo test --locked -q
+--manifest-path …`；host-windows：`cargo check --locked --workspace`）、自治健康面
+（`autonomy-face.sh`）与跨架构对拍（`ipct003.sh --strict`）四腿只有 job 名在场，
+判据命令换成 `echo` 不会红——而这四腿正是"Windows/macOS 也真跑、跨架构对拍
+--strict"的唯一回执。**更重要的根因**：给 `JOB_STEPS` 补表后自检立刻 FAIL——因为
+`chip_problems` 只按 `CHIP_MATRIX` 的键遍历 `JOB_STEPS.get(job)`，**非矩阵键的表项
+永远不会被检查**（表加了、接线没接上，是最典型的"机制存在但不生效"）。处置——
+① 四腿入口入册；② `chip_problems` 的遍历面改为 **CHIP_MATRIX ∪ JOB_STEPS 全键**
+（孤立键走"（判据入口被削）"文案；缺 job 仍归 `REQUIRED_JOBS`，不重复报）；③ 自检
+加"平台腿判据入口被削被抓"与"平台腿入口正确不误报"两例。判据——**真仓注入**：
+`autonomy-face` 的判据命令换 `echo no-op` → 仅一条
+`job autonomy-face 缺验证步骤 tools/ci/platform/autonomy-face.sh（判据入口被削）`、
+rc=1；另三腿入口正确、零误报；`git checkout` 恢复后 rc=0、工作树干净；真仓
+audit rc=0；`workflows_audit.py --self-test` **44 条全 PASS**。边界——host 腿钉的是
+"两条 cargo 命令都在"，不钉测试用例数（条数住 conventions §2）；`esp32-gates` 与
+`cross-artifacts` 仍走原 CHIP_MATRIX 分支、文案不变（既有 outage 断言不受影响）；
+遍历面改动是"补接线"不是"加检查"——表与遍历同一份数据，后续新增腿只需加到
+`JOB_STEPS` 一处。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
