@@ -179,6 +179,13 @@ rrd 在 `<RR3_DATA_DIR>/counters.json` 维护**心跳计数聚合账**（`rr3.ct
 运行期日志走 `rr3_log`：**stdout**、行首固定 `rrd: `（`lib.rs 的 rr3_log`）。集成侧的可观察面
 全靠这一行首前缀，别把它当噪声。
 
+**启动卡住先看两行**（批508）：`boot 队列已投递: … 进入 accept（等模块连接注册）` 是
+启动段与稳态段的分界；此后每个模块注册会打 `注册 <名> … boot_ms=N`。若过了
+`--pre-register-timeout-ms`＋2s 仍有**已 spawn 未注册**的模块，rrd 打一行
+`boot 未注册点名: <名…> 已 spawn 但 Nms 内未完成注册（连不上总线或握手失败）——先看
+<socket>.log/<模块>.log 的 stderr，再查该模块的 HAL/设备初始化`——即"谁没上来"一次列全，
+无需逐行比对 `spawn`/`注册` 两侧。
+
 ### 5.1 横幅（逐字）
 
 ```text
