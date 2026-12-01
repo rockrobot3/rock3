@@ -5713,3 +5713,26 @@ rc=0、"缺一条判未定"rc=2、"被条件跳过判未定"rc=2 三例）；真
 负责；只覆盖五条具名腿，platforms 里其余作业（host-macos 等）不在判据内。
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批345 下次 `v*` 发布后
 按批460 清单扩面（发布触发需用户拍板）；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批480 镜像面清单双源判等**：事实——`buildroot.yml` 的 `push.paths`
+与 `tools/ci/platform/buildroot-scope.sh` 的 `rr3_scope_hit` 正则各自维护同一份
+"镜像面"清单，脚本注释只写着"两处同改"；漂移后果不对称——**paths 少一项 = 该
+路径改动既不触发 buildroot、也不跑 scope 判定**，漏标记完全静默（批350 run
+`46179219176` 只跑 dtb 仍 success 的同一假绿形态换层复发），而 scope 多一项只是
+"跑镜像但不要求标记"的宽松。处置——新增 `tools/ci/audit/image_scope.py`：把
+scope 正则的分组 `(tag|verify)` 与顶层 alternation 展开成字面量集合、paths 的
+`x/**` 归一为前缀 `x/`，做双向差集，任一侧解析为空即 fail-closed；由
+`workflow_rules.workflow_problems` 在 `buildroot.yml` 上调用（gate 的 `scripts`
+job 已跑 `workflows_audit.py`，**gate 全量触发**即兜底：改任何一边都当场红）。
+判据——自检 38 条全 PASS（新增"镜像面 paths 多于 scope 被抓"）；**两向故障注入**
+实测：临时删 paths 的 `tools/deploy/ota-bundle.sh` 行 → 精确点名"paths 有 …scope
+未覆盖"、rc=1；临时删 scope 的 ota-bundle 分支 → 精确点名"scope 的镜像面有
+…paths 未列"、rc=1；两次恢复后 audit rc=0、工作树干净。`check.sh` ⑬ 先拦了
+"源码未入册"（新文件须 `git add` 后才进度量/构建面），入册后全 PASS；度量八项
+不变（0.40% / 2.47 最大 8 / 三档 0 / panic 0 / 名 0 / 睡 0）。边界——本判据只
+判"两份清单同集"，不判清单**内容**是否该含某个路径（例如把 `log-digest.sh` 收窄
+出镜像面是批458 的语义裁定，判据不替评审做决定）；scope 正则若改成无法展开的
+复杂形状，按字面量处理（会多报一条，fail-closed 方向安全）；本判据不读提交、
+不触网，也不改变 buildroot 的触发成本。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批345 下次 `v*` 发布后
+按批460 清单扩面（发布触发需用户拍板）；③ 批362 硬件窗口；④ 每轮例行。
