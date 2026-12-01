@@ -259,11 +259,15 @@ jobs:
             printf '%s\n' "$out" | head -10 | while IFS= read -r line; do
               printf '::error title=rrd-supervise-selftest::%s\n' "${line:0:900}"
             done
-            # 诊断重跑：带 -x 的尾部足以定位（限时，防夹具异常时挂死）。
+            # 诊断重跑：带 -x 的头部（夹具/首例）与错误行足以定位（限时，防挂死）。
             timeout 120 sh -x base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
               --self-test >/tmp/sv-trace.log 2>&1 || true
-            tail -25 /tmp/sv-trace.log | while IFS= read -r line; do
-              printf '::error title=rrd-supervise-trace::%s\n' "${line:0:900}"
+            head -30 /tmp/sv-trace.log | while IFS= read -r line; do
+              printf '::error title=rrd-supervise-trace-head::%s\n' "${line:0:900}"
+            done
+            grep -nE 'not found|Permission denied|No such|cannot|FAIL|fail=1' \
+              /tmp/sv-trace.log | tail -20 | while IFS= read -r line; do
+              printf '::error title=rrd-supervise-trace-bad::%s\n' "${line:0:900}"
             done
             exit 1
           fi
