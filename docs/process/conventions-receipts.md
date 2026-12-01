@@ -6721,3 +6721,21 @@ mtime 拨到 2000 年的标记必须放行）。实现注意——`rr3_retry_fre
 结论（含 platforms 收口），并做一次两级巡检；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面
 （发布触发需用户拍板）；⑤ 每轮例行（含信息打印与冗余清理）。
+
+**2026-12-02 批530 刚起 run 的"作业尚未展开"不再假报缺腿**：事实——批529 推送后的
+首拍真跑：最新 platforms run 仍 `pending`、jobs 列表为空，`chip_legs` 逐腿配对把五条
+腿全报 `MISSING` 并打印"覆盖缺失（该跑的腿没跑）"——一次刚起的 run 被读成"腿没跑"，
+与"run 绿只证明跑过的都绿"同族的时序误报。处置——① `ci_verdict` 加
+`latest_status(runs, name)` 与 `--latest-status <workflow> <runs>`；② `chip_note` 在
+**run 未收口且作业列表为空**时改打 `CHIPS  五芯片具名腿尚未展开（run status=…，
+作业列表为空），覆盖未定` 并返回 2；③ 收口后零作业仍按缺腿计（异常即红）。判据——
+真实巡检打印该行且不再出现 MISSING（rc=2 如实未定）；自检两例（completed /
+in_progress）；`ci-status.sh --self-test` 全 PASS、`bash -n`、`check.sh` 全 PASS。
+工程纪律——`--latest-status` 首版把参数序写反（`latest_status(sys.argv[2], runs)`），
+自检两例当场红并打出 Traceback，修复为 `(runs, name)`；这条证明"新 CLI 分支必须有
+自检"不是形式要求。
+**下轮任务拟定**：① 批531 候选：`CHIPS 尚未展开` 这一格在 run 真正开跑后应自动转为
+5/5（下一拍复核即可），若仍久停 `pending` 需在巡检上区分"排队中"与"未展开"；
+② 复核 `a2ffd552` 与本批（530）的 CI；③ 批478 日志留存 B+C（待拍板）；④ 批483
+的 C 方案待真板取证后落批；⑤ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
+用户拍板）；⑥ 每轮例行。
