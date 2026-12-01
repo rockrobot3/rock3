@@ -5754,3 +5754,24 @@ rc=1；恢复后 rc=0、工作树干净。自检 39 条全 PASS（新增引用�
 "清单内容该不该含某路径"（语义裁定归评审）。
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批345 下次 `v*` 发布后
 按批460 清单扩面（发布触发需用户拍板）；③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批482 巡检主脚本按职责下沉 lib**：事实——`tools/ci/ci-status.sh`
+经批440/466/471/479 累积到 467 行，距 500 行硬限只剩 33 行；巡检还要继续加判据
+（如死锁取证、发布面覆盖），不改结构就会被迫压缩注释或违反硬线。处置——按职责
+三处下沉：**取数面**（`fetch_json`/`build_sched_spec`/`fetch_json_soft`）→
+`tools/ci/lib/ci_fetch.sh`（86 行）；**自检面**（`st_cleanup`/`st_case`/
+`st_classify`/`st_chip`/三个夹具函数/`self_test`/`st_list_check`）→
+`tools/ci/lib/ci_selftest.sh`（179 行）；主脚本以 `.` 引入，路径经
+`ci_dir="$(cd "$(dirname "$0")" && pwd)"` 解析（非仓根 cwd 也可用；原来
+`st_list_check` 按 `$0` 推仓根，拆分后改用主脚本算好的 `repo_root`）。判据仍住
+`lib/ci_verdict.py` 与 `lib/ci_sched.py`，未动一行。判据——`bash -n` 三文件全过；
+`--self-test` **25 例全 PASS**、rc=0；**真实巡检**输出与拆分前逐字一致
+（`OK buildroot/gate/integration/platforms`、`CHIPS  五芯片具名腿 5/5`、周程四行、
+退出码同因同值）；`check.sh` 全 PASS（⑬ 先拦了未入册新件，`git add` 后过）；
+主文件 233 行、两个新 lib 86/179 行。边界——lib 与主脚本靠全局变量契约
+（`hdr`/`repo`/`tmpd`/`sched_cache`/`SCHEDULED`/`SCHED_TTL`/`STALE_DAYS`/
+`repo_root`），函数体在调用时解析、定义时不求值，故 source 位置只需在参数解析前；
+这条契约写在两个 lib 的文件头，新增取数函数须沿用；`st_list_check` 的仓根来源
+从 `$0` 改为 `repo_root`，两者等价性由"巡检清单与仓内 workflow 一致"自检守着。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批345 下次 `v*` 发布后
+按批460 清单扩面（发布触发需用户拍板）；③ 批362 硬件窗口；④ 每轮例行。
