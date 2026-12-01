@@ -184,7 +184,9 @@ rrd 在 `<RR3_DATA_DIR>/counters.json` 维护**心跳计数聚合账**（`rr3.ct
 `--pre-register-timeout-ms`＋2s 仍有**已 spawn 未注册**的模块，rrd 打一行
 `boot 未注册点名: <名…> 已 spawn 但 Nms 内未完成注册（连不上总线或握手失败）——先看
 <socket>.log/<模块>.log 的 stderr，再查该模块的 HAL/设备初始化`——即"谁没上来"一次列全，
-无需逐行比对 `spawn`/`注册` 两侧。
+无需逐行比对 `spawn`/`注册` 两侧。差集为空时同一宽限点改打一行
+`boot 核对: N 个模块在册（最晚 boot_ms=M，核对点 t=Tms）`（批513）——"没有点名行"
+因此不再有歧义：要么点名，要么报齐；最晚 `boot_ms` 是冷启动流畅度的单点读数。
 
 ### 5.1 横幅（逐字）
 
