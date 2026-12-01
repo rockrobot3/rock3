@@ -6136,3 +6136,25 @@ S3 的实操笔记缺口已在批496 入册（notes 与名册是两件事）；�
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批500 名册与实数全面对表（质量例行）**：方法——对八处"名册类
+README"做机器比对：目录 glob（`base/runtime/rr-*`、`modules/rr3-*`、`tools/rr3-*`、
+`hardware/*/`、`contracts/platform/*.toml`、`profiles/*.toml`、`base/os/distro/boards/*`、
+`tools/ci/audit/*.py`）逐名在对应 README 文本里 grep，零命中即漏列。结果——两处
+真实漏列：① `base/runtime/README.md` 的 crate 职责表只列 **10** 个（实 **14**），
+漏 `rr-hal-api`（能力面契约，门 ⑨-w 的必依对象）、`rr-mech`（机制核切片）、
+`rr-intent-mech`（文本规则机制核）、`rr-periph-proto`（ESP32 外设帧面协议共享层）
+——读者会误以为 workspace 只有十个 crate；② `tools/ci/README.md` 的 `audit/`
+目录行漏 `image_scope.py`（批480 镜像面三源判等）与 `two_track.py`（批498 两轨
+对表）——两者不在该行任何通配符（`metrics*.py` / `workflows_audit*.py` /
+`workflow_*.py`）覆盖内。处置——各按实数补齐，职责描述取自各自 `Cargo.toml` 的
+`description` 与 `README` 首段（不臆写）；`audit` 行按职责补"镜像面 / 两轨对表"
+两项。判据——复跑比对：`base/runtime` 14 项零漏、`modules` 6 项零漏、`tools`
+5 项零漏，`audit` 行覆盖两新件；`check.sh` 全 PASS（文档门链接零断）。
+边界——文本 grep 判"漏列"是**必要非充分**（同名串可能出现在别的上下文而误判
+"已列"，故逐条人工复核了命中位置）；本批不改任何代码与数据文件；名册维护仍是
+**评审纪律**（新增 crate/件时同批改 README），不新增门——若未来要机判，判据应放
+在 `metrics`/`workflows_audit` 之外的单点（本轮不做）。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
