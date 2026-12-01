@@ -6096,3 +6096,28 @@ ESP32-S3（表/装配/接线/腿/真板证据齐，缺实操笔记——串口�
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批498 两轨启动参数机判（check.sh ⑱）**：事实——批469–476 已把两轨
+启动面逐项对平（三参数 `--socket/--contracts/--profile`、`RR3_REBOOT_OK=1`、
+`amixer -c Device sset PCM 100%`），但**对表本身是一次性人工动作**：只改
+`rrd.service` 或只改 `post-build.sh` 的一边，流水线不会红——buildroot 的镜像断言
+只核 S99rrd 自己的接线串，unit 侧没有任何人对其对账；而"两轨注入约定同源"是
+ADR-0013 的核心纪律。处置——新增 `tools/ci/audit/two_track.py`：先把 shell 续行
+（`\\`＋换行）拼成一行，再用同一正则从 unit 的 `ExecStart=` 与出厂 heredoc 的
+`start-stop-daemon … -- /usr/bin/rrd …` 抽三参数判等（参数值用 `[^\s;]+`，避免把
+`; then` 吞进 `--profile`——首版就栽在这里，自检当场抓出）；另判两处
+`RR3_REBOOT_OK=1` 与 amixer 行。接入 `steps/18.sh` 成为 check.sh 第 32 步
+（`gate_steps.txt` 同批加行，清单审计保持逐字同序），自检两例随步执行（毫秒级、
+不另占 gate 步骤）。判据——自检两例 PASS；真仓 PASS；**两向真仓注入**：①
+`rrd.service` 的 profile 改 `default.toml` → `--profile unit=…/default.toml
+出厂=…/distro.toml` 精确点名；② 出厂侧 amixer 电平改 90% → `缺 amixer 预置
+（amixer -c Device sset PCM 100%）`；两次恢复后 rc=0、工作树干净；`check.sh` 全步
+PASS（⑱ 输出 `两轨启动参数同源（… ＋ RR3_REBOOT_OK ＋ amixer）`）；
+`gate_steps_audit.py` 32 步一致；`metrics` 八项不变。边界——本判据判"文本同源"，
+不判运行期行为（真板起机日志归 M1）；`RR3_DATA_DIR` 两轨**本就不同**
+（出厂 `/data/rr3` 默认、发行版 unit 注入），刻意不入判据——同源的是启动参数与
+两个标志，不是存储布局；amixer 行只判 `-c Device … PCM 100%` 这一电平预置，
+不扩到其他控件。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
