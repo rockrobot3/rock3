@@ -6516,3 +6516,23 @@ hosts.yml 分支：宿主腿判据入口用 `_entry_problems` 按同一 `JOB_STE
 （确认 platforms 不再含宿主腿、hosts 独立归因）；② 批478 日志留存 B+C 落地
 （待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460
 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-01 批519 hosts 首跑落账与恢复面派生（取消腿归因）**：事实——`f76212d` 的
+platforms（run `46677224454`）作业清单全绿且**不含 `host-windows`/`host-macos`**
+（五芯片腿＋`esp32-uart`＋`riscv-image`/`arm64-deb`/`autonomy-face`/`ipct003`），
+hosts（run `46677224473`）恰为两腿：`host-windows` success、`host-macos` cancelled
+（注解同前，"runner 未获取"）。即批518 的结构目标达成——芯片覆盖面不再被宿主容量
+染红，而宿主面的未定仍按"取消不是结论"如实报未定（巡检 rc=2，不是绿也不是红）。
+处置——巡检末行的"恢复面"改**从工作流文件派生**：`DISPATCHABLE`＝`GATE_WORKFLOWS`
+中带 `workflow_dispatch` 的（dispatch 不走 paths 过滤），`DOC_IGNORED`＝带
+`paths-ignore` 的（纯文档推送不会触发，等自然补覆盖是空等）。根因：批517 手写的
+"gate/integration/platforms"在批518 拆出 hosts 后即过期——刚新增的腿不在恢复面里，
+与"加了检查但从不生效"同族；名单派生后，新增门禁腿自动进入文案。
+判据——`ci-status.sh --self-test` 全 PASS、`bash -n`、真跑点名 hosts 且恢复面列全
+五条、`check.sh` 全 PASS。边界——不解决 macOS 执行位容量（外部资源），不自动 rerun
+（与同一份争用对撞，且不改变判据）。
+**下轮任务拟定**：① 批520 候选：boot "在册"判据与存活判据对表（`rr3_reg_ready` 现按
+集合成员计数，模块"注册后立即失效"会被读成在册——与 `rr3_reg_live` 的存活判据不同
+源，先取证再定是否收窄）；② 批478 日志留存 B+C 落地（待拍板）；③ 批483 的 C 方案
+待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+⑤ 每轮例行。
