@@ -255,21 +255,7 @@ jobs:
         run: |
           set -o pipefail
           if ! out=$(sh base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test 2>&1); then
-            # 失败逐行压注解：作业日志要鉴权，注解是唯一匿名归因面。
-            printf '%s\n' "$out" | head -10 | while IFS= read -r line; do
-              printf '::error title=rrd-supervise-selftest::%s\n' "${line:0:900}"
-            done
-            # 诊断重跑：带 -x 的头部（夹具/首例）与错误行足以定位（限时，防挂死）。
-            timeout 120 sh -x base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
-              --self-test >/tmp/sv-trace.log 2>&1 || true
-            head -30 /tmp/sv-trace.log | while IFS= read -r line; do
-              printf '::error title=rrd-supervise-trace-head::%s\n' "${line:0:900}"
-            done
-            grep -nE 'not found|Permission denied|No such|cannot|FAIL|fail=1' \
-              /tmp/sv-trace.log | tail -20 | while IFS= read -r line; do
-              printf '::error title=rrd-supervise-trace-bad::%s\n' "${line:0:900}"
-            done
-            # 环境探针（批475 诊断）：确认 /tmp 可执行、子脚本可写同目录。
+            # 注解上限 10 条/check-run，且只留最早的一批：诊断探针先发（批475）。
             probe=$(mktemp -d)
             printf '#!/bin/sh\nd=$(dirname "$0")\necho probe-ok >"$d/probe"\n' >"$probe/s"
             chmod 0755 "$probe/s"
@@ -277,10 +263,14 @@ jobs:
             rc=$?
             {
               echo "probe-rc=$rc tmp=$probe"
-              ls -l "$probe" 2>&1 | head -5
+              ls -l "$probe" 2>&1 | head -4
               cat "$probe/probe" 2>/dev/null || echo "probe-missing"
             } | while IFS= read -r line; do
               printf '::error title=rrd-supervise-probe::%s\n' "${line:0:900}"
+            done
+            # 失败逐行压注解：作业日志要鉴权，注解是唯一匿名归因面。
+            printf '%s\n' "$out" | head -8 | while IFS= read -r line; do
+              printf '::error title=rrd-supervise-selftest::%s\n' "${line:0:900}"
             done
             exit 1
           fi
