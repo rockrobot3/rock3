@@ -15,6 +15,7 @@
 | `pi4b-board/` | Pi 当板端点 |
 | `pi4b-host-esp32-classic/` · `pi4b-host-esp32s3/` | 双板台架 |
 | `esp32-mini/` | ESP32 末梢（含 `axis/pan.toml`、`axis/tilt.toml`） |
+| `esp32s3-mini/` | ESP32-S3 末梢/自治档（含 `axis/pan.toml`、`axis/tilt.toml`；2026-12-01 批499 补记：本行此前漏列，目录与两轴档案一直在树） |
 
 ## 规则
 
