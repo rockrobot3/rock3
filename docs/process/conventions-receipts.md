@@ -6623,7 +6623,7 @@ hosts（run `46677224473`）恰为两腿：`host-windows` success、`host-macos`
 integration/platforms；删掉 hosts 的 `paths-ignore` 不会有任何判据报警，只会让每次
 文档提交白等一轮 macOS 执行位（与批493"补表不生效"同族：新文件进了生产线，没进
 执法表）。处置——① 名单加 `hosts.yml`；② 自检夹具新增一份**故意不带 paths-ignore**
-的 hosts.yml，新反例 `hosts 缺 paths-ignore 被抓`（31 条常备＋8 条夹具追加）；
+的 hosts.yml，新反例 `hosts 缺 paths-ignore 被抓`（31 条常备＋14 条夹具追加）；
 ③ `tools/ci/README` 的规约条与 `ci-workflows.md` 的触发面段同步（三条腿同口径）。
 判据——`workflows_audit --self-test` 全 PASS（新反例 PASS，其余不误报）、
 `workflows_audit --root .` 通过（真仓 hosts 带跳过面）、`check.sh` 全 PASS。
@@ -6633,5 +6633,21 @@ platforms 各腿直接调用 `tools/ci/platform/*.sh`、hosts 调用 `tools/ci/l
 **下轮任务拟定**：① 批525 候选：巡检窗口取数在推送后数分钟可能落后于按 workflow
 取数（同一头两处不一致时按未定计，fail-safe 正确）；评估在"本地头无 run"时补一轮
 按 workflow 取数（需权衡匿名限额），或明确记录"等下一拍"为唯一处置；② 批478 日志
+留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
+批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批525 本地头补取（索引滞后不再读成"尚无 run"）**：事实——GitHub 的
+分支 runs 列表索引在推送后落后数分钟（批517/519/524 三次推送后巡检都先报"本地头
+尚无 run"，而按 workflow 取数同一时刻已有新 run）：按未定计虽不假绿，却把已跑完的
+红拖成未定。处置——① `ci_verdict` 加 `head_count(runs, sha)` 与
+`--head-count <sha> <runs>`；② 巡检在合并后判断"提交在 30 分钟内且本地头零命中"，
+按五条门禁 workflow 各补一条 `per_page=1` 再合并，打印
+`RETRY  本地头 … 按 workflow 逐条复核`；③ 自检加计数两例（命中 2 / 零命中 0）。
+判据——真跑 `9a4b1443`（推送 2 分钟后）：RETRY 后 gate/hosts/integration/platforms
+四腿的 RUNNING 全部落在本地头（改前只列旧头并打印"尚无 run"）；`--self-test` 全 PASS；
+`bash -n`；`check.sh` 全 PASS。边界——只补取数，不改判据：补取仍是空集时照旧按未定计
+（文档头被 paths-ignore 跳过不会被读成绿）；多花最多 5 次匿名请求，且仅在该条件下触发。
+**下轮任务拟定**：① 批526 候选：`SLOW` 行按"最慢已完成作业"计算，run 仍在跑时数字会
+随腿陆续完成而抬升——评估加"（进行中）"标记，避免把半程值当最终墙钟；② 批478 日志
 留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
 批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
