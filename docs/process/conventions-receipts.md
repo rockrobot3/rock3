@@ -6884,3 +6884,16 @@ hosts、integration、platforms / gate 停旧头必报），`--self-test` 全 PA
 （`workflow_release.py` 仍有按 joined 判的针），逐面评估误报；② 批478 日志留存
 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
 批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批541 活行口径下沉并覆盖发布面**：事实——批540 只在结构面
+（`workflow_rules`）排除了注释行；`workflow_release.py` 的发布面针仍按
+`needle in joined` 判，把 `# - run: bash tools/deploy/pack-bundle.sh` 注释掉仍
+PASS；`BUILDROOT_STEPS` 的注释还自述"给 needle 加 bash 前缀避开注释"，是同一
+盲区的手工绕法。处置——`live_needle` 下沉到 `workflow_common.py`，结构面与发布面
+共用；`runtime/build/riscv/merge/firmware/verify/distro/buildroot_steps/
+release_artifacts/anon` 全部改走活行判定；自检加一例（注释出包步骤仍点名）。
+判据——`--self-test`/`--root .`/`check.sh` 全 PASS。
+**下轮任务拟定**：① 批542 候选：等本批头收口后核对四腿与五芯片，并评估
+`live_needle` 是否还有未覆盖的针面（`workflow_graph` / `image_scope` 的按文本判）；
+② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345
+下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
