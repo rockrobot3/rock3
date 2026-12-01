@@ -6845,3 +6845,17 @@ hosts、integration、platforms / gate 停旧头必报），`--self-test` 全 PA
 四条 run 均 queued，容量恢复后看真回执）；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面
 （发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批538 矩阵腿补钉目标 ISA 单测步骤**：事实——`JOB_STEPS` 只钉
+`cross-artifacts.sh` 与 `ipct003_dump`，而 2026-11-24 加入的 `cross-tests.sh`
+（交叉腿真跑纯逻辑 crate 单测，native 腿不参与）不在锚里：删掉该步骤或把 `if:`
+改成 native-only，五条具名腿仍在、run 仍绿，但"交叉腿跑过单测"没有任何回执——
+正是 `JOB_STEPS` 要防的"腿在而验证名存实亡"。处置——
+`JOB_STEPS["cross-artifacts"]` 增 `cross-tests.sh` 与 `matrix.mode != 'native'`；
+自检加正反两例（缺步骤点名 / 在场不误报，直接调真判据 `chip_problems`），并把
+会漂的"37/44 条断言"改成"以输出为准"。判据——`workflows_audit.py --self-test`
+全 PASS（新增两例均 PASS）、`--root .` 通过、`check.sh` 全 PASS。
+**下轮任务拟定**：① 批539 候选：审计 `cross-artifacts` 其余 inline 判据步骤
+（golden 对拍 / ISA 执行冒烟 / 产物上传）是否也该入锚，避免同类盲区；② 批478
+日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
+发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
