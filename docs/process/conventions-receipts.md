@@ -6381,3 +6381,18 @@ esp-uart-echo-check.sh（判据入口被削）`，恢复 rc=0；五芯片腿清�
 注解，确认 wall clock 降幅并把实测写进 ci-workflows 的耗时段）；② 批478 日志留存
 B+C 落地（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后
 按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-01 批512 拆腿效果回执**：取 `f43f71d2` 的 platforms run（匿名 runs/jobs
+REST）：结论 success，墙钟 **14.1 min**（`created_at` 12:56:18 → `updated_at`
+13:10:26 UTC；拆腿前最近一拍的 classic 腿为 18.2 min，`SLOW` 行实测）。逐腿实测：classic **14.1 min**、
+S3 11.9、`esp32-uart` **2.6**、riscv-image 4.5、arm64-deb 2.9、host-macos 2.8、
+cross 三腿 1.4–2.0、ipct003 1.8、host-windows 1.6、autonomy-face 0.3——全部 success。
+读法——platforms 墙钟已从"classic 五门串行决定"变为"单腿最长决定"（classic 自身
+14.1），瓶颈回到 periph-base 门；`esp32-uart` 独立后 2.6 min 即完（旧腿内同门
+386s，差异如实记录、不臆断归因），继续拆三小门（std/sentinel/act-sense 合计 4.3 min）
+收益递减，**不再拆腿**。边界——单拍数据，不写成长期区间；抖动口径仍以 `SLOW` 行为准；
+不把 14.1 抄进 `ci-workflows` 的耗时表（该表只认带 head 的实测行，本回执即那份实测）。
+**下轮任务拟定**：① 批513 候选：运行期流畅度复扫（sim-chain 实时性摘要 + rrd 启动
+分段的 `boot_ms` 分布），保持"边开发边测试"；② 批478 日志留存 B+C 落地（待拍板）；
+③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面
+（发布触发需用户拍板）；⑤ 每轮例行。
