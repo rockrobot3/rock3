@@ -5697,18 +5697,19 @@ run 的 conclusion：`platforms` 绿只证明"跑过的都绿"，不证明"该�
 `if:`、改名或矩阵裁剪静默跳过时 run 仍 success，门禁与巡检一起读成绿——五芯片
 每平台一条腿是本项目的核心覆盖面，恰是这类静默缺失最贵的地方。处置——判据单点
 进 `tools/ci/lib/ci_verdict.py`：`CHIP_LEGS` 五条显示名前缀、`chip_legs()` 前缀
-配对、`latest_id()` 按名取最新 run id，CLI 增 `--chip-legs`（齐则打印
-`五芯片具名腿 N/5`，缺则逐条 `MISSING`、rc=2）与 `--latest-id`；巡检
+配对（**skipped 与不在列表同等看待**——job 级 `if:` 为假时作业存在但不执行，
+二者都算"没跑"）、`latest_id()` 按名取最新 run id，CLI 增 `--chip-legs`（齐则打印
+`五芯片具名腿 N/5`，缺则逐条 `MISSING`/`SKIPPED`、rc=2）与 `--latest-id`；巡检
 `ci-status.sh` 默认开（`chip_note`，1 次匿名请求；`--no-chips` 仅在限额应急时跳
 过——默认关的门等于不存在，本仓已有"加了检查但从不生效"的病形）。覆盖缺失计
 **未定**（rc=2）而非红：缺腿既不是产品失败也不是绿。顺手按判据面把 `self_test`
-拆成 `st_verdict_cases`/`st_jobs_cases`/`st_chips_cases`（37/39/9 行；原单函数
-逾百行，本次还要加例）。判据——`--self-test` 24 例全 PASS（新增"五芯片具名腿齐"
-rc=0 与"缺一条判未定"rc=2 两例）；真实 platforms run 端到端输出
-`CHIPS  五芯片具名腿 5/5`；`--no-chips` 实测不再打印 CHIPS 行且 rc=0；
-`ci-status.sh` 467 行、最长函数 39 行。边界——前缀配对对被改名的腿会报缺（命名
-改动须同批改 `CHIP_LEGS`，这是有意的 fail-closed）；unstable 作业在 jobs 里仍
-按"已出现"计足——本判据只管腿在不在，不管腿当时什么结论（结论由 run verdict
-负责）。
+拆成 `st_verdict_cases`/`st_jobs_cases`/`st_chips_cases`（各 <50 行；原单函数
+逾百行，本次还要加例）。判据——`--self-test` 25 例全 PASS（新增"五芯片具名腿齐"
+rc=0、"缺一条判未定"rc=2、"被条件跳过判未定"rc=2 三例）；真实 platforms run 端到端
+输出 `CHIPS  五芯片具名腿 5/5`；`--no-chips` 实测不再打印 CHIPS 行且 rc=0；
+`ci-status.sh` 行数与最长函数以 `metrics.py`/自检输出为准。边界——前缀配对对被
+改名的腿会报缺（命名改动须同批改 `CHIP_LEGS`，这是有意的 fail-closed）；未跑完
+（conclusion 为空）的腿算已见——本判据只管腿在不在，"跑完没跑完"由 run verdict
+负责；只覆盖五条具名腿，platforms 里其余作业（host-macos 等）不在判据内。
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批345 下次 `v*` 发布后
 按批460 清单扩面（发布触发需用户拍板）；③ 批362 硬件窗口；④ 每轮例行。
