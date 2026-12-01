@@ -129,6 +129,11 @@ AMD 没有独立的 runner 回执，"AMD 上能跑"今天的证据只到"instruc
 **Windows/macOS 腿是宿主等价面**（`host-windows` /
 `host-macos`），证明"同一份代码换个宿主仍成立"，不计入芯片覆盖。
 
+**参考平台树莓派 4B 不占上表格**（批503 补记）：它不在五大目标芯片内，CI 里也没有
+专属腿——其可编面只由 `cross-artifacts` 的 aarch64-musl 腿与 `arm64-deb` 的同架构
+出包结构门间接覆盖，板上回执全在证据（0.0.6 真板 / 证据 0016）。六列缺口见
+[平台接入成熟度](../design/平台接入成熟度.md)。
+
 另有两腿不按芯片归属、但构成芯片证据：`ipct003`（x86_64 + QEMU arm64/riscv64 +
 xtensa 四路 `--strict` 逐字节对拍，任一 SKIP 即不放行；2026-11-27 批94 起该脚本的 SKIP
 汇总也认 `CI=true`，与 `tools/ci/lib/skip.sh` 同口径——调用方忘加 `--strict` 也不会绿）与 `autonomy-face`（在宿主机真跑
