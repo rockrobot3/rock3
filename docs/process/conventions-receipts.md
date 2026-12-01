@@ -6560,3 +6560,20 @@ hosts（run `46677224473`）恰为两腿：`host-windows` success、`host-macos`
 改动也会拉起全部平台腿——评估按路径收窄（须同步派生恢复面文案与审计负例）；② 批478
 日志留存 B+C 落地（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-01 批521 注册后失效的线上证据（真进程 e2e）**：事实——批520 的 `dead`
+分支只有合成读数单测（`miss::lines_dead_named`），"已注册→崩溃→收尸→条目 Failed"
+这条真形状没有线上回执；而共用夹具的 `restart_policy = "always"` 会让 supervisor 在
+核对点前把模块拉起来重新注册，把失效态抹成在册态。处置——① 夹具加
+`rr3_fixture_restart_never`（只改该用例 pid 唯一的 /tmp 副本，共用文件一字不动）；
+② `e2e_boot_miss` 增 `boot_dead_named`：sima 以 `abort` 角色启动（注册后 shutdown
+再 abort）、watchdog 拉长到 60s 让退出码那一路定性，断言 `boot 注册后失效` 行含模块名
+且摘要为 `0/1 个模块在册`。判据——`cargo test -p rrd --test e2e_boot_miss` 3 例全过
+（本机 2.98s）；`cargo clippy -D warnings`；`cargo fmt --check`；`check.sh` 全 PASS。
+边界——`abort` 造的是崩溃形状；显式退场（`exit_clean` 先 unregister）走的是条目摘除，
+本批不改变 520 的分类（"不在册"仍归 `absent`，命名与实际形态的区分留作下轮评估）。
+**下轮任务拟定**：① 批522 候选：`absent` 把"从未入册"与"注册后显式退场"混为一谈
+（后者会误报"未完成注册"）——在册表的 `stopped` 集已能区分，评估是否单列一类；
+② platforms/hosts 的 `paths-ignore` 只挡文档，`tools/ci` 改动也拉起全部平台腿——
+评估按路径收窄（须同步派生恢复面文案与审计负例）；③ 批478/483/345/362 待拍板/待板；
+④ 每轮例行。
