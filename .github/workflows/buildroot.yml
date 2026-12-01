@@ -7,11 +7,14 @@
 #
 # 触发面：改动 buildroot 轨或本文件即跑；也可 workflow_dispatch 手动触发。
 #
-# 镜像 job 的准入（2026-11-29 批351 收紧）：image 是小时级重活，准入由 scope job
-# 判定——触及镜像面（base/os/buildroot/ 与本节脚本）的推送必须在提交信息带
-# [buildroot-full]，否则 scope 直接红（"改了镜像面却没跑镜像"曾是静默假绿，批350
-# run 46179219176 实证）；v* 标签与手动触发照旧免标记。判定机制住
-# tools/ci/platform/buildroot-scope.sh（自带五例自检），本节只做取数与编排。
+# 镜像 job 的准入（2026-11-29 批351 收紧；2026-12-02 批557 收窄）：image 是小时级
+# 重活，准入由 scope job 判定——触及**镜像输入面**（base/os/buildroot/ 与镜像构建/
+# 发布脚本）的推送必须在提交信息带 [buildroot-full]，否则 scope 直接红（"改了镜像面
+# 却没跑镜像"曾是静默假绿，批350 run 46179219176 实证）；v* 标签与手动触发照旧免
+# 标记。判定机制住 tools/ci/platform/buildroot-scope.sh：它的自检在 gate 的 scripts
+# 腿每次跑，且它本身**不在**触发面——准入判据只决定"是否跑镜像"、不改镜像字节，
+# 改它由自检验证，不再烧小时级镜像（批557：314f27d 只改其自检却缺 marker，按旧
+# 口径触发 scope 真红，属触发面过宽）。
 
 name: buildroot
 
@@ -31,7 +34,6 @@ on:
       # 判据，不在触发/镜像面（批458；其判据由 gate scripts 的 --self-test 守）。
       - "tools/ci/platform/buildroot-image-check.sh"
       - "tools/ci/platform/cross-artifacts.sh"
-      - "tools/ci/platform/buildroot-scope.sh"
       - "tools/ci/lib/release-tag.sh"
       - "tools/ci/lib/release-verify.sh"
       - "tools/deploy/ota-bundle.sh"
@@ -57,7 +59,7 @@ env:
 jobs:
   # 镜像面准入（批351）：输出 image=true|false；触及镜像面而提交信息缺
   # [buildroot-full] 时本 job 红并点名补法（机制住 tools/ci/platform/buildroot-scope.sh，
-  # 自检五例同批随 gate 的 scripts 腿与本地 `--self-test` 跑）。
+  # 自检七例在 gate 的 scripts 腿每次跑；判据脚本自身不在触发面，批557）。
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
