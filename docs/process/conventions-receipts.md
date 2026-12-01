@@ -6798,3 +6798,18 @@ boot 核对四例（miss/ready/dead/left）统一 `BOOT_GRACE_MS=3000`（核对�
 作业的执行/排队/耗时"三数（避免只看最慢腿）；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面
 （发布触发需用户拍板）；⑤ 每轮例行（含信息打印与冗余清理）。
+
+**2026-12-02 批535 发布归属安全前提的注释与台账对齐**：事实——`rr3_reg_pub_check`
+的 doc 注仍要求 `sender_name` 由 `rr3_reg_name_of(src_task)` 反查，并写着"Task 7/8
+都必须照此接线"；`view.rs` 的 `rr3_reg_name_of` 也自称"conn 层用它校验 src_task"。
+实际接线是：`rr3_publish` 取登记期身份 `me.name`（与 `me.task` 同一次 `rr3_reg_add`），
+分发段强制帧上 `src_task == me.task`；反查只在测试里断言 `by_task` 摘除
+（`rrd-registry.md` §8/§10 已如实登记）。陈旧的安全前提会误导后续维护者去"补"
+一条并不存在的接线。处置——三处文档（`lifecycle/publish.rs` doc、`view.rs` doc、
+`rrd-registry.md` §8）统一为"登记期身份 + `src_task` 强校验"的现口径，`status.md`
+在册表行同步；产品代码零改动。判据——`grep rr3_reg_name_of` 无生产调用点、
+`check.sh` 全 PASS。
+**下轮任务拟定**：① 批536 候选：巡检汇总把"未收口作业"分执行/排队/耗时三数
+（当前要读 SLOW 与逐行状态拼图）；② 批478 日志留存 B+C（待拍板）；③ 批483 的
+C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
+用户拍板）；⑤ 每轮例行（含信息打印与冗余清理）。

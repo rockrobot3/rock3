@@ -330,9 +330,9 @@ supervisor 已退出，重启投递丢弃: {name}
 （`rr3_publish`）用 `me.name` 兑现这条前提——它是 `Rr3Peer` 随握手成功才存在的、
 rrd 在注册时收下并分配的在册身份（`rr3_handshake` 的 `rr3_reg_add` 调用段），帧上的 `src_task` 又已在分发前被强制
 等于 `me.task`（`rr3_serve_frame` 的 `src_task` 校验段），而 `me.name` 与 `me.task` 出自同一次 `rr3_reg_add`
-（`rr3_handshake` 的 `Rr3Peer` 构造段、注册调用与发布入口分别在 `rr3_handshake` 与 `rr3_publish`）。`registry.rs` 的 doc 注把这套义务表述成"由
-`rr3_reg_name_of(src_task)` 反查"，线上是换了一种等价做法（登记期身份 + `src_task` 强校验）
-把它守住的；`rr3_reg_name_of` 本身目前仍无生产调用点。进度归 [`../status.md`](../status.md)。
+（`rr3_handshake` 的 `Rr3Peer` 构造段、注册调用与发布入口分别在 `rr3_handshake` 与 `rr3_publish`）。`rr3_reg_pub_check` 的
+doc 注与这里同口径（登记期身份 + `src_task` 强校验）；`rr3_reg_name_of` 是同一事实的
+反查读面，目前只用于测试断言 `by_task` 不残留旧映射，不在发布路径上。进度归 [`../status.md`](../status.md)。
 
 越权**只计数不牵连**：`rr3_reg_note_denied` 对 `denied_publish` 做**饱和加**
 （撞顶 `u32` 后停在原值，绝不回绕成 0 抹平审计线索），`rr3_reg_denied` 读数；
