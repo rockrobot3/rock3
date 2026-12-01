@@ -5891,3 +5891,27 @@ $files` 得到全零假结果，已按行读取重跑）；`check.sh` 全 PASS�
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批489 结构真源文档与实况对表**：事实——`docs/process/ci-workflows.md`
+自称"结构真源"，但作业表与 `.github/workflows/*.yml` 实况四类漂移：① publish 实为
+**6** 个 job（`build` / `build-riscv64` / `merge` / `firmware` / **`distro-bundle`** /
+**`release-verify`**），文档只列四腿；② buildroot 实为 **4** 个 job（**`scope`** +
+dtb-backport + image + release），文档写三；③ `release-anon.yml`（1 job）**整行
+缺失**；④ 首列手抄的 `(6)/(8)/(2)/(4)/(3)` 与本文第 9 行"现行条数不在这里抄"的
+纪律自相矛盾——批82 刚因手抄漂成两套数删过一轮，批351/174 加 job 后又抄回来并再次
+漂移。另有结构缺陷：表格被"数值回传面"正文段截断，publish/buildroot 两行落在段落
+之后（渲染成孤立表行）。处置——① 七条流水线收成**一张连续表**（gate / platforms /
+integration / coverage / publish / buildroot / release-anon），正文段移到表后；
+② **首列只写文件名**，条数一律按 `REQUIRED_JOBS` 与工作流文件现算，并写明本轮
+复发实证；③ 补 scope / distro-bundle / release-verify / release-anon 四处职责；
+④ "职责域六分"→**七分**（加发布回读）、"五条流水线并发组"→**全部**；
+⑤ platforms"十腿"→**11 条腿（8 个 job）**；⑥ 耗时不再往本文抄第二份——`ci-status`
+的 `SLOW` 行（批486）每拍可见，文档只留方法与已测结论（ESP32 classic 13.6–19.1 min、
+`cargo_cache=hit`、`target=4.6G`）。判据——实跑 job 名解析：buildroot 4 / coverage 2 /
+gate 6 / integration 8 / platforms 8 / publish 6 / release-anon 1，与改后表逐条一致；
+`check.sh` 全 PASS（文档门链接零断）。边界——时长基线表里的历史值保留（有取证
+head，属当时值）；本批不新增任何计数型数字，未来 job 增删只改 `REQUIRED_JOBS` 与
+表内 job 名，不再写条数。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。

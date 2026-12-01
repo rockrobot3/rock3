@@ -11,10 +11,15 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
   的 `REQUIRED_JOBS`（删/改一个 job 即红），job 名逐条列在下表。此前正文手抄过
   一组条数，随 job 增删漂成了两套数（2026-11-27 实测 gate 6 / integration 7 /
   platforms 7 / publish 4 / buildroot 3 / coverage 2）——这正是"会漂的数字不抄进
-  文档"那条纪律的反面教材。新作业先论证归属流水线，塞不下就拆新流水线，
+  文档"那条纪律的反面教材。**2026-12-01 批489 复发实证**：下表首列曾再抄一轮
+  `(6)/(8)/(2)/(4)/(3)`，三处已漂——publish 实为 6（漏 distro-bundle /
+  release-verify）、buildroot 实为 4（漏 scope）、release-anon 整行缺失；该轮
+  已把首列计数整体删除，此后**首列只写文件名**，条数一律按 `REQUIRED_JOBS` 与
+  `工作流文件` 现算。新作业先论证归属流水线，塞不下就拆新流水线，
   不回流"一条大 ci.yml"。
-- **职责域六分**：门禁（gate）／平台（platforms）／集成（integration）／
-  发布（publish）／出厂轨（buildroot）／覆盖率（coverage），互不混装。
+- **职责域七分**：门禁（gate）／平台（platforms）／集成（integration）／
+  发布（publish）／出厂轨（buildroot）／覆盖率（coverage）／发布回读
+  （release-anon），互不混装。
 - **触发面按需**：gate 永远全量（规约门含文档门 ⑤，不设路径过滤）；
   integration 与 platforms 对纯文档改动跳过（`paths-ignore: docs/**`、
   `**.md`——集成/平台面对文档零敏感，文档变化由 gate 全量把守）；
@@ -34,7 +39,7 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
   执行位长期紧张，第二腿反复以 "The job was not acquired by Runner of type
   hosted" 被取消并把整个 run 判红；一个 job 只发一次执行位请求，覆盖不变，
   代价是该腿墙钟变长（超时上调到 75min）。
-- **并发组**：五条流水线顶层 concurrency 同 ref 互踩即取消；publish 例外
+- **并发组**：全部流水线顶层 concurrency 同 ref 互踩即取消；publish 例外
   （cancel-in-progress: false，发布不可中断）。
 - **死重不留**：构建不经过宿主侧的作业不装宿主工具链、不挂缓存
   （如 distro-smoke 全程在容器内）；大体量外部源码包按版本钉 key 缓存
@@ -42,10 +47,13 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
 
 | 工作流 | 作业 | 职责 |
 |---|---|---|
-| `gate.yml`（6） | conventions / release / supply / alsa / ota-bundle / scripts | 门禁主线（与本地 `tools/ci/check.sh` 同一入口）：规约全步（含 rustfmt/clippy、质量度量与仓面卫生）、release 档溢出检查测试、supply 供应链审计（cargo-deny --strict，周程定时复核公告）、ALSA 真后端编译门、OTA bundle 装配门、脚本卫生与基线棘轮审计、SKIP 纪律自检、门禁步骤清单审计；`scripts` 逐件自检覆盖判据件（含批464 补入的依赖键形态核 / 部署包契约 / 多架构清单三件）。风格/lint 不单列 job：判据体只在 check.sh ①c/①d/④b，避免第二份 find/clippy 形状 |
-| `platforms.yml`（8） | cross-artifacts ×3 / riscv-image / arm64-deb / esp32-gates ×2 / autonomy-face / ipct003 / host-windows / host-macos | 跨平台与跨架构面：交叉编译矩阵、RISC-V 运行镜像构建门（交叉产物 → stage → QEMU 两段冒烟，不推送）、瑞芯微 aarch64 deb 结构门（交叉 gnu 六模块出 deb，正例 + 三条负例只验包结构与 ELF 架构，不冒充安装）、ESP32 专用门（含 autonomy/tts 双档构建腿 + 双芯片整片烧录镜像装配）、自治健康面真跑（30 s 模拟 + 复位闸门）、ipct003 跨架构对拍（--strict）、宿主等价面（Windows＋macOS；macOS 单腿含 workspace 与独立工程串行） |
-| `integration.yml`（8） | distro-smoke / install-smoke / ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain / matrix | 集成面：deb 装机冒烟、装机器正例（真 deb → systemd 起 rrd → 真 bundle 换树 → 装机面漂移门正例 → 坏包回滚）、OTA 签名链、板面装配断言、装配与全链闭环演练（含 60s 稳态与阻塞面判据）、点验矩阵出数；七条判据腿的脚本步骤统一经 `guarded-run`——失败压单行注解，匿名读面可归因（批450 补齐 ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain 五腿） |
-| `coverage.yml`（2） | workspace / independent ×9 | 覆盖率观测面：周程/手动跑 `cargo llvm-cov`，workspace 与独立工程（六模块 + rrctl / ota-ctl / pack）分开出 summary，artifact 留存；非阻断，先积累趋势再决定 ratchet |
+| `gate.yml` | conventions / release / supply / alsa / ota-bundle / scripts | 门禁主线（与本地 `tools/ci/check.sh` 同一入口）：规约全步（含 rustfmt/clippy、质量度量与仓面卫生）、release 档溢出检查测试、supply 供应链审计（cargo-deny --strict，周程定时复核公告）、ALSA 真后端编译门、OTA bundle 装配门、脚本卫生与基线棘轮审计、SKIP 纪律自检、门禁步骤清单审计；`scripts` 逐件自检覆盖判据件（含批464 补入的依赖键形态核 / 部署包契约 / 多架构清单三件）。风格/lint 不单列 job：判据体只在 check.sh ①c/①d/④b，避免第二份 find/clippy 形状 |
+| `platforms.yml` | cross-artifacts ×3 / riscv-image / arm64-deb / esp32-gates ×2 / autonomy-face / ipct003 / host-windows / host-macos | 跨平台与跨架构面：交叉编译矩阵、RISC-V 运行镜像构建门（交叉产物 → stage → QEMU 两段冒烟，不推送）、瑞芯微 aarch64 deb 结构门（交叉 gnu 六模块出 deb，正例 + 三条负例只验包结构与 ELF 架构，不冒充安装）、ESP32 专用门（含 autonomy/tts 双档构建腿 + 双芯片整片烧录镜像装配）、自治健康面真跑（30 s 模拟 + 复位闸门）、ipct003 跨架构对拍（--strict）、宿主等价面（Windows＋macOS；macOS 单腿含 workspace 与独立工程串行） |
+| `integration.yml` | distro-smoke / install-smoke / ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain / matrix | 集成面：deb 装机冒烟、装机器正例（真 deb → systemd 起 rrd → 真 bundle 换树 → 装机面漂移门正例 → 坏包回滚）、OTA 签名链、板面装配断言、装配与全链闭环演练（含 60s 稳态与阻塞面判据；稳态摘要缺失即红，批487 fail-closed）、点验矩阵出数；七条判据腿的脚本步骤统一经 `guarded-run`——失败压单行注解，匿名读面可归因（批450 补齐 ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain 五腿） |
+| `coverage.yml` | workspace / independent ×9 | 覆盖率观测面：周程/手动跑 `cargo llvm-cov`，workspace 与独立工程（六模块 + rrctl / ota-ctl / pack）分开出 summary，artifact 留存；非阻断，先积累趋势再决定 ratchet |
+| `publish.yml` | build ×2 / build-riscv64 / merge / firmware / distro-bundle / release-verify | 发布面：原生架构双腿构建 + riscv64 交叉腿（QEMU）→ merge 去重（三架构）→ firmware 双芯片（release asset + ghcr OCI）→ distro-bundle（RK3566 快路轨 bundle：release 资产 + ghcr OCI + keyless 签名，批174）→ release-verify 发布总账（tag 窗齐套对拍）。批489 补记：本行此前只列四腿，漏记 distro-bundle / release-verify |
+| `buildroot.yml` | scope / dtb-backport / image / release | Buildroot 装配轨：scope 做镜像面准入（`buildroot-scope.sh` 判定 + 五例自检，漏 `[buildroot-full]` 直接红，批351）→ dtb-backport（Linux 6.6 + v6.12 dts 回移编译）→ image（全量镜像 + 内容断言）→ release（tag 窗 oras 推 ghcr）。批489 补记：本行此前漏记 scope |
+| `release-anon.yml` | anon | 发布面匿名回读（周程）：`release-verify.sh --tag auto --with-signature --classes image,firmware` 无凭据回读 ghcr 三架构镜像与固件资产；红经 error 注解压前 5 条 FAIL（判据仍在脚本）。批489 补记：本行此前整条缺失 |
 
 **数值回传面（续轮二十八；续轮四十三起加丢帧面）**：job 日志匿名不可读（403 已实证），
 check-run annotation 是唯一无需凭据的取数通道。`sim-chain` 的稳态摘要（`since_max` /
@@ -60,8 +68,6 @@ status 的"实时性基线"段）。**周程 `release-anon` 同口径（2026-11-
 匿名不可读，故成功打 `notice`、失败把前 5 条 `FAIL` 行压成一条 `error` 注解（判据仍在
 `release-verify.sh`，注解段只压缩输出），无凭据侧可据 check-run annotations 定位缺件/
 签名问题。
-| `publish.yml`（4） | build ×2 / build-riscv64 / merge / firmware | 发布面：原生架构双腿构建 + riscv64 交叉腿（QEMU）→ merge 去重（三架构）→ firmware 双芯片（release asset + ghcr OCI） |
-| `buildroot.yml`（3） | dtb-backport / image / release | Buildroot 装配轨：交叉工具链与装配冒烟、出厂镜像轨 |
 
 ## 版本纪律与发布点执法（2026-11-25）
 
@@ -198,13 +204,17 @@ job 日志匿名不可读（403），故只记 run 级时长，**不宣称缓存
 |---|---|---|---|
 | gate | 全量 | 3.9–4.0 min | `f253cd7a` / `b5f85c6` |
 | integration | 全量 | 4.4–4.5 min | `f3ca761d` / `6745648` |
-| platforms | 十腿 | 12.9–15.1 min | `f3ca761d` / `6745648` |
+| platforms | 11 条腿（8 个 job，矩阵展开） | 12.9–15.1 min | `f3ca761d` / `6745648` |
 | buildroot | 日常 dtb 腿 | 0.6–1.1 min | `8ef6a518` 等五次 |
 | buildroot | 全量镜像腿（tag/dispatch/`[buildroot-full]`） | 86.9 min | `a76eac4e`（`v0.0.8`） |
 | publish | 发布 | 9.9 min | `v0.0.8` |
 
 读法：越过区间上沿 50% 先在评审里问"腿数变了还是缓存失效了"，不先改判据；buildroot
-日常 1 分钟级是**dtb 腿**的时长，全量镜像腿受 `if:` 门控，两者不可互相冒充。复跑取数
+日常 1 分钟级是**dtb 腿**的时长，全量镜像腿受 `if:` 门控，两者不可互相冒充。**2026-12-01
+批486 起耗时不再往本文抄第二份**：`ci-status.sh` 每拍打印 `SLOW  最慢腿 <作业名> N.N min`
+（与 `CHIPS` 同一份 platforms jobs 响应，零额外请求）——漂移看巡检输出；已实测的最慢腿
+是 `esp32-gates / ESP32（classic）`（13.6–19.1 min，`cargo_cache=hit`、`target=4.6G`，
+慢在编译量本身）。复跑取数
 （匿名 REST，只读）：
 
 ```bash
