@@ -5660,3 +5660,20 @@ success）；镜像 run `46548643671`（head `defd307e`）三 job 全 success，
 **下轮任务拟定**：① 批476 启动面复核（S99rrd/守护壳/控制台路径与退出语义静态对表）
 ＋ 质量例行；② 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ③ 批362 硬件窗口；④ 每轮例行。
+
+**2026-12-01 批476 出厂轨启停兜底（启动面复核）**：事实——两轨启动面逐项对表：
+三参数 ExecStart 逐字一致、`RR3_REBOOT_OK=1` 一致、amixer 预置语义一致（有界
+fail-open）；差异只有 `RR3_DATA_DIR`（出厂按 counters.rs 的 linux 缺省落 `/data/rr3`，
+发行版 unit 注入 `/var/lib/rockrobot3`——两轨存储布局不同，非缺陷）。复核发现三处
+真缺口：① `stop` 只杀壳 pid：壳被 OOM / kill -9 带走时孤儿 rrd 仍占 socket，stop
+停不掉、start 会进入 bind 失败重启环；② `start` 不识别孤儿，直接再起只会刷日志；
+③ `start-stop-daemon` 起败时无提示。处置——`stop` 在壳不在时按子 pid 兜底收孤儿并
+点名；`start` 遇孤儿拒绝并给"先 stop"的清理动作；`start-stop-daemon` 非 0 点名；
+`restart` 等待 3s→10s（计数落盘可能更久）。判据——生成的 S99rrd 过 `sh -n`；镜像
+断言补"孤儿 rrd"串；buildroot run `46557983527`（head `074da0d6`）三 job 全 success，
+artifact 209,454,167 B；gate/integration/platforms 同头全绿。边界——pid 复用下的
+误判未加 /proc 校验（低概率，留真板观测）；死锁判据仍归 P2；真板启停日志归 M1。
+**下轮任务拟定**：① 批477 出厂轨日志留存裁定材料（sink 落 `<socket>.log` 与
+`/var/log` 均为 tmpfs，掉电即失；评估落 `/data` 的有界方案，先材料后拍板）；
+② 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；③ 批362 硬件窗口；
+④ 每轮例行。
