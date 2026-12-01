@@ -6871,3 +6871,16 @@ hosts、integration、platforms / gate 停旧头必报），`--self-test` 全 PA
 并观察新锚是否让流水线变更的同批评审更可执行；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面
 （发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批540 审计锚只认活行（注释不算）**：事实——`chip_problems` 与
+`_entry_problems` 用 `needle in "\n".join(block)` 判步骤在场，`paths_ignore_problems`
+同样按子串判；把一步 `- run: bash …/cross-tests.sh` 改成 `# - run: …`（或把
+`paths-ignore` 注释掉），文本仍在、审计照样 PASS——"步骤已死、审计仍绿"。
+处置——新增 `_live_needle(block, needle)`（子串命中的行不得以 `#` 开头），
+`chip_problems`（CHIP_MATRIX + JOB_STEPS 两处）、`_entry_problems`、
+`paths_ignore_problems` 全部改走它；自检加两例（注释 step / 注释 paths-ignore
+均点名），针表仍 import 自规则核。判据——`--self-test`/`--root .`/`check.sh` 全 PASS。
+**下轮任务拟定**：① 批541 候选：把同一"活行"口径推广到 release/发布面审计
+（`workflow_release.py` 仍有按 joined 判的针），逐面评估误报；② 批478 日志留存
+B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
+批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
