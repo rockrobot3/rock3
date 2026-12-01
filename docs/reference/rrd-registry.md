@@ -236,7 +236,8 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 
 **达上限查询**（`registry.rs` 的 `rr3_reg_hit_cap`）：`rr3_reg_hit_cap(name)` 单开一个查询而不是让
 `rr3_charge` 返回三态——策略说"不重启"与预算说"到顶了"是两件不同的话，日志文案不同
-（"停止重启 {name}：连续崩溃达上限，运行时降级（spec §5.3）"）。连击数观测面：
+（"停止重启 {name}：连续崩溃 N 次达上限（5），运行时不再自动拉起——修复根因后重启 rrd
+才会重新装载（spec §5.3）"，批523 补次数与恢复路径）。连击数观测面：
 `rr3_reg_crash_streak(name)`（`registry.rs` 的 `rr3_reg_crash_streak`），只读不写。
 
 ### 7.3 执行计划的那条线程：supervisor 形状与日志字面量
@@ -262,9 +263,9 @@ spawn {name} pid={pid} entry={entry}[ attempt={n}]
 拒绝启动 {name}：entry {entry} 不存在或不可执行
 跳过重启 {name}：不是本守护起的进程
 取消重启 {name}：已有在册实例
-停止重启 {name}：连续崩溃达上限，运行时降级（spec §5.3）
-{name} 子进程退出 status={status} → 广播 {phase} 到 {n} 个连接
-{name} 未注册即退出 status={status}（无 state 可广播）
+停止重启 {name}：连续崩溃 {n} 次达上限（{cap}），运行时不再自动拉起——修复根因后重启 rrd 才会重新装载（spec §5.3）
+{name} 子进程退出 status={status} → 广播 {phase} 到 {n} 个连接；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
+{name} 未注册即退出 status={status}（无 state 可广播）；无重启计划
 {name} 子进程退出 status={status}，终态已有人记过
 退避不可表示，视为永久停止 {name}
 杀掉挂死的 {name} pid={pid}
