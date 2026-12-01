@@ -6933,3 +6933,17 @@ rc=2 且打印、合法红保持 1；`check.sh` 全 PASS。
 gate/integration 已绿、hosts queued、platforms 剩 3 作业）；② 批478 日志留存
 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
 批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批545 未推送本地头识别**：事实——巡检用 `git rev-parse HEAD` 当
+"本地头"，但 HEAD 可能尚未推送；此时"尚无 run"的真相是"未推送"，旧文案却写
+"刚推送或全被 paths-ignore 跳过"，并按 workflow 补取（纯烧匿名限额；批544 真跑
+实测一次）。处置——`rr3_push_state` 用 `refs/remotes/*/<branch>` 判
+pushed/ahead/unknown（不触网）；ahead 时打印
+`UNPUSHED  本地头 … 尚未推送到任何远端（跟踪引用在 …）`，跳过补取与 `COVER`；
+unknown 走原逻辑；`verdict` 的无 run 文案补"未推送"。判据——自检三例（领先/同头/
+无引用）、真跑：本地提交后 HEAD 领先 → UNPUSHED 且不再 RETRY、推送后恢复；
+`--self-test`/`check.sh` 全 PASS。
+**下轮任务拟定**：① 批546 候选：等本批头收口后核对四腿与五芯片；`ci_selftest.sh`
+已 491 行，下一增量按判据域拆分（push/cover 两族移入独立 lib 文件）；② 批478
+日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
+发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
