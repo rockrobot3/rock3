@@ -6212,3 +6212,30 @@ rr-hal-api/src/*.rs` = 12，与两处文本一致；`check.sh` 全 PASS（descri
 **下轮任务拟定**：① 批504 计划册 §3 早期条目迁移（650 → <500 行）；② 批478 日志
 留存 B+C 落地（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-01 批504 手抄数量批量清零（CI 册 / 架构册 / 敞口册）**：方法——按
+"会漂的数字不抄进文档"对三册做机判对表（数字声称逐条配一条可执行命令：`ls
+.github/workflows/*.yml`、`workflows_audit.py --self-test | grep -c PASS`、
+`ci-status.sh --self-test | grep -c PASS`、`release_sets.py --self-test`、
+`GATE_STEPS['scripts']` 长度、`git ls-files tools/ci tools/deploy`、
+`tomllib` 读 `contracts/slots.toml`、`ls profiles/*.toml`、`grep -rn 'use rr_hal_api'
+modules`），不一致 12 处。处置——① `tools/ci/README.md` 八处：workflow 名单"四条"
+改指目录本身（实七条）、"三十七条断言"与"共 25 例"改"条数以 `--self-test` 输出
+为准"（实 44 / 29）、`scripts→四个审计` 改"逐件自检（`GATE_STEPS` 表）"（实 19 条
+入口）、`image_scope.py` 的"自检 39 条"是**编造**（该脚本无 `--self-test`，负例住
+`workflows_audit_selftest.py`）改指真身、`release_sets` 的"8 负例"改输出为准
+（实 13）、"实审 99 件入口"改命令口径（实 114，且 `tools/*.sh` 一项零匹配已删）、
+"主文件 233 行"删数（实 238）；② `architecture.md` 四处：能力格"现 21 格"删数
+（实 23，base 7）、机型名单"8 份"删名单改指 `contract/profile_default.rs` 的 pin
+（实 9，漏 `pi4b-solo`）、`use rr_hal_api`"17 行/11 文件、trait 9"删数改指真源
+（实 36/27、12）；③ `status.md` 两处：历史行数段加批504 订正句（31/21 两数并存、
+以 `#` 号为准），分类视图补 #28–#31 四行并删项数（#28 欠硬件、#29 新立"缺一次
+人工读面"类、#30/#31 已结，distro 扩面仍归批345）。判据——每条数字的实测命令
+逐条复跑；`check.sh` 全 PASS（32 步，文档门链接零断）。边界——**未新增门**：这类
+数字的正确性只能靠"不写"根治，加"数一数"的机判等于给第二个真值点上锁；`architecture.md`
+里带日期的历史对表行（"17 行/11 文件"等）**不改写**，它们是当时快照；本批只动
+`docs/` 与 `tools/ci/README.md` 文本。遗留——`status.md` 表内 #29 排在 #28 之前
+（行序瑕疵，未重排以免动指纹行号）。
+**下轮任务拟定**：① 批505 计划册体量治理（648 → <500 行，§3 早期条目迁归档册）；
+② 批478 日志留存 B+C 落地（待拍板）；③ 批483 的 C 方案待真板取证后落批；
+④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。

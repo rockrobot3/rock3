@@ -532,7 +532,7 @@ rock3/
 
 | 中文 | 英文 | 定义 | 落点 |
 |---|---|---|---|
-| **能力格** | **Slot** | 机器人能力的最小归类坐标，固定不变、只增不改 | `contracts/slots.toml`（现 21 格：base 5 / body 12 / cognition 4） |
+| **能力格** | **Slot** | 机器人能力的最小归类坐标，固定不变、只增不改 | `contracts/slots.toml`（格数、层分布以文件为真源；契约测试 `contract/slots.rs` 钉全集） |
 | **原子件** | **Atom** | 填一个格、不可再分、只含机制的最小实现件；每个原子一个目录、板无关、经描述符注入句柄 | 源码目录（0.0.5 重铺） |
 | **组合件** | **Composite** | 两个及以上原子件按 `⊗` 装配得到的组件，是执行单元的承载 | 运行期落为一个执行单元 |
 | **形态面** | **Facade** | 按职责面暴露的组合件集合；**组合件的职责视图，无独立声明物**（v0.8 修订，§4.0.2） | 见下"职责四面" |
@@ -790,9 +790,8 @@ v0.8 的"六段"漏了既有的 `[os]`——`rrd/src/profile.rs` 与查册门测
 [增补轮六全案](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) 批N1。
 
 **机型集是钉死的（v0.9 写实，防漂移）**：查册门测试 `rr-registry/tests/contract.rs` 断言
-`profiles/` 目录的 `.toml` 集合逐名在册（"profiles/ 机型集合漂移"即红；当前 8 份 =
-`default`／`distro`／`esp32-mini`／`esp32s3-mini`／`pi4b-board`／`pi4b-host-esp32-classic`／
-`pi4b-host-esp32s3`／`pi4b-host`）。
+`profiles/` 目录的 `.toml` 集合逐名在册（"profiles/ 机型集合漂移"即红；**名单不在本档
+复写**——真源是 `contract/profile_default.rs` 的 pin，新增机型看那里）。
 所以新增任何机型文件**必须同批改这条 pin**——它不是"数据新增"，它是契约面变更。
 `tools/rr3-pack` 已随批K C2 参数化（`--profile <name>`，缺省 distro 不破坏既有调用方），出包链
 不再只认一份装配单；第二形态样例 `profiles/esp32-mini.toml`（F-B 桥接微型形态，模块设计索引 §10）
@@ -1533,7 +1532,9 @@ MC-7 的"件承载三缺"正指此）。所以"微型形态已验证"这句话�
 今天换一块板的 HAL 要改 5 份 Cargo 清单。**修法＝基-35（依赖面切换）＋ 拟步 ⑨-w（依赖面禁令：单元与板侧不得依赖实现 crate）**；
 本档凡引"接缝一"处，须同时报这两个数：**trait 数（7）与真实消费者数（0）**。**（第十一轮对表 `14e7dcc`：本条已闭——`⑨-w` 已进 `check.sh:649`，
 三面执法＝逐单元必依 `rr-hal-api`、`modules/**` 的 `use` 面白名单四类冻结（`backend::` 装配面／`sim`／`provision_store`／`Rr3PcmStream`）、板侧禁 `rr-hal`·`rr-bus`·`rrd`；
-单元侧 `use rr_hal_api` 现为 **17 行 / 11 文件**、trait 数现为 **9**（`Rr3Sensor`/`Rr3DigitalIn` 已进册）⇒ 接缝一今后要判的是**禁令不被绕过**，不再是"补消费者"。
+单元侧 `use rr_hal_api` 的行数与文件数、trait 数都**不抄进本档**（真源：`modules/**` 的
+`use rr_hal_api` 与 `rr-hal-api/src/` 的 `pub trait` 集合）⇒ 接缝一今后要判的是
+**禁令不被绕过**，不再是"补消费者"。
 但同轮查出**新的一条裁-17**：`Rr3Sensor` 与 `Rr3DigitalIn` 的 **prod 实现数＝0、多态调用点＝0**，而 `contracts/roles.toml` 已有两个角色（`sensor.env.meter`/`sensor.imu.meter`）
 以 `iface = "Rr3Sensor"` 在册——门 a 的 B 段只判"名字在不在册"，**判不出"契约合法地引用了一张空能力面"，所以它是绿的**。
 ⇒ 接缝一现在缺的第三维是**"在册 trait 必须有 ≥1 个实现者，或显式标 `规划中` 并给终点"**，归 `基-27`/`基-39`）**
@@ -1667,7 +1668,7 @@ pub trait Rr3ByteStream {
 | 件内字面阈值位点 | 原子件里的业务阈值与厂商/产品**注释**逐条列位点清单，随批迁出到 ops/config/描述符。**不宣称 grep 命中即红**——阈值字面量无可靠静态判据（注释里的版本号同为点分数值），v0.8 把这条从"静态门"降为"清单 + 评审"，免得文档口径高于门的实际断言 | 位点清单 + 评审 | 清单登记，评审收口 |
 | 件级依赖闭包 | **分两级执法**（v0.9，0.0.5 批K 接线）：L0 机制核可达集 {`core`, `alloc`, `rr-ipc` protocol, `rr-core`, `rr-hal-api`}；L1 承载层机制件集 = L0 + `serde_json`（线格式载体，属承载层形状）。`modules/**/atoms/**` 的**非 test 面**（行注释与 `#[cfg(test)]` 块先剥）出现 `std::`（含 `use std::` / `extern crate std` / 全限定内联三态）或 `serde_json` 即红。`rr_hal::` 引用**不进本门 grep 执法面**（trait 注入与 sim 假后端是批I F2/I-10 定形的合法形状；承载类型违例无 grep 可靠判据，归评审条款——批I 深挖收口清退 capture 承载类型为在册案例） | 静态断言（`check.sh` ⑧-b，已接） | **fail-closed** |
 | 件级逐拍对拍 | 每件**两条腿**：① 确定性（合成输入序列 → 输出序列，无 IO / 无线程 / 无墙上时钟，同输入两跑逐拍相等，范式同 `rr-core::control` 的 `same_control_graph_beat_for_beat_identical`）；② 正确性（期望值引自 `contracts/events/*.schema.json` / `contracts/golden/` / 裁定写死的语义，并覆盖下界/上界/等号/零值/畸形）。**只有腿一记未达标**。门按 `fn parity_leg1_<件名>_*` / `fn parity_leg2_<件名>_*` 命名锚计数（slots.toml `status` join atom.toml `provides`：normal 格两腿各 ≥1，placeholder 记不适用、retired 退出分母），门内置"恒输出 0 + 只有腿一"的 stub 反例自证（C10，拦不住则门本身红） | 计数断言（`check.sh` ⑧-a，已接） | **fail-closed** |
-| 格状态标记 | 正常 / 占位 / retired 三态 + 档位适用读 `contracts/slots.toml` 的格标记位（0.0.5 批J **C17** 已落：schema_version=2 每格带 `status`/`tier_scope`，运行期形状门在 rrd 装载接线、CI 契约测试钉 21 格全集）——**豁免与档位适用已全数据化**：⑧-a 读 `status` 判分母（占位记"不适用"、retired 退分母）**并扩读 `tier_scope` 记档位适用、校验非空且档名在册**（0.0.5 批M MC-10 L-2 收口，此前 `tier_scope` 门禁不读、读者只有运行期 `rrd` 装载与 CI 契约测试）；
+| 格状态标记 | 正常 / 占位 / retired 三态 + 档位适用读 `contracts/slots.toml` 的格标记位（0.0.5 批J **C17** 已落：schema_version=2 每格带 `status`/`tier_scope`，运行期形状门在 rrd 装载接线、CI 契约测试钉格全集）——**豁免与档位适用已全数据化**：⑧-a 读 `status` 判分母（占位记"不适用"、retired 退分母）**并扩读 `tier_scope` 记档位适用、校验非空且档名在册**（0.0.5 批M MC-10 L-2 收口，此前 `tier_scope` 门禁不读、读者只有运行期 `rrd` 装载与 CI 契约测试）；
   **⑦-c/⑦-d 脚本内 `if [ "$mod" = "rr3-brain" ]` 与零件名硬编码已数据化**（件形与入口路径按 `module.toml` 的 `lang` 判——"门内不许有硬编码 if"这句宣称对 ⑦/⑧ 已全成立）；占位件记"不适用"而非"通过"，retired 格退出"每格一件"分母（⑧-a 对拍门即读此标记位） | 查册门 + 数据面校验（`check.sh` ⑧-a / rrd 装载，已接） | **fail-closed** |
 | **档位判定校验**（v0.9 同日五轮新立，此前只有散文规则） | 声明 `tier=bare` 而 `[supplies].watchdog` 缺位即拒 boot 并点名缺哪一位；无 WDT 的板只能归 rtos + 外部监督 | 描述符装载门（0.0.5 批J **G6**，承 C15） | **fail-closed**。**v0.16 补（块-4）**：本行只判 `bare` 一条真值表；`tier` 今天仍是 `[platform].tier` **自报字符串**，全仓**没有第二侧可与它对账**（`[os]` 段只有 `route`、平台表六键白名单不含档位维、`tier_scope` 只判相容不判真伪）⇒ 标错档位不红、只改行为（`:1053` 非 host 整段跳过 `[pins]` 派生）。需补 `tier ↔ [os].kernel` 三条真值表（`none+host`／`linux+rtos`／`freertos+host` 即红），归 **基-29** |
 | **⑦ 时序证据回填**（v0.9 同日五轮新立） | ⑦ 列只认 E4 真板证据：`matrix.sh --manual ⑦ --evidence <路径>`，证据文件必须带环境指纹 + 采样窗口与样本数 + 原始数据，缺一判"证据不足"不判 PASS；手测行与自动行分色 | `tools/ci/platform/matrix.sh`（0.0.5 批K **H3/C12**） | **fail-closed** |
@@ -1725,7 +1726,7 @@ pub trait Rr3ByteStream {
 件级判据  两腿：确定性对拍 + 期望值引自契约（schema/golden/裁定语义），只有腿一记未达标；闭包 L0/L1 两级、test 面不扫
 时序口径  逐拍一致 = 数值语义一致；实时性要 `[supplies]` 时序位 + 板上直方图，未测前不声称（§12.5/§12.6 ⑦）
 主线      立格(Slot) → 造件(Atom) → 成面(Facade)；固定的是格，变化的是件
-坐标系    contracts/slots.toml 能力格（现 21 格）· 每格一件 · 不留空格 · 双达标（①测试接线 ②件级对拍）
+坐标系    contracts/slots.toml 能力格（真源在文件本身）· 每格一件 · 不留空格 · 双达标（①测试接线 ②件级对拍）
 四层      格 Slot ← 件 Atom ← 组合件 Composite ← 面 Facade（面=组合件的职责视图，无第四份 manifest）
 组合      ⊗ 装配（装配期 · 执行单元内 · 函数调用）· ⊙ 编排（运行期 · 跨单元经字节流窄缝）· F⊗F 非法
 面        固定职责四面 接入/运行/状态/守护；组合件跨四面不可拆；能力域降为组合件分组
