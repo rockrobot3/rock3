@@ -377,14 +377,10 @@ jobs:
           title: ${{ matrix.chip }}-periph-base
           prelude: ~/export-esp.sh
           command: bash tools/ci/platform/${{ matrix.chip }}-periph-base-check.sh
-      # 以下三门是 classic（ESP32）专属工程：xtensa-esp32-none-elf 固件 / espidf std /
-      # 哨兵，S3 腿不适用（S3 的对应面由 periph-base 的 S3 档与 act-sense 的 S3 腿覆盖）。
-      - uses: ./.github/actions/guarded-run
-        if: matrix.chip == 'esp32'
-        with:
-          title: esp-uart-echo
-          prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/esp-uart-echo-check.sh
+      # 以下三门是 classic（ESP32）专属工程：espidf std / 哨兵，S3 腿不适用（S3 的
+      # 对应面由 periph-base 的 S3 档与 act-sense 的 S3 腿覆盖）。
+      # uart-echo 回环夹具门（约 6 min）已拆到独立腿 `esp32-uart`（批511）：两门各
+      # ~6 min 串行时占 classic 腿墙钟三分之二，拆腿只换并行度、不搬产物。
       - uses: ./.github/actions/guarded-run
         if: matrix.chip == 'esp32'
         with:
@@ -477,6 +473,39 @@ jobs:
           path: /tmp/rr3-build/esp32s3-full-merged.bin
           if-no-files-found: error
           retention-days: 7
+
+  # ESP32 classic 的 UART 回环夹具门（批511 从 esp32-gates 拆出）：该门与
+  # periph-base 各约 6 min，串行时占 classic 腿墙钟三分之二；拆腿只换并行度，
+  # 不搬产物（nohttp 探针与整片镜像都在 periph-base 门内产出，归 esp32-gates 上传）。
+  # 判据入口由 workflows_audit 的 JOB_STEPS 按 job 名钉住，删/换即红。
+  esp32-uart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: esp32-uart / ESP32（classic）
+    steps:
+      - uses: actions/checkout@v7
+      # 与 esp32-gates 同一份缓存口径（key/restore-keys 逐字同源）：两腿并行时
+      # 先跑完的那条写缓存、另一条命中或退旧键，不因拆腿变成两套键。
+      - name: 缓存 crates 注册表（ESP 腿）
+        id: cargo-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-esp-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-esp-${{ runner.os }}-
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+      - uses: ./.github/actions/esp-toolchain
+        with:
+          targets: esp32
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: esp-uart-echo
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/esp-uart-echo-check.sh
 
   # 自治健康面集成腿（W3-3/W4-2）：host 真跑监督核状态迁移（30 s 模拟 + 复位
   # 闸门），不占 ESP 工具链；双芯片 autonomy/tts 构建面仍归 esp32-gates。

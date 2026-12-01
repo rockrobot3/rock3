@@ -6356,3 +6356,28 @@ C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清
 之外加逐门时间）再决定拆腿；② 批478 日志留存 B+C 落地（待拍板）；③ 批483 的 C 方案
 待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑤ 每轮例行。
+
+**2026-12-01 批511 classic 回环夹具拆腿（platforms 墙钟治理）**：取证——取
+`71c90d3` 的 platforms run 逐 job 步耗时（匿名 jobs REST，一条请求），classic 腿五门
+为 periph-base **367s**、uart-echo **386s**、espidf-std 74s、sentinel 109s、
+act-sense 72s（另工具链安装 55s）——**两门合计 753s，占五门总耗时 1008s 的 75%**。处置——
+① `platforms.yml` 把 `esp-uart-echo` 拆成独立腿 `esp32-uart`
+（`name: esp32-uart / ESP32（classic）`，仅 classic）：工具链/缓存键与 `esp32-gates`
+逐字同源，不装 espflash（该门不用）、不传产物——nohttp 探针与整片镜像都由
+periph-base 门内产出，上传仍归 `esp32-gates`；② `esp32-gates` 保留四门；
+③ `workflow_rules.JOB_STEPS` 同批把 `esp-uart-echo-check.sh` 从 gates 移到新腿并
+加 `esp32-uart` 入口钉；`workflow_release.REQUIRED_JOBS` 的 platforms 名单加
+`esp32-uart`（删整 job 即红）；④ `ci-workflows.md` 的 platforms 行、ESP32 表行与
+"最慢腿"段同批对表（拆腿后最慢腿以 `SLOW` 行实测为准，不预写数字）；
+⑤ `tools/ci/README.md` 平台矩阵 ESP32 行改"gates 四门 ＋ uart 腿"。
+判据——`workflows_audit --self-test` 与 `--root .` 均 rc=0；真仓把新腿的
+`command:` 换成 `echo skip` → `FAIL … job esp32-uart 缺验证步骤
+esp-uart-echo-check.sh（判据入口被削）`，恢复 rc=0；五芯片腿清单元信息不变
+（`CHIP_LEGS` 按 `esp32-gates /` 前缀配对，新腿不干扰 `CHIPS 5/5`）。
+边界——只改并行度，判据脚本与判据内容零改动；两条腿都要付一次 esp 工具链安装
+（约 55s×2）与缓存下载，换的是墙钟不是总分钟；拆后实测由下一拍 `SLOW` 行给出，
+不把预期写成结论。
+**下轮任务拟定**：① 批512 候选：拆腿效果复核（取新 platforms run 的 `SLOW` 与逐门
+注解，确认 wall clock 降幅并把实测写进 ci-workflows 的耗时段）；② 批478 日志留存
+B+C 落地（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后
+按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
