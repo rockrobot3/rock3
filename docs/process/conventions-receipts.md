@@ -5915,3 +5915,23 @@ head，属当时值）；本批不新增任何计数型数字，未来 job 增�
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批490 镜像面准入 job 补钉**：事实——`REQUIRED_JOBS`
+（`tools/ci/audit/workflow_release.py`）对 `buildroot.yml` 只钉
+`dtb-backport` / `image` / `release` 三个 job，**漏掉 `scope`**；而 scope 是
+"改了镜像面却漏 `[buildroot-full]` 必须红"（批350/351）的唯一执法点。既有
+`needs` 悬空检查能抓"只删 scope"（`image` 的 `needs` 仍引用它），但**删 scope
+同时把 `image.needs` 摘成 `[dtb-backport]`** 时，needs 检查不再触发、REQUIRED_JOBS
+也不钉 ⇒ 镜像面准入静默消失且审计全绿。处置——`scope` 入册 buildroot 的
+`REQUIRED_JOBS`，并写明"钉的是覆盖契约而非全部 job：承载覆盖判据的 job 必须
+入册"；自检加"buildroot 缺 scope 被抓"。判据——**真仓两向注入**：① 只删 scope
+→ 两条红（缺 job scope + image needs 悬空）；② 删 scope 且 `needs` 摘成
+`[dtb-backport]` → **仅**"缺 job scope（覆盖契约被削，改表须同批评审）"一条红
+（既有机制全绿、新判据独立命中）；两次恢复后 audit rc=0、工作树干净；
+`workflows_audit.py --self-test` **40 条全 PASS**；真仓 audit rc=0。边界——本批
+只补"承载覆盖判据的 job"这一档；新增非判据 job（如未来的观测腿）不强制入册，
+避免把每次加 job 都变成改审计表；`scope` 的行为判据仍住
+`buildroot-scope.sh`（五例自检），本批只保证它删不掉。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
