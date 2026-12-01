@@ -6254,3 +6254,21 @@ modules`），不一致 12 处。处置——① `tools/ci/README.md` 八处：w
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批506 两轨对表补 drop-in 启动面盲区**：事实——⑱（批498）只读
+`rrd.service` 与 S99rrd 两处文本，而 systemd 允许板级 drop-in
+（`base/os/distro/boards/*/etc/systemd/system/rrd.service.d/*.conf`）**重定义
+`ExecStart`**：此时 unit 文本一字未变，对表照旧 PASS，板上真正跑的命令却已换掉
+——"两轨注入同源"在这条路上失效，且正是"加了门却会被绕过"的形态。处置——
+`tools/ci/audit/two_track.py` 增 `dropin_problems`：扫同名 drop-in 目录，非注释行
+以 `ExecStart=`/`ExecStartPre=`/`ExecStartPost=` 开头即点名 `文件:行` 并判红
+（`Environment=` 等不触发——那是注入面不是启动面）；自检加第三例（临时根造一份
+重定义 drop-in）。判据——真仓向 `pi4b-solo.conf` 注入 `ExecStart=/usr/bin/rrd
+--socket /tmp/x` → rc=1，输出
+`…pi4b-solo.conf:9 drop-in 重定义 ExecStart=（unit 文本不变，两轨对表失效；改启动面须同批评审）`；
+恢复后 rc=0；`--self-test` 三例全 PASS；`check.sh` 全 PASS。边界——不改任何
+数据文件；drop-in 的合法用途（环境变量、资源限制）不受影响；若将来确需在 drop-in
+里改启动面，须同批评审并显式调整本判据（不静默放行）。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
