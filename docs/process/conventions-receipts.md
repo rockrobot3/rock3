@@ -7030,3 +7030,17 @@ rc=2）；文件 460 行 <500。
 **下轮任务拟定**：① 批553 候选：新头收口后核对四腿与五芯片；② 批478 日志留存
 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
 批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批553 流水线审计自检拆分**：事实——`workflows_audit_selftest.py`
+的 `self_test` 212 行（超 50 行阈值），文件 436 行接近 500 硬线；工具面 Python
+不在 ⑫ 的度量扫面内，这类超长函数此前只有人眼可见。处置——self_test 拆为三个
+负例轮次（`_tag_anon_sched_bads`/`_gate_cov_bads`/`_image_platform_bads`）＋
+断言组装（`_extra_cases`/`_pin_cases`/`_live_line_cases`）；夹具与轮次下沉
+`workflows_audit_fixtures.py`（316 行），自检件 183 行。判据——`py_compile`、
+`workflows_audit.py --self-test` 58 条全 PASS、真仓审计 PASS、两件 <500。
+裁定——`_write_flows`（61 行）/`_write_platforms`（53 行）维持：单一职责的 YAML
+模板，切开会把整块夹具割裂；后续增量若再撑大，按 workflow 名称族拆文件。
+**下轮任务拟定**：① 批554 候选：审查 `release_sets.py:selftest`（58 行）与
+`lockio_audit.py:self_test`（52 行），按同一纪律拆分或裁定保留；② 批478 日志
+留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
+发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
