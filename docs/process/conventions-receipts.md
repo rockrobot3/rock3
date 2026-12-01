@@ -5867,3 +5867,27 @@ fail-closed，调用方却 fail-open）。处置——三分支：① `RR3_SIM_H
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批488 脚本引用面审计与文档漂移修正**：目的——执行"持续清理老旧/
+冗余/废弃代码"，并先把"哪些入口真的是死的"查清（不凭印象删）。方法——对 99 件
+可执行入口（`tools/ci/**/*.sh|py`、`tools/deploy/*.sh|py`、`tools/*.sh`，排除
+`__pycache__`）按文件名在 `.github`/`tools`/`base` 的**代码面**（剔 `.md`）求引用，
+零命中者再查文档引用。结果——**零死件**；5 个代码面零命中逐个裁定：①
+`audit/workflow_common.py`、② `audit/workflow_graph.py` 是 Python 同目录 import
+（`from workflow_common import …` 不含 `.py`）的搜索盲区；③
+`platform/esp32s3-periph-base-check.sh` 由 `platforms.yml` 拼名调用
+（`${{ matrix.chip }}-periph-base-check.sh`）；④ `deploy/audio-rec.sh`（板面音频
+收流维护窗）与 ⑤ `deploy/console-log.py`（串口控制台采集器，显式清 DTR/RTS）都是
+README 登记的真板手动工具（`tools/README.md:10`、`tools/deploy/README.md:120/189`）。
+同批两处文档-事实漂移修正：`tools/README.md` 的 `deploy/` 行由"14 支 .sh"改为
+15 个（14 支入口 + `verify-board-config.selftest.sh` 自检册，由主脚本 source）；
+`tools/ci/README.md` 新增"引用面审计方法"——按文件名 grep 必须同时搜**模块名**与
+`*-periph-base-check` 这类**后缀模式**，否则会把活件误判为死件而误删。判据——
+上述 99 件引用统计命令实跑（逐行读取，zsh 不对未引用变量分词，首版按 `for f in
+$files` 得到全零假结果，已按行读取重跑）；`check.sh` 全 PASS（文档门含
+`tools/README.md`）；不新增门、不删任何脚本。边界——本审计只覆盖 `tools/` 与
+`base/` 的 shell/python 入口，`.rs` 生产代码的废弃面由门禁 ⑦/⑫ 与 metrics 守；
+"零引用"结论只对当拍 HEAD 成立，新增脚本仍须在 `tools/ci/README.md` 目录表登记。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
