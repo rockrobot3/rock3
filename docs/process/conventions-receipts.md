@@ -5956,3 +5956,25 @@ tools/ci/ci-status.sh（门禁空转）` 精确点名、rc=1；`git checkout` �
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批492 buildroot 三条 job 判据入口入册**：事实——批490 把 `scope`
+job 本身钉住后，还有一层更细的盲区：**job 在、判据命令被换掉**。`image` 的
+`run: bash tools/ci/platform/buildroot-image-check.sh /tmp/br-out/images …` 若换成
+`echo no-op`，job 名、超时、`push.paths`、镜像面三源判等（批480/481）全都不动——
+镜像照样"构建成功"，而 e2fsck/标签/rootfs 内容/执行位/语法门等断言全部消失。
+同类面还有 scope 的两条命令（`--self-test` 与 `--base`）与 release 的三条
+（`release-tag.sh` / `oras push` / `release-verify.sh --tag`）。处置——新增
+`BUILDROOT_STEPS`（`workflow_release.py`）与 `buildroot_steps_problems()`，
+由 `workflow_problems` 对 buildroot.yml 调用；needle 全部带 `bash ` 前缀与参数，
+避开同 job 内注释文字（注释里也提这些脚本名，裸文件名会误判"仍在位"）。
+判据——**真仓注入**：把 image 的判据命令换成 `echo no-op` → 仅一条
+`job image 缺判据入口 bash tools/ci/platform/buildroot-image-check.sh（镜像面覆盖
+静默消失）`、rc=1；`git checkout` 恢复后 rc=0、工作树干净；真仓 audit rc=0（三条
+job 的入口确实都在）；`workflows_audit.py --self-test` **42 条全 PASS**（新增
+"镜像面 job 判据入口被削被抓"）。边界——钉的是"入口命令在不在 job 里"，不钉
+命令参数值（判据脚本自身的 `--self-test` 与镜像断言负责参数）；注释文字不算入口
+（needle 带 `bash ` 前缀）；与批490 分工：490 管"job 不许被删"，492 管"job 里的
+判据不许被换"。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
