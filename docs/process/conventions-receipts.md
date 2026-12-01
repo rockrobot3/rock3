@@ -6002,3 +6002,28 @@ audit rc=0；`workflows_audit.py --self-test` **44 条全 PASS**。边界——h
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批494 失败归因面审计与速查表**：目的——检查"卡住时是否知道问题在哪"
+这条要求是否真的被机制兑现（不是再加检查）。审计——逐 job 扫
+`integration.yml`：八条腿中七条判据腿的脚本步骤统一经 `guarded-run`（失败 →
+`log-digest` 单行注解，错误行＋3 行上下文，900 字符内），`matrix` 出数腿自压
+`title=matrix::` 末 4 条 FAIL；`buildroot.yml` 用 `log-digest`
+（`stage-build` / `br-defconfig` / `br-uboot` / `br-build` / `ota-build`）＋ 逐点
+`::error`（`kernel-fetch` / `dts-patch` / `dtb-missing` / `br-clone` / `br-slots` /
+`br-full-required` 等）。**结论：无归因缺口**；`guarded-run` 内部还有一处值得记
+的分流——只有日志命中 `spurious network error|Gateway Time-out|Bad Gateway|
+failed to download` 才按 15/30/60s 退避重试，代码/构建错误当场红（不把根因埋进
+重试）。处置——把"从哪条流水线红到看哪一行"收成 `tools/ci/README.md` 的**单页
+速查表**（13 档症状：流水线列表 / RED-JOB / 取消 / RATE / SLOW / CHIPS /
+integration 注解 / buildroot 注解 / br-full-required / release-anon / sim-chain
+实时性 / verify-board-config DRIFT / "腿有没有被判据覆盖"的本地复查命令），
+每档标出取数面（匿名 runs、runs/{id}/jobs、check-run annotations、本地秒级
+审计）。判据——`check.sh` 全 PASS（文档门链接零断）；表格内容逐条对照
+`integration.yml` / `buildroot.yml` / `guarded-run/action.yml` 原文，`matrix` 的
+"末 4 条"按 `tail -4` 实况书写（首稿误写"前四条"，当场订正）；不新增门、
+不改任何 workflow。边界——速查表是"入口索引"，不重复各判据的阈值与语义
+（那些住各自脚本头注）；`gate` 的 apt 抖动归因（`apt-<title>`）与
+`release-anon` 的 error 压缩已各自在 README 别段说明，此处只给跳转语义。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
