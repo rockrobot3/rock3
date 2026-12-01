@@ -21,8 +21,9 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
   发布（publish）／出厂轨（buildroot）／覆盖率（coverage）／发布回读
   （release-anon），互不混装。
 - **触发面按需**：gate 永远全量（规约门含文档门 ⑤，不设路径过滤）；
-  integration 与 platforms 对纯文档改动跳过（`paths-ignore: docs/**`、
-  `**.md`——集成/平台面对文档零敏感，文档变化由 gate 全量把守）；
+  integration、platforms 与 hosts 对纯文档改动跳过（`paths-ignore: docs/**`、
+  `**.md`——集成/平台/宿主面对文档零敏感，文档变化由 gate 全量把守；
+  `workflows_audit` 按名钉住这三条的跳过面，批524 补上 hosts）；
   buildroot 按自身路径白名单触发；publish 只吃 tag / main。
 - **缓存面口径**：`Swatinem/rust-cache` 一律显式 `workspaces:`（缺参即扫
   仓库根，本仓根无 `Cargo.toml`，等于空转）；凡跨多清单共写仓根
