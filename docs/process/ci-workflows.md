@@ -38,7 +38,8 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
   **合并为单腿**（workspace + 独立工程串行，续轮二十五）——托管 macOS arm64
   执行位长期紧张，第二腿反复以 "The job was not acquired by Runner of type
   hosted" 被取消并把整个 run 判红；一个 job 只发一次执行位请求，覆盖不变，
-  代价是该腿墙钟变长（超时上调到 75min）。
+  代价是该腿墙钟变长（超时上调到 75min）。**批518 起宿主两腿整体迁出
+  `hosts.yml`**：争用仍会发生，但不再把芯片覆盖面（platforms）判红。
 - **并发组**：全部流水线顶层 concurrency 同 ref 互踩即取消；publish 例外
   （cancel-in-progress: false，发布不可中断）。
 - **死重不留**：构建不经过宿主侧的作业不装宿主工具链、不挂缓存
@@ -48,7 +49,8 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
 | 工作流 | 作业 | 职责 |
 |---|---|---|
 | `gate.yml` | conventions / release / supply / alsa / ota-bundle / scripts | 门禁主线（与本地 `tools/ci/check.sh` 同一入口）：规约全步（含 rustfmt/clippy、质量度量与仓面卫生）、release 档溢出检查测试、supply 供应链审计（cargo-deny --strict，周程定时复核公告）、ALSA 真后端编译门、OTA bundle 装配门、脚本卫生与基线棘轮审计、SKIP 纪律自检、门禁步骤清单审计；`scripts` 逐件自检覆盖判据件（含批464 补入的依赖键形态核 / 部署包契约 / 多架构清单三件）。风格/lint 不单列 job：判据体只在 check.sh ①c/①d/④b，避免第二份 find/clippy 形状 |
-| `platforms.yml` | cross-artifacts ×3 / riscv-image / arm64-deb / esp32-gates ×2 / esp32-uart / autonomy-face / ipct003 / host-windows / host-macos | 跨平台与跨架构面：交叉编译矩阵、RISC-V 运行镜像构建门（交叉产物 → stage → QEMU 两段冒烟，不推送）、瑞芯微 aarch64 deb 结构门（交叉 gnu 六模块出 deb，正例 + 三条负例只验包结构与 ELF 架构，不冒充安装）、ESP32 专用门（含 autonomy/tts 双档构建腿 + 双芯片整片烧录镜像装配；classic 的 UART 回环夹具独立成腿，批511）、自治健康面真跑（30 s 模拟 + 复位闸门）、ipct003 跨架构对拍（--strict）、宿主等价面（Windows＋macOS；macOS 单腿含 workspace 与独立工程串行） |
+| `platforms.yml` | cross-artifacts ×3 / riscv-image / arm64-deb / esp32-gates ×2 / esp32-uart / autonomy-face / ipct003 | 跨平台与跨架构面：交叉编译矩阵、RISC-V 运行镜像构建门（交叉产物 → stage → QEMU 两段冒烟，不推送）、瑞芯微 aarch64 deb 结构门（交叉 gnu 六模块出 deb，正例 + 三条负例只验包结构与 ELF 架构，不冒充安装）、ESP32 专用门（含 autonomy/tts 双档构建腿 + 双芯片整片烧录镜像装配；classic 的 UART 回环夹具独立成腿，批511）、自治健康面真跑（30 s 模拟 + 复位闸门）、ipct003 跨架构对拍（--strict）。**宿主等价面已迁出**（批518）——本册只回答"每个芯片平台能不能编/能不能跑" |
+| `hosts.yml` | host-windows / host-macos | 宿主等价面（批518 从 platforms 分出）：证明"同一份代码换个宿主仍成立"，**不计入芯片覆盖**。分册理由：macOS 执行位争用会让作业被取消并把整条 run 判 failure，留在 platforms 里等于用宿主容量给五芯片覆盖判红（2026-12-01 连续两拍实测）；判据与步骤原样搬家，入口仍由 `workflows_audit` 按 job 名钉住 |
 | `integration.yml` | distro-smoke / install-smoke / ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain / matrix | 集成面：deb 装机冒烟、装机器正例（真 deb → systemd 起 rrd → 真 bundle 换树 → 装机面漂移门正例 → 坏包回滚）、OTA 签名链、板面装配断言、装配与全链闭环演练（含 60s 稳态与阻塞面判据；稳态摘要缺失即红，批487 fail-closed）、点验矩阵出数；七条判据腿的脚本步骤统一经 `guarded-run`——失败压单行注解，匿名读面可归因（批450 补齐 ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain 五腿） |
 | `coverage.yml` | workspace / independent ×9 | 覆盖率观测面：周程/手动跑 `cargo llvm-cov`，workspace 与独立工程（六模块 + rrctl / ota-ctl / pack）分开出 summary，artifact 留存；非阻断，先积累趋势再决定 ratchet |
 | `publish.yml` | build ×2 / build-riscv64 / merge / firmware / distro-bundle / release-verify | 发布面：原生架构双腿构建 + riscv64 交叉腿（QEMU）→ merge 去重（三架构）→ firmware 双芯片（release asset + ghcr OCI）→ distro-bundle（RK3566 快路轨 bundle：release 资产 + ghcr OCI + keyless 签名，批174）→ release-verify 发布总账（tag 窗齐套对拍）。批489 补记：本行此前只列四腿，漏记 distro-bundle / release-verify |
@@ -127,7 +129,7 @@ integration / platforms / publish / buildroot / **coverage** 的 job 名按 `REQ
 不造两条同 target 的重复腿——但**如实记边界**：该腿跑在 GitHub 的 `ubuntu-latest`（x86_64 宿主），
 AMD 没有独立的 runner 回执，"AMD 上能跑"今天的证据只到"instruction set 与内核 ABI 相同"这一档；
 **Windows/macOS 腿是宿主等价面**（`host-windows` /
-`host-macos`），证明"同一份代码换个宿主仍成立"，不计入芯片覆盖。
+`host-macos`，批518 起住 `hosts.yml`），证明"同一份代码换个宿主仍成立"，不计入芯片覆盖。
 
 **参考平台树莓派 4B 不占上表格**（批503 补记）：它不在五大目标芯片内，CI 里也没有
 专属腿——其可编面只由 `cross-artifacts` 的 aarch64-musl 腿与 `arm64-deb` 的同架构

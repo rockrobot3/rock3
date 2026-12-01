@@ -6487,3 +6487,32 @@ platforms"；② `tools/ci/README` 失败归因速查的"job 被取消"行同批
 `esp32-uart` 连续两拍耗时）；② 批478 日志留存 B+C 落地（待拍板）；③ 批483 的 C 方案
 待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑤ 每轮例行。
+
+**2026-12-01 批518 宿主等价面独立成册（platforms 只留芯片/板级腿）**：事实——
+`e091b21`、`0ac13f3` 连续两拍的 `host-macos` 均被取消，注解原文
+`The job was not acquired by Runner of type hosted even after multiple attempts`
+（macOS arm64 执行位争用），platforms 整条 run 判 failure；而 `CHIPS 五芯片具名腿
+5/5` 表明芯片覆盖面实际是齐的——**宿主等价面不属于芯片覆盖，却能用宿主容量把芯片
+覆盖判红**。处置——① 新建 `.github/workflows/hosts.yml`：`push`/`pull_request`
+（同一 `paths-ignore`）、`workflow_dispatch`、周程 `0 19 * * 0`（比 platforms 晚
+一小时，不抢同批执行位），`permissions: contents: read`、并发组 `hosts-${{ github.ref }}`、
+`CARGO_*` 环境同口径；`host-windows` 与 `host-macos` 两个 job **逐字搬入**，步骤、
+超时、注解文案零改动；② `platforms.yml` 删去两腿（只留芯片/板级腿）；
+③ `workflow_release.REQUIRED_JOBS`：platforms 移除 host-*，新增
+`hosts.yml: (host-windows, host-macos)`；④ `workflow_rules.chip_problems` 增
+hosts.yml 分支：宿主腿判据入口用 `_entry_problems` 按同一 `JOB_STEPS` 表执法
+（**根因**：原遍历对"不在本文件的 job"静默跳过，直接搬家会让入口钉失效——批493
+已踩过一次）；⑤ `ci-status.sh` 的 `WORKFLOWS` 与 `GATE_WORKFLOWS` 加 hosts.yml
+（纯文档头被 paths-ignore 跳过时必须补取，否则"宿主面未跑"读成绿）。判据——
+两向真仓负例：把 host-macos 的 `cargo test --locked --workspace` 改成伪串 →
+`FAIL .github/workflows/hosts.yml job host-macos 缺验证步骤 …（宿主腿判据入口被削）`；
+把 `host-windows:` 改名 → `FAIL … 缺 job host-windows（覆盖契约被削，改表须同批评审）`；
+恢复后 `workflows_audit --root .` rc=0；`workflows_audit --self-test` 与
+`ci-status.sh --self-test` 全 PASS；`check.sh` 全 PASS。边界——**这条不解决 macOS
+容量**：争用仍可能让 hosts.yml 判未定；它保证的是"芯片覆盖面不再被宿主争用染红"，
+且失败仍按取消口径如实归因（不算红也不算绿）。`SLOW` 行此后只统计 platforms 腿，
+宿主腿时长看 hosts.yml 自身。
+**下轮任务拟定**：① 批519 候选：hosts.yml 首跑回执与 `SLOW`/`CHIPS` 复核
+（确认 platforms 不再含宿主腿、hosts 独立归因）；② 批478 日志留存 B+C 落地
+（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460
+清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
