@@ -273,7 +273,9 @@ spawn {name} pid={pid} entry={entry}[ attempt={n}]
 停止重启 {name}：连续崩溃 {n} 次达上限（{cap}），运行时不再自动拉起——修复根因后重启 rrd 才会重新装载（spec §5.3）
 {name} 子进程退出 status={status} → 广播 {phase} 到 {n} 个连接；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
 {name} 未注册即退出 status={status}（无 state 可广播）；无重启计划
+{name} 重启起进程失败: {e}（无 state 可广播，本次已计入崩溃预算）；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
 {name} 子进程退出 status={status}，终态已有人记过
+{name} 起进程失败: {e}，终态已有人记过
 退避不可表示，视为永久停止 {name}
 杀掉挂死的 {name} pid={pid}
 supervisor 已退出，boot 投递丢弃: {name}
