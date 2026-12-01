@@ -2,6 +2,17 @@
 
 - **定位**：ESP32 板卡实操笔记（硬件/接线/串口/证据台账）。0.0.7 批A"随批D1
   新建 ESP32 笔记"欠账的载体落地（status.md 2026-10-11 结项注记）。
+- **平台册范围（2026-12-01 批496 补记）**：本笔记**只覆盖 ESP32 classic**——S3 与
+  classic 是两个独立芯片平台，ABI/引脚/内存都不同，不共用本册。S3 的**数据面**
+  已齐：芯片事实住 [contracts/platform/esp32s3.toml](../../contracts/platform/esp32s3.toml)
+  （N16R8、GPIO26–37 被 Flash+PSRAM 占用、不可用脚清单）、装配单
+  [profiles/esp32s3-mini.toml](../../profiles/esp32s3-mini.toml)、接线档
+  `hardware/esp32s3-mini/`、固件门 `platforms` 的 `esp32-gates / ESP32-S3` 腿；
+  **但 S3 的实操笔记（串口参数/烧录步骤/接线实物）尚未建立**——需真板到手后按本册
+  同形状补 `esp32s3板卡笔记.md`，在此之前不得引用本册充当 S3 的回执。
+- **与发行版轨平台册的分工**：`base/os/distro/boards/` 是 Linux 发行版轨的平台册
+  （树莓派 / RK3566 / 待硬件的进迭时空）；微型形态（rtos 档、无发行版）的实操笔记
+  统一住本目录 `docs/reference/`。
 - **权威落点声明**（只引不抄）：串口排障四实锤唯一落点 =
   [0.0.7 方案 §9.4 ⑥](../process/dev/0.0.7/0.0.7版本洛克三号ESP32系统级验证方案.md)；
   esp-idf 版本组合唯一落点 = 0.0.7 方案批W1 登记；板上 runbook 唯一落点 =

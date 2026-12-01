@@ -6052,3 +6052,24 @@ x86_64/arm64 有真装回执"。同批在 `base/os/README.md`（快路轨行）�
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批496 平台册体系分工与 S3 缺口入册**：事实——平台册有两套体系却
+**没有分工声明**：`base/os/distro/boards/`（发行版轨三册：树莓派 / RK3566 /
+进迭时空）与 `docs/reference/esp32板卡笔记.md`（微型形态实操台账，94 行）；读者
+在两个目录之间无从判断"某芯片该看哪册"。更实的缺口——**esp32 笔记零处提 S3**
+（`grep S3` 零命中），而 S3 是独立芯片平台：数据面已齐（`contracts/platform/
+esp32s3.toml` 写明 N16R8、GPIO26–37 被 16MB Flash + 8MB Octal PSRAM 占用、
+不可用脚清单；`profiles/esp32s3-mini.toml`、`hardware/esp32s3-mini/`、
+`platforms` 的 `esp32-gates / ESP32-S3` 腿），但**串口/烧录/接线实操笔记不存在**。
+处置——① esp32 笔记头补"平台册范围"：只覆盖 classic，S3 待真板后按同形状新建
+`esp32s3板卡笔记.md`，在此之前不得引用本册充当 S3 回执；② 同处补"与发行版轨
+平台册的分工"（Linux 发行版轨住 `base/os/distro/boards/`，微型形态住
+`docs/reference/`）；③ `base/os/distro/README.md` 的 boards 段补同类指针与 S3
+现状。判据——`check.sh` 全 PASS（文档门：新增 3 条相对链接实解析——esp32 笔记
+→`contracts/platform/esp32s3.toml` 与 `profiles/esp32s3-mini.toml`，
+distro/README→esp32 笔记）；未新建空册、未宣称任何 S3 真板结论。边界——S3 实操
+笔记的建立条件是真板到手（串口参数与烧录步骤必须实测填写，不得照抄 classic 册
+的取值）；本批只做"在册声明"，把"读者以为有"变成"明确知道没有"。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
