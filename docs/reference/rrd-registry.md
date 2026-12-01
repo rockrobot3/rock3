@@ -221,8 +221,15 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 | 回报 | 条件 | supervisor 该做什么 |
 |---|---|---|
 | `Crashed { src_task, clean_exit, plan }` | 条目在册且活着 | 相位、句柄、账这一次到位；按 `rr3_phase_for_exit(clean_exit)` 广播（干净 → `unregistered`，否则 `failed`） |
-| `EarlyExit { plan }` | 注册成功之前就退出（含 spawn 失败） | 没有条目可广播，但账已按 name 记过（坏 entry 不能空转重起） |
-| `Silent` | 从未注册且已 `stopped`，或早已 `Failed` | 不双计（watchdog 已判死的封印） |
+| `EarlyExit { plan }` | 注册成功之前就退出（含 spawn 失败），或**新一世已 spawn 但未注册即退出**（批527） | 没有条目可广播，但账已按 name 记过（坏 entry 不能空转重起） |
+| `Silent` | 从未注册且已 `stopped`，或**本世**早已 `Failed` | 不双计（watchdog 已判死、本世账已记过的封印） |
+
+**世次标记**（`RrdRegistry` 的 `reborn` 字段，批527）：下一轮启动尝试发起时调
+`rr3_reg_reborn(name)`（spawn 成功与起进程失败两条路都算——对收尸而言两者都是新一世的
+死因），给仍停在上一世 `Failed` 的条目置位；注册成新条目、判死与收尸消费时清零。
+它把"本世已被 watchdog 记过"与"上一世的账"分开——没有它时，第一世注册过、后续各世
+在注册前就失败（崩溃或起进程失败）的模块，会在第一次重启后被当作"终态已有人记过"
+而静默不再拉起（`Rr3ChildExit::Silent`），日志与连击账同时断掉。
 
 **所有权标记**（`RrdRegistry` 的 `owned` 字段）：`rr3_reg_own` / `rr3_reg_unown` / `rr3_reg_is_owned`。
 `name ∈ owned` ⟺ "这个进程是我起的，它的退出码才是死因的权威"。写入方只有 supervisor 的
