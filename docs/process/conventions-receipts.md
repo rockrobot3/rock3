@@ -6027,3 +6027,28 @@ integration 注解 / buildroot 注解 / br-full-required / release-anon / sim-ch
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ④ 批362 硬件窗口；⑤ 每轮例行。
+
+**2026-12-01 批495 进迭时空平台册（跨芯片部署缺口如实入册）**：事实——核心工程
+思想是"跨芯片平台快速部署、每个芯片平台都是独立开发板"，但
+`base/os/distro/boards/` 只有 `raspberry-pi-64.md` 与 `rk3566-zero3.md` 两册；
+进迭时空（SpacemiT K1/K3）在流水线里已有三段代码面——`platforms` 的
+`cross-artifacts` riscv64 腿（`riscv64gc-unknown-linux-gnu`，gnu、`assert=any`、
+`with-brain`）、`riscv-image` 镜像构建门（stage + QEMU 两段冒烟）、publish 的
+`build-riscv64`（同一脚本 `--push`）——但 `contracts/platform/` 四册里**没有它**、
+`profiles/` 与 `hardware/` 也没有对应档：**装载门在该平台无表可读**，"独立开发板"
+的数据面要件不成立。处置——新增
+[spacemit-k1-k3.md](../../base/os/distro/boards/spacemit-k1-k3.md)（68 行，与
+RK3566 册同形状）：① 现状三段命令逐条对齐脚本用法（`cross-artifacts.sh
+<triple> <arch> [static|any] [with-brain]`、`build-riscv-image.sh [--push]
+[tag]`）；② 数据面缺口表（平台表 / 装配单 / 接线档 / 轴档案四行，各自补齐动作）；
+③ 到货后五步接入（构建复跑 → 安装二选一 → 烧录/启动 → 起链四查 → M2/M5/M6
+验收）；④ 四条未闭环项，含"QEMU 冒烟不替代真板启动"与"同一 payload 可移植性只在
+x86_64/arm64 有真装回执"。同批在 `base/os/README.md`（快路轨行）与
+`base/os/distro/README.md`（boards 段）两处登记，不留孤文档。判据——`check.sh`
+全 PASS（文档门链接零断：新册的 6 条相对链接与计划册的 5 级相对链接均实解析）；
+文档未宣称任何真板结论，缺件全部标"缺/待取证"。边界——本批只做"把缺口写清"，
+不臆造平台表取值（`contracts/platform/<平台>.toml` 需按控制器词表/ADC 脚集实核后
+再建）；进迭时空仍归"欠硬件载体"档，与敞口 6/7 同口径。
+**下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
+取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+④ 批362 硬件窗口；⑤ 每轮例行。
