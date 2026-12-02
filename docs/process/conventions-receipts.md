@@ -7536,3 +7536,19 @@ hosts/integration/platforms 在代码头 `6b094fc` success、五芯片 5/5）。
 只在有红时取、单 job 截断、失败不反噬主判据，配自检夹具；② 批478 日志留存
 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后
 按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批588 红作业注解根因接入巡检（`284720c6`）**：事实——`RED-JOB` 只到
+job/步骤，具体错误行仍需人工打 API（批586 红修现场即例子），而 check-run 注解
+是唯一的匿名读通道。处置——`ci_jobs` 增 `red_job_ids`（只收真红，取消不取）与
+`ann_hint`（跳过 GitHub 通用 `Process completed with exit code N`，取信息量最大
+的 failure，多行压单行、截断 400 字符）；`ci_verdict` 增 `--red-job-ids` /
+`--ann-hint`；`ci_status_notes.sh` 在 `red_jobs_render` 后调 `ann_hint_render`
+（每 run 上限 3 个作业，取数失败显形但不改 `rj_fail`/`rj_undet` 判据）；自检按
+域下沉 `ci_selftest_ann.sh`（`ci_selftest.sh` 478→441）。实测——真实红 job
+`143281809158` 注解 200，输出 `esp-uart-echo：error[E0423] … dump.rs:86:9`；
+首版取首条 failure 只得到通用退出行，已按实测改选择逻辑。自检 106/106 PASS。
+判据——`check.sh` 全 PASS；三远端同哈希；巡检见下拍。
+**下轮任务拟定**：① 批589 候选：`topics_load/tests.rs`（470 行）按"装载/叠加/
+拒绝路径"拆子模块，验收 = 用例名与断言逐条保留、`check.sh` ①b 全绿；② 批478
+日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
+发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
