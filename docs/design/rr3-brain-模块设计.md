@@ -96,7 +96,7 @@
 | ASR 200 空文本 | 计 `asr_ok` + `asr_empty` 并弃轮；不排队、不发假 intent |
 | TTS 失败 | PCM 无产出，但 `intent/result` 照发（意图与声音解耦） |
 | 唤醒门关闭 | 与迁移前逐点等价：每轮都进对话 |
-| 唤醒窗外语义 | 未命中静默丢弃（用户听不到回声） |
+| 唤醒窗外语义 | 未命中静默丢弃（计 `wake_ignore`；用户听不到回声） |
 | `RR3_BRAIN_CLOUD=mock` | 测试注入位，**不是在位证据**；契约面不得据此声明认知可用 |
 | 无网形态（四格全缺） | 其余单元本地闭环照常（认知层是"有 OS/云才叠加"的那一层） |
 
@@ -109,8 +109,9 @@
 
 - 计数（心跳上报，rrd 聚合后 `ctl.status`/`ctl.health` 可读）：`rounds_replied`（完成回复的
   轮数）、`rounds_audible`（真正点名播放成功的轮数）、`asr_ok`（ASR 调用成功，含空文本）、
-  `asr_empty`（其中 `trim()` 为空的子集——空转写弃轮不再与健康轮混账）、`asr_fail`、
-  `llm_fail`、`tts_fail`——"完成一轮"与"用户听见"分两本账（附录 B-16 ①）。
+  `asr_empty`（其中 `trim()` 为空的子集——空转写弃轮不再与健康轮混账）、`wake_ignore`
+  （唤醒窗外静默丢弃的轮数）、`asr_fail`、`llm_fail`、`tts_fail`——"完成一轮"与
+  "用户听见"分两本账（附录 B-16 ①）。
 - 轮次日志一行：`对话轮完成: trace=… user='…' reply='…' asr_ms=… llm_ms=… tts_cost_ms=…
   ready_ms=… tts_pcm_ms=… actions=…`——卡住时先看这一行缺哪一段。
 
