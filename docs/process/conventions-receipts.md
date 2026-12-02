@@ -7639,7 +7639,8 @@ Python，不触硬件）；② 批478 日志留存 B+C（待拍板）；③ 批4
 抓到两处真问题：`ci_runs` 漏 import `RED`（verdict 直接 NameError）、CLI 的
 `slow_job`/`latest_*` 是裸函数引用而首版 import 按 `name(` 漏收——两处均按根因
 补齐后自检 106/106 PASS。验收——用法/注解子命令 rc 正确；`check.sh` 全 PASS；
-三远端同哈希；巡检见下拍。
+三远端同哈希 `ae7a6277`；收口巡检 **rc=0**（gate 在本地头 success，
+hosts/integration/platforms 在代码头 `6bfd926` success、五芯片 5/5）。
 **下轮任务拟定**：① 批595 候选：`doa_probe.py`（468 行）把纯分析面（PCM 解析 /
 ILD / xcorr / 判向）下沉 `doa_analysis.py`，入口只留 tty 与报告；验收 = 以 stub
 argv 导入拆分前模块与新分析模块，喂确定性合成 PCM 对纯函数输出逐字对拍
