@@ -7838,3 +7838,21 @@ gate/integration/platforms 在本地头 success、五芯片 5/5；hosts 的 `hos
 并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后
 落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑤ 每轮例行。
+
+**2026-12-02 批605 watchdog tick 上界拒溢出（`cc2613e0`）**：事实——审计
+`daemon/tick.rs` 时发现 `--watchdog-tick-ms` 只拒 0，接受任意大 u64；
+`rr3_watchdog_loop` 的 `Instant::now() + tick` 与 `deadline + tick` 在极端值上
+会溢出 panic（启动即崩，且发生在 watchdog 线程内）。处置——`cli.rs` 增
+`RR3_WD_TICK_MAX_MS = 3_600_000`（1h，集成静默档上限），parse 处超界即拒并给
+边界值；字段文档同步；`watchdog_tick_zero` 扩为 `watchdog_tick_bounds`（默认
+200 / 20 / 上界合法 / 0 与超界各拒）。验收——`rustfmt` 与 rrd clippy 通过、
+`check.sh` 全 PASS（⑯ 853 文件、≥500 硬线 0）；三远端同哈希 `cc2613e0`；CI
+四腿（gate/hosts/integration/platforms）在 `cc2613e` 的匿名 runs 列表回读均
+success、五芯片 5/5；巡检当拍因 workflow 索引滞后 + 匿名限额 60/h 打满报未定
+（rc=2），无漂红，余额恢复后下一拍复核。
+**下轮任务拟定**：① 批606 候选：`daemon/task.rs` accept 错误日志节流——持续
+accept 失败（EMFILE/ENFILE 等）时当前每 200ms 打印一行（约 5 行/秒），而拒连
+路径已有 5s 窗口节流；把节流器抽成共用 `Rr3LogGate`（首条即时、窗口内计数、
+到点汇总），accept 错误与拒连两路复用，补首条/窗口/汇总三断言；② 批478 日志
+留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
+发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
