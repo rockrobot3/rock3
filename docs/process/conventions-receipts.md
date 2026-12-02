@@ -7497,7 +7497,9 @@ platforms/integration/hosts 在代码头 `03fac17` success、五芯片 5/5）。
 口径 + 观察者/广播计数/卫生助手 + 子模块声明）、`core.rs` 288 行（S1–S5）、
 `budget.rs` 98 行（S6/S7 + 脚本型夹具），纯搬移不改判据。验收——16 个函数名
 逐一在位且不重复、7 条 `#[test]` 不变、`rustfmt --check` 三文件通过；
-`check.sh` 全 PASS（含 ①b 测试真跑）；三远端同哈希；巡检见下拍。
+`check.sh` 全 PASS（含 ①b 测试真跑）；三远端同哈希 `793e4cce`；收口巡检
+**rc=0**（gate 在本地头 success，hosts/integration/platforms 在代码头
+`0b5353e` success、五芯片 5/5）。
 **下轮任务拟定**：① 批586 候选：`tools/esp32-uart-echo/src/main.rs`（459 行，
 xtensa 裸金属 echo 夹具）按"控制台输出 / 帧编解码 / 接收状态机"拆模块，
 验收 = CI `esp-uart-echo-check.sh` 编译通过、线上字节序列不变；② 批478 日志
