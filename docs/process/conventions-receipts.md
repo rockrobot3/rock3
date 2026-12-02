@@ -7579,7 +7579,8 @@ bootconf/rollback 与 sign/install 混居）。处置——根 `tests.rs` 171 �
 （签名/安装/校验 6 条用例 + 夹具），纯搬移。**首推红修**：根面保留 `Path` 导入
 但已无使用，本地 clippy `-D warnings` 红；`68117606` 去掉未用导入（不 `#[allow]`）。
 验收——15 个函数逐一在位、13 条 `#[test]` 不变、`rustfmt --check` 两文件通过；
-`check.sh` 全 PASS；三远端同哈希；巡检见下拍。
+`check.sh` 全 PASS；三远端同哈希 `1c2d3f7b`；收口巡检 **rc=0**（gate 在本地头
+success，hosts/integration/platforms 在代码头 `6811760` success、五芯片 5/5）。
 **下轮任务拟定**：① 批591 候选：`tools/esp32-periph-base/src/playout.rs`（444 行，
 ESP32 音频播放生产面）按职责拆模块，验收 = xtensa 专用门与 `check.sh` 全绿、
 线上字节/时序语义不变；若拆面不清晰则改拆 `rr-bus-api/src/client/tests.rs`
