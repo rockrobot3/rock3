@@ -7460,7 +7460,8 @@ placeholder 不进装配面），distro 自 0.0.6 批F1 起绑定面与 default 
 import 自己消费的常量，不设第二份真值、不留兼容 re-export；README 目录地图
 同步标注目录件。判据——锚表与旧文件 127 非空行逐行相等（纯搬移）；
 `workflows_audit.py --self-test` 62/62 PASS、真仓审计 rc=0；`check.sh` 全 PASS；
-三远端同哈希；巡检见下拍。
+三远端同哈希 `0b47b034`；收口巡检 **rc=0**（gate 在本地头 success，
+platforms/integration/hosts 在代码头 `8ac9112` success、五芯片 5/5）。
 **下轮任务拟定**：① 批583 候选：`metrics_core.py`（461 行）按"词法扫描与函数
 抽取 / 重复率与报告编排"两职责拆开，验收 = `metrics.py` 输出与拆分前逐字节
 相同；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
