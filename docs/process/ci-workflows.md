@@ -94,18 +94,22 @@ with 入参），不依赖 runner 镜像预装版本；交叉 job 同时显式�
 不编一行 Rust，故不装宿主工具链。本地开发者对应执行
 `rustup toolchain install 1.100.0`（交叉目标按需 `rustup target add`）。
 
-**ESP 腿镜像钉版（2026-12-02 批573，红 run `46779624330` 根因处置）**：
-ESP-IDF v5.2.2 的 pinned Python 依赖轮子未覆盖 3.13/3.14；`ubuntu-latest` 在该
-日漂到 Python 3.14 后，`esp32-gates / ESP32（classic）` 的 release 构建红在
-esp-idf-sys build script（annotation 里 `python_env` 是 `py3.14`，表面症状却是
-"`cargo metadata` 在 `/tmp` 找不到 Cargo.toml"），而同 run 的 S3 / UART /
-ipct003 腿仍绿——归因跨三层、极易误判。处置四条：① `esp32-gates` /
-`esp32-uart` / `ipct003` 的 `runs-on` 钉 `ubuntu-24.04`（工具链敏感腿不跟
-latest 漂移）；② `esp-toolchain` 的缓存键带 `ImageOS`（镜像谱系隔离，旧
-`python_env` 不跨镜像复用）；③ 动作内加 Python 版本护栏（>3.12 直接
-`::error title=esp-python` fail-fast，点名版本与处置）；④ `guarded-run` 的
-信号词形补 `^Error:`（anyhow 的 build script 错误是大写，旧词形只认 lowercase
-`error`，这条真红的注解因此丢了根因行）。升级 ESP-IDF 或镜像须同批复核四处。
+**ESP 腿镜像钉版与 pip 源策略（2026-12-02 批573，红 run `46779624330` 根因处置）**：
+红的面是 `esp32-gates / ESP32（classic）` 的 clippy 首步——esp-idf-sys 的 build
+script 每次构建都重跑 `idf_tools.py install-python-env`，该步走 pip；GitHub runner
+不在国内，`PIP_INDEX_URL` 默认的国内镜像一旦被限流/屏蔽，整腿就红在
+esp-idf-sys（表面症状是 "`cargo metadata` 在 `/tmp` 找不到 Cargo.toml"），而同
+run 的 S3 / UART / ipct003 腿仍绿——归因跨三层、极易误判。时间线佐证外部源抖动：
+同镜像的前 30 分钟 run 仍绿，00:31Z 起两连红。处置五条：① `tools/ci/lib/esp-env.sh`
+按环境分策略——CI 显式用官方 PyPI，本地保留国内镜像，显式 `PIP_INDEX_URL`
+永远优先；② `esp32-gates` / `esp32-uart` / `ipct003` 的 `runs-on` 钉
+`ubuntu-24.04`（工具链敏感腿不跟 latest 漂移；IDF v5.2.2 的依赖轮子也未覆盖
+Python 3.13/3.14）；③ `esp-toolchain` 的缓存键带 `ImageOS`（镜像谱系隔离，旧
+`python_env` 不跨镜像复用）；④ 动作内加 Python 版本护栏（>3.12 直接
+`::error title=esp-python` fail-fast）；⑤ `guarded-run` 的信号词形补
+`^Error:`/`^ERROR`（anyhow 与 pip 的错误是大写，旧词形只认 lowercase
+`error`，这条真红的第一版注解因此丢了根因行）。升级 ESP-IDF、镜像或 pip 源
+须同批复核这五处。
 
 步序与每步判据见 `conventions.md` §2；脚本说明见
 [`../../tools/ci/README.md`](../../tools/ci/README.md)。

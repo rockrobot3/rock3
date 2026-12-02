@@ -304,7 +304,10 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           export IDF_PATH="$HOME/.espressif/frameworks/esp-idf-v5.2.2"
           export IDF_GITHUB_ASSETS=dl.espressif.com/github_assets
-          export PIP_INDEX_URL="${PIP_INDEX_URL:-https://mirrors.cloud.tencent.com/pypi/simple}"
+          # pip 源（批573）：CI 用官方 PyPI——国内镜像在 GitHub runner 上会抖动，
+          # 2026-12-02 曾让 ESP 构建红在 esp-idf-sys 的 install-python-env；
+          # 显式 PIP_INDEX_URL 永远优先。与 tools/ci/lib/esp-env.sh 同策略。
+          export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.org/simple}"
           export PIP_DEFAULT_TIMEOUT=60
           . "$GITHUB_WORKSPACE/tools/ci/lib/cargo-artifact.sh"
           cd "$GITHUB_WORKSPACE/tools/esp32-periph-base"
