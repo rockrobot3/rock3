@@ -7610,7 +7610,9 @@ rrd/握手/收包夹具，用例按场景分册 `tests/{connect,publish,runtime}
 两处分类错：`boot_role_verbatim`/`boot_role_rejections` 是无 `#[test]` 的共享
 助手（留在根），`absolute_socket_unix` 带 `#[cfg(unix)]` 初查漏计（归 socket 册）；
 纯搬移。验收——22 个函数逐一在位、18 条 `#[test]` 不变、`rustfmt --check` 五
-文件通过；`check.sh` 全 PASS（①b 真跑）；三远端同哈希；巡检见下拍。
+文件通过；`check.sh` 全 PASS（①b 真跑）；三远端同哈希 `d1b99151`；收口巡检
+**rc=0**（gate 在本地头 success，hosts/integration/platforms 在代码头
+`852ddba` success、五芯片 5/5）。
 **下轮任务拟定**：① 批593 候选：`tools/ci/check.sh`（449 行）把通用助手
 （`step`/`run`/`ci_note`/`run_tests`/`mod_lang`）下沉 `lib/check_lib.sh`，
 入口只留编排与步序，验收 = `check.sh` 全绿、CI conventions job 同源跑通；
