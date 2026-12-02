@@ -102,9 +102,11 @@ esp-idf-sys（表面症状是 "`cargo metadata` 在 `/tmp` 找不到 Cargo.toml"
 run 的 S3 / UART / ipct003 腿仍绿——归因跨三层、极易误判。时间线佐证外部源抖动：
 同镜像的前 30 分钟 run 仍绿，00:31Z 起两连红。处置五条：① `tools/ci/lib/esp-env.sh`
 按环境分策略——CI 显式用官方 PyPI，本地保留国内镜像，显式 `PIP_INDEX_URL`
-永远优先；② `esp32-gates` / `esp32-uart` / `ipct003` 的 `runs-on` 钉
+永远优先；② 全部 ESP 工具链消费者（platforms 的 `esp32-gates` / `esp32-uart` /
+`ipct003`、integration 的 `matrix`、publish 的 `firmware`）`runs-on` 钉
 `ubuntu-24.04`（工具链敏感腿不跟 latest 漂移；IDF v5.2.2 的依赖轮子也未覆盖
-Python 3.13/3.14）；③ `esp-toolchain` 的缓存键带 `ImageOS`（镜像谱系隔离，旧
+Python 3.13/3.14；`matrix` 在护栏落地后即红，证明"漂移面不止一条腿"）；③
+`esp-toolchain` 的缓存键带 `ImageOS`（镜像谱系隔离，旧
 `python_env` 不跨镜像复用）；④ 动作内加 Python 版本护栏（>3.12 直接
 `::error title=esp-python` fail-fast）；⑤ `guarded-run` 的信号词形补
 `^Error:`/`^ERROR`（anyhow 与 pip 的错误是大写，旧词形只认 lowercase

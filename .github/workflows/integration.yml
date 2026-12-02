@@ -187,7 +187,11 @@ jobs:
   # 非 --strict：⑦ 时序达标无固定载体（E4 真板专属，云 runner 是共享 x86、时间非硬件
   # 时间），默认口径如实记"未跑"不冒领 PASS、退 0；矩阵出现 FAIL 列时退 1（job 红）。
   matrix:
-    runs-on: ubuntu-latest
+    # 镜像钉 LTS（批573）：本作业第②列要真跑 `cargo +esp`（esp-toolchain + IDF
+    # v5.2.2），Python 支持面与 platforms 的 ESP 腿同源；ubuntu-latest 已漂到
+    # Python 3.14，esp-toolchain 的护栏会 fail-fast。与 platforms 的三条 ESP 腿
+    # 同镜像，升级须同批改。
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
