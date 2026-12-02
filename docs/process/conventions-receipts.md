@@ -7318,3 +7318,22 @@ OK、三远端同哈希。
 `workflows_audit`（本批先漏了 `matrix`，靠新护栏才抓到——判据应机器执法，不
 靠人记）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
 ④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批574 ESP 镜像钉版入结构审计（`aa5bfce8`）**：事实——批573 首轮
+只钉了 platforms 三条 ESP 腿、漏了 integration `matrix`，靠 Python 护栏才抓到；
+"环境可复现"不能靠人记。处置——`workflow_rules.py` 新增 `esp_image_problems`：
+任何引用 `./.github/actions/esp-toolchain` 的 job 必须 `runs-on: ubuntu-24.04`
+（缺 runs-on / 漂移 / `${{ matrix.os }}` 间接写法均 fail-closed；只认活行，
+注释掉的消费不算）。判据——自检新增四例（钉版零误报 / 漂移 / 缺 runs-on /
+注释掉的消费不算）全 PASS；真仓把 integration `matrix` 改回 `ubuntu-latest`
+→ `FAIL .github/workflows/integration.yml job matrix 用 esp-toolchain 但
+runs-on: ubuntu-latest（须钉 ubuntu-24.04…）`、审计 rc=1，恢复后 rc=0；
+`check.sh` 全 PASS；收口 `aa5bfce8` 四腿 success、巡检 **rc=0**、五芯片 5/5、
+三远端同哈希。
+**下轮任务拟定**：① 批575 候选：硬线前的职责拆分——`ci-status.sh` 477 行、
+`ci_verdict.py` 484 行都距 500 硬线仅 15–25 行，下一批功能必然撞线；先把主脚本
+的辅助判据编排（周程 spec / 发布面 / 卡点调用）下沉 `lib/ci_status_aux.sh`，
+再评估 `ci_verdict.py` 的作业面（red_jobs / classify / chip_legs / slow_job）
+是否拆出 `ci_jobs.py`（拆前先量，不为拆而拆）；② 批478 日志留存 B+C（待拍板）；
+③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面
+（发布触发需用户拍板）；⑤ 每轮例行。
