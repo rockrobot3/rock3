@@ -4,11 +4,11 @@
 > [`rrd/src/rpc.rs`](../../base/runtime/rrd/src/rpc.rs) 与
 > [`rrd/src/conn.rs`](../../base/runtime/rrd/src/conn.rs) 的字面量。
 > 断言口径要分档说清，免得改字面量时踩空：**错误码映射**
-> （`rr3_rpc_status_for_register` / `rr3_rpc_status_for_publish_deny`）在
-> `rpc.rs` 的 `register_error_maps_to_status_code` / `publish_deny_maps_to_status_code`
+> （`rr3_rpc_reg_status` / `rr3_rpc_deny_status`）在
+> `rpc/tests.rs` 的 `reg_error_maps_code` / `pub_deny_maps_code`
 > 用例里逐枚举 `assert_eq` 判别值；`Rr3RegisterError` /
-> `Rr3PublishDeny` 的 `Display` 文案在 `registry.rs` 的
-> `register_error_display_is_verbatim` / `publish_deny_display_distinguishes_the_three_layers`
+> `Rr3PublishDeny` 的 `Display` 文案在 `registry/tests/fanout.rs` 的
+> `reg_error_verbatim` / `pub_deny_layers`
 > 用例逐字 `assert_eq` 钉住，
 > 集成侧（`tests/register_publish.rs`）则按 `contains` 子串区分"被哪一层拒的"。
 > 启动横幅见 [`rrd-cli.md`](rrd-cli.md) §5.1；**非 Unix 退出文案 `RRD_UNSUPPORTED`
@@ -113,7 +113,8 @@ rrd 方法集在 `rpc.rs` 的 `RR3_RPC_NAMES`（9 条，由长度与 `CtlDomainS
 取值助手对字符串参数的口径一致（`rpc.rs` 的 `param_str`）：非 `str`、空串、
 缺键一律 `Invalid`，文案 `缺 params.{key}（要求非空字符串）`。
 `rpc.rs` 的 `rr3_rpc_topic_param` 按同一口径取发布帧体里的 `topic`，线上调用点是
-`conn.rs` 的发布入口 `rr3_publish`（见 §7）；`rpc.rs` 的 `rr3_rpc_call_params`
+`conn/publish.rs` 的发布入口 `rr3_publish`（热路径用它的借用版
+`rr3_rpc_topic_ref`，见 §7）；`rpc.rs` 的 `rr3_rpc_call_params`
 取点名帧的 `topic` + `args`，线上调用点是 `conn/route.rs` 的 `rr3_route_call`（见 §8）。
 
 四个方法的差异在收尾：`rr3.unregister` 返回 `Rr3Flow::QuitClean`，条目直接
@@ -156,18 +157,18 @@ EOF 同样算干净收尾（`conn.rs` 的 `rr3_serve_request`、`conn.rs` 的 `r
 
 | 码 | 判别值 | 契约名 | 触发面 | 出处 |
 |---|---|---|---|---|
-| `Invalid` | -2 | `AIRY_EINVAL` | §2 全部、§4 的 2–10 步、`src_task` 伪造、`Event` 之外的非 `Request` 上行、注册后重复 `rr3.register`、`Rr3PublishDeny::NotRegistered`（在册表第三道门，**经映射函数**得出）。发布面的**形状错**是另外两支：帧体非 JSON、体里缺/坏 `topic`——`conn/publish.rs` 的 `rr3_publish` 直接回 `Invalid`，**既不套进 `Rr3PublishDeny` 枚举、也不计数**（`rr3_reg_note_denied` 只在归属被拒时调，`conn/publish.rs` 的 `rr3_publish`） | `rpc.rs` 的 `rr3_rpc_status_for_register` / `rr3_rpc_status_for_publish_deny`、`conn.rs` 的 `rr3_serve_frame` |
-| `Busy` | -16 | `AIRY_EBUSY` | `Rr3RegisterError::Duplicate`、`Rr3RegisterError::Capacity` | `rpc.rs` 的 `rr3_rpc_status_for_register` |
-| `Permission` | -22 | `AIRY_EPERM` | `Rr3RegisterError::ReservedName`；`Rr3PublishDeny::ReservedNamespace`、`Rr3PublishDeny::ForeignPrefix`；**F3 起**：`rr3.ctl.ota` 恒拒（文案点 M6，`conn/ctl.rs` 的 `rr3_serve_ctl`）与已注册连接上行 `rr3.ctl.*`（`conn.rs` 的 `rr3_serve_request`，**不断连**）；**0.0.4 批C 起**：`rr3.ctl.reboot` 执行面未解锁（双重门，见 §3 该行） | `rpc.rs` 的 `rr3_rpc_status_for_register` / `rr3_rpc_status_for_publish_deny` |
+| `Invalid` | -2 | `AIRY_EINVAL` | §2 全部、§4 的 2–10 步、`src_task` 伪造、`Event` 之外的非 `Request` 上行、注册后重复 `rr3.register`、`Rr3PublishDeny::NotRegistered`（在册表第三道门，**经映射函数**得出）。发布面的**形状错**是另外两支：帧体非 JSON、体里缺/坏 `topic`——`conn/publish.rs` 的 `rr3_publish` 直接回 `Invalid`，**既不套进 `Rr3PublishDeny` 枚举、也不计数**（`rr3_reg_note_denied` 只在归属被拒时调，`conn/publish.rs` 的 `rr3_publish`） | `rpc.rs` 的 `rr3_rpc_reg_status` / `rr3_rpc_deny_status`、`conn.rs` 的 `rr3_serve_frame` |
+| `Busy` | -16 | `AIRY_EBUSY` | `Rr3RegisterError::Duplicate`、`Rr3RegisterError::Capacity` | `rpc.rs` 的 `rr3_rpc_reg_status` |
+| `Permission` | -22 | `AIRY_EPERM` | `Rr3RegisterError::ReservedName`；`Rr3PublishDeny::ReservedNamespace`、`Rr3PublishDeny::ForeignPrefix`；**F3 起**：`rr3.ctl.ota` 恒拒（文案点 M6，`conn/ctl.rs` 的 `rr3_serve_ctl`）与已注册连接上行 `rr3.ctl.*`（`conn.rs` 的 `rr3_serve_request`，**不断连**）；**0.0.4 批C 起**：`rr3.ctl.reboot` 执行面未解锁（双重门，见 §3 该行） | `rpc.rs` 的 `rr3_rpc_reg_status` / `rr3_rpc_deny_status` |
 | `TimedOut` | -1004 | `AIRY_ETIMEDOUT` | `rr3.heartbeat` 的 task 已过期或不在册：`该 task 已过期或不在册，需重新注册` | `conn.rs` 的 `rr3_serve_request` |
 | `Ok` | 0 | `AIRY_EOK` | 不单独上帧：成功走 `result` 而不是 `error` | `header.rs` 的 `Rr3StatusCode::Ok` 变体 |
 
 两个映射函数是**唯一**真值点，别在调用方重写一遍：
 
-- `rr3_rpc_status_for_register`（`rpc.rs`）——`conn/handshake.rs` 的 `rr3_handshake` 是唯一生产调用点。
-- `rr3_rpc_status_for_publish_deny`（`rpc.rs`）——三种拒法里
+- `rr3_rpc_reg_status`（`rpc.rs`）——`conn/handshake.rs` 的 `rr3_handshake` 是唯一生产调用点。
+- `rr3_rpc_deny_status`（`rpc.rs`）——三种拒法里
   `ReservedNamespace` / `ForeignPrefix` 是权限、`NotRegistered` 是非法，**都不是忙**；
-  线上调用点在 `conn.rs` 的发布入口 `rr3_publish`（见 §7）。
+  线上调用点在 `conn/publish.rs` 的发布入口 `rr3_publish`（见 §7）。
 
 `Rr3RegisterError` 与 `Rr3PublishDeny` 的 `Display` 文案逐字，登记在
 [`rrd-registry.md`](rrd-registry.md)；集成侧按这些子串区分"被哪一层拒的"。
@@ -221,36 +222,51 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 
 | 入口 | 冻结的形状 | 线上调用点 |
 |---|---|---|
-| `rr3_rpc_topic_param` | 取发布帧体的 `topic`，非空字符串口径同 `param_str`（`rpc.rs`） | `conn/publish.rs` 的 `rr3_publish` |
+| `rr3_rpc_topic_ref` | 借用取发布帧体的 `topic`，非空字符串口径同 `param_str`（`rpc.rs`；热路径每帧一条 Event，不复制字符串） | `conn/publish.rs` 的 `rr3_publish` |
 | `RrdRegistry::rr3_reg_pub_check` | `(sender_name, topic, topics) -> Result<(), Rr3PublishDeny>` | `conn/publish.rs` 的 `rr3_publish` |
-| `rr3_rpc_status_for_publish_deny` | `&Rr3PublishDeny -> Rr3StatusCode`（映射见 §5） | `conn/publish.rs` 的 `rr3_publish` |
+| `RrdRegistry::rr3_reg_pub_owns` | `(name, src_task) -> bool`：这条连接是否仍是该名字的**在世实例**（批614，身份门） | `conn/publish.rs` 的 `rr3_pub_forward` |
+| `rr3_rpc_deny_status` | `&Rr3PublishDeny -> Rr3StatusCode`（映射见 §5） | `conn/publish.rs` 的 `rr3_publish` |
 
 `rr3_publish` 的处理序：取 `topic`（缺键或类型错 → 回 `Invalid` + 保留连接，**不按崩溃收尾、
-且不计数**，`conn/publish.rs` 的 `rr3_publish`）→ `rr3_reg_pub_check` 判归属，被拒则 `rr3_reg_note_denied` 计数并按
-`rr3_rpc_status_for_publish_deny` 回错误帧 + `Rr3Flow::Keep`（`conn/publish.rs` 的 `rr3_publish`，**不断连**：
+且不计数**，`conn/publish.rs` 的 `rr3_publish`）→ `rr3_reg_pub_check` 判归属，被拒则 `rr3_reg_note_deny` 计数并按
+`rr3_rpc_deny_status` 回错误帧 + `Rr3Flow::Keep`（`conn/publish.rs` 的 `rr3_publish`，**不断连**：
 发布越权是数据面问题，不带走控制面，与 `src_task` 伪造同一口径）→ 放行则保留原体转发，
-头改写成发布者 task + `RR3_BROADCAST_DST_TASK`，`rr3_reg_fanout(&frame, me.task)` 排除发布者自己
+头改写成发布者 task + `RR3_BROADCAST_DST_TASK`，`rr3_reg_fanout(frame, me.task)` 排除发布者自己
 （`conn/publish.rs` 的 `rr3_publish`）。
 
+**身份门（批614）在归属门之后、扇出之前**（`conn/publish.rs` 的 `rr3_pub_forward`）：
+归属判的是"名字能不能发这个主题"，身份判的是"这条连接还配不配代表这个名字"——
+`rr3_reg_pub_owns(name, me.task)` 要求条目 `src_task` 与连接一致且相位非 `Failed`。
+心跳早已是这个口径（`rr3_reg_beat` 按 `by_task` 查 task，被换代/判死的一律 `Rejected`），
+而归属门是关联函数、看不见在册表（[`rrd-registry.md`](rrd-registry.md) §8 的"调用方义务"）。
+没有这一道时两种旧连接仍能上行：watchdog 判死后条目还在、task 没变；同身份重注册把旧条目
+整体替换后旧连接的 task 已从 `by_task` 摘掉。它们的帧会以**已不在册的 task** 署名进总线，
+还能与新实例同主题并存。身份门不通过时整帧丢弃（低电兜底也不参与）、**不回帧**，只按
+`(name, task)` 首见 + 每 64 次落一行 `发布拒收 …：本连接已换代或已被判死`——对端已不是
+这条名字的在世实例，回帧既无处可去，也可能把它的 reader 卡在写超时上。
+
 **低电兜底钩子（T4b，0.0.2 方案 Q4 裁定）挂在转发点之后**：原帧已照常扇出后，若 `topic == rr3-power/battery/low`
-（`conn.rs` 的 `RR3_BATTERY_LOW_TOPIC` 常量），调 `rr3_reg_lp_raise`（[`rrd-registry.md`](rrd-registry.md) §10）——
-上升沿则取已解析体里的 `percent` / `voltage_mv` 透传构造 `rr3-runtime/system/power` 帧（`daemon.rs` 的
-`rr3_system_power_frame`，缺键按 0），以 `src = RR3_TASK_RRD` 再扇出一次并打 `低电兜底触发：battery/low percent=… voltage_mv=… → 置全局低电旗、停止新 spawn，广播 rr3-runtime/system/power 到 {n} 个连接`；
+（`conn/publish.rs` 的 `RR3_BATTERY_LOW_TOPIC` 常量），调 `rr3_reg_lp_raise`（[`rrd-registry.md`](rrd-registry.md) §10）——
+上升沿则取已解析体里的 `percent` / `voltage_mv` 透传构造 `rr3-runtime/system/power` 帧（`daemon/tick.rs` 的
+`rr3_power_frame`，缺键按 0），以 `src = RR3_TASK_RRD` 再扇出一次并打 `低电兜底触发：battery/low percent=… voltage_mv=… → 置全局低电旗、停止新 spawn，广播 rr3-runtime/system/power 到 {n} 个连接`；
 非上升沿只打 `低电兜底已生效：重复 battery/low 不重复广播（同一次低电段只点名一次）`。**兜底是额外动作，
 不截断事件流**——battery/low 本身在上一步已作为普通事件转发；supervisor 的 spawn 漏斗据旗拒新 spawn。
-**解除路径（批N5 件二笔3，全案 §17 运维留痕）**：同一钩子点若 `topic == rr3-power/battery/ok`（`RR3_BATTERY_OK_TOPIC`），
+**解除路径（批N5 件二笔3，全案 §17 运维留痕）**：同一钩子点若 `topic == rr3-power/battery/ok`（`conn/publish.rs` 的
+`RR3_BATTERY_OK_TOPIC`），
 调 `rr3_reg_lp_lower`——下降沿则同式构造 `reason = "battery-ok"` 的点名帧扇出并打
 `低电兜底解除：battery/ok percent=… voltage_mv=… → 清全局低电旗、恢复新 spawn，…`；旗未置位时只打
 `低电兜底本未触发：重复 battery/ok 不重复广播（旗未置位无从解除）`。两个沿一个对：置旗听 low、清旗听 ok，
 同一次低电段各点名恰一次。
 
-一条由 `conn.rs` 承担的调用方义务：`sender_name` 取的是**这条连接注册时确立的在册身份**
+一条由 `conn/publish.rs` 承担的调用方义务：`sender_name` 取的是**这条连接注册时确立的在册身份**
 `me.name`（`Rr3Peer` 随握手成功才构造，`conn/handshake.rs` 的 `rr3_handshake`），转发前帧上的 `src_task` 已被强制等于
 `me.task`（`conn.rs` 的 `rr3_serve_frame`），所以它既**不取自帧体、也不取自注册报文里自称的 `name` 字段**——
 这正是 `registry.rs` 的 `rr3_reg_pub_check` 文档注释里那句"唯一防线建在调用侧"在线上成立的方式。`registry.rs` 那段注释
 设想的取名途径 `rr3_reg_name_of(src_task)` 本 HEAD 仍无生产调用点：`rr3_publish` 用的是注册时
 缓存的 `me.name`，二者都是"连接持有的身份"、都不来自帧体，语义等价。判定函数本身是关联函数、
-看不见在册表，替不了调用方保证这件事。
+看不见在册表，替不了调用方保证这件事。**"这个名字还在不在册"是同一义务的另一半**：
+`rr3_reg_pub_check` 对已判死或已换代的名字照样回 `Ok`，由 `rr3_pub_forward` 在同一把锁内用
+`rr3_reg_pub_owns(me.name, me.task)` 兑现（见上文身份门）。
 
 ## 8 模块间点名 `rr3.call`（M3，请求路由 + 应答回路）
 

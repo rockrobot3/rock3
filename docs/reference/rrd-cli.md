@@ -6,11 +6,11 @@
 > [`rrd/src/main.rs`](../../base/runtime/rrd/src/main.rs) 的字面量。
 > 断言口径分三档，说清楚免得改字面量时踩空：启动横幅（`rr3_banner`）由
 > `lib.rs 的 rr3_banner` 与 `socket_banner.rs 的 banner_and_listen_line_show_the_resolved_absolute_path 用例` 用 `contains` 片段钉住，**不是逐字**；
-> `Rr3RegisterError` / `Rr3PublishDeny` 的 `Display` 文案在 `registry.rs` 的
-> `register_error_display_is_verbatim` 与 `publish_deny_display_distinguishes_the_three_layers` 两条单元用例里逐字 `assert_eq` 钉住，但集成侧（`tests/register_publish.rs`）
-> 按 `contains` 子串区分"被哪一层拒的"；错误码映射（`rr3_rpc_status_for_register`
-> 与 `rr3_rpc_status_for_publish_deny`，见 [`rrd-rpc.md`](rrd-rpc.md) §5）在
-> `rpc.rs 的 register_error_maps_to_status_code 与 publish_deny_maps_to_status_code 用例` 的单元用例里逐枚举断言判别值。**唯一例外**：非 Unix 退出文案
+> `Rr3RegisterError` / `Rr3PublishDeny` 的 `Display` 文案在 `registry/tests/fanout.rs` 的
+> `reg_error_verbatim` 与 `pub_deny_layers` 两条单元用例里逐字 `assert_eq` 钉住，但集成侧（`tests/register_publish.rs`）
+> 按 `contains` 子串区分"被哪一层拒的"；错误码映射（`rr3_rpc_reg_status`
+> 与 `rr3_rpc_deny_status`，见 [`rrd-rpc.md`](rrd-rpc.md) §5）在
+> `rpc/tests.rs 的 reg_error_maps_code 与 pub_deny_maps_code 用例` 的单元用例里逐枚举断言判别值。**唯一例外**：非 Unix 退出文案
 > `RRD_UNSUPPORTED` 本 HEAD 的 Rust 用例里**没有任何一条按字面断言**它——全仓只有
 > `lib.rs 的 RRD_UNSUPPORTED 常量`（定义）、`main.rs 的 rrd::RRD_UNSUPPORTED 导入` 与 `main.rs 的 rr3_run`（非 Unix 分支打印）三处使用，
 > `base/runtime/rrd/README.md` 复述过它——改这个字面量的话，这两处与运行期任何按
