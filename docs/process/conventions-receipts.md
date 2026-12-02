@@ -7993,7 +7993,13 @@ fail-closed、ctl 分流、拒答 `dst_task` 回显）后，查出连接生命�
 回收，写面逐帧判定）。审计结论：四道注册门与 ctl 分流次序正确（dst/type 门
 先于方法门，ctl 不注册不记账），拒答按对端自报 `src_task` 回显——无缺陷。
 验收——rrd clippy/rustfmt、`register_publish` 定向 19 测真跑、`check.sh` 全 PASS
-（①b 全量）；三远端同哈希 `4f26461a`；CI 巡检验收见收口补记。
+（①b 全量）；三远端同哈希 `4f26461a`。**CI 收口**：gate 在文档头 `61c770b0`
+success（代码树含 `4f26461a`），hosts/integration 在代码头 success；platforms
+**红在外部镜像**——`esp32-uart / ESP32（classic）` failure，注解逐条为"网络镜像
+失败，第 1/2/3 次重试（15/30/60s 退避）"（guarded-run 既有重试已耗尽），同腿在
+最近三个头（`399a99ab`/`dbfde793`/`9d75171`）均 success；`esp32-gates / ESP32
+（classic）` 同拍 in_progress 超 30min（同一网络症状，run 未收尾）。非代码红，
+单次数据点不改镜像策略；下一拍代码推送补覆盖。
 **下轮任务拟定**：① 批613 候选：`conn/route.rs` 路由与应答回程审计——
 `rr3.call` 的 trace_id 改写、目标 task 定向投递、目标失联/超帽的拒答与丢弃口径
 逐条复核；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存
