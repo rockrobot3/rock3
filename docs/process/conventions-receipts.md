@@ -7602,3 +7602,17 @@ rrd/握手/收包夹具，用例按场景分册 `tests/{connect,publish,runtime}
 `check.sh` ①b 全绿；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
 取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑤ 每轮例行。
+
+**2026-12-02 批592 rrd cli 用例按判据面拆子模块（`852ddbaf`）**：事实——
+`cli/tests.rs` 447 行，18 条解析/缺省/门/数值用例与 4 个共享助手混居；处置——
+拆为根 `tests.rs` 74 行（助手 + 四条 mod 声明）与
+`tests/{defaults,doors,numeric,socket}.rs`（91/147/124/30 行）。分册前核对纠了
+两处分类错：`boot_role_verbatim`/`boot_role_rejections` 是无 `#[test]` 的共享
+助手（留在根），`absolute_socket_unix` 带 `#[cfg(unix)]` 初查漏计（归 socket 册）；
+纯搬移。验收——22 个函数逐一在位、18 条 `#[test]` 不变、`rustfmt --check` 五
+文件通过；`check.sh` 全 PASS（①b 真跑）；三远端同哈希；巡检见下拍。
+**下轮任务拟定**：① 批593 候选：`tools/ci/check.sh`（449 行）把通用助手
+（`step`/`run`/`ci_note`/`run_tests`/`mod_lang`）下沉 `lib/check_lib.sh`，
+入口只留编排与步序，验收 = `check.sh` 全绿、CI conventions job 同源跑通；
+② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345
+下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
