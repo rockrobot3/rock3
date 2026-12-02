@@ -7704,3 +7704,24 @@ rr3_topic()`，该常量为第二份声明，只会漂移；同步移除死码�
 审计无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483 的
 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
 用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批598 turn 稳定性审计与日志单行化（`596974ee`）**：事实——对
+`turn.rs` 与退役前 Python `composite.py`（`16642a2a^`）逐语义对拍：① 计账——
+ASR 失败记 `asr_fail`、空文本记 `asr_ok` 后弃轮、LLM/TTS 失败各记
+`llm_fail`/`tts_fail`、interact 点名失败只留日志；`rounds_replied` 在
+`rr3_record` 后、`rounds_audible` 仅 `played_ms>0` 记，无一词两用、无重复计数；
+② 轮次号——仅非空 utterance 时 +1，失败不回收不复用；③ 唤醒窗基准——
+Ack/Command/FollowUp 置位、轮末以完成时刻刷新，Ignore 不动。处置——查出迁入
+回归：Python 用 `!r` 转义 ASR/LLM 文本，Rust 改 Display 直插，外部文本里的
+换行会把"轮次日志一行"撑成多行、伪造后续日志；新增 `rr3_log_text`（标准库
+`escape_debug` 单行化）接入轮完成/唤醒静默/唤醒应答/LLM 失败四处打印点，补
+`log_text_single_line` 用例。首版手写转义 match 使 CC 最大 9 回涨，按根因改用
+`escape_debug` 收回到 8，未动基线。验收——`check.sh` 全 PASS（⑫ 重复率 0.40%、
+CC 2.47/8、⑯ 851 文件 0 超标）；三远端同哈希 `596974ee`；收口巡检 **rc=0**
+（gate/hosts/integration/platforms 均在本地头 success、五芯片 5/5）。
+**下轮任务拟定**：① 批599 候选：brain 空转写可观测面——空文本弃轮当前只落
+`asr_ok` 与一行日志，云返回 200 空体时 `asr_ok` 上升而轮次全弃、计数面看不出
+"空转写"；新增 `asr_empty` 计数（口径 = ASR 调用成功且 `trim()` 为空，docs §8
+与计数表同步）并补用例；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案
+待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户
+拍板）；⑤ 每轮例行。
