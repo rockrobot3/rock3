@@ -8147,3 +8147,27 @@ contracts 不写运行态）、过滤与限行（logs 的 tail/level、counters 
 根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483
 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发
 需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批618 控制面（`fbc2ad41`）**：事实——`conn/ctl.rs`（320 行）逐段
+复核：九方法分派表键与 `is_ctl` 白名单、status/health/logs/counters/wiring/
+contracts 的只读性、logs 的 prefix/tail 与 1MiB 产侧上限、ota 恒拒与 reboot
+双重门（cfg(linux)+env，缺省恒拒）、domain.set 门序外委——**判定无缺陷**。修
+两处可观测性缺陷＋一处机制漂移面：① `rr3_serve_ctl` 无条件打"已应答"，对端
+早退写失败时读日志的人会以为客户端拿到过快照；按 `rr3_write` 返回值分支（与
+批613 转发日志同一纪律）；② `ctl.logs` 上限只量 `lines` 值、未扣 JSON-RPC
+结果信封，贴线时信封把帧顶过 1MiB、落到写侧通用超帽错误；新增
+`RR3_RPC_RESULT_MAX=64` 边距并由 `result_env_fits` 对真实构造器钉住；③
+`RR3_CTL_METHODS` 升 `pub(crate)`，新单测 `ctl_table_covers` 对拍分派表与
+白名单同集（只加白名单忘加表时运行期会落到 None 臂回假话）。文档同步 ctl 三行
+来源路径与上限口径。验收——lib 352 测、ctl 3 测、`e2e_ctl` 7 测真跑；`check.sh`
+rc=0、metrics 全 PASS（重复率 0.40%、CC 均值 2.47/最大 8、>50 行生产函数 0、
+长名 0）；三远端同哈希 `fbc2ad41`；**CI 四腿 success**（head `fbc2ad4`，五芯片
+5/5；gate/hosts/integration/platforms 全绿）——**批617 被取消的 hosts 覆盖已在
+本拍补上**（host-macos success），漂红清零。
+**下轮任务拟定**：① 批619 候选：`rr-ipc` 帧读写字节面审计——
+`transport/frame.rs`（137 行）的读取帽/半帧（TornHeader/TornPayload）、CRC 与
+`payload_len` 一致性、部分写续投与 flush；`protocol/header.rs` 的编解码对称性
+与 `RR3_FRAMING_PLEN_CAP_DEFAULT` 边界；跨芯片平台（esp32 UART/UDS 两后端）
+共用同一边界；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志
+留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布
+后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
