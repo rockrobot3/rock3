@@ -93,6 +93,7 @@
 | 场景 | 设计行为 |
 |---|---|
 | 云不可达 / 非 2xx | 计 `asr_fail`/`llm_fail`/`tts_fail` 并弃轮；不排队、不发假 intent |
+| ASR 200 空文本 | 计 `asr_ok` + `asr_empty` 并弃轮；不排队、不发假 intent |
 | TTS 失败 | PCM 无产出，但 `intent/result` 照发（意图与声音解耦） |
 | 唤醒门关闭 | 与迁移前逐点等价：每轮都进对话 |
 | 唤醒窗外语义 | 未命中静默丢弃（用户听不到回声） |
@@ -107,8 +108,9 @@
 ## §8 可观测面
 
 - 计数（心跳上报，rrd 聚合后 `ctl.status`/`ctl.health` 可读）：`rounds_replied`（完成回复的
-  轮数）、`rounds_audible`（真正点名播放成功的轮数）、`asr_ok`、`asr_fail`、`llm_fail`、
-  `tts_fail`——"完成一轮"与"用户听见"分两本账（附录 B-16 ①）。
+  轮数）、`rounds_audible`（真正点名播放成功的轮数）、`asr_ok`（ASR 调用成功，含空文本）、
+  `asr_empty`（其中 `trim()` 为空的子集——空转写弃轮不再与健康轮混账）、`asr_fail`、
+  `llm_fail`、`tts_fail`——"完成一轮"与"用户听见"分两本账（附录 B-16 ①）。
 - 轮次日志一行：`对话轮完成: trace=… user='…' reply='…' asr_ms=… llm_ms=… tts_cost_ms=…
   ready_ms=… tts_pcm_ms=… actions=…`——卡住时先看这一行缺哪一段。
 
