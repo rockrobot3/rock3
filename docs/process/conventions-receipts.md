@@ -8063,3 +8063,30 @@ lib 347 测、`register_publish` 20 测、`e2e_power_ok` 与 `e2e_sim_peer` 真�
 边界；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存
 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后
 按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批615 写失败升级连接级写死（`63a7973a`）**：事实——`conn/reply.rs`
+（162 行）与 `conn/read.rs`（117 行）逐段复核：唯一写出口（出向锁包住整帧、
+`payload_len` 不符与 1MiB 超帽前置拒、超时 `WouldBlock|TimedOut` 与普通错分流
+计数、`rr3_best_effort_id`、注册拒按对端自报 task 回显）、读侧静默上界
+（2×watchdog、`Closed` = 干净收尾、读错按空闲时长分流）。**查出一处残帧流
+盲区**：应答路径忽略写失败返回值（注释假设"连接生死由 reader 的 EOF/心跳
+回收"），但 `rr3_frame_write_io` 内部续投部分写——超时可能落在任意一段之后，
+字节流已停在帧中间；reader 继续读并往残帧流补应答，对端按错位长度前缀解析；
+只发心跳不读应答的慢消费者永远不静默，连接不会被回收（writer 已退出、
+fanout 置 `tx=None`，reader 仍"看起来活着"）。处置（根因）——连接级写死标志：
+`Rr3Peer` 持 `Arc<AtomicBool>`（`rr3_conn_serve` 创建、与 writer 共享），writer
+写失败、应答写失败、注册应答写失败三处置位；`rr3_read_loop` 在每帧**读取前**
+与**服务前**各查一次，置位即按连接断开收尾（走标准死亡记账），不再服务下一帧。
+判据——单测 `reply_marks_dead`（对端关闭 → EPIPE → 置位）、既有 `write_counted`
+（超时计数）；lib 348 测、`register_publish` 20 测、`e2e_watchdog` 4 测、
+`e2e_connect` 2 测、`e2e_power_ok` 1 测真跑；`check.sh` rc=0、metrics 全 PASS
+（重复率 0.40%、CC 均值 2.47/最大 8、>50 行生产函数 0、长名 0）；三远端同哈希
+`63a7973a`；**CI 四腿 success**（head `63a7973`，五芯片 5/5；gate/hosts/
+integration/platforms 全绿，本拍无漂红）。同批同步参考档 §1 并发形状的写死口径。
+**下轮任务拟定**：① 批616 候选：`registry/lifecycle/death.rs`（98 行）三路
+死亡口径审计——conn EOF（`rr3_reg_death`）/ watchdog 到期
+（`rr3_reg_expire`）/ 子进程退出码（`rr3_reg_child_exit`）的记账互斥、
+`Silent`/`DeferredToExitStatus` 判据、`reborn` 标记与 `stopped` 集；发现问题
+按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；
+③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单
+扩面（发布触发需用户拍板）；⑤ 每轮例行。
