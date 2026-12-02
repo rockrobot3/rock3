@@ -91,8 +91,10 @@ rrd 在 `<RR3_DATA_DIR>/counters.json` 维护**心跳计数聚合账**（`rr3.ct
   `rrd-ctr-store` 单线程（`counters.rs 的 rr3_ctr_store_spawn`），快照、写序
   （tmp 全量 → fsync → rename，OTA 同款断电安全序，`rr3_counters_store`）与闸门
   回执都在那条线程——磁盘抖动不再把其余模块的心跳判活排在后面。在飞的一轮
-  回执前不排新的一轮（变化由那一轮的当下快照带上）。失败删 tmp 并打
-  `counters 异步落盘失败（下一窗口自然重试）: {e}`。**SIGTERM/SIGINT 强制 flush**
+  回执前不排新的一轮（变化由那一轮的当下快照带上）。失败删 tmp 并按首败/每 60 次
+  节流打 `counters 异步落盘失败（连续 N 次，下一窗口自然重试）: {e}`；成败同刻进
+  故障面（`ctl.status.ctr_store_fails`/`ctr_store_err`，成功一轮清零并点「恢复」行，
+  批610——三态状态位只说线程在不在位，写盘长期失败时它照报 on）。**SIGTERM/SIGINT 强制 flush**
   （`daemon/ctl.rs 的 rr3_flush_on_term`，self-pipe + `counters-term-flush`
   线程）：关停把窗口内尾部计数一次性写全，日志 `counters 关停 flush 已落盘
   （SIGTERM/SIGINT）`，然后进程退 0。0.0.4 Q2 的逐拍 write-through 与 R26 / 续轮十三
