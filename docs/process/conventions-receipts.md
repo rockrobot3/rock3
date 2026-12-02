@@ -7400,8 +7400,8 @@ placeholder 不进装配面），distro 自 0.0.6 批F1 起绑定面与 default 
 真值），单测符号按现名修正（`repo_def_slots_ready`，原
 `repo_default_faces_are_assembly_ready` 已不存在）。`docs/design/模块设计索引.md`
 两处 live 计数（§1 格账、F-A 行）同批修正为 base 7；ADR-0019 决策原文按
-"ADR 原文不改写"纪律保留。判据——`check.sh` 全 PASS；三远端同哈希 `fd57efee`；
-收口巡检见下拍。
+"ADR 原文不改写"纪律保留。判据——`check.sh` 全 PASS；三远端同哈希 `fc83e5b5`；
+收口巡检 **rc=0**（gate 在本地头 success、其余四腿 success、五芯片 5/5、三远端同哈希）。
 **下轮任务拟定**：① 批579 候选：`status` 能力表余下行抽查（重点核"已实装"行的
 线级证据条数与现存测试文件是否仍对应）；② 批478 日志留存 B+C（待拍板）；③ 批483
 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
