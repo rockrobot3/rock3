@@ -7562,7 +7562,9 @@ gate 在本地头 success、integration/platforms 在代码头 `284720c` success
 （100/135/209 行），按"契约装载 / 叠加层合并 / 合并视图与查询"分册，
 `base_topic_set`/`tampered_topic_set`/`legit_topic_set` 随 set 分册；纯搬移。
 验收——23 个函数逐一在位、16 条 `#[test]` 不变、`rustfmt --check` 四文件通过；
-`check.sh` 全 PASS（①b 真跑）；三远端同哈希；巡检见下拍。
+`check.sh` 全 PASS（①b 真跑）；三远端同哈希 `547dcd4c`；收口巡检 **rc=0**
+（gate 在本地头 success，hosts/integration/platforms 在代码头 `dd12b7c`
+success、五芯片 5/5——上拍被取消的 `host-macos` 本拍已补覆盖）。
 **下轮任务拟定**：① 批590 候选：`rr-registry/tests/contract.rs`（462 行）按
 "manifest 形状 / 能力格与装配面 / 角色与器件词表"拆子模块，验收 = 既有 contract
 用例全绿、`check.sh` ②/①b 不变；② 批478 日志留存 B+C（待拍板）；③ 批483 的
