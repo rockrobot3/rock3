@@ -8119,3 +8119,31 @@ integration/platforms 全绿，本拍无漂红）。参考档 §7.1/§6 与 conn
 问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单
 扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批617 预算与退避面（`ca862b39`）**：事实——`charge.rs` 与
+`schedule.rs` 逐段复核：策略门 → 预算门（达上限不增长）、`attempt = streak + 1`
+跨重注册连续、退避表索引 `min(len-1)`、`saturating_mul` 封顶、`checked_add`
+不可表示即丢弃留痕、低电重试不改预算、`Rr3ExitCause` 三形状与
+`rr3_absorb_exit` 的 schedule/cap-note/silent 三分支——**判定无缺陷**。修三处
+工程债：① 文案误报——EarlyExit 的起进程失败行写死"重启"，而 boot 首拍也走
+这条文案（那时根本没发生重启）；改为中性 `起进程失败`，单测钉住"不得含重启"；
+② 删除无生产消费者的 `rr3_reg_hit_cap`（重复判据），达上限只留
+`rr3_reg_cap_streak`（布尔面 = `is_some()`）；③ `crash_caps_five_inc` 的
+"今天必然红"陈旧注释按现行表级账改写。补 `schedule_saturates`（`u64::MAX`
+饱和延迟不得回绕成近期重启；小延迟正常入表）。文档同步 `rrd-registry.md`
+§7.2/§10/日志字面量与 `status.md`（`checked_mul`→`saturating_mul`、
+`hit_cap`→`cap_streak`）。**已知边界**（记录观察，不修）：`rr3_spawn_err` 与
+"外部同名进程恰在杀旧→spawn 失败窗口内注册"相遇时，失败会记到外部实例头上——
+需重复名配置才可达且窗口极窄，不为此引入新的注册面 API。验收——lib 350 测、
+schedule 3 测、death 18 测、`e2e_spawn_restart` 7 测真跑；`check.sh` rc=0、
+metrics 全 PASS（重复率 0.40%、CC 均值 2.47/最大 8、>50 行生产函数 0、长名 0）；
+三远端同哈希 `ca862b39`。**CI**：gate/integration/platforms success（五芯片
+5/5）；**hosts 的 `host-macos` 被取消**（排队 11 分钟未获 runner；取消不是
+结论，按未定计）——由批618 代码推送补覆盖（hosts 的 paths 含 base/runtime）。
+**下轮任务拟定**：① 批618 候选：`conn/ctl.rs`（320 行）控制面审计——
+`rr3.ctl.*` 九方法的形状校验、只读性（status/health/logs/counters/wiring/
+contracts 不写运行态）、过滤与限行（logs 的 tail/level、counters 的键集）、
+未注册连接专属性与已注册连接拒答口径、ota/reboot 的双重门与文案；发现问题按
+根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483
+的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发
+需用户拍板）；⑤ 每轮例行。
