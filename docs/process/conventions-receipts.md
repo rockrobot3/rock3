@@ -7594,7 +7594,9 @@ ESP32 音频播放生产面）按职责拆模块，验收 = xtensa 专用门与 
 rrd/握手/收包夹具，用例按场景分册 `tests/{connect,publish,runtime}.rs`
 （99/44/97 行）：连接握手与静默、发布容量与入环、心跳/call 形状/断链探针；
 纯搬移。验收——21 个函数逐一在位、10 条 `#[test]` 不变、`rustfmt --check`
-四文件通过；`check.sh` 全 PASS（①b 真跑）；三远端同哈希；巡检见下拍。
+四文件通过；`check.sh` 全 PASS（①b 真跑）；三远端同哈希 `b0ef5ed2`；收口巡检
+**rc=0**（gate 在本地头 success，hosts/integration/platforms 在代码头
+`488ba36` success、五芯片 5/5）。
 **下轮任务拟定**：① 批592 候选：`base/runtime/rrd/src/cli/tests.rs`（447 行）按
 "参数解析 / 互斥拒启 / 启动摘要"拆子模块，验收 = 用例名与断言逐条保留、
 `check.sh` ①b 全绿；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
