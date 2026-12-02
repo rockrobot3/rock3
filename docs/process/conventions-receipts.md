@@ -7763,3 +7763,24 @@ platforms 均在本地头 success、五芯片 5/5；批599 遗留的 hosts 取�
 修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483
 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布
 触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批601 rrd 监督核重启调度审计（`ab5f567a`）**：事实——逐条复核
+`supervisor/schedule.rs`、`reap.rs`、`spawn.rs`：① 退避计划
+`Instant::checked_add` 溢出即弃（`delay_ms=u64::MAX` 语义"永不重启"，不 panic）；
+② `rr3_charge` 先判策略/上限再加 streak，达上限不再增长；`rr3_reg_hit_cap`
+只读；③ `Silent`（终态已有人记过）不重复记账/广播，`停止重启` 文案全仓仅
+`schedule.rs` 一处；④ 到期执行先查 `rr3_reg_live` 再按 `jobs` 所有权起进程；
+起进程失败经 `reborn` + `child_exit` 吃预算、有上限。审计未发现功能缺陷。
+处置——补盲测试：`rr3_sweep_wait` 是监督拍与退避表之间的唯一时序判据（等待 =
+min(节拍, 最近到期)，过期取 0，远期不超过节拍），此前零测试——补
+`sweep_wait_bounds` 三条断言。验收——`check.sh` 全 PASS；三远端同哈希
+`ab5f567a`；CI gate/integration/platforms 在本地头 success、五芯片 5/5；
+hosts 的 `host-macos` 再次被取消（runner 未获取），按未定记录，批602 代码
+推送补覆盖。
+**下轮任务拟定**：① 批602 候选：watchdog 达上限"停止重启"日志盲区——挂死
+进程被 watchdog 判死后若崩溃预算恰好达上限，`restart=None`，而现有"停止重启"
+只在收尸路径打印；进程不退出就永远不会出现这一行（且挂死进程仍占设备）。
+处置：到期判死路径在 `hit_cap` 时补打同源文案（统一 helper），收尸 `Silent`
+分支不再重复打印；判据 = 现有 expiry/restart 表用例 + 新文案 helper 用例；
+② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345
+下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
