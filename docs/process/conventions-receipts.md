@@ -7279,3 +7279,42 @@ OK、三远端同哈希）。
 buildroot"不在每拍补取清单"的陈旧注释（批548 起已在 GATE_WORKFLOWS）；② 批478
 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批572 未收口腿时长与卡点（`a0646740`）**：事实——`RUNNING` 行只说
+"没结论"，不说"等了多久"；除 platforms（SLOW 行）外，其余腿卡住时没有作业级
+信息，只能翻 run 页面。处置——① `ci_verdict.run_age`：未收口行尾注
+`已运行 Nm`（created_at 零额外请求），queued 的排队注记保留；② 新增
+`lib/ci_busy.py`（机制单点）：`--stuck <分钟>` 列未收口且超阈值的腿（最久
+优先）、`--busy-job` 给"最久 in_progress 作业 + 当前步骤"五元组；③
+`stuck_note` 跳过 platforms，超过 `STUCK_MIN=20` 单取一次 jobs 打
+`STUCK … job … 步骤 …`，全部排队时明说容量；④ 根因修软取数：403/429 单列为
+`HTTP 403（限流）`且不重试（旧实现把 403 当"响应形状坏"，重试三次报 json）；
+⑤ 修正 buildroot"不在每拍补取清单"的陈旧注释。判据——`--self-test` 101 条全
+PASS、`check.sh` 全 PASS；真跑 `RUNNING platforms … 已运行 4m`；假 curl 端到端
+打印 `STUCK gate（head …，已运行 32m）：job host-macos 步骤 "Run cargo test"
+已运行 18m；未完成 2 个（1 个排队）`。收口受外部红阻断（见批573），最终
+`b594e5ab` 巡检 rc=0 一并覆盖本批代码。
+**下轮任务拟定**：① 批573 候选：处置 `a0646740` 的 platforms 真红（esp32
+classic 的 ESP-IDF Python 环境/pip 源），按根因修；② 批478 日志留存 B+C（待
+拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460
+清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批573 ESP 工具链环境钉版与 pip 源分策略（`48b002fb`/`efc16f72`/
+`b594e5ab`）**：真红 run `46779624330`——classic 的 clippy 首步红在 esp-idf-sys
+build script；首版注解只给出 "`cargo metadata` 在 `/tmp` 找不到 Cargo.toml"
+（大写错误行未进词形，根因被埋在注解外）。处置——① 钉镜像 `ubuntu-24.04`
+（三条 ESP 腿）+ `ImageOS` 缓存谱系 + Python ≤3.12 护栏；仍红，但补
+`^Error:`/`^ERROR` 词形后的注解直接点名
+`install-python-env` 退出 1；② 根因 = embuild 每次构建重跑
+`install-python-env`、pip 走国内镜像在 GitHub runner 上抖动（前 30 分钟的 run
+仍绿 → 外部源抖动）；改为 **CI 用官方 PyPI、本地保留国内镜像**
+（`tools/ci/lib/esp-env.sh`，publish firmware 同策略）；③ 护栏随即又把
+integration `matrix` 与 publish `firmware` 两条 ubuntu-latest 消费者点名，
+一并钉 `ubuntu-24.04`。判据——`--self-test` 101 条全 PASS、`check.sh` 全
+PASS、workflows_audit PASS；`efc16f72` platforms success（classic 8.5 min，
+含全部五门）；`b594e5ab` 四腿全 success、巡检 **rc=0**、五芯片 5/5、周程五条
+OK、三远端同哈希。
+**下轮任务拟定**：① 批574 候选：把"ESP 工具链消费者必须钉受支持镜像"写进
+`workflows_audit`（本批先漏了 `matrix`，靠新护栏才抓到——判据应机器执法，不
+靠人记）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
+④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
