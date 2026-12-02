@@ -7484,7 +7484,8 @@ CLI 与自检夹具"两职责拆开，验收 = 对拍输出与 `--self-test` 结
 夹具混居；处置——判据面 181 非空行逐字下沉到 `release_sets_checks.py`（224 行），
 CLI 降到 237 行（参数、夹具、自检轮次），纯搬移无兼容 re-export。验收——真仓
 对拍输出与 `--self-test` 输出均与拆分前逐字节相同、rc=0；`check.sh` 全 PASS；
-三远端同哈希；巡检见下拍。
+三远端同哈希 `df553f12`；收口巡检 **rc=0**（gate 在本地头 success，
+platforms/integration/hosts 在代码头 `03fac17` success、五芯片 5/5）。
 **下轮任务拟定**：① 批585 候选：`e2e_spawn_restart.rs`（454 行，S1–S7 场景
 线级证据）按"核心 spawn/重启 / 预算与重生"拆子模块，验收 = 既有用例名与断言
 逐条保留、CI ①b/⑥ 全绿；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案
