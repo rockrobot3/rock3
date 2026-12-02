@@ -25,7 +25,7 @@
 
 | 项 | 要求 | 出处 |
 |---|---|---|
-| 承载 | `Rr3Frame`：128B 定长头 + payload（`opcode` = `opcode::SEND`），payload 前 2 字节是 `Rr3PayloadType` 小端前缀 | `rr-ipc/src/protocol/body.rs`、`conn.rs` 的 `rr3_out_frame` |
+| 承载 | `Rr3Frame`：128B 定长头 + payload（`opcode` = `opcode::SEND`），payload 前 2 字节是 `Rr3PayloadType` 小端前缀。**载荷 CRC32 在收侧校验**（批619）：`rr3_frame_read*` 读满即调 `rr3_verify_crc`，`CrcMismatch` 与 `Header(..)` 同路按协议违规收尾（此前 CRC 只在流式拆帧接线，UDS 主路径漏验，损坏载荷会穿过 JSON/结构门） | `rr-ipc/src/protocol/body.rs`、`conn.rs` 的 `rr3_out_frame`、`rr-ipc/src/transport/frame.rs` 的 `rr3_frame_read_cap` |
 | payload 类型 | 上行 `Rr3PayloadType::Request` 走 RPC（§3：模块四方法 + 控制九方法 `rr3.ctl.*`）、`Rr3PayloadType::Event` 走发布面（`rr3_publish`，见 §7）、`Rr3PayloadType::Response` 走 `rr3.call` 应答回路（见 §8）；注册后其余类型（`Notification` 冒充上行）才回 `Rr3StatusCode::Invalid` **且连接不断**（`conn.rs` 的 `rr3_serve_frame`） | `rpc.rs` 模块头注、`conn.rs` 的 `rr3_serve_frame` |
 | `dst_task` | 必须是 `RR3_TASK_RRD`（值 `1`）。注册前违反 → 先回错误帧再断开；注册后违反 → 按协议违规收尾，**走死亡记账** | `conn/handshake.rs` 的 `rr3_handshake`、`conn.rs` 的 `rr3_serve_frame` |
 | `src_task` | 由 rrd 分配，用户态**不得自设**（AOS-STD-IPC-024）。注册帧里它还没被分配，rrd 只把对端自报值当作拒答的 `dst_task` 回显用；注册后 `src_task` 必须等于分配值，伪造者**那一帧被拒、连接不断**（应答带回原 `id` + `Invalid`） | `conn/handshake.rs` 的 `rr3_handshake`、`conn.rs` 的 `rr3_serve_frame` |
