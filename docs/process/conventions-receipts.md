@@ -7511,8 +7511,11 @@ xtensa 裸金属 echo 夹具）按"控制台输出 / 帧编解码 / 接收状态
 拆为 `main.rs` 99 行（描述符/panic/日志宏/入口）、`console.rs` 49 行（UART0
 写全/格式化/hex）、`dump.rs` 101 行（golden 七行）、`echo.rs` 233 行（UART2
 滑窗/超时/回发）；17 个函数逐一在位、日志宏与 `main` 各一处、`rustfmt --check`
-通过，协议字节面零改动（纯搬移）。判据——`check.sh` 全 PASS；CI
-`esp-uart-echo-check.sh` 编译腿通过（xtensa 工具链）；三远端同哈希；巡检见下拍。
+通过，协议字节面零改动（纯搬移）。判据——`check.sh` 全 PASS；**首推红修**：
+`cdec17a0` 的 platforms run `46829219579` 红在 `esp32-uart / ESP32（classic）`，
+注解点名 `Hex` 私有字段跨模块构造（E0423 ×6）；`ba83a282` 把字段升
+`pub(crate)`（不加构造函数补丁），platforms 在 `ba83a28` success、五芯片 5/5、
+esp32-uart 腿 success；三远端同哈希 `ba83a28`；巡检 **rc=0**。
 **下轮任务拟定**：① 批587 候选：`registry/tests/death.rs`（476 行）按"扇出与
 过期 / 计费与重启上限 / 相位与退场"拆子模块，验收 = 用例名与断言逐条保留、
 `check.sh` ①b 全绿；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
