@@ -7894,3 +7894,19 @@ rrd clippy 通过、`check.sh` 全 PASS；三远端同哈希 `9ae3519c`；CI 运
 不足再走逐 workflow 兜底；补自检夹具与真跑回读；② 批478 日志留存 B+C
 （待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
 批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批608 分支索引滞后盲区全局复核（`9f36104b`）**：事实——605/607
+两批实证 `?branch=dev/hubs-01` 与 `workflow/runs?branch=` 端点比无过滤全局
+列表滞后 30min+，工具据此误报"本地头尚无 run"并把收口卡在未定。处置——
+`ci_runs.filter_branch` + `ci_verdict --filter-branch`；`ci_fetch.fetch_global_runs`
+取无 branch 全局列表（`per_page=100`）并按 `head_branch` 客户端过滤；缺口复核
+先把全局结果并入复核集，逐 workflow 补取保留为兜底；自检补"分支过滤只留本
+分支"用例（107/107）；README 取数说明同步。验收——`--self-test` 107/107 PASS、
+`check.sh` 全 PASS；三远端同哈希 `9f36104b`；真跑在本地头 `9f36104` 的 5 分钟
+内即见 gate/hosts/integration success、platforms 在跑（修复前同刻只会报"尚无
+run"）；platforms 收口时匿名限额再次打满，最终一拍待余额恢复复核。
+**下轮任务拟定**：① 批609 候选：`daemon/boot.rs`（387 行）启动装配链审计——
+独占 bind、装配装载与 predegrade、计数持久化接线、日志目录与启动横幅逐段
+复核；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C
+（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
+批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
