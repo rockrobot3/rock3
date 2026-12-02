@@ -7257,3 +7257,25 @@ integration / platforms 全 success、buildroot 在 `9e43295` success、五芯�
 不在分支窗口，失败无判据消费，与批570 同病形的另一面（发布触发需用户拍板）；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345
 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批571 发布面结论判据补盲区（`096dd47f`）**：事实——publish 只由
+`v*` 标签 / main / 手动触发，分支窗口（最近 20 条）永远看不到它；标签构建红此前
+没有任何判据消费——release-anon 周程验证的是"已发布制品可匿名回读"，旧标签仍可
+读，它不回答"这一次标签构建有没有成功"。处置——① 新增 `lib/ci_release.py`：
+取 publish 最近一条 run（不限分支）判 conclusion，success 打 `REL` 行、真红退 3、
+未收口/取消/无 run 计未定退 2；② `ci-status.sh` 每拍软取数一次
+（`fetch_runs_soft`：403 不重试；取不到只让发布面未定，不吞掉已算出的其余结论——
+首跑实测限额在 publish 请求处打满时，旧写法会让巡检在 REMOTE 前中止）；③
+`rr3_sched_merge` 更名 `rr3_aux_merge`，周程与发布面共用合流（红提 1、未定提 2）。
+判据——`--self-test` 94 条全 PASS（发布面纯判据 / CLI / 软取数含"403 只请求
+一次"）、`check.sh` 全 PASS（首跑 ⑬ 点名新源文件未入册，git add 后重跑 rc=0）、
+`metrics.py` Rust 度量面未动（0.40% / 2.47）；真跑
+`REL  发布面 publish 最近 run（workflow_dispatch @ dev/hubs-01）：结论 success
+（head a7cc7c8，5 天前）`，收口巡检 rc=0（四腿 success、五芯片 5/5、周程五条
+OK、三远端同哈希）。
+**下轮任务拟定**：① 批572 候选：未收口腿的"已运行时长 + 卡点"信息——`RUNNING`
+行零请求加时长，超过阈值（如 20 分钟）的非 platforms 腿单取一次 jobs，点名在跑
+作业与当前步骤（platforms 已由 SLOW 覆盖）；顺带修正 `rr3_cover_gaps` 里
+buildroot"不在每拍补取清单"的陈旧注释（批548 起已在 GATE_WORKFLOWS）；② 批478
+日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
+发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
