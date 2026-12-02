@@ -7784,3 +7784,21 @@ hosts 的 `host-macos` 再次被取消（runner 未获取），按未定记录�
 分支不再重复打印；判据 = 现有 expiry/restart 表用例 + 新文案 helper 用例；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345
 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批602 watchdog 达上限停止重启日志补盲与去重（`fa271e52`）**：
+事实——"停止重启"只在收尸路径打印；挂死进程被 watchdog 判死且崩溃预算恰好
+达上限时 `restart=None`，进程不退出就永远不会出现该行。处置——① `rr3_cap_note`
+收成唯一文案（`registry/model.rs`），到期判死与收尸两路共用；②
+`rr3_reg_cap_streak` 一次查询同时回"是否达上限 + 连击数"（替代先判后取的两次
+进锁）；③ `rr3_expiry_fan` 在 `restart=None` 时按 `hit_cap` 补打同源文案；
+④ 收尸 `Silent`（终态已有人记过）不再重复打印，由记过的那一路负责点名。
+补 `cap_note_shape` 与 `cap_streak` 断言。验收——`check.sh` 全 PASS；三远端
+同哈希 `fa271e52`；收口巡检 **rc=0**（gate/hosts/integration/platforms 均在
+本地头 success、五芯片 5/5；批601 遗留的 hosts 取消已在本地头补覆盖）。
+**下轮任务拟定**：① 批603 候选：`tools/ci/ci-status.sh`（447 行）结构下沉——
+把 `rr3_only_docs` / `rr3_touch_wf` / `rr3_cover_gaps` / `rr3_exit_code` /
+`rr3_on_exit` 等取数与收口助手按职责移入 `lib/ci_status_flow.sh`，入口只留
+参数、取数编排与打印；验收 = 纯搬移逐行相等、`--self-test` 全 PASS、完整
+`check.sh` 全 PASS；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
+取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+⑤ 每轮例行。
