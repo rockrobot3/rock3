@@ -7624,7 +7624,8 @@ rrd/握手/收包夹具，用例按场景分册 `tests/{connect,publish,runtime}
 通用助手与 20 条步序混居；处置——助手 50 非空行逐字下沉 `lib/check_lib.sh`
 （59 行），入口降到 398 行，只留全局设置、source 与步序；README 目录地图补登。
 验收——纯搬移逐行相等；`bash -n` 两文件通过；完整 `check.sh` 实跑全 PASS
-（helper 行为未变）；三远端同哈希；巡检见下拍。
+（helper 行为未变）；三远端同哈希 `9a1f6848`；收口巡检 **rc=0**（gate 在本地头
+success，hosts/integration/platforms 在代码头 `1cf0f17` success、五芯片 5/5）。
 **下轮任务拟定**：① 批594 候选：`doa_probe.py`（468 行）按"PCM 解析 / 判向
 分析 / 报告编排"拆模块，并用确定性合成 PCM 对拆分前后输出做逐字对拍（纯本地
 Python，不触硬件）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
