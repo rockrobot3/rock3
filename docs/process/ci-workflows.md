@@ -110,8 +110,11 @@ Python 3.13/3.14；`matrix` 在护栏落地后即红，证明"漂移面不止一
 `python_env` 不跨镜像复用）；④ 动作内加 Python 版本护栏（>3.12 直接
 `::error title=esp-python` fail-fast）；⑤ `guarded-run` 的信号词形补
 `^Error:`/`^ERROR`（anyhow 与 pip 的错误是大写，旧词形只认 lowercase
-`error`，这条真红的第一版注解因此丢了根因行）。升级 ESP-IDF、镜像或 pip 源
-须同批复核这五处。
+`error`，这条真红的第一版注解因此丢了根因行）。**升级须同批复核五处，且
+"ESP 工具链消费者必须钉受支持镜像"已由 `workflows_audit` 机器执法（批574）**：
+任何引用 `./.github/actions/esp-toolchain` 的 job，`runs-on` 不是
+`ubuntu-24.04`（或缺 runs-on）即红——批573 首轮只钉了 platforms 三条腿、
+漏了 integration `matrix`，靠护栏才抓到；现在漏钉会在 gate 直接点名。
 
 步序与每步判据见 `conventions.md` §2；脚本说明见
 [`../../tools/ci/README.md`](../../tools/ci/README.md)。
@@ -120,7 +123,7 @@ Python 3.13/3.14；`matrix` 在护栏落地后即红，证明"漂移面不止一
 在 gate `scripts` job 执法（工具链钉版 / 缓存参数 / 触发过滤 / 作业上限 / needs 图 /
 并发语义 / 权限面 / 失败显形 / 五芯片矩阵腿 / 矩阵腿验证步骤（构建 / golden 对拍 /
 ISA 单测 / 包契约 / 装机负例 / 执行冒烟 / 产物上传，批538/539 逐条入锚）/
-作业覆盖契约 / 发布面与正式制品托管），
+作业覆盖契约 / 发布面与正式制品托管 / ESP 工具链消费者镜像钉版，批574），
 政策变更须同批改脚本与自检夹具。**锚只认活行**（批540/541）：步骤被 `#` 注释掉
 不算在场——旧实现按子串判，`# - run: …` 仍能让已死步骤继续"满足"锚；口径已下沉到
 `workflow_common.live_needle`，结构面与发布面共用。**作业覆盖契约（2026-11-20 补，2026-11-27 批90 收编 coverage）**：gate /
