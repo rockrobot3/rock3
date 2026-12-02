@@ -7905,6 +7905,9 @@ rrd clippy 通过、`check.sh` 全 PASS；三远端同哈希 `9ae3519c`；CI 运
 `check.sh` 全 PASS；三远端同哈希 `9f36104b`；真跑在本地头 `9f36104` 的 5 分钟
 内即见 gate/hosts/integration success、platforms 在跑（修复前同刻只会报"尚无
 run"）；platforms 收口时匿名限额再次打满，最终一拍待余额恢复复核。
+**2026-12-03 02:08 CI 收口补记**：余额恢复后巡检 **rc=0**——gate 在文档头
+`6678806` success，hosts/integration/platforms 在代码头 `9f36104` success，
+文档差异缺席合法，五芯片 5/5；修复后不再需要等 30min 索引追赶。
 **下轮任务拟定**：① 批609 候选：`daemon/boot.rs`（387 行）启动装配链审计——
 独占 bind、装配装载与 predegrade、计数持久化接线、日志目录与启动横幅逐段
 复核；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C
