@@ -7856,3 +7856,20 @@ accept 失败（EMFILE/ENFILE 等）时当前每 200ms 打印一行（约 5 行/
 到点汇总），accept 错误与拒连两路复用，补首条/窗口/汇总三断言；② 批478 日志
 留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批606 accept 失败日志窗口节流（`868b9d99`）**：事实——满员拒连
+已有 5s 窗口节流，但 accept 失败分支每 200ms 直接打印一行（约 5 行/秒）——
+持续 EMFILE/ENFILE 会把同步日志写穿。处置——抽共用 `Rr3LogGate`（首条即时、
+窗口内只计数、到点汇总被压次数），`Rr3RefuseGate` 改为其包装、新增
+`Rr3AcceptErrGate`；`rr3_accept_pair` 不再打印/睡眠，改为 `Retry(String)` 交回
+主循环，由主循环按窗口打印并 `RR3_ACCEPT_ERR_BACKOFF` 退避。补
+`accept_err_summarizes`（首条/窗口/汇总三断言），既有 `refuse_summarizes` 不变。
+验收——`check.sh` 全 PASS；三远端同哈希 `868b9d99`；CI 运行已触发，巡检当拍因
+匿名限额 60/h 打满（重置 01:02）无法取数，限额恢复后复核。
+**下轮任务拟定**：① 批607 候选：`daemon/miss.rs`（183 行）与 `daemon/notify.rs`
+（120 行）审计——boot 核对宽限 `pre_register_timeout_ms + 2s` 在超长配置下的
+睡眠行为、`NOTIFY_SOCKET` 缺位/过长/发送失败三路；重点查 `--pre-register-timeout-ms`
+是否也需要上界（与批605 的 tick 同类边界）；发现问题按根因修复，无缺陷则记录
+证据并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
+取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+⑤ 每轮例行。
