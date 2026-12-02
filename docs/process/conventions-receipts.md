@@ -7953,9 +7953,14 @@ total_count=0、check-suites=0），非代码红——恢复后按头回读，�
 `store_fault_visible` 以 `/dev/null/rr3` 造必失败路径（ENOTDIR，root 也红）：
 新读面必须暴露连续失败与原因，且三态契约不变（仍报 `on`）。验收——rrd/rrctl
 clippy、rustfmt、rrctl 单测、定向 e2e 真跑、`check.sh` 全 PASS；三远端同哈希
-`dbfde793`；CI 仍处 GitHub Actions 事故窗（16:26Z 起），run 待恢复后按头回读。
-**下轮任务拟定**：① 复核批609/610 CI（事故窗内 `399a99ab` / `48fdd46` /
-`2f03d27b` / `dbfde793` 按头回读四腿，红即定位）；② 批611 候选：计划册体量
-治理（本册 1700+ 行，按批468/批505 先例迁出早期条目，守单册可读性）；
+`dbfde793`。**CI 收口（事故恢复后按头回读）**：件头 `dbfde793` gate/hosts/
+integration/platforms 四腿 success（五芯片 5/5）；批609 件二 `399a99ab`
+hosts/integration/platforms success、gate 被并发重排取消（由同一代码树的文档头
+`48fdd46` gate success 覆盖）；批609 件一 `9d75171` 四腿 success；批609 文档头
+`fd8e4dbc` 的 gate 被后创建的代码头 run 取消（事故积压使 run 创建乱序，并发组
+`cancel-in-progress` 生效），由本条收口文档推送补覆盖。
+**下轮任务拟定**：① 复核本拍收口推送的 gate（`fd8e4dbc` 的 gate 被并发取消，
+须由本拍文档头补覆盖；其余四腿已在代码头 `dbfde793` 全绿）；② 批611 候选：
+计划册体量治理（本册 1700+ 行，按批468/批505 先例迁出早期条目，守单册可读性）；
 ③ 批478 日志留存 B+C（待拍板）；④ 批483 的 C 方案待真板取证后落批；⑤ 批345
 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑥ 每轮例行。
