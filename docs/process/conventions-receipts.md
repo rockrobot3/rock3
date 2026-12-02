@@ -7570,3 +7570,18 @@ success、五芯片 5/5——上拍被取消的 `host-macos` 本拍已补覆盖�
 用例全绿、`check.sh` ②/①b 不变；② 批478 日志留存 B+C（待拍板）；③ 批483 的
 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
 用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批590 rr3-ota-ctl 用例按职责拆子模块（`73b5b6e2`，红修 `68117606`）**：
+事实——计划候选 `rr-registry/tests/contract.rs` 已是纯助手 + 12 个子模块的测试根
+（无 `#[test]`），再拆收益低；改拆同规模的 `rr3-ota-ctl/src/tests.rs`（469 行，
+bootconf/rollback 与 sign/install 混居）。处置——根 `tests.rs` 171 行
+（bootconf/rollback 7 条用例 + `rb_fixture`）与 `tests/sign.rs` 306 行
+（签名/安装/校验 6 条用例 + 夹具），纯搬移。**首推红修**：根面保留 `Path` 导入
+但已无使用，本地 clippy `-D warnings` 红；`68117606` 去掉未用导入（不 `#[allow]`）。
+验收——15 个函数逐一在位、13 条 `#[test]` 不变、`rustfmt --check` 两文件通过；
+`check.sh` 全 PASS；三远端同哈希；巡检见下拍。
+**下轮任务拟定**：① 批591 候选：`tools/esp32-periph-base/src/playout.rs`（444 行，
+ESP32 音频播放生产面）按职责拆模块，验收 = xtensa 专用门与 `check.sh` 全绿、
+线上字节/时序语义不变；若拆面不清晰则改拆 `rr-bus-api/src/client/tests.rs`
+（461 行）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
+④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
