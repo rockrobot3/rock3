@@ -7631,3 +7631,18 @@ success，hosts/integration/platforms 在代码头 `1cf0f17` success、五芯片
 Python，不触硬件）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
 取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑤ 每轮例行。
+
+**2026-12-02 批594 ci_verdict 判据核与 CLI 面分离（`6bfd9269`）**：事实——
+`ci_verdict.py` 440 行，runs 面判据（装载/结论/合并/缓存键）与 CLI 子命令分发
+混居；处置——拆为 `ci_runs.py` 207 行（纯判据核）与 `ci_verdict.py` 220 行
+（CLI：参数路由、响应装载、打印）；`ci_busy.py` 改从判据核 import。拆分中由自检
+抓到两处真问题：`ci_runs` 漏 import `RED`（verdict 直接 NameError）、CLI 的
+`slow_job`/`latest_*` 是裸函数引用而首版 import 按 `name(` 漏收——两处均按根因
+补齐后自检 106/106 PASS。验收——用法/注解子命令 rc 正确；`check.sh` 全 PASS；
+三远端同哈希；巡检见下拍。
+**下轮任务拟定**：① 批595 候选：`doa_probe.py`（468 行）把纯分析面（PCM 解析 /
+ILD / xcorr / 判向）下沉 `doa_analysis.py`，入口只留 tty 与报告；验收 = 以 stub
+argv 导入拆分前模块与新分析模块，喂确定性合成 PCM 对纯函数输出逐字对拍
+（不触硬件）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后
+落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+⑤ 每轮例行。
