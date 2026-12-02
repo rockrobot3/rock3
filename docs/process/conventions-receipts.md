@@ -7725,3 +7725,23 @@ CC 2.47/8、⑯ 851 文件 0 超标）；三远端同哈希 `596974ee`；收口�
 与计数表同步）并补用例；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案
 待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户
 拍板）；⑤ 每轮例行。
+
+**2026-12-02 批599 空转写计数 asr_empty（`83df9b98`）**：事实——云 ASR 返回
+200 空体时只记 `asr_ok` 与一行日志，`asr_ok` 上升而轮次全弃，健康调用与
+"空转写"在计数面不可区分。处置——`rr3_turn_asr` 空文本分支增记 `asr_empty`
+（口径：ASR 调用成功且 `trim()` 为空；`asr_ok` 仍表调用成功）；docs §6 降级
+矩阵补"ASR 200 空文本"行、§8 计数定义同步。测试夹具 `FakeCloud` 增
+`empty_text_path` 开关；五个故障开关收拢为 `FakeFaults` 结构体（首版直接加
+第六个参数触发 clippy `too_many_arguments`，按根因收拢、未加豁免）。补
+`asr_empty_ledger`：real 档假端点回 `{"text": ""}`，断言 `asr_ok=1`、
+`asr_empty=1`、`rounds_replied=0`、不发 intent。验收——`check.sh` 全 PASS
+（brain 110 测试）；三远端同哈希 `83df9b98`；CI gate/integration/platforms 在
+本地头 success、五芯片 5/5；hosts 的 `host-macos` 被取消（runner 未获取，非
+作业失败），按未定记录，批600 代码推送补覆盖。
+**下轮任务拟定**：① 批600 候选：brain 弃轮原因账收口——唤醒窗外 `Ignore`
+（ASR 已成功）当前只留日志不计数；补 `wake_ignore`（口径 = 唤醒门控判定静默
+丢弃的轮数），§8 与 §6 同步，并在 `wake_ack_command` 窗外用例断言；完成后
+弃轮原因 = `asr_fail` / `asr_empty` / `wake_ignore` / `llm_fail` / `tts_fail`
+五本账全可归因；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
+取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
+⑤ 每轮例行。
