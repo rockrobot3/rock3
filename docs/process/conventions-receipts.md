@@ -7655,7 +7655,8 @@ argv 导入拆分前模块与新分析模块，喂确定性合成 PCM 对纯函�
 以 stub argv 导入拆分前模块与新模块，喂确定性合成 PCM（静音 + 440Hz 正弦 +
 噪声、右声道 3 样本滞后）对 `onset_index`/`xcorr_profile`/`rms`/`db`/
 `peak_frac` 与两常量逐项相等；`py_compile` 通过；`check.sh` 全 PASS；三远端
-同哈希；巡检见下拍。
+同哈希 `f6ebad49`；收口巡检 **rc=0**（gate 在本地头 success，
+hosts/integration/platforms 在代码头 `fdc86e3` success、五芯片 5/5）。
 **下轮任务拟定**：① 批596 候选：`playout.rs`（444 行）稳定性审计——环形缓冲
 字节账、半双工 `tts_gate` 置/清、播放线程退出与生产者背压三条不变量逐条复核，
 发现问题按根因修复；审计无缺陷则记录证据并转下一件；② 批478 日志留存 B+C
