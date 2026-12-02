@@ -7672,8 +7672,9 @@ hosts/integration/platforms 在代码头 `fdc86e3` success、五芯片 5/5）。
 不再消费）。根修——新增 `failed()`：清环 + 置 abort/end + `running=false`，
 生产者下一拍即拿"播放已中止"退出；播放线程停在 Idle，不把同一次失败重复计账。
 补 `failed_releases_producer` 单测。判据——`rustfmt --check` 通过、`check.sh`
-全 PASS；CI `esp32-periph-base` 门（xtensa 构建 + 单测编译）通过；三远端同哈希；
-巡检见下拍。
+全 PASS；CI `esp32-periph-base` 门（xtensa 构建 + 单测编译）通过；三远端同哈希
+`e4c60140`；收口巡检 **rc=0**（gate 在本地头 success，hosts/integration/
+platforms 在代码头 `0e96f15` success、五芯片 5/5）。
 **下轮任务拟定**：① 批597 候选：代码质量例行——`metrics.py` 八项复核 +
 近硬线清单复扫（剩余 >440 行源文件）+ 逐条复核 `#[allow(dead_code)]` 的存续
 理由，清理可归因债务；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
