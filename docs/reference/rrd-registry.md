@@ -247,8 +247,10 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 **显式退场标记**（`registry.rs` 的 `rr3_reg_remove`）：`rr3_reg_remove` 把名字记进 `stopped`，
 `rr3_reg_add` 移出——已显式停掉的模块，其子进程后来退出时不得再被记账成一次崩溃。
 
-**达上限查询**（`registry.rs` 的 `rr3_reg_hit_cap`）：`rr3_reg_hit_cap(name)` 单开一个查询而不是让
-`rr3_charge` 返回三态——策略说"不重启"与预算说"到顶了"是两件不同的话，日志文案不同
+**达上限查询**（`registry.rs` 的 `rr3_reg_cap_streak`）：`rr3_reg_cap_streak(name) -> Option<u32>`
+在 `crash_streak[name] >= RR3_RESTART_FAILURE_CAP` 时回连击数，否则 `None`——布尔面就是
+`is_some()`（批617 收回 `rr3_reg_hit_cap`，同一条判据只留一处实现）。不让 `rr3_charge`
+返回三态的理由：策略说"不重启"与预算说"到顶了"是两件不同的话，日志文案不同
 （"停止重启 {name}：连续崩溃 N 次达上限（5），运行时不再自动拉起——修复根因后重启 rrd
 才会重新装载（spec §5.3）"，批523 补次数与恢复路径）。连击数观测面：
 `rr3_reg_crash_streak(name)`（`registry.rs` 的 `rr3_reg_crash_streak`），只读不写。
@@ -279,7 +281,7 @@ spawn {name} pid={pid} entry={entry}[ attempt={n}]
 停止重启 {name}：连续崩溃 {n} 次达上限（{cap}），运行时不再自动拉起——修复根因后重启 rrd 才会重新装载（spec §5.3）
 {name} 子进程退出 status={status} → 广播 {phase} 到 {n} 个连接；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
 {name} 未注册即退出 status={status}（无 state 可广播）；无重启计划
-{name} 重启起进程失败: {e}（无 state 可广播，本次已计入崩溃预算）；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
+{name} 起进程失败: {e}（无 state 可广播，本次已计入崩溃预算）；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
 {name} 子进程退出 status={status}，终态已有人记过
 {name} 起进程失败: {e}，终态已有人记过
 退避不可表示，视为永久停止 {name}
@@ -372,7 +374,7 @@ doc 注与这里同口径（登记期身份 + `src_task` 强校验）；`rr3_reg
 | `rr3_reg_name_of(src_task) -> Option<String>` | — | task→名反查，测试与运维可用；**目前无生产调用点**——conn 层的 `src_task` 校验直接用连接自带的 `me.task`（`rr3_serve_frame` 的 `src_task` 校验段），`sender_name` 用登记期身份 `me.name`（`conn/publish.rs` 的 `rr3_publish`），都不经此函数（见 §8 调用方义务） | `registry.rs` 的 `rr3_reg_name_of` |
 | `rr3_reg_facts(name) -> Option<Rr3ManifestFacts>` | 入库那份的克隆 | 不在册回 `None`（不 panic、不给半数据）；spawn 序靠它取 `start_priority` 与 `entry` | `registry.rs` 的 `rr3_reg_facts` |
 | `rr3_reg_own(name)` / `rr3_reg_unown(name)` / `rr3_reg_is_owned(name) -> bool` | — | 所有权标记，语义与写入/清除方见 §7.2 | `registry.rs` 的 `rr3_reg_own` / `rr3_reg_unown` / `rr3_reg_is_owned` |
-| `rr3_reg_hit_cap(name) -> bool` | — | `crash_streak[name] >= RR3_RESTART_FAILURE_CAP`；为什么单开查询见 §7.2 | `registry.rs` 的 `rr3_reg_hit_cap` |
+| `rr3_reg_cap_streak(name) -> Option<u32>` | 连击数 / 未达上限为 `None` | 达上限的唯一查询（批617）：`crash_streak[name] >= RR3_RESTART_FAILURE_CAP`，布尔面 = `is_some()`；日志面（到期判死/收尸）共用，见 §7.2 | `registry.rs` 的 `rr3_reg_cap_streak` |
 | `rr3_reg_crash_streak(name) -> u32` | — | 某 name 当前的崩溃连击数（表级、跨重注册成立）：观测面，不写字 | `registry.rs` 的 `rr3_reg_crash_streak` |
 | `rr3_reg_child_exit(facts, clean_exit, now_ms) -> Rr3ChildExit` | 三态 | 子进程退出码那一路，supervisor 收尸用；语义见 §7.2 | `registry.rs` 的 `rr3_reg_child_exit` |
 | `rr3_reg_snapshot() -> Vec<(String, u64, Rr3Phase)>` | — | 按 **task 升序**（不是名字序）：状态广播与运维输出处要靠它对齐 task 号，名字序只是 `BTreeMap` 的顺带结果，故显式排序。后到连接补发快照用的就是它（`rr3_handshake` 的快照补发段，排除自己同名条目） | `registry.rs` 的 `rr3_reg_snapshot` |
