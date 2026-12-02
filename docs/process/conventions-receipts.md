@@ -7547,7 +7547,10 @@ job/步骤，具体错误行仍需人工打 API（批586 红修现场即例子�
 域下沉 `ci_selftest_ann.sh`（`ci_selftest.sh` 478→441）。实测——真实红 job
 `143281809158` 注解 200，输出 `esp-uart-echo：error[E0423] … dump.rs:86:9`；
 首版取首条 failure 只得到通用退出行，已按实测改选择逻辑。自检 106/106 PASS。
-判据——`check.sh` 全 PASS；三远端同哈希；巡检见下拍。
+判据——`check.sh` 全 PASS；三远端同哈希 `b11fcec0`；巡检 **rc=2（未定）**：
+gate 在本地头 success、integration/platforms 在代码头 `284720c` success、五芯片
+5/5；hosts 的 `host-macos` 作业被取消（runner 未分配）——按"取消不是结论"计
+未定，非产品红，下一拍代码推送补覆盖。
 **下轮任务拟定**：① 批589 候选：`topics_load/tests.rs`（470 行）按"装载/叠加/
 拒绝路径"拆子模块，验收 = 用例名与断言逐条保留、`check.sh` ①b 全绿；② 批478
 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
