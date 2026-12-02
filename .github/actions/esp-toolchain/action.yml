@@ -28,7 +28,13 @@ runs:
       shell: bash
       env:
         TARGETS: ${{ inputs.targets }}
-      run: echo "key=esp-${RUNNER_OS}-${TARGETS//,/-}-v0.17.1-idf5.2.2" >> "$GITHUB_OUTPUT"
+      run: |
+        # 镜像谱系进键（批573）：ubuntu-latest 从 24.04 漂到 26.04/Python 3.14 时，
+        # 旧缓存里的 python_env 不能跨镜像复用（还原后 export 或构建会红在
+        # esp-idf-sys build script 处，归因很远）。ImageOS 由 runner 注入
+        # （ubuntu24 等）；缺失时退回 RUNNER_OS，本地/自托管不至于打空键。
+        image="${ImageOS:-$RUNNER_OS}"
+        echo "key=esp-${image}-${TARGETS//,/-}-v0.17.1-idf5.2.2" >> "$GITHUB_OUTPUT"
     - name: 缓存 esp 工具链与 ESP-IDF
       uses: actions/cache@v5
       with:
@@ -84,6 +90,20 @@ runs:
         set -o pipefail
         # 工具链与 IDF 版本钉死（tools/espidf-std-hello/README.md 登记表同源）。
         idf="$HOME/.espressif/frameworks/esp-idf-v5.2.2"
+        # Python 版本护栏（批573）：IDF v5.2.2 的 Python 依赖只支持 ≤3.12。镜像
+        # 漂到 3.14 时 install.sh 仍会造出 python_env，失败点却落在 esp-idf-sys 的
+        # build script（表现为"cargo metadata 在 /tmp 找不到 Cargo.toml"），
+        # 归因跨三层；在这里 fail-fast，一条注解点名版本与处置。
+        py=$("${ESP_PYTHON:-python3}" -c 'import sys;print("%d.%d" % sys.version_info[:2])')
+        case "$py" in
+          3.8|3.9|3.10|3.11|3.12)
+            echo "Python ${py}（ESP-IDF v5.2.2 支持面 ≤3.12）"
+            ;;
+          *)
+            echo "::error title=esp-python::ESP-IDF v5.2.2 的 Python 依赖只支持 ≤3.12，当前 python3=${py}；本 job 须固定受支持镜像（ubuntu-24.04），勿用漂移的 ubuntu-latest"
+            exit 1
+            ;;
+        esac
         if [ ! -d "$idf/.git" ]; then
           mkdir -p "$HOME/.espressif/frameworks"
           git clone --depth 1 -b v5.2.2 --recursive \

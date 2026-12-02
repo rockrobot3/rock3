@@ -58,11 +58,13 @@ runs:
           # 信号提取/噪音过滤/单行注解/900 字符上限只有一份；本 action 只保留
           # 本腿的信号词形与"错误行 + 3 行上下文"（rustc 的 `-->` 与 expected/
           # found 靠上下文保留，2026-11-19 实测）。--sig 为调用方给定 → 大小写
-          # 敏感（-i 会把 "0 failed" 当成失败行）。
+          # 敏感（-i 会把 "0 failed" 当成失败行）。`^Error:`（大写）单列（批573）：
+          # anyhow 的 build script 错误以 "Error: ..." 打出，旧词形只认 lowercase
+          # error，2026-12-02 的 esp-idf-sys 真红因此只剩一条远离根因的 warning。
           bash "${GITHUB_WORKSPACE}/tools/ci/lib/log-digest.sh" \
             --title "${GUARDED_TITLE}" \
             --log "${log}" \
-            --sig 'error(\[|:)|^FAIL|错误|failed' \
+            --sig 'error(\[|:)|^Error:|^FAIL|错误|failed' \
             --ctx 3 \
             --tail 0
           exit 1

@@ -325,7 +325,12 @@ jobs:
   # classic 腿 5 门（periph-base / uart-echo / espidf-std / espidf-sentinel /
   # act-sense-espidf 的 classic 面），S3 腿 2 门（S3 periph-base / act-sense 的 S3 面）。
   esp32-gates:
-    runs-on: ubuntu-latest
+    # 镜像钉 LTS（批573）：ESP-IDF v5.2.2 的 Python 依赖轮子未覆盖 3.13/3.14；
+    # ubuntu-latest 在 2026-12-02 漂到 Python 3.14 后，classic 的 release 构建在
+    # esp-idf-sys build script 处红（run 46779624330，注解显示 py3.14 env）。
+    # 工具链敏感腿不跟 "latest" 漂移——升级镜像须同批复核 Python 护栏
+    # （.github/actions/esp-toolchain）与缓存谱系键。
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -479,7 +484,8 @@ jobs:
   # 不搬产物（nohttp 探针与整片镜像都在 periph-base 门内产出，归 esp32-gates 上传）。
   # 判据入口由 workflows_audit 的 JOB_STEPS 按 job 名钉住，删/换即红。
   esp32-uart:
-    runs-on: ubuntu-latest
+    # 与 esp32-gates 同镜像（批573）：共用 esp-toolchain 与 Python 支持面。
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     name: esp32-uart / ESP32（classic）
     steps:
@@ -526,7 +532,8 @@ jobs:
   # 一步 SKIP 即不放行（退 2）。
   # QEMU 仿真下容器内 cargo 构建较慢属预期；rust-cache 与 conventions/lint 共享加速。
   ipct003:
-    runs-on: ubuntu-latest
+    # 与 esp32-gates 同镜像（批573）：第④路 xtensa 对拍走同一套 esp-toolchain。
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
