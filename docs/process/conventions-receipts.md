@@ -7528,7 +7528,8 @@ esp32-uart 腿 success；三远端同哈希 `ba83a28`；巡检 **rc=0**。
 `death/{fanout,expiry,charge,phase}.rs`（130/71/157/135 行），按"扇出 / 过期 /
 计费 / 相位与退场"分册，纯搬移不改判据。验收——18 个函数逐一在位、16 条
 `#[test]` 不变、`rustfmt --check` 五文件通过；`check.sh` 全 PASS（①b 真跑）；
-三远端同哈希；巡检见下拍。
+三远端同哈希 `861da041`；收口巡检 **rc=0**（gate 在本地头 success，
+hosts/integration/platforms 在代码头 `6b094fc` success、五芯片 5/5）。
 **下轮任务拟定**：① 批588 候选：巡检红 job 自动取 check-run 注解根因——现在
 `RED-JOB` 只到"哪个 job、哪一步失败"，具体错误行仍要人工打 API（批586 红修
 即现场例子）；把既有匿名注解通道接进 `ci_status_notes.sh` 的红 job 渲染，
