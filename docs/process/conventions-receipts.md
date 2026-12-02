@@ -7680,3 +7680,27 @@ platforms 在代码头 `0e96f15` success、五芯片 5/5）。
 理由，清理可归因债务；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
 取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑤ 每轮例行。
+
+**2026-12-02 批597 质量例行与死码审计（`260585a2`）**：事实——`metrics.py`
+八项全 PASS：重复率 0.40%（有效行 40422，重复 163，W=10）、CC 均值 2.47 /
+最大 8、生产函数 >80/>60/>50 行均 0、panic 0、超长名 0、长睡 0。近硬线复扫
+（`git ls-files` 实测）：>440 行仅 4 件——`rr-registry/tests/contract.rs` 462、
+`esp32-periph-base/src/playout.rs` 454、`ci-status.sh` 447、`lib/ci_selftest.sh`
+441，余量 ≥38 行、全部 <500 硬线（⑯ 扫面 851 文件、超标 0），无拆件需求。
+`#[allow(dead_code)]` 17 处/8 文件逐条复核：平台门 4（rr3-sense cfg_attr 3 +
+nod 计划函数 1）、共享件子集 3（pi-periph-base）、门禁文本消费 2（panel/server
+词表）、测试支撑 1（rrd tests/support）、契约待接线 5（bt placeholder 格，
+manifest 明示 BlueZ 后端未落地）、写读分离 1（dialog 历史，测试读、面板回看
+属后续批）——理由均成立且与 manifest/契约自洽。处置——删除
+`rr3-brain/src/intent.rs::RR3_ACTION_TOPICS`：注释自述"文档与执行侧归属门消费"，
+全仓实测零消费点；词表唯一真值点已在 `rr_intent_mech::Rr3IntentAction::
+rr3_topic()`，该常量为第二份声明，只会漂移；同步移除死码豁免（剩余 16 处/
+7 文件）。验收——`check.sh` 全 PASS；三远端同哈希 `260585a2`；收口巡检
+**rc=0**（gate/hosts/integration/platforms 均在本地头 `260585a` success、
+五芯片 5/5）。
+**下轮任务拟定**：① 批598 候选：`modules/rr3-brain/src/dispatch/turn.rs`（404 行）
+稳定性审计——整轮编排 ASR/LLM/TTS/interact 四段的弃轮记账（失败是否重复计数/
+漏计）、trace 号复用、唤醒窗基准与播放回显可信性逐条复核，发现问题按根因修复；
+审计无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；③ 批483 的
+C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
+用户拍板）；⑤ 每轮例行。
