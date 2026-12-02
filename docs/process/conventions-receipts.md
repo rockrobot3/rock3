@@ -8090,3 +8090,32 @@ integration/platforms 全绿，本拍无漂红）。同批同步参考档 §1 �
 按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单
 扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批616 死亡记账按实例身份（`9deb2e2d`）**：事实——`death.rs`
+（98 行）与 `rr3_reg_expire`/`rr3_reg_child_exit`/`rr3_absorb_exit` 逐段复核：
+三路记账互斥（`Silent` 封印、`DeferredToExitStatus` 让位、`reborn` 世次标记、
+`stopped` 显式退场集、owned 撤标时机）、`rr3_charge` 的策略/预算判定。
+**查出一处身份盲区**：`rr3_reg_death` 只按名字记账——被 watchdog 判死、同身份
+新实例已注册（Failed 条目允许重注册）之后，旧连接晚到的 EOF 会拿新条目的
+相位/句柄/崩溃预算开刀：非 owned 的新实例被置 Failed、二次记账并广播 failed，
+下一次心跳直接吃 `TimedOut`。心跳与发布面早已按 task 验身份，收尾面是同一
+口径的缺口。处置（根因）——`rr3_reg_death` 增加 `src_task` 参数（唯一生产
+调用点 conn 传 `me.task`），判定序改为 不在册 → Failed → **换代（task 不符）
+→ Silent** → owned → 记账；Silent 日志点明"本实例"。表级用例经
+`#[cfg(test)]` 的 `rr3_reg_death_cur`（按当前实例记账）保留既有写法，生产路径
+不得使用。判据——registry 单测 `death_stale_task_silent`（旧 EOF 不动新实例
+相位、预算不二次计；新实例自己的 EOF 照常 Broadcast）、e2e
+`stale_eof_not_new`（wd=1000ms、tick=20ms：换代旧连接 EOF 后新实例心跳仍
+`accepted`）、既有 `death_order_once`/`owned_exit_status` 等 18 测同跑；lib 349
+测、`e2e_spawn_restart` 7 测、`e2e_watchdog` 5 测真跑；`check.sh` rc=0、metrics
+全 PASS（重复率 0.40%、CC 均值 2.47/最大 8、>50 行生产函数 0、长名 0）；三远端
+同哈希 `9deb2e2d`；**CI 四腿 success**（head `9deb2e2`，五芯片 5/5；gate/hosts/
+integration/platforms 全绿，本拍无漂红）。参考档 §7.1/§6 与 conn 收尾注释
+同步身份口径。
+**下轮任务拟定**：① 批617 候选：`registry/lifecycle/charge.rs`（77 行）＋
+`supervisor/schedule.rs`（219 行）预算与退避面审计——`rr3_charge` 的策略判定
+（never / on-failure 且干净退出 / cap）、`attempt = streak + 1` 与退避表索引、
+计划形状，`rr3_absorb_exit` 的 schedule/skip/cap-note 分支与日志字面量；发现
+问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C（待拍板）；
+③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单
+扩面（发布触发需用户拍板）；⑤ 每轮例行。
