@@ -207,7 +207,9 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 一条 state、一次判死只回报一条，靠的是两处各自 `rr3_reg_fanout` 恰好一次（`conn.rs` 的 `rr3_conn_finish`、
 `daemon.rs` 的 `rr3_spawn_watchdog`）且 `rr3_reg_expire` 跳过已 `Failed` 的条目（`registry.rs` 的 `rr3_reg_expire`），所以判死过的
 模块不会被第二拍再回报一次——线上由 `watchdog_broadcasts_exactly_one_failed_state`
-（`base/runtime/rrd/tests/e2e_watchdog.rs`）钉住。
+（`base/runtime/rrd/tests/e2e_watchdog.rs`）钉住。**收尾记账按 (name, me.task) 判身份**（批616）：
+旧连接晚到的 EOF（判死后同身份新实例已注册）回 `Rr3Death::Silent`，不得把新实例置 Failed 或
+二次记账——线上由 `stale_eof_not_new`（同文件）钉住。
 
 `rr3-runtime/system/heartbeat` 这条本 HEAD **没有任何代码在发**：rrd 目前只下行
 `rr3-runtime/module/state`；`rr3.heartbeat` 的应答是点对点 `result`，不是广播。

@@ -62,7 +62,7 @@
 |---|---|---|
 | `registered → running`（刷新到期基准；conn 收到 `Promoted` 时**广播一次** running state，`conn.rs` 的 `rr3_serve_request` Promoted 广播段） | `rr3_reg_beat(src_task, now_ms) -> Rr3Beat` | `registry.rs` 的 `rr3_reg_beat` |
 | `registered \| running → failed`（心跳超 `watchdog_ms`；同一趟里兼做恢复归零） | `rr3_reg_expire(now_ms)` | `registry.rs` 的 `rr3_reg_expire` |
-| `registered \| running → failed`（连接收尾；**owned 的名字不让位之前不动相位**，见 §7.1） | `rr3_reg_death(name, clean_exit, now_ms) -> Rr3Death` | `registry.rs` 的 `rr3_reg_death` |
+| `registered \| running → failed`（连接收尾；**owned 的名字不让位之前不动相位**，见 §7.1） | `rr3_reg_death(name, src_task, clean_exit, now_ms) -> Rr3Death` | `registry.rs` 的 `rr3_reg_death` |
 | `registered \| running → failed`（子进程退出码，supervisor 收尸） | `rr3_reg_child_exit(facts, clean_exit, now_ms) -> Rr3ChildExit` | `registry.rs` 的 `rr3_reg_child_exit` |
 | `running → degraded`（`provider` 离开 Running 后，它提供的某能力再无任何 **Running** 提供者 → 依赖该能力的在册 `Running` 模块逐个置位；多提供者时任一存活即满足） | `rr3_reg_degrade(provider) -> Vec<(String, u64)>` | `registry.rs` 的 `rr3_reg_degrade` |
 | `degraded → running`（`provider` 回到 Running 那一拍重算，**全部** required 能力重新就位才回——只回来一个提供者不代表别的依赖也好了） | `rr3_reg_undegrade(provider) -> Vec<(String, u64)>` | `registry.rs` 的 `rr3_reg_undegrade` |
@@ -199,20 +199,26 @@ watchdog 广播 failed 到 {n} 个连接
 
 ### 7.1 conn 收尾那一路：`rr3_reg_death`
 
-签名 `(name, clean_exit, now_ms) -> Rr3Death`（`registry.rs` 的 `rr3_reg_death`）。判定序固定
+签名 `(name, src_task, clean_exit, now_ms) -> Rr3Death`（`registry.rs` 的 `rr3_reg_death`）。判定序固定
 （`rr3_reg_death` 的 match 判定段，**序不是风格**：不在册必须先于 owned 判定，否则 unregister 后
-"等退出码"会让 `unregistered` 永远没人广播）：
+"等退出码"会让 `unregistered` 永远没人广播；**换代判定**（`src_task` 与当前条目不相等）
+必须先于 owned——旧连接晚到的 EOF 不该被读成"等新实例的退出码"）：
 
 | 判定 | 回报 | conn 该做什么 |
 |---|---|---|
 | 条目已 `Failed` | `Rr3Death::Silent` | 不重复广播、不重复记账（watchdog 已判死，R-A4 在这条上结清） |
+| 在册但 `src_task` 与当前条目不符（**换代**，批616） | `Rr3Death::Silent` | 不重复广播、不重复记账：旧实例的终态在被判死/换代替换时已记过，旧 EOF 不得改动新实例 |
 | 不在册（unregister 之后的收尾） | `Rr3Death::Broadcast { plan: None }` | 照广播 `unregistered` |
 | 在册且 **owned** | `Rr3Death::DeferredToExitStatus` | **一句都不广播**：相位、记账、广播三件事全让给退出码那一路（§7.2） |
 | 其余 | `Rr3Death::Broadcast { plan }` | 置 `Failed` + 丢 `tx` + 广播 state；计划写日志（`rr3_conn_finish` 的 `Broadcast` 分支） |
 
 - `Rr3Death` 三态定义在 `registry.rs` 的 `Rr3Death` 枚举，`rr3_plan()` 只从 `Broadcast` 取计划。
+- `src_task` 取连接注册时拿到的 `me.task`（`Rr3Peer` 随握手成功才存在）；心跳
+  （`rr3_reg_beat` 走 `by_task`）与发布资格（`rr3_reg_pub_owns`）都是同一身份口径，本函数是第三条面。
 - `now_ms` 在本函数里**没有读者**（签名冻结，conn 层照样传 `rr3_ctx_now_ms()`）：
   死亡时刻不进基准（`rr3_reg_death` 的文档注释）。
+- 表级用例不追踪 task 时用 `#[cfg(test)]` 的 `rr3_reg_death_cur(name, clean_exit, now_ms)`
+  （按当前在册实例记账的等价写法）；生产路径不得使用它。
 
 ### 7.2 子进程退出码那一路：`rr3_reg_child_exit` 与所有权
 
