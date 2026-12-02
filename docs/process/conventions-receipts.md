@@ -7387,3 +7387,22 @@ log 96µs / boot_max 64）；`status` 运行流畅度基线 CI 行已归档全�
 HEAD 的代码/脚本入口（抽查关键 10 行），修正失去依据的表述（只做有证据的修正，
 不臆断）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
 ④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-02 批578 `status` 能力表抽查（`fd57efee`）**：事实——"已实装"行对照当前
+HEAD 抽查关键 10 行，计数与符号抽查全部命中（events schema 8 份、`rr3.ctl.*` 九方法、
+14 个点名符号）；查出并修正两类过期表述：① 能力格坐标系行仍写"21 格 = base 5 +
+body 12 + cognition 4 / bindings 16 / faces 6 模块"，实况 `contracts/slots.toml` 为
+**23 格 = base 7 + body 12 + cognition 4**（ADR-0021 裁定 2 append `power.rail`/
+`power.budget`；契约测试 `slots_shape_pinned` 按 7/12/4 钉死），两份装配单各 **13 条
+bindings**（body normal 9 + cognition 4；`net.bt`/`sensor.env`/`sensor.imu` 为
+placeholder 不进装配面），distro 自 0.0.6 批F1 起绑定面与 default 同形（数据面仅
+`alsa_device` 不同）；② "faces 决定起谁"等四处旧词改为 `enabled_slots`（rrd 装配链
+真值），单测符号按现名修正（`repo_def_slots_ready`，原
+`repo_default_faces_are_assembly_ready` 已不存在）。`docs/design/模块设计索引.md`
+两处 live 计数（§1 格账、F-A 行）同批修正为 base 7；ADR-0019 决策原文按
+"ADR 原文不改写"纪律保留。判据——`check.sh` 全 PASS；三远端同哈希 `fd57efee`；
+收口巡检见下拍。
+**下轮任务拟定**：① 批579 候选：`status` 能力表余下行抽查（重点核"已实装"行的
+线级证据条数与现存测试文件是否仍对应）；② 批478 日志留存 B+C（待拍板）；③ 批483
+的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需
+用户拍板）；⑤ 每轮例行。
