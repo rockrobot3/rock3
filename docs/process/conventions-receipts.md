@@ -8027,3 +8027,39 @@ platforms 复跑绿，批612 的外部镜像红已被本拍覆盖，镜像面条
 扇出去重与背压丢帧口径逐条复核；发现问题按根因修复，无缺陷则记录证据并转
 下一件；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
 ④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批614 发布面身份门（`58228e46`）**：事实——`conn/publish.rs`
+（254→291 行）逐段复核：归属四道门（`rr3_reg_pub_check`：冒充 → 前缀 →
+在册 → owner 比对）、形状错回 `Invalid` 且不计数、低电 `battery/low|ok` 两沿
+钩子（置旗/清旗各恰一次、兜底不截断事件流）、扇出排除发布者并按值共享
+`Rr3FanFrame`、满队列丢帧每 64 帧点名。**查出一处身份盲区**：归属门是关联
+函数、只按名字判（对已判死/已换代的名字照样回 `Ok`），心跳却早已按 task
+判活（`rr3_reg_beat` 走 `by_task`）。两种旧连接因此仍可上行 Event——
+① watchdog 判死后条目还在、`src_task` 没变；② 同身份重注册把旧条目整体
+替换、旧 task 已从 `by_task` 摘掉。它们的帧以**已不在册的 task** 署名进
+总线，还能与新实例同主题并存（两个来源、一个名字）。处置（根因）——新增
+`RrdRegistry::rr3_reg_pub_owns(name, task)`（在册 + task 相等 + 相位非
+Failed，Degraded 不挡）与 `rr3_pub_forward` **同锁内**"查活 + 投递"；不在世
+则整帧丢弃、低电兜底不参与、按 `(name, task)` 首见与每 64 次留痕
+（`rr3_reg_note_stale` 复用 `deny_logged` 节流表，**不碰** `denied_publish`
+——那个数只绑越权发布），**不回帧**（对端已不是在世实例，回帧无处可去且
+可能把它自己的 reader 卡在写超时上）。判据——registry 单测
+`pub_owns_instance`（在世/判死/换代/未知名字四态）、契约钉
+`battery_topic_in_contract`（`battery/low|ok` 两个常量必须在生产契约且
+owner=rr3-power：契约改名会让兜底静默失效，这条先红）、e2e
+`pub_stale_conn_denied`（wd=1000ms、tick=20ms：判死后发布被拒、旁观者零帧、
+日志点名 `发布拒收 rr3-sima(task=…)`）。同批修参考档陈旧名——
+`rr3_rpc_reg_status`/`rr3_rpc_deny_status`/`rr3_power_frame`/扇出按值签名、
+`register_publish` 的挂载点名，并补身份门口径（`rrd-rpc.md` §7、
+`rrd-registry.md` §8/§9/§10、`rrd-cli.md` 头部）。验收——rrd fmt/clippy、
+lib 347 测、`register_publish` 20 测、`e2e_power_ok` 与 `e2e_sim_peer` 真跑、
+`check.sh` rc=0、metrics 全 PASS（重复率 0.40%、CC 均值 2.47/最大 8、>50 行
+生产函数 0、长名 0）；三远端同哈希 `58228e46`；**CI 四腿 success**（head
+`58228e4`，五芯片 5/5；hosts/integration/platforms 均按代码头收口，本拍无
+漂红，镜像面条件项计数保持 0）。
+**下轮任务拟定**：① 批615 候选：`conn/reply.rs`（162 行）写出口审计——单帧
+一次 `write_all`、5s 写超时、错误分类与失败日志、应答/拒绝帧的 dst 回显与
+`rr3_best_effort_id` 口径；顺带 `conn/read.rs`（117 行）读错分流与静默上界
+边界；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存
+B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后
+按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
