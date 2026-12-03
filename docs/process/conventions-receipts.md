@@ -9063,3 +9063,22 @@ rr-ipc lib 107 测（+1）、`check.sh` rc=0、metrics 不动（重复率 0.33%�
 `log-digest` 在各 workflow 的覆盖面（哪些 job 失败后没有注解）；② 批478
 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-04 批660 流水线失败取证文档化（`52baf20c`）**：事实——把批659
+实证的"匿名日志 403 → check-run annotations 回读"写入
+`docs/process/ci-workflows.md` 失败显形节：四步取证（runs by head_sha → jobs →
+check-runs by sha → annotations）+ 实测样例（release-test 注解直接给出失败
+用例与 panic 位置）+ 教训（批650 hosts 红当时走了本地复现，注解其实一直在，
+取证第一步应先读注解）。同批审计注解覆盖面：七个阻断性 workflow
+（gate/hosts/integration/platforms/buildroot/publish/release-anon）的每个可红
+step 均有 `::error` 注解，`coverage.yml` 非阻断刻意无；新 workflow 的可红
+step 必须给注解的纪律入册（否则匿名侧只见 exit code 1）。判据——`check.sh`
+rc=0（文档门 ⑤ 链接/非空全过）、metrics 不动（重复率 0.33%、CC 2.47/8、有效行
+40935）；三远端同哈希 `52baf20c`；docs-only 推送只跑 gate。**下轮任务拟定**：
+① 批661 候选：漂红巡检入口收口——本轮手工四步在 `ci-status.sh` 已有
+RED-HINT 实现（`lib/ci_status_notes.sh`，读 `check-runs/{id}/annotations`）；
+审读其对 `release`/`host-macos` 等作业的注解匹配与过滤（跳过通用退出行、
+多行压单行），用当前 HEAD 真跑并与手工结果对拍；缺面按根因修，无缺面则把
+"每轮漂红核对先跑 `bash tools/ci/ci-status.sh --head <sha>`"写进回执纪律；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
+发布窗；⑤ 每轮例行。
