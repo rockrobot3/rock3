@@ -8484,3 +8484,23 @@ CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，�
 **下轮任务拟定**：① 批632 候选：`conn/beat.rs`（心跳升级与解除传播时序）＋
 `registry/lifecycle/register.rs`（注册三门与替换语义）审计；② 批478 日志留存
 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批632 心跳升级面与注册门审计（`6f1c54f2`）**：事实——
+`conn/beat.rs`（106 行）逐段复核：判活先于计数归并（续轮十三次序）、Rejected
+回 TimedOut 不断连、Kept 不重发 state（转移流不是快照流）、Promoted 广播 running
+后接 `rr3_reg_undegrade`（排除项 RRD = 不排除，ADR-0009 实施补裁①）、计数闸门
+gate→shared 锁序与 in-flight 语义——**未发现功能缺陷**。
+`registry/lifecycle/register.rs`（154 行）复核：保留名/同名在册/容量三门序、
+Failed 同名可替换且容量认 superseded、替换时摘旧 exposes 与 by_task、stopped
+撤标、crash_streak 跨代保留、debug_assert 在门后、pre_degraded 入册即 Degraded
+——**未发现缺陷**。盲区：`beat.rs` 文件头承诺"计数是运维账，不跟着判活走
+（Rejected 也照归并）"此前无直接用例——补 `rejected_beat_merges`（不在册 task
+的心跳：计数入账 + 应答 TimedOut + 连接 Keep），**负控已做**：把归并临时包进
+"非 Rejected"分支用例即红（FAILED），复原后绿。判据——rrd lib 359 测、clippy
+`-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
+2.47/最大 8、>50 行 0、长名 0，有效行 40691 不变）；三远端同哈希 `6f1c54f2`；
+CI 回执见本拍记录。
+**下轮任务拟定**：① 批633 候选：`registry/lifecycle/expire.rs`（133 行）＋
+`registry/lifecycle/degrade.rs`（128 行）审计（判死/归零双基准、多提供者任一存活、
+pre_degraded 边界、解除要求全部就位）；② 批478 日志留存 B+C（待拍板）；③ 批483
+C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
