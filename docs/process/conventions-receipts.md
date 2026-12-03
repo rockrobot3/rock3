@@ -8331,3 +8331,30 @@ gate/hosts/integration/platforms 全绿，本拍无漂红；esp32 classic 腿本
 继续每拍记录；③ 批478 日志留存 B+C（待拍板）；④ 批483 的 C 方案待真板取证
 后落批；⑤ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
 ⑥ 每轮例行。
+
+**2026-12-03 批625 投递失败分背压与退场，低电旗关身份门（`d0d68be5`）**：
+事实——`publish.rs`（291 行）与 `route.rs`（196 行）逐段复核：归属三层门
+（保留命名空间→前缀→在册 owner）、Event 头改写、身份门与扇出同锁、自呼/
+无人在册/trace=0 拒法、回程定向投递、低电两沿文案——**机制无缺陷**。查出
+两处根因缺口：① `rr3_reg_send_to` 用 `try_send().is_ok()` 把"队列满"与
+"退场/写线程已亡"合并成 false，`rr3.call` 与应答回程把慢消费者报成"被调方
+退场/调用方不在册"——排障会去追不存在的死亡；改为
+`Result<(), Rr3SendMiss{Gone,Full}>`，路由面分开点名与应答（队列满 = 背压，
+不是死亡）。② 低电兜底在发布转发之后另取一把锁改全局低电旗；转发（身份门）
+与旗动作之间恰逢同身份重注册时，旧连接仍能置/清旗——清旗会放行新 spawn；
+注册表新增 `rr3_reg_lp_edge`，身份判据与旗动作同一临界区，conn 只给置位/
+清位策略。判据——新测 fanout 队列满→Full/写线程亡→Gone、`lp_edge_identity`
+（判死与换代旧 task 无权清旗）；rrd registry 73 测、conn 9 测；clippy
+`-D warnings` 全绿；`check.sh` rc=0（fmt 门抓到 route.rs 一处未格式化，按门禁
+同口径 `cargo fmt --all` 收口）；metrics 全 PASS（重复率 0.34%、CC 均值
+2.47/最大 8、>50 行生产函数 0、长名 0）；三远端同哈希 `d0d68be5`；**CI 四腿
+success**（head `d0d68be`，五芯片 5/5；gate/hosts/integration/platforms 全绿，
+本拍无漂红）。
+**下轮任务拟定**：① 批626 候选：流水线判据治理——`tools/ci/lib/ci_verdict.py`
+（233 行）＋`ci_runs.py`（218 行）＋`ci_jobs.py`（137 行）审计：结论选择
+（同头多条 run、cancelled、failure 但作业全 cancelled）、COVER/STUCK 判据、
+匿名限额与取数失败降级、文档头无 run 的窗口；判据误报绿是治理面最大盲区；
+发现问题按根因修复并补 `--self-test` 用例，无缺陷则记录证据并转下一件；②
+`conn/ctl.rs`（365 行）控制面审计（排后）；③ 批478 日志留存 B+C（待拍板）；
+④ 批483 的 C 方案待真板取证后落批；⑤ 批345 下次 `v*` 发布后按批460 清单
+扩面（发布触发需用户拍板）；⑥ 每轮例行。
