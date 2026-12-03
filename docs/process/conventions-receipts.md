@@ -8441,3 +8441,24 @@ success**（head `92f1d1b`，五芯片 5/5；gate/hosts/integration/platforms �
 无缺陷，本轮复查取数上限/reboot 双重门并补缺口）；② 批478 日志留存 B+C
 （待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按
 批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批630 rrd 控制旁支面审计与信封线形补钉（`89912304`）**：事实——
+`conn/ctl.rs`（365 行）逐段复核：分派表九臂与 `RR3_CTL_METHODS` 同集（表内全
+ctl、白名单全覆盖、无重复键）；`ctl.logs` 参数坏形 fail-closed（prefix 非串、
+tail 负或非数即拒），缺省按"不过滤/不限"且与 `param_ref` 缺省口径同源；产侧
+上限按 1MiB 帧帽扣 2B 类型前缀 + 64B JSON-RPC 信封（`result_env_fits` 用真实
+构造器钉住上界），超帽回 Invalid 并点名 `tail`/`prefix` 两条缩小手段，与写侧
+判据同源；`ctl.status`/`ctl.health` 单次进锁取数、锁外组 JSON，health 的
+`restart_exhausted` 与行数据同源派生、不二次查询；`ctl.reboot` 双重门缺省恒拒、
+解锁口径入日志、systemctl→/sbin/reboot→/bin/reboot 三命令回退逐条点名；ctl
+连接在 `rr3_hs_admit` 之前分流，不注册、不进在册表、不受 watchdog 管，应答按
+对端自报 `src_task`，写失败只记"应答写失败"不冒充"已应答"——**未发现功能
+缺陷**。盲区：`rr3_ctl_payload` 的 Ok/Err 线形（result/error 信封、id 与状态码
+原样、键互斥）无直接用例，ctl 臂自身 Err（如超帽）线上难构造——补
+`ctl_payload_shapes` 直钉构造器。判据——rrd 定向 3 测 + clippy `-D warnings`
+绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、
+>50 行 0、长名 0）；三远端同哈希 `89912304`；CI gate（代码笔）回执见本拍记录。
+**下轮任务拟定**：① 批631 候选：`conn.rs`（442 行）主流程与收尾审计（读循环
+唯一退出路、死亡记账/广播/降级的锁纪律、握手失败提前返回的收口、已注册连接
+ctl 拒帧、write_dead 与 writer 收摊）；② 批478 日志留存 B+C（待拍板）；③ 批483
+C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
