@@ -8672,3 +8672,24 @@ success（gate/hosts/integration/platforms；platforms 10/10 作业全绿，五�
 logic 角色 requires 显式空合法，非数组会被冒充为空而放行；次选
 `validate/manifest.rs` 的 topic 项 `filter_map`）；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批641 角色表类型错不静默（`1539fcf7`）**：事实——
+`rr-registry/src/roles.rs`（278→323 行）＋`roles/tests.rs` 逐段复核：kind/direction
+词域、slot/iface 外键、requires 的 logic 豁免、group 缺省语义、三布尔位——查出
+**类型错静默折缺省**：`rr3_role_field`/`rr3_role_list`/`rr3_role_bool` 把
+非串/非数组/非布尔折成空串/空表/false。具体放行面：logic 角色
+`requires = "controller"` 折成空集后与"显式 []"不可区分，**零报错过门**；
+`derives = [1]` 的非串项被丢弃（derives 显式空合法）；`droppable = "true"` 静默
+按 false 收；`slot = 7` 折空串后误报"缺 slot 外键"。根因处置：三读取器产出
+`shape` 缺陷（`rr3_toml_text` 渲染原值），`rr3_role_check` 先点形状错；槽位/接口/
+requires 三处"缺/为空"文案在形状错时不再叠加（不冒充缺项）。补 `role_typed`，
+**负控已做**：旧口径下用例红，复原后绿。判据——rr-registry lib 79 测、
+`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、
+>50 行 0、长名 0，有效行 40779→40810）；三远端同哈希 `1539fcf7`；CI——
+gate/integration success、platforms success（10/10，五芯片 5/5）；hosts 的
+host-windows success / host-macos **cancelled**（macOS 执行位争用，非代码红；
+由下一拍 `03944d1b` 补覆盖，hosts 两腿转 success）。**下轮任务拟定**：① 批642
+候选：`rrd/src/wiring.rs`（377 行）接线档数组项审计（`hdr_pin`/`signal`/`feeds`
+的非整数/非串项被 `filter_map` 跳过时，位序判据会被"截断后等长"骗过，`feeds`
+下游引用也会消失）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
+④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
