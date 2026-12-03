@@ -8649,3 +8649,26 @@ success（gate/hosts/integration/platforms；platforms 10/10 作业全绿，五�
 查重与拒收口径、同轴字段与格位/主题两册的一致性；次选 `atom.rs` 295 行）；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-03 批640 器件表类型错不静默（`f5bef8cc`）**：事实——先复核
+`assemble/item.rs`（383 行）：三数组骨架、未知键、必填串、五键 demand、并发组
+三元组、peak/sustained 交叉判据均逐条点名，件级与组合件级共用同一份 helper，
+未发现放行面（记录证据后转同轴）。`devices.rs`（341→440 行）查出两类：
+① 数组项静默丢弃——`addrs`/`baud_ok` 走 `filter_map(as_str/as_integer)`，
+`baud_ok = [100000, "400000"]` 半坏数组余项合法即零报错过门，`addrs = [64]` 的
+非串项让 I2C 必填检查误报"addrs 为空"；② 标量类型错折缺省——`bus`/`mate` 非串
+折空串后误报 `bus 非法: `（空值），`peak_ma` 非整数折 0 后误报"缺失或 ≤ 0"。
+根因处置：`rr3_toml_text` 落 `validate/mod.rs` 单点（字符串直取、非串按 TOML
+原值渲染），`rr3_dev_str_items` / `rr3_dev_int_items` / `rr3_dev_peak` 产出
+`shape` 缺陷，`rr3_dev_entry_errs` 逐条点名（`device X 的 addrs 应为字符串数组
+（实为 "0x40"）` 等），形状错时不再冒充"为空/缺失"；slots 侧改用同一助手，删除
+本文件私有重复实现。补 `device_typed`，**负控已做**：旧口径下用例红（bus 空值、
+peak/为空误报、baud_ok 半坏零报），复原后绿。判据——rr-registry lib 78 测、
+`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、
+>50 行 0、长名 0，有效行 40747→40779）；三远端同哈希 `f5bef8cc`；CI 四腿
+success（gate/hosts/integration/platforms；platforms 10/10 作业全绿，五芯片 5/5，
+本拍无漂红）。**下轮任务拟定**：① 批641 候选：`rr-registry/src/roles.rs`（278 行）
+角色表同轴审计（`requires`/`derives` 数组项与三布尔位类型错是否静默折缺省；
+logic 角色 requires 显式空合法，非数组会被冒充为空而放行；次选
+`validate/manifest.rs` 的 topic 项 `filter_map`）；② 批478 日志留存 B+C（待拍板）；
+③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
