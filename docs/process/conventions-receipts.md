@@ -8733,3 +8733,23 @@ metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、>50 行
 对账五判的先后与"未在册即中止"是否留盲区；无缺陷转 `profile_edit.rs` 181 行）；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-03 批644 rated_a 只认有限正数（`d19b2581`）**：事实——
+`rrd/src/profile_checks/pins.rs`（267 行）＋`derive.rs`（142 行）逐段复核：角色
+在册门与"未在册即中止"、requires 逐项、instance 一致、direction 相等、role.slot
+对账、host 词形派生与漂移六判均 fail-closed，未发现放行面；观察一条契约级问题
+留档（`pin_id` 非唯一时 ⑥-d 落点族按引用键合并，一条导线可覆盖两个物理点；是否
+升为装载期判据属契约级裁定，未擅改）。同轴扫到真实放行面：接线档 `rated_a` 只判
+`> 0`，而 TOML 原生支持 `inf`——`rated_a = inf` 让 ⑦-c1 额定加总 `sum > inf`
+恒假（fail-open）；`nan` 虽比较恒假但同属坏值。根因处置：`rr3_wire_rated` 改为
+只认有限正数区间（`[MIN_POSITIVE, ∞)`，0/负/inf/nan 一次排除）；首版写
+`is_finite() && > 0` 使 CC 均值升到 2.48，按"不抬基线"纪律改用区间判据回到 2.47。
+补 `rated_nonfinite_rej`（inf/nan/-inf 三形），**负控已做**：去掉有限性判据后 inf
+被收、用例红，复原后绿。判据——rrd lib 365 测、`check.sh` rc=0、metrics 全 PASS
+（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40828）；
+三远端同哈希 `d19b2581`；CI 四腿 success（gate/hosts/integration/platforms；
+platforms 10/10、五芯片 5/5，本拍无漂红）。**下轮任务拟定**：① 批645 候选：
+`rr-ipc/src/protocol/header.rs`（365 行）帧头解析审计（magic/版本/长度字段的
+越界与溢出、截断与多余字节拒收、字段取值域是否 fail-closed——跨芯片桥链路的
+第一道边界；无缺陷转 `framing.rs` 346 行）；② 批478 日志留存 B+C（待拍板）；
+③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
