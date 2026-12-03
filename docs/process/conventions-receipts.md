@@ -8916,3 +8916,27 @@ EAGAIN 吞掉回 `Ok(0)` → `write_timeout_hits` 红，复原后绿；三远端
 写超时应按"流中断 → 重连"处置而不是整进程退出（与读侧看门狗对齐），预算值
 同档 1000ms 起步；同拍补 hosts 覆盖；② 批478 日志留存 B+C（待拍板）；③ 批483
 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批653 音频开口写预算 + 对拍时窗修复（`a63162d7` / `92115f24`）**：
+事实——① 盲区闭口：`esp32audio` 首连/重连唯一开口点 `rr3_esp32_audio_open`
+在 open 后、握手前定档 `RR3_AUDIO_WRITE_WAIT_MS=1000`，握手行/心跳空行/命令帧/
+收尾 AUDIO OFF 全部写路径同走"发送队列满即 TimedOut"逃逸，读线程据此转重连而
+不是挂死在 write(2)。② **CI 真红与根因修复**：`a63162d7` 推送后 hosts 首跑即
+红——host-macos 的 workspace 全量测试失败（host-windows success；匿名 API 日志
+403，取不到日志文本）。按"可复现优先"定位：逐字节对拍用例（`uart_trip_frame`/
+`tx_idle_burst_idle` 第二次发送/`write_timeout_normal`/`write_timeout_off`）隐含
+"构造后 20ms 内必落笔"，而空闲前导是按 >20ms 插入的产品行为——CI 负载下前导
+`\n` 混入对拍即红。**复现**：注入 30ms 延迟 → 两测红（实得正式帧前多一个
+`\n`）；**修复**：pty 夹具新增 `rr3_mark_recent`，"刚写过"档在落笔前显式钉住，
+四个用例改用它（前导行为仍由 `tx_idle_burst_idle` 专测）。**负控已做**：同款
+30ms 注入下修复后 15/15 全绿；移除注入后 106 测全绿。判据——rr-ipc lib 106 测、
+rr-hal lib 74 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC 均值
+2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40897）；三远端同哈希
+`92115f24`；CI 四腿 success（gate/hosts/integration/platforms；platforms 10/10、
+五芯片 5/5）——hosts 由红转绿，同时补上批652 遗留的 host-macos 取消覆盖。
+**下轮任务拟定**：① 批654 候选：`tools/rr3-bridge/src/link/conn.rs` 链路写面
+审计（上行/下行转发线程写循环在板死+发送队列满时的阻塞面；写预算按路径裁定，
+适用处定档、不适用处写清理由）；存量未定档所有者：`rr3-bridge`、
+`rr3-audio-rec`（reader/session）、`rr3-sentinel-harness`、
+`pi-periph-base/src/ports.rs`，按风险序排后续批；② 批478 日志留存 B+C
+（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
