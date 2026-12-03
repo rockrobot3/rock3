@@ -8520,7 +8520,8 @@ attempt=2（原注释是"写实"不是需求）。`registry/lifecycle/degrade.rs
 按在位——**未发现缺陷**。判据——rrd lib 360 测、clippy `-D warnings` 绿；
 `e2e_spawn_restart` 7 测真跑全过；`check.sh` rc=0、metrics 全 PASS（重复率
 0.34%、CC 均值 2.47/最大 8、>50 行 0、长名 0，有效行 40691→40700）；三远端同哈希
-`727c68e9`；CI 见回执（文档笔补记）。
+`727c68e9`；CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，
+本拍无漂红）。
 **下轮任务拟定**：① 批634 候选：`daemon/tick.rs`（328 行）＋`daemon/notify.rs`
 （120 行）看门狗拍与自唤醒审计（到期扇出/重启投递、写死标志与降级接线、拍超时
 计数、self-pipe 唤醒的 EINTR/partial 语义）；② 批478 日志留存 B+C（待拍板）；
