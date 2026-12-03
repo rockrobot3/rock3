@@ -9165,3 +9165,26 @@ hosts 转绿补上 aec48a89 的取消覆盖。**下轮任务拟定**：① 批66
 EOF（超时路径根本不进 read），候选修复为"poll 路径零读一律 BrokenPipe"并补
 分类单测；先读代码/实证 pty 行为再落；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批665 零读分类收口（`0849d31c`）**：事实——`rr3_read_timeout`
+只在 poll 报就绪后 read，read 归零只可能是 EOF（成功 read 返回字节数，0 即
+文件尾；"无数据"是 poll 超时 r==0，根本不进 read）。旧实现按 revents 分叉：
+仅含 POLLIN 的零读按 `Ok(0)` 上交——桥 250ms 零读拍 / 音频收流 / 握手读行会
+以 poll 立即返回的速度空转，只能靠静默阈值兜底。现两种形状一律
+`BrokenPipe`，revents 只决定诊断文案（HUP/ERR/NVAL=拔线，仅 POLLIN=驱动
+异常）；落前核了全仓唯一 poll 读环与五个消费面（桥/音频/外设/握手/录音），
+确认无第二处同类分类。clippy 抓到三常量在 lib 面失去使用者——不加 allow，
+改为把 revents 用作诊断分档，让常量留在真实用途上。判据——新用例
+`zero_read_is_eof`（0/POLLIN/HUP|ERR|NVAL 三形状同判 BrokenPipe）+ 既有
+`hangup_not_timeout`；uart 19 条、rr-ipc 108 条、桥 9 条、外设 28 条、录音
+5 条全绿；`check.sh` rc=0（247 PASS）；metrics 不动（重复率 0.33%、CC
+2.47/8）；三远端同哈希 `0849d31c`；CI 四腿 success（platforms 10/10、五芯片
+5/5；最慢腿 ESP32-S3 10.1min）；`ci-status.sh --head` 取证 rc=0、默认模式
+rc=0 且 REMOTE 同哈希。**下轮任务拟定**：① 批666 候选：把批665 的机制级
+验证补到进程面——桥的上行挂断负控：pty master 关闭后 upstream 线程须经
+`BrokenPipe → UartDead` 退出并关 UDS（机制级 `hangup_not_timeout` 与写侧
+`uart_write_stall_detected` 已在，读侧挂断在链路级无对拍）；用例
+`uart_hangup_closes_uds` 断言连接侧窗口内见 EOF，落批前先核
+`ExitMsg::UartDead` 在监督面的收口时序，防与零读拍误判成同形；② 批478
+日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
