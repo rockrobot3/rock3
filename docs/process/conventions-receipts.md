@@ -8590,3 +8590,21 @@ ESP classic 外部红已在本拍复跑转绿，坐实为下载面抖动而非�
 装载与叠加合并审计（保留命名空间拒绝、撞名合并、owner 前缀校验）；② 批478
 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-03 批637 status 非串不再静默放行（`ad72a4fb`）**：事实——
+`rr3-registry/src/topics.rs`（371 行）复核：解析（坏 TOML → 空集，由装载门拒）、
+owner 收集去重、merge 撞名即拒且不改 self、kind/owner/前缀归属双不变量、status
+三态值域、空主题集拒启——查出一处 fail-open：`status` 非字符串（如 `status = 1`）
+登记时被静默跳过，而形状门只遍历已入册 status——malformed 值被当成"未标记/
+正常"，retired 号位的申报门被放行；kind/owner 的非串值落成空串并会被点名，
+唯独 status 是放行方向。根因处置：非串 status 以原始值 Debug 形态入册，交由同一
+值域门点名（三字段口径一致）。补 `status_typed`，**负控已做**：改回静默跳过即红
+（FAILED），复原后绿。判据——rr-registry lib 74 测、rrd lib 363 测、clippy
+`-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
+2.47/最大 8、>50 行 0、长名 0，有效行 40722→40725）；三远端同哈希 `ad72a4fb`；
+CI 见回执（文档笔补记）。
+**下轮任务拟定**：① 批638 候选：`rr-registry/src/validate/topics.rs`（123 行）＋
+`validate/rules.rs` 契约校验面审计（owner 白名单、命名空间双不变量、kind 白名单、
+零主题护栏，并补齐该门对 status 的校验——当前 `rr3_topics_chk` 完全不看 status）；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
