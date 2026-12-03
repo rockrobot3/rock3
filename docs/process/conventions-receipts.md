@@ -8582,8 +8582,10 @@ socket ACL（chmod 0660 + chgrp，组缺位留痕不拒启）——机制无缺�
 `facts_bad_priority`，**负控已做**：把 rrd 侧改回静默折缺省用例即红（FAILED），
 复原后绿。判据——rrd lib 363 测、rr-registry lib 73 测、clippy `-D warnings`
 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、
->50 行 0、长名 0，有效行 40710→40722）；三远端同哈希 `daf65a45`；CI 见回执
-（含批635 遗留两条 ESP 外部红的补覆盖结果）。
+>50 行 0、长名 0，有效行 40710→40722）；三远端同哈希 `daf65a45`；CI——
+integration/hosts/platforms 三腿 success（platforms 10/10；批635 遗留的两条
+ESP classic 外部红已在本拍复跑转绿，坐实为下载面抖动而非本仓变更）；gate 被
+文档笔并发取消，由 `6de88595` 的 gate success 补覆盖（同内容状态）。
 **下轮任务拟定**：① 批637 候选：`rr-registry/src/topics.rs`（371 行）主题契约
 装载与叠加合并审计（保留命名空间拒绝、撞名合并、owner 前缀校验）；② 批478
 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
