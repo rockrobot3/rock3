@@ -8753,3 +8753,39 @@ platforms 10/10、五芯片 5/5，本拍无漂红）。**下轮任务拟定**：
 越界与溢出、截断与多余字节拒收、字段取值域是否 fail-closed——跨芯片桥链路的
 第一道边界；无缺陷转 `framing.rs` 346 行）；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批645 帧收发上限对称（`e4879759` + `fa6be4ad`）**：事实——
+`rr-ipc/src/protocol/header.rs`（365 行）＋`framing.rs`（346 行）逐段复核：128B
+布局常量与编译期断言、magic/reserved/payload_len 三判、拆帧 plen 护栏与失步重扫、
+CRC 载荷校验均 fail-closed，未发现放行面；查出**收发不对称**：读侧
+`rr3_frame_read_cap` 有 64 MiB 上限，而写侧 `rr3_frame_to_bytes` 只对账长度、
+零拷贝 `rr3_frame_write_io` 同缺上限——对端必拒的巨型帧会先写上线（白耗带宽且
+对端断读）。根因处置：同一 64 MiB 判据补到两条写路径且**先于**实长对账；零拷贝
+写侧判据拆到 `rr3_frame_wr_check` / `rr3_frame_wr_cap` 单点（首版内联把 CC 均值
+推到 2.48、单函数峰值 9，按"拆函数不抬基线"收回到 2.47/8）。补
+`frame_rej_oversize` 与 `write_io_rej_oversize`，**负控已做**：两处各自去掉上限
+判定即红，复原后绿。判据——rr-ipc lib 99 测、`check.sh` rc=0、metrics 全 PASS
+（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行
+40828→40841）；三远端同哈希 `fa6be4ad`（最终 `59de5260` 含 646）；CI——
+`e4879759`/`fa6be4ad` 两拍 gate、integration success；platforms/hosts 在
+`fa6be4ad` 拍被下一推送并发取消，由 `59de5260` 拍四腿补覆盖（platforms 10/10、
+五芯片 5/5）。**下轮任务拟定**：① 批646 候选：流水线结构审计接进本地 `check.sh`
+（与 gate `scripts` 同源；同批同步 `gate_steps.txt`）；② 批478 日志留存 B+C
+（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批646 流水线结构审计本地入口（`e0367c93` + `59de5260`）**：事实——
+`tools/ci/check.sh`（398→415 行）新增 ⑲ 步，跑与 gate `scripts` 逐字同源的两步
+（`workflows_audit.py --self-test` ＋ 结构审计），python3 缺位按 SKIP 明说（同 ⑮
+纪律）；`tools/ci/README.md` 门表与 `docs/process/ci-workflows.md` 结构判据段同批
+登记。**首拍真红**：`e0367c93` 的 gate `scripts` 第 18 步 `gate_steps` 清单审计判红
+（新步未同步 `tools/ci/baseline/gate_steps.txt`）——既有机制按设计抓住自家漂移；
+同批补清单（33 步逐字同序）后 `59de5260` 拍四腿全 success。**负控已做**：临时给
+`hosts.yml` 追加 `continue-on-error: true`，本地审计当场红并逐行点名，复原后绿；
+⑲ 步在本地 `check.sh` 实跑 PASS。判据——`check.sh` rc=0、metrics 全 PASS（重复率
+0.34%、CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40841 不动）；三远端
+同哈希 `59de5260`；CI 四腿 success（platforms 10/10、五芯片 5/5，本拍无漂红）。
+**下轮任务拟定**：① 批647 候选：`rr-ipc/src/transport/buf.rs`（346 行）整帧缓冲
+构造审计（`rr3_new` 按头声明长度直接分配、`From<&Rr3Frame>` 不校验实长——
+不一致时 `copy_from_slice` panic，与批645 写侧上限同族；评估 `TryFrom` 收紧的
+调用面影响）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345
+待 `v*` 发布窗；⑤ 每轮例行。
