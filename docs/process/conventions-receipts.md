@@ -8965,3 +8965,23 @@ CI 四腿 success（gate/hosts/integration/platforms；platforms 10/10、五芯�
 剩 `rr3-audio-rec`、`rr3-sentinel-harness`、`pi-periph-base/src/ports.rs`；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批655 audio-rec 开口统一写预算（`576a8bc7`）**：事实——审计
+`tools/rr3-audio-rec/src/{session,reader}.rs` 写面：三处写（首连握手 OFF/ON、
+收兵 AUDIO OFF、重连失败补发 OFF）都走缺省阻塞写。板停读+发送队列满时：首连
+握手期看门狗尚未武装；收兵期 `finish_threads` 的 `rr3_join_reader` 无上界；
+重连失败路径在看门狗解武装状态下阻塞——三种形状都会让进程只能被外部杀掉。
+处置：新增 `src/conn.rs` 开口单点 `rr3_open_budgeted`（open +
+`RR3_REC_WRITE_WAIT_MS=1000`），首连与重连两个开口点全改走它；读线程收兵 OFF
+的 1s 上界使 join 有界。审计确认其余写面（解码/落盘）不触串口。判据——
+audio-rec 5 测、`check.sh` rc=0（首次因 ⑬"源码未入册"红，stage 后转绿）、
+metrics 全 PASS（重复率 0.33%、CC 均值 2.47/最大 8、panic 0、>50 行 0、长名
+0，有效行 40922→40928）；三远端同哈希 `576a8bc7`；CI 四腿 success
+（platforms 10/10、五芯片 5/5；riscv-image 本拍工具链安装在 step 5 停留约
+25min 后 success，属 apt 镜像慢，不是代码红）。本件为开口单点接线，机制面由
+rr-ipc `write_timeout_*` 用例覆盖，接线由编译与既有套件/门禁验证（本 crate
+无 pty 夹具，不新造注入面）。**下轮任务拟定**：① 批656 候选：
+`tools/rr3-sentinel-harness/src/run.rs` 写面（哨兵对板写命令的阻塞面按同一
+判据裁定）；存量未定档所有者剩 `rr3-sentinel-harness`、
+`pi-periph-base/src/ports.rs`；② 批478 日志留存 B+C（待拍板）；③ 批483 C
+方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
