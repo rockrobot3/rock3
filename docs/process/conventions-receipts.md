@@ -8713,3 +8713,23 @@ host-macos 覆盖，platforms 10/10、五芯片 5/5，本拍无漂红）。**下
 `[pins]` 视图键的缺席与类型错是否静默折缺省、未知键与契约键在册性、板侧直给键
 与派生键分族同源）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
 ④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批643 描述符审计与后端白名单 trim（`64e782c6`）**：事实——
+`rr-hal/src/descriptor.rs`（361 行）逐段复核：25 键在册表、非字符串标量/未知键/
+坏值三拒、`rr3_bindings_compose` 描述符为底 + env 应急覆盖、覆盖键损坏点名、
+`rr3_bindings_eff` 失败回 Err——未发现放行面（值域裁决单点、失败整册拒），记录
+证据后转同轴：`backend/selector.rs` 的全局 `RR3_HAL_BACKEND` 走精确匹配白名单，
+而能力面覆盖键（`rr3_backend_override`）与全部数值裁决器（pwm/地址/sim 键）都先
+trim——环境模板/命令导出的尾随空白与换行（`RR3_HAL_BACKEND="linux "`）被误判
+非法后端并落占位，属"同一裁决两口径"，板上表现为 HAL 面莫名 Unsupported。根因
+处置：`rr3_backend_parse` 入口统一 trim（全空白仍是显式坏值，照旧点名，不静默
+落平台缺省）。补断言（`" sim\n"` 收、`"   "` 拒），**负控已做**：去掉 trim 后
+`backend_key_naming` 红，复原后绿。判据——rr-hal lib 75 测、`check.sh` rc=0、
+metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，
+有效行 40827→40828）；三远端同哈希 `64e782c6`；CI 四腿 success
+（gate/hosts/integration/platforms；platforms 10/10、五芯片 5/5，本拍无漂红）。
+**下轮任务拟定**：① 批644 候选：`rrd/src/profile_checks/pins.rs`（267 行）引脚
+判据审计（角色在册门、requires 逐项、instance 一致性、direction 相等、role.slot
+对账五判的先后与"未在册即中止"是否留盲区；无缺陷转 `profile_edit.rs` 181 行）；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
