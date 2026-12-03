@@ -8457,8 +8457,30 @@ tail 负或非数即拒），缺省按"不过滤/不限"且与 `param_ref` 缺�
 原样、键互斥）无直接用例，ctl 臂自身 Err（如超帽）线上难构造——补
 `ctl_payload_shapes` 直钉构造器。判据——rrd 定向 3 测 + clippy `-D warnings`
 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、
->50 行 0、长名 0）；三远端同哈希 `89912304`；CI gate（代码笔）回执见本拍记录。
+>50 行 0、长名 0）；三远端同哈希 `89912304`；CI——代码笔 integration/hosts/
+platforms 三腿 success（五芯片 5/5），gate 被文档笔的并发组取消，由 `ee06a576`
+的 gate success 补覆盖（同内容状态，非红）。
 **下轮任务拟定**：① 批631 候选：`conn.rs`（442 行）主流程与收尾审计（读循环
 唯一退出路、死亡记账/广播/降级的锁纪律、握手失败提前返回的收口、已注册连接
 ctl 拒帧、write_dead 与 writer 收摊）；② 批478 日志留存 B+C（待拍板）；③ 批483
 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批631 连接主流程审计与降级广播收拢（`abd2687a`）**：事实——
+`conn.rs`（442 行）主流程逐段复核：首帧门 → 注册 → 读循环单一退出路（批612）→
+收尾记账/广播（`rr3_reg_death` 四种回报各有落点）、写死标志与 writer 收摊
+（批615）、`rr3_finish_broadcast` 的锁纪律（取数先 `let` 绑，Guard 不跨 match/
+日志）——主流程**无缺陷**。审计降级传播时查出语义漂移：同一"依赖者置 Degraded"
+转移在三条死亡路各写一份广播循环，supervisor 收尸与 watchdog 到期都不排除
+依赖者自身，conn 收尾那一路却把依赖者自己排掉了——依赖者在"提供者 EOF/注销"
+这一路收不到自己的 degraded 帧，而 ADR-0009 实施补裁①明写"降级/解除的 state
+广播不排除依赖者自身（它没有别的途径查自己的相位）"。根因处置：广播循环收拢
+为 `daemon::rr3_fan_degraded` 单点（tick.rs 既有实现升 `pub(crate)`），conn 收尾
+与 supervisor 收尸两处副本删除，三路共用同一实现。补 `degrade_hears_self` 用例，
+**负控已做**：把排除项临时改回 `task` 用例即红（FAILED），复原后绿。判据——
+rrd lib 358 测、clippy `-D warnings` 绿；`e2e_depends` 3 测真跑全过（D3 恢复链
+经共用实现）；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/
+最大 8、>50 行 0、长名 0，有效行 40703→40691）；三远端同哈希 `abd2687a`；
+CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，本拍无漂红）。
+**下轮任务拟定**：① 批632 候选：`conn/beat.rs`（心跳升级与解除传播时序）＋
+`registry/lifecycle/register.rs`（注册三门与替换语义）审计；② 批478 日志留存
+B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
