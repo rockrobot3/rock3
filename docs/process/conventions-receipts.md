@@ -8541,7 +8541,7 @@ NOTIFY_SOCKET 缺位 no-op——**未发现缺陷**。补 `wake_notify_first`，
 把唤醒点临时改回只看死线用例即红（FAILED），复原后绿。判据——rrd lib 361 测、
 clippy `-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
 2.47/最大 8、>50 行 0、长名 0，有效行 40700→40708）；三远端同哈希 `47a21f0b`；
-CI 见回执（文档笔补记）。
+CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，本拍无漂红）。
 **下轮任务拟定**：① 批635 候选：`daemon/task.rs`（393 行）＋`daemon/miss.rs`
 （183 行）连接接纳与 boot 未注册点名审计（accept 错误节流、并发槽 Drop 归还、
 refuse 退避、一次性点名线程的退出）；② 批478 日志留存 B+C（待拍板）；③ 批483
