@@ -8842,8 +8842,29 @@ panic 0、>50 行 0、长名 0，有效行 40841→40852；首版多 1 个判定
 （重复率 0.34%、CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行
 40852→40853）；三远端同哈希 `70a8a6c0`；CI 四腿 success
 （gate/hosts/integration/platforms；platforms 10/10、五芯片 5/5，本拍无漂红）。
-**下轮任务拟定**：① 批650 候选：`rr-ipc/src/transport/uart.rs`（331 行）连接读写面
-审计（Read/Write 短读短写与 EINTR、`tx_idle_preamble` 前导时序、开口配置失败回滚
-与析构退账配对、`from_fd` 测试注入面边界；无缺陷转 `uart/tests.rs` 460 行覆盖
-复核）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
-发布窗；⑤ 每轮例行。
+**2026-12-03 批650 UART 连接读写面审计（`e99cbd59`）**：事实——
+`rr-ipc/src/transport/uart.rs`（331→345 行）逐段复核：`Read`/`Write` 短读短写与
+EINTR、`tx_idle_preamble` 前导时序、开口配置失败回滚与析构退账配对、`from_fd`
+注入面边界。查出两处缺陷：① `write(&[])` 仍走前导——空写在"空闲"档会先发一个
+`\n` 再睡 2ms，尾随 `c_write(len=0)` 回报 0，无操作写也留线上字节；处置为空片
+短路 `Ok(0)`（前导只服务正式字节）。② `from_fd` 声明取得 fd 所有权，但档位/
+配置失败不归还 fd（生产 `open` 的失败契约是"不回话也不留 fd"）；处置为失败即
+close，并把"关闭并回错"收成唯一落点 `rr3_close_err`（`open_with_baud` 的配置
+失败回滚同用，删掉重复 SAFETY 块）。审计确认无缺陷面：写侧 EINTR 由 `write_all`
+与 std adapter 重试（无直调 `write` 的生产路径）；开口失败两路各退账一次；
+`Drop` 先关数据 fd 后退账、忽略 close 返回值是正确语义（close 后 fd 即失效，
+重试有害）；`excl_exit` 引用计数与 `excl_enter` 严格一一配对（不加不可能场景的
+防御分支）。**负控已做**：回退两处修复（保留新测试）→ `write_empty_no_preamble`
+与 `from_fd_err_releases` 双双红，复原后绿；两测判据分别是 master 端 100ms 无
+POLLIN、socketpair 对端写 EPIPE。判据——rr-ipc lib 103 测（+2）、`check.sh`
+rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8〔两个新判定点由新函数
+`rr3_close_err` 补偿，实测 2.47471〕、panic 0、>50 行 0、长名 0，有效行
+40853→40857）；三远端同哈希 `e99cbd59`；CI 四腿 success
+（gate/hosts/integration/platforms；platforms 10/10、五芯片 5/5，本拍无漂红）。
+**下轮任务拟定**：① 批651 候选：`transport/uart/tests.rs`（499 行，已贴 500 行
+上限）按职责拆分（`tests/pty.rs` fixture / `tests/conn.rs` 连接面 /
+`tests/excl.rs` 排他面），纯搬移逐行相等、用例名与数量不变（14）；② 批652
+候选（盲区）：写侧无超时逃逸（板死且内核队列满时 `write` 永久阻塞；读侧有
+`rr3_read_timeout` 的 d4 实证出口），候选机制 `rr3_write_timeout` 与首批调用点
+分开评审；③ 批478 日志留存 B+C（待拍板）；④ 批483 C 方案待真板；⑤ 批345 待
+`v*` 发布窗；⑥ 每轮例行。
