@@ -8627,3 +8627,25 @@ CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，�
 **下轮任务拟定**：① 批639 候选：`rr-registry/src/slots.rs`（362 行）装配格位契约
 审计（格位名/能力白名单/三态 status 与 topics 的同轴性）；② 批478 日志留存 B+C
 （待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批639 格位表类型错不静默（`d5b83a12`）**：事实——
+`rr-registry/src/slots.rs`（362→423 行）逐段复核：三层白名单、三态 status、
+tier_scope 三档子集、capability 复用同一规则函数、坏 TOML 空表 fail-closed 护栏——
+查出**类型错静默折缺省**一类：`layer`/`status` 非字符串经
+`and_then(as_str).unwrap_or("")` 变空串后误报"缺登记"（`status = 3` 报"缺 status
+登记"）；`tier_scope` 非数组（`tier_scope = "host"`）同样伪装成"缺登记"；数组内
+非字符串项被 `filter_map` 静默丢弃，`["host", 1]` 余项合法时**零报错过门**（过宽
+放行）。根因处置：`rr3_slot_text` / `rr3_val_text` 把非串值按 TOML 原值渲染入册，
+交值域门点名（与批637 topics status 同口径）；新增 `rr3_slot_scope` 产出
+`tier_shape`（非数组整值/非串项），`rr3_slot_tier_err` 形状错单列点名、不再冒充
+缺登记（`entry.tier_shape` 为 Some 时跳过"缺 tier_scope 登记"分支）。补
+`scope_typed`，**负控已做**：旧口径下该用例红（"缺 tier_scope 登记"＋"layer 非法: "
+空值＋"缺 status 登记"三条误报同现），复原后绿。判据——rr-registry lib 77 测、
+`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、
+>50 行 0、长名 0，有效行 40739→40747）；三远端同哈希 `d5b83a12`；CI 四腿
+success（gate/hosts/integration/platforms；platforms 10/10 作业全绿，五芯片 5/5，
+本拍无漂红）。**下轮任务拟定**：① 批640 候选：`rr-registry/src/assemble/item.rs`
+（383 行）装配条目解析审计（必需键/类型错是否静默折缺省、条目与装配单索引的
+查重与拒收口径、同轴字段与格位/主题两册的一致性；次选 `atom.rs` 295 行）；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
