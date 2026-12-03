@@ -9003,3 +9003,22 @@ gate/integration/platforms success（platforms 10/10、五芯片 5/5）；**host
 UART 后端）写面——按本组同一判据裁定写预算适用性；同拍补 hosts 覆盖；至此
 "存量未定档所有者"清单清空；② 批478 日志留存 B+C（待拍板）；③ 批483 C
 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批657 Pi 板侧回包写预算（`3ddfddf6`）**：事实——审计
+`tools/pi-periph-base/src/{ports,uart,app}.rs`：读侧已有字节超时+无进展预算
+（`LINE_BYTE_TIMEOUT_MS`/`FRAME_GAP_BUDGET`），写侧（`reply` 行应答、
+`frame_send_response` 帧回包）是缺省阻塞写；本件单线程控制面且**无全程
+看门狗**，宿主停读+发送队列满会永久冻住舵机/面板。处置：开口单点
+`rr3_open_budgeted`（`open_default_uart` 唯一入口）定档
+`UART_WRITE_WAIT_MS=1000`（board.rs 策略量），回包超时显形为短写/错误，
+控制面继续服务。判据 `uart_write_budget`（pty 无读者灌 2MiB，写必须在预算内
+回 `TimedOut`）；**负控**：去掉定档 → 用例 15s 内不返回（旧实现阻塞形状，
+强杀）。判据——28 测（+1）、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、
+CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40930→40935）；三远端
+同哈希 `3ddfddf6`；CI 四腿 success（platforms 10/10、五芯片 5/5），hosts 本拍
+正回执同时补上批656 遗留的 macOS runner 取消覆盖。**下轮任务拟定**：① 批658
+候选：写预算定档面收口复核（把 650–657 的定档点与"有意不定档"点汇成
+所有者/路径/预算/理由/判据一张表，逐项回读代码确认无遗漏所有者，并写入
+串口传输文档一节，固化"哨兵=看门狗兜底"与"桥=5s 对齐 UDS"两条例外理由）；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
+发布窗；⑤ 每轮例行。
