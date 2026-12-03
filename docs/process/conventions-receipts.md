@@ -8608,3 +8608,22 @@ CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，�
 零主题护栏，并补齐该门对 status 的校验——当前 `rr3_topics_chk` 完全不看 status）；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-03 批638 规则头段收口与 topics 文本门补 status（`239856e8`）**：事实——
+`validate/rules.rs`（143 行）＋`validate/topics.rs`（123 行）逐段复核：词形/枚举
+规则表、失配文案表单点、owner 白名单与前缀命名空间双不变量、kind 白名单、零主题
+护栏——查出两处过宽放行：① `atom_name` 与 `capability` 首段复用 `[a-z_]+`，
+把 `_foo` 放行，与文档正则 `^[a-z][a-z_]*$` / `^[a-z]+(\.[a-z_]+)+$` 不一致；
+② 文本门 `rr3_topics_chk` 完全不看 status（set 面已 fail-closed），非串/越界值在
+CI 面零反馈。根因处置：新增 `rr3_us_head`（首字符必须小写字母）、capability 首段
+改 `rr3_lower_alpha`；`rr3_topic_status_ok` 并入文本门，三态常量与 set 面共读
+（`pub(crate) RR3_TOPIC_STATUS`）。补 `rules_head_shape` / `topics_status_checked`，
+**负控已做**：把两处改回旧口径用例即红（FAILED），复原后绿。CC 收基线：新文案
+避开度量近似会把问号与条件分支计点的写法（`then` 收口），均值保持 2.47（首版
+曾触 2.48，已化简不抬基线）。判据——rr-registry lib 76 测、rrd lib 363 测、clippy
+`-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/
+最大 8、>50 行 0、长名 0，有效行 40725→40739）；三远端同哈希 `239856e8`；
+CI 见回执（文档笔补记）。
+**下轮任务拟定**：① 批639 候选：`rr-registry/src/slots.rs`（362 行）装配格位契约
+审计（格位名/能力白名单/三态 status 与 topics 的同轴性）；② 批478 日志留存 B+C
+（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
