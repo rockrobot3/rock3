@@ -8171,3 +8171,29 @@ rc=0、metrics 全 PASS（重复率 0.40%、CC 均值 2.47/最大 8、>50 行生
 共用同一边界；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志
 留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布
 后按批460 清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
+
+**2026-12-03 批619 帧读侧 CRC 校验（`5544cd8a`）**：事实——`transport/frame.rs`
+（137 行）与 `protocol/header.rs`（365 行）逐段复核：`read_fill` 的 EINTR/半读/
+关闭三态、torn 分类、策略帽在分配前拒超限、`write_all`/`write_vectored` 的部分
+写续投（`advance_slices`/`WriteZero`/EINTR）、头层 magic/保留区/长度前置、编解码
+对称与 golden——**判定无缺陷**。**查出一处收侧机制空转**：ADR-0006 的
+2026-10-30 扩展把 `payload_crc32` 定为载荷完整性唯一判据（动因：误码载荷能穿过
+JSON/结构门，音频表现为静默杂音），但收侧只接到流式拆帧
+（`rr3_framebuf_read`/`FrameAssembler::pull`）；UDS 主路径 `rr3_frame_read_cap`
+（rrd conn 与 rr-bus-api 客户端都走）不验——损坏载荷被直接消费。处置（根因）——
+读满 payload 后调 `rr3_verify_crc`；`CrcMismatch` 与 `Header(..)` 同路按协议违规
+收尾（长度门已固定帧边界，只拒这一帧）；补 `read_rej_crc`（载荷改一字节必拒、
+好帧照常读回）。发送面复核：`rr-core` 组帧与 `rr3_frame_write*`、rrd 出向帧都
+按载荷算 CRC，读侧收紧不误伤正例。验收——rr-ipc 94 测、rr-bus-api 11 测、rrd
+`register_publish` 20 测/`module_call` 4 测/`e2e_sim_peer` 5 测真跑；`check.sh`
+rc=0、metrics 全 PASS（重复率 0.40%、CC 均值 2.47/最大 8、>50 行生产函数 0、长名
+0）；三远端同哈希 `5544cd8a`；**CI 四腿 success**（head `5544cd8`，五芯片 5/5；
+gate/hosts/integration/platforms 全绿，本拍无漂红）。文档：`rrd-rpc.md` §1 承载行
+登记收侧校验，`buf.rs` 错误语义清单补 `CrcMismatch`。
+**下轮任务拟定**：① 批620 候选：`rr-ipc/src/framing.rs`（346 行）流式拆帧面
+审计——`FrameAssembler` 的重同步（坏 magic/半帧后的字节丢弃）、超帽帧的整帧
+丢弃、CRC 不符的丢弃与计错、`pull` 的边界与背压；连同 `transport/uart.rs` 的
+读侧（esp32 串口边界：零字节读、超时、帧间空白）——跨芯片平台共用边界的盲区
+面；发现问题按根因修复，无缺陷则记录证据并转下一件；② 批478 日志留存 B+C
+（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*` 发布后按批460
+清单扩面（发布触发需用户拍板）；⑤ 每轮例行。
