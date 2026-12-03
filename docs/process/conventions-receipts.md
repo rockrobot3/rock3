@@ -8810,3 +8810,22 @@ panic 0、>50 行 0、长名 0，有效行 40841→40852；首版多 1 个判定
 `rr3_recv_buf` 错误语义与 uart 同源；无缺陷转 `uart/excl.rs` 与 `uart/term.rs`）；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-03 批648 端点守卫下沉到 cleanup（`0a0f439e`）**：事实——
+`rr-ipc/src/transport/uds.rs`（315 行）＋`uart/excl.rs`（162 行）＋`uart/term.rs`
+（101 行）逐段复核：独占 bind 三态探测（活实例/无主/不可证明）、残留 socket 清理、
+0600 权限收口、flock 账本与同进程重入引用计数、raw termios/VMIN/VTIME/清非阻塞位、
+析构退账——未发现放行面；查出**安全只住一条组合路径**：批609 的"非套接字拒删"
+守卫只在 `rr3_bind_exclusive` 里，而公共方法 `rr3_cleanup` 自身仍会删除普通文件/
+目录（直接调用或未来端点实现都可能在 `--socket` 指错时毁用户数据）。根因处置：
+守卫下沉进 `rr3_cleanup` 唯一入口，独占 bind 删掉重复守卫调用；测试从"普通文件
+被删"改为"普通文件拒删且原样保留"（`uds_cleanup_guard`），残留 socket 仍照常
+清掉。**负控已做**：去掉 cleanup 内守卫后该用例红（普通文件被误删），复原后绿。
+判据——rr-ipc lib 101 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC
+均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40852 不动）；三远端同哈希
+`0a0f439e`；CI 四腿 success（gate/hosts/integration/platforms；platforms 10/10、
+五芯片 5/5，本拍无漂红）。**下轮任务拟定**：① 批649 候选：
+`rr-ipc/src/protocol/body.rs`（135 行）＋`protocol/b64.rs`（235 行）帧体与 base64
+编解码审计（类型前缀宽度/未知类型、b64 非法字符/长度对齐/解码分配上界、音频载荷
+完整性；无缺陷转 `transport/bytestream.rs`）；② 批478 日志留存 B+C（待拍板）；
+③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
