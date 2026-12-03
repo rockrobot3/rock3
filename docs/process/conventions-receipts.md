@@ -8504,3 +8504,24 @@ CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，�
 `registry/lifecycle/degrade.rs`（128 行）审计（判死/归零双基准、多提供者任一存活、
 pre_degraded 边界、解除要求全部就位）；② 批478 日志留存 B+C（待拍板）；③ 批483
 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批633 到期判死不再抢做恢复归零（`727c68e9`）**：事实——
+`registry/lifecycle/expire.rs`（133 行）查出机制失效：恢复归零（D-2）与到期判死
+（D-8）同拍同行，段序先归零后判死；到期行必有 `now - registered_at >=
+now - last_beat >= watchdog`，于是每例 watchdog 判死都先清 crash_streak、再记
+第 1 次——挂死型失败（不发退出码、只静默）的连击永远到不了 5 次上限，
+`RR3_RESTART_FAILURE_CAP` 对该死法失效，ADR-0009 裁定 4 的"反复崩达上限停止
+重启后下游稳定 Degraded"对挂死路径不成立。根因处置：归零判据补"本拍未到期"
+（`expiring` 在判死前算好传入），到期行不清账；新增 `hang_counts_budget`
+（五世挂死连击 1..5、第 6 次停），**负控已做**：修复前用例即红（第 2 次挂死
+left=1 right=2），修复后绿；e2e `watchdog_restart` 尾注由 attempt=1 订正为
+attempt=2（原注释是"写实"不是需求）。`registry/lifecycle/degrade.rs`（128 行）
+复核——多提供者任一存活、断供即降级/解除从严、pre_degraded 不捞回、base 内建
+按在位——**未发现缺陷**。判据——rrd lib 360 测、clippy `-D warnings` 绿；
+`e2e_spawn_restart` 7 测真跑全过；`check.sh` rc=0、metrics 全 PASS（重复率
+0.34%、CC 均值 2.47/最大 8、>50 行 0、长名 0，有效行 40691→40700）；三远端同哈希
+`727c68e9`；CI 见回执（文档笔补记）。
+**下轮任务拟定**：① 批634 候选：`daemon/tick.rs`（328 行）＋`daemon/notify.rs`
+（120 行）看门狗拍与自唤醒审计（到期扇出/重启投递、写死标志与降级接线、拍超时
+计数、self-pipe 唤醒的 EINTR/partial 语义）；② 批478 日志留存 B+C（待拍板）；
+③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
