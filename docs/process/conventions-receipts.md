@@ -8526,3 +8526,23 @@ attempt=2（原注释是"写实"不是需求）。`registry/lifecycle/degrade.rs
 （120 行）看门狗拍与自唤醒审计（到期扇出/重启投递、写死标志与降级接线、拍超时
 计数、self-pipe 唤醒的 EINTR/partial 语义）；② 批478 日志留存 B+C（待拍板）；
 ③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批634 喂狗节奏与扫描 tick 解耦（`47a21f0b`）**：事实——
+`daemon/tick.rs`（328 行）复核：到期扇出/重启投递/降级接线（批631 共用实现）、
+拍超时计数与 60 拍节流、固定栅格重排（不补跳）、判死按实际扫描时刻、时钟早于
+EPOCH 的置位与一次性点名——查出一处节奏耦合：循环只按扫描死线睡，喂狗检查在
+循环体内；`--watchdog-tick-ms` 的 CLI 上界 1h，而 distro `rrd.service` 的
+`WatchdogSec=30`——tick > 30s 时两拍之间 systemd 会把 rrd 判死重启，模块注释
+承诺的"每 5s 喂一次"在大 tick 下不成立（配大 tick 降唤醒变成"每 30s 被外部杀
+一次"且无内部日志）。根因处置：唤醒点取"扫描死线"与"下一次喂狗"的小者
+（`rr3_next_wake`），只为喂狗醒时不扫描、不补拍。`daemon/notify.rs`（120 行）
+复核——abstract/路径地址编码、sun_path 长度门、fd 关闭、一次性告警、
+NOTIFY_SOCKET 缺位 no-op——**未发现缺陷**。补 `wake_notify_first`，**负控已做**：
+把唤醒点临时改回只看死线用例即红（FAILED），复原后绿。判据——rrd lib 361 测、
+clippy `-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
+2.47/最大 8、>50 行 0、长名 0，有效行 40700→40708）；三远端同哈希 `47a21f0b`；
+CI 见回执（文档笔补记）。
+**下轮任务拟定**：① 批635 候选：`daemon/task.rs`（393 行）＋`daemon/miss.rs`
+（183 行）连接接纳与 boot 未注册点名审计（accept 错误节流、并发槽 Drop 归还、
+refuse 退避、一次性点名线程的退出）；② 批478 日志留存 B+C（待拍板）；③ 批483
+C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
