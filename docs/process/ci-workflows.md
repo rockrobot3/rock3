@@ -326,6 +326,12 @@ buildroot 两条流水线；`oras manifest fetch ghcr.io/<owner>/rockrobot3-firm
 403 不可读"走了本地复现，其实注解一直在（`host-macos` 标题）；取证第一步应先读
 注解，再谈复现。
 
+**一键路径（批661）**：`bash tools/ci/ci-status.sh --head <sha>` 已把上面四步与
+作业级点名、注解原文收成一条命令——按 `head_sha` 直查历史头（不依赖分支最新
+窗口；滑出 20 条后仍可审计），跳过周程/远端面，只回答该头结论；红头 rc=1、
+未定 rc=2。实证 `bc5df39` 的 gate release 红，输出与手工四步逐字一致。手工四步
+保留为交叉核对与脚本失效时的兜底。
+
 **注解覆盖面（同批审计）**：阻断性 workflow 的每个可红 step 都自带注解；按册列
 标题前缀（`title=`）：
 
