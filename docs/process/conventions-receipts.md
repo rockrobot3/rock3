@@ -9082,3 +9082,24 @@ RED-HINT 实现（`lib/ci_status_notes.sh`，读 `check-runs/{id}/annotations`�
 "每轮漂红核对先跑 `bash tools/ci/ci-status.sh --head <sha>`"写进回执纪律；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批661 红拍取证 --head 模式与注解形状单点（`97083e41`）**：事实——
+审计 `ci-status.sh` 的 RED-HINT：**查出真缺陷**——`fetch_json_soft` 只接受含
+`jobs` 数组的对象，annotations 端点返回裸数组被误报 `json`，即 RED-HINT 对
+真实 API 从未成功（自检把取数层 mock 掉，掩盖了这条缝）。修复：抽出
+`rr3_json_shape <file> <jobs|array>` 单点，`fetch_json_soft` 加形状参数（缺省
+`jobs` 不变），注解调用声明 `array`；自检补四断言（array/jobs/错误体/错配）。
+同批补 `--head <sha>` 取证模式：按 `head_sha` 直查历史头（滑出分支 20 条窗口后
+仍可审计），跳过周程/远端/覆盖面，只回答该头结论 + RED-JOB + RED-HINT。
+**对拍实证**：`--head bc5df39` 输出 RED gate/hosts、CANCELLED platforms，
+RED-HINT 逐字复现手工四步（`write_timeout_cancel_blocks` +
+`conn.rs:214:10`），rc=1；绿头 `b552941` rc=0、默认模式 rc=0 且 REMOTE 行不变。
+判据——self-test 111 例全 PASS（+1）、`check.sh` rc=0（⑬ 首拍抓到
+`$head_override）` 展开，改 `${}` 后绿）、metrics 不动（重复率 0.33%、CC
+2.47/8、有效行 40935）；三远端同哈希 `97083e41`；CI 四腿 success（platforms
+10/10、五芯片 5/5）。**下轮任务拟定**：① 批662 候选：取数形状校验族复核——
+把 `rr3_json_shape`/`rr3_runs_ok`/`fetch_runs_soft` 的"端点 → 期望形状"映射
+逐一对表，重点找同类缝：自检把真实取数层 mock 掉、形状断言只覆盖一种端点
+（批661 的 annotations 即此形）；发现缺面补夹具断言，无缺面则把映射表写入
+`tools/ci/README`；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
+④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
