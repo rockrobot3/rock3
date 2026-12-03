@@ -8693,3 +8693,23 @@ host-windows success / host-macos **cancelled**（macOS 执行位争用，非代
 的非整数/非串项被 `filter_map` 跳过时，位序判据会被"截断后等长"骗过，`feeds`
 下游引用也会消失）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
 ④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批642 接线档数组项不静默丢弃（`03944d1b`）**：事实——
+`rrd/src/wiring.rs`（377→402 行）＋`wiring/tests.rs`（179→212 行）逐段复核：
+九字段封闭、未知键、位号唯一、feeds 闭合/自环、⑦-a/b/d 三域——查出**数组项
+静默丢弃**：`hdr_pin`/`signal` 的 `filter_map(as_integer/as_str)` 跳过非整数/
+非串项，两侧各丢一项时"截断后等长"骗过位序判据（`hdr_pin = [1, "2"]` 与
+`signal = ["vcc", 7]` 零报错解析通过，实测返回 Ok）；`feeds = ["J1", 3]` 的
+`3` 被吞，本应报"未在位号集"的下游引用静默消失。根因处置：新增
+`rr3_wire_bad_pins` / `rr3_wire_bad_strs` 逐项原值点名，形状错时不再叠加
+"必须是非空数组"的误导文案（`rr3_wire_pins`/`rr3_wire_signals`/`rr3_wire_feeds`
+统一走"取数组 → 项类型门 → 收集合格项"三分）。补 `wire_typed`，**负控已做**：
+旧口径下解析直接 Ok（`expect_err` 红），复原后绿。判据——rrd lib 364 测、
+`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、
+>50 行 0、长名 0，有效行 40810→40827）；三远端同哈希 `03944d1b`；CI 四腿
+success（gate/hosts/integration/platforms；hosts 两腿补上批641 被取消的
+host-macos 覆盖，platforms 10/10、五芯片 5/5，本拍无漂红）。**下轮任务拟定**：
+① 批643 候选：`rr-hal/src/descriptor.rs`（361 行）描述符解析审计（`[hardware]`/
+`[pins]` 视图键的缺席与类型错是否静默折缺省、未知键与契约键在册性、板侧直给键
+与派生键分族同源）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
+④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
