@@ -8499,7 +8499,7 @@ Failed 同名可替换且容量认 superseded、替换时摘旧 exposes 与 by_t
 "非 Rejected"分支用例即红（FAILED），复原后绿。判据——rrd lib 359 测、clippy
 `-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
 2.47/最大 8、>50 行 0、长名 0，有效行 40691 不变）；三远端同哈希 `6f1c54f2`；
-CI 回执见本拍记录。
+CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，本拍无漂红）。
 **下轮任务拟定**：① 批633 候选：`registry/lifecycle/expire.rs`（133 行）＋
 `registry/lifecycle/degrade.rs`（128 行）审计（判死/归零双基准、多提供者任一存活、
 pre_degraded 边界、解除要求全部就位）；② 批478 日志留存 B+C（待拍板）；③ 批483
