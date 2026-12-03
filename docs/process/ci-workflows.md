@@ -308,6 +308,41 @@ buildroot 两条流水线；`oras manifest fetch ghcr.io/<owner>/rockrobot3-firm
   （`--sig`/`--ctx`），信号提取/噪音过滤/单行注解/900 字符上限只有一份
   （2026-12-01 批455 收敛；此前 guarded-run 内联一份 grep 模板）。
 
+**失败取证（无凭据，2026-12-04 批660 定稿）**：job 日志匿名不可读
+（`GET /repos/{owner}/{repo}/actions/jobs/{id}/logs` → 403 `Must have admin rights`），
+**check-run annotations 是唯一公开文本面**。归因按四步走，不靠猜：
+
+1. `GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>` —— 找红 workflow 的 run id；
+2. `GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs` —— 拿 job 名、结论与失败
+   step 名（`cancelled` 与 `failure` 在这里第一次分开）；
+3. `GET /repos/{owner}/{repo}/commits/{sha}/check-runs` —— 按 job 名找 check-run id
+   （如 `release`、`host-macos`、`platforms`）；
+4. `GET /repos/{owner}/{repo}/check-runs/{check_run_id}/annotations` —— 读 `title` +
+   `message`：标题前缀即腿名，消息是失败摘要（用例名 / panic 位置 / 末段日志）。
+
+实测（批659）：gate 的 `release` 腿红，注解直接给出
+`test transport::uart::tests::conn::write_timeout_cancel_blocks ... FAILED` 与
+`conn.rs:214:10`——无需本地复现即可定位。**教训**：批650 的 hosts 红当时按"日志
+403 不可读"走了本地复现，其实注解一直在（`host-macos` 标题）；取证第一步应先读
+注解，再谈复现。
+
+**注解覆盖面（同批审计）**：阻断性 workflow 的每个可红 step 都自带注解；按册列
+标题前缀（`title=`）：
+
+| workflow | 标题前缀 | 形状 |
+|---|---|---|
+| gate | `check.sh` / `release-test` / `supply` / `alsa` / `alsa-test` / `ota-build` / `actionlint*` / `rrd-supervise-*` / `ota-*` | digest 压单行 + 末段回显 |
+| hosts | `host-macos` / `host-macos-tail` / `host-macos-indep($m)` / `windows-test` / `windows-*` | 逐腿内联 grep（两宿主同款） |
+| integration | `matrix` 等（`guarded-run` 传标题） | guarded-run → digest |
+| platforms | `platform-build` / `platform-run` / `chip-contract` / `riscv-image` / `esp-*` / `install-guard` | guarded-run / digest |
+| buildroot | `br-*` / `stage-build` / `dtb-*` / `ota-build` | digest |
+| publish | `fw-*` / `build-*` / `distro-*` / `cosign-*` / `release-verify` | 内联 `::error` |
+| release-anon | `release-anon` | notice / error |
+
+`coverage.yml` 非阻断（趋势观测，不染红），无注解是有意为之。新 workflow 若引入
+可红 step，必须给 `::error` 注解（标题点名腿）——否则匿名侧只能看到"exit code 1"，
+失败取证退化成猜。
+
 **供应链公告红的处置（2026-11-30 批372 实证）**：`supply` job 拉
 rustsec/advisory-db 的最新公告，**上游发新公告即可让推送变红**（本轮
 RUSTSEC-2026-0620：curve25519-dalek AVX-512 标量乘缺陷，`patched ≥ 5.1.0`）。
