@@ -2769,6 +2769,14 @@ sim 探测档 + mock 云，六模块全 spawn、零拒绝；判据与 `distro-sm
 防止"只在 push 绿、esp 档长期没人碰"的漂移。WSL2（Linux L2 兼容面）仍无 runner
 载体，敞口第 5 条的该半边维持（不在本表冒领）。
 
+**漂红核对与红拍取证（2026-12-04 批663）**：每批推送后核对远端结论时，先跑
+`bash tools/ci/ci-status.sh --head <本次推送的 sha>`——按 `head_sha` 直查该头
+（不受分支最新窗口、门禁补取与补取复核污染），红拍输出 `RED-JOB`（作业与失败
+步骤）与 `RED-HINT`（check-run 注解原文，含失败用例与位置）；红头 rc=1、未定
+rc=2、绿头 rc=0。手工四步（runs → jobs → check-runs → annotations）保留为
+交叉核对与脚本失效时的兜底（正文见 [ci-workflows.md](ci-workflows.md) 失败
+取证节）。
+
 **历史回执**：§2 的日期回执（事实—处置—判据，共 87 段）已按纯移位存档在
 [conventions-receipts.md](conventions-receipts.md)；本节的判据以表格与
 `check.sh` 各 `step` 行为唯一真值，回执只作追溯依据。
