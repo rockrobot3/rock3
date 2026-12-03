@@ -8789,3 +8789,24 @@ CRC 载荷校验均 fail-closed，未发现放行面；查出**收发不对称**
 不一致时 `copy_from_slice` panic，与批645 写侧上限同族；评估 `TryFrom` 收紧的
 调用面影响）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345
 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批647 零拷贝缓冲受检构造（`31422a99`）**：事实——
+`rr-ipc/src/transport/buf.rs`（346→387 行）逐段复核：seal 幂等/变异即失效、读侧
+TornHeader/TornPayload 如实计数、CRC 单点均 fail-closed；查出**构造面两处
+panic/OOM 面**：`rr3_new` 按头声明长度直接分配（u32 上限 4 GiB，无 64 MiB 判据），
+`From<&Rr3Frame>` 不校验头/实长，`copy_from_slice` 当场 panic。根因处置：新增写侧
+长度判据单点 `rr3_frame_len_ok`（上限 + 实长对账，与 `rr3_frame_to_bytes` 共用）、
+受检构造 `rr3_try_new`，`From` 改 `TryFrom`（不合格回 `PayloadTooLarge`/
+`LengthMismatch`）；`rr3_new` 收为 crate 内，外部只能走受检入口。同步 20 处调用点
+（rr-ipc / rr-hal / 四个 tools 工程），rr-hal 与 tools 侧错误折进既有"写出失败 /
+连接报废 / 回插队首"路径。补 `buf_from_rej_mismatch` / `buf_new_rej_cap`，**负控
+已做**：改回未受检 `rr3_new` 后不一致帧用例红（panic），复原后绿。判据——rr-ipc
+lib 101 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、
+panic 0、>50 行 0、长名 0，有效行 40841→40852；首版多 1 个判定点触 2.48，以
+`map` 直通收回 2.47）；三远端同哈希 `31422a99`；CI 四腿 success
+（gate/hosts/integration/platforms；platforms 10/10、五芯片 5/5，本拍无漂红）。
+**下轮任务拟定**：① 批648 候选：`rr-ipc/src/transport/uds.rs`（315 行）端点
+生命周期审计（`rr3_cleanup`/`rr3_bind` 残留 socket 与权限面、写侧短写计数、
+`rr3_recv_buf` 错误语义与 uart 同源；无缺陷转 `uart/excl.rs` 与 `uart/term.rs`）；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
