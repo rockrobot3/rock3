@@ -8602,7 +8602,7 @@ owner 收集去重、merge 撞名即拒且不改 self、kind/owner/前缀归属�
 （FAILED），复原后绿。判据——rr-registry lib 74 测、rrd lib 363 测、clippy
 `-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
 2.47/最大 8、>50 行 0、长名 0，有效行 40722→40725）；三远端同哈希 `ad72a4fb`；
-CI 见回执（文档笔补记）。
+CI 四腿 success（gate/hosts/integration/platforms 全绿，五芯片 5/5，本拍无漂红）。
 **下轮任务拟定**：① 批638 候选：`rr-registry/src/validate/topics.rs`（123 行）＋
 `validate/rules.rs` 契约校验面审计（owner 白名单、命名空间双不变量、kind 白名单、
 零主题护栏，并补齐该门对 status 的校验——当前 `rr3_topics_chk` 完全不看 status）；
