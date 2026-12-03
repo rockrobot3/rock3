@@ -8868,3 +8868,28 @@ rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8〔两个新�
 `rr3_read_timeout` 的 d4 实证出口），候选机制 `rr3_write_timeout` 与首批调用点
 分开评审；③ 批478 日志留存 B+C（待拍板）；④ 批483 C 方案待真板；⑤ 批345 待
 `v*` 发布窗；⑥ 每轮例行。
+
+**2026-12-03 批651 uart 单测按职责分册（`8bcb0789`）**：事实——
+`transport/uart/tests.rs` 499 行已贴 500 行硬上限，按职责拆成四册：`tests.rs`
+（11 行，只留 `mod` 声明与分册导语）、`tests/pty.rs`（80 行，openpty 夹具与真实
+termios 注入面）、`tests/conn.rs`（293 行，帧往返/拒收/超时/前导/空写/注入构造）、
+`tests/excl.rs`（142 行，同进程重入与跨进程 holder 探针）。纯搬移：以"旧文件 +
+新文件行多重集"逐行比对，一次性差异只剩导入清单、`pub(super)` 可见性、文件头与
+探针用例名；测试体与夹具体逐字相等。唯一行为相关调整是 harness 用例路径随分册
+下移一层：`transport::uart::tests::uart_excl_cross_rej` →
+`transport::uart::tests::excl::uart_excl_cross_rej`（子进程 `--exact` 探针名，
+不同步就会"0 tests 后等就绪文件超时"）。判据——用例名与数量不变（14/14）、
+rr-ipc lib 103 测、`check.sh` rc=0（首次因 ⑬"源码未入册"红，`git add` 后转绿，
+机制按设计生效）、metrics 不动（重复率 0.34%、CC 均值 2.47/最大 8、panic 0、
+>50 行 0、长名 0，有效行 40857）；三远端同哈希 `8bcb0789`；CI 四腿 success
+（gate/hosts/integration/platforms；platforms 10/10、五芯片 5/5，本拍无漂红）。
+**下轮任务拟定**：① 批652（盲区）：写侧无超时逃逸——板死且内核发送队列满时
+`write` 永久阻塞（读侧有 `rr3_read_timeout` 的 d4 实证出口，写侧没有）。机制
+设计：`rr3_set_write_timeout(ms)` 存 per-conn 截止期（None = 现行阻塞语义，零
+行为变化），`Write::write` 在写前 `poll(POLLOUT)` 到截止期——超时回 `TimedOut`
+（点名"对端不消费"），POLLERR/HUP/NVAL 回 BrokenPipe，EINTR 按剩余预算重试；
+一处收口即覆盖 `rr3_send_buf`/音频帧/握手行全部写路径。判据：pty 不消费灌满
+发送队列后带超时写必在预算内回错、不带超时仍阻塞（行为不变）、正常路径逐字节
+不变；首批调用点（esp32 请求面/音频流）的超时值属策略，分开评审落批；② 批478
+日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
