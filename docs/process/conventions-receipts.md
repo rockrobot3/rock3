@@ -8893,3 +8893,26 @@ rr-ipc lib 103 测、`check.sh` rc=0（首次因 ⑬"源码未入册"红，`git 
 不变；首批调用点（esp32 请求面/音频流）的超时值属策略，分开评审落批；② 批478
 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-03 批652 写侧超时逃逸（`76a188d7`）**：事实——缺省 `Write::write`
+纯阻塞，板死且内核发送队列满时写线程永久挂死（读侧早有 `rr3_set_read_timeout`
+的 d4 出口，写侧没有）。机制 `rr3_wr_timeout_ms(ms)`：per-conn 预算（`0` 取消，
+`None` = 现行阻塞语义），置档后每次落笔临时切 `O_NONBLOCK`、盯 write 自身
+`EAGAIN` 按 1ms 步进等到预算耗尽 → `TimedOut`（文案点名"对端不消费"），完毕
+恢复阻塞档（读侧 VMIN/VTIME 不受污染）；前导与正式字节同走 `rr3_write_once`
+单点。**设计负控**：首版用 `poll(POLLOUT)` 预判可写，macOS pty 实测谎报（队列
+已满仍置位），阻塞写随即挂死 60s+（采证栈停在 `rr3_write_once → write(2)`）；
+改为 EAGAIN 判据后 0.7s 内命中。接入点：ESP32 请求面开口定档
+（`RR3_WRITE_WAIT_MS=1000`，与应答窗口同一条"不许无限等"纪律；写失败照既有
+路径报废连接下次重开）。判据——rr-ipc lib 106 测（+3：预算命中/正常路径逐字节/
+取消回缺省）、rr-hal lib 74 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、
+CC 均值 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40857→40895）；负控：
+EAGAIN 吞掉回 `Ok(0)` → `write_timeout_hits` 红，复原后绿；三远端同哈希
+`76a188d7`。CI：gate/integration/platforms success（platforms 10/10、五芯片
+5/5）；**hosts 结论 failure 但非代码红**——host-windows success，host-macos 被
+取消（runner 未获取），按既有纪律由下一代码推送补覆盖（批653），不冒领。
+**下轮任务拟定**：① 批653 候选：写预算接入音频流面——`esp32audio` 的连接构造
+（`core.rs`）与 reader 错误路径先审计，帧写循环同样走 `Write`；音频是持续推流，
+写超时应按"流中断 → 重连"处置而不是整进程退出（与读侧看门狗对齐），预算值
+同档 1000ms 起步；同拍补 hosts 覆盖；② 批478 日志留存 B+C（待拍板）；③ 批483
+C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
