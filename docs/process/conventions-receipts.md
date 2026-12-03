@@ -9103,3 +9103,25 @@ RED-HINT 逐字复现手工四步（`write_timeout_cancel_blocks` +
 （批661 的 annotations 即此形）；发现缺面补夹具断言，无缺面则把映射表写入
 `tools/ci/README`；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
 ④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批662 取数端点形状映射与自检补盲（`aec48a89`）**：事实——把取数
+函数与端点的"期望形状"逐一对表，落 `tools/ci/README.md`（新增端点必须登记
+形状与校验点）：硬取数 `fetch_json`（runs → `workflow_runs`，窗口内联验形 /
+周程写缓存前过 `rr3_runs_ok`）、软取数 `fetch_json_soft`（jobs → `jobs` 列表、
+annotations → 裸数组）、`fetch_runs_soft`（publish runs → `workflow_runs`）。
+**补一条同类缝**：批661 修了形状校验，但 `ann_hint_render` 传 `array` 的调用侧
+未被自检钉住——mock 不看参数，退回默认 `jobs` 会静默复发。自检补两条：① 真实
+`fetch_json_soft` + 假 curl 返回裸数组 + 声明 `array` 放行（证接线）；② mock
+记录形状参数并断言 `array`（钉调用侧）。**负控**：退回默认形状 → "注解取数
+声明 array 形状（实得 jobs）"红，复原后绿。判据——self-test 113 例全 PASS
+（+2）、`check.sh` rc=0、metrics 不动（重复率 0.33%、CC 2.47/8、有效行
+40935）；三远端同哈希 `aec48a89`。CI：gate/integration/platforms success
+（platforms 10/10、五芯片 5/5）；**hosts 结论 failure 但非代码红**——
+host-windows success，host-macos 被取消（runner 未获取，排队后取消，近期
+第三次同形），由批663 代码推送补覆盖。**下轮任务拟定**：① 批663 候选：取证
+模式文案与纪律收口——`--head` 指定从未推送/仅文档跳过的头时，现文案仍称
+"本地头……尚无 run"（取证模式下它不是本地头）；改为点名"取证头 <sha> 无 run
+（未推送或全被 paths-ignore 跳过）"并保持 rc=2；同拍把"每轮漂红核对先跑
+`ci-status.sh --head <sha>`"写进 `conventions.md` §2 门禁/巡检纪律；该件为
+代码推送，顺带补 hosts 覆盖；② 批478 日志留存 B+C（待拍板）；③ 批483 C
+方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
