@@ -8940,3 +8940,28 @@ rr-hal lib 74 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC �
 `rr3-audio-rec`（reader/session）、`rr3-sentinel-harness`、
 `pi-periph-base/src/ports.rs`，按风险序排后续批；② 批478 日志留存 B+C
 （待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批654 桥链路写面审计与停读显形（`7660e04d` / `794c5142`）**：
+事实——审计 `tools/rr3-bridge/src/link/{conn,route,uds}.rs`：UDS 写侧已有 5s
+`SO_SNDTIMEO`（对端停读显形），而 UART 下行写是缺省阻塞——板停读+内核发送
+队列满时下行线程永久挂死，`UartDead` 报不出去，桥成僵尸只能人工重启。**根因
+耦合**：不能只加写预算——旧上行线程阻塞在 `read(2)` 上，写侧断链唤醒不了它；
+主线程直接重开设备会让同一设备出现两个读者分食字节流。分两件收口：
+① 上行读拍与链路收兵（`7660e04d`）：上行改走 `rr3_read_timeout` 零读拍
+（250ms，与 `WAIT_SLICE` 同值）；零读 = "此刻无数据"（非 EOF），挂断才报
+`UartDead`；per-link 收兵旗 + `run_link` 在 UartDead 后置旗并 join 旧读手，
+新链路才开设备。判据 `quiet_uart_stays_alive`（静默 >4 拍后仍透传）；**负控**：
+零读误判回 EOF → 该用例红（6.4s）。② 下行写预算（`794c5142`）：tx 句柄定档
+`UART_WRITE_WAIT_MS=5000`（与 UDS 写窗口同值）；停读 → 写超时 → UartDead →
+关 UDS + 收读手 + 重开。判据 `uart_write_stall_detected`（master 不读、4MiB
+灌队列，UDS 在 4–12s 内被关）；**负控**：去掉定档 → 12.2s 读上界判红（僵尸
+形状）。同批工程瘦身：上行零读拍收成 `Option<usize>` 语义、上下行线程起建
+去重 `rr3_spawn`（CC 由 2.47593 回 2.47463，守 2.475 门线）。判据——桥 9 测
+（+2）、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC 均值 2.47/最大 8、
+panic 0、>50 行 0、长名 0，有效行 40916→40919）；三远端同哈希 `794c5142`；
+CI 四腿 success（gate/hosts/integration/platforms；platforms 10/10、五芯片
+5/5）。**下轮任务拟定**：① 批655 候选：`tools/rr3-audio-rec/src/{reader,session}.rs`
+写面审计（会话握手行与录音链路的写阻塞面按同一判据裁定）；存量未定档所有者
+剩 `rr3-audio-rec`、`rr3-sentinel-harness`、`pi-periph-base/src/ports.rs`；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
+发布窗；⑤ 每轮例行。
