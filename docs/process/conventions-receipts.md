@@ -8560,8 +8560,31 @@ C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
 （3600s 间隔）与两条跨度断言，旧文案下即红。判据——rrd lib 362 测、clippy
 `-D warnings` 绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值
 2.47/最大 8、>50 行 0、长名 0，有效行 40708→40710）；三远端同哈希 `f9bf37af`；
-CI 见回执（文档笔补记）。
+CI——gate/hosts/integration 三腿 success；platforms 8/10：`esp32-gates / ESP32
+（classic）`（espidf-std）与 `esp32-uart / ESP32（classic）` 双腿红，注解同为
+"网络镜像失败 3/3 次重试耗尽"+日志尾 `<html>`，两条腿都不依赖 rrd（本拍仅改 rrd
+主机侧节流文案），判为外部下载面抖动；由批636 的代码推送补覆盖（补覆盖前不记绿）。
 **下轮任务拟定**：① 批636 候选：`daemon/ctl.rs`（249 行）停机面审计（SIGTERM/
 SIGINT 强制 flush 的 self-pipe 唤醒、socket ACL 授权与组缺位退让、与计数落盘
 线程的次序）；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345
 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-03 批636 start_priority 类型错双解析面 fail-closed（`daf65a45`）**：事实——
+`daemon/ctl.rs`（249 行）复核：SIGTERM/SIGINT 处理器只写 self-pipe、flush 线程
+落盘后 exit(0)、EINTR 重试、线程起不来恢复默认处置、EOF/读错复原 SIG_DFL、
+socket ACL（chmod 0660 + chgrp，组缺位留痕不拒启）——机制无缺陷（e2e_counters
+已钉 SIGTERM 后盘=内存且退 0，ACL 有单测）。转 `manifest.rs`（371 行）读取面
+时查出一处 fail-open：可选 `resources.start_priority` 类型写错（如字符串）被
+静默折成缺省 100，而 schema 的 `kind = "int"` 门只覆盖线上注册面，boot 与
+`--manifest` 路径只走本解析器——"优先级写错"会伪装成"没写"，boot 序与意图
+不一致且日志无痕。根因处置：rrd `rr3_opt_int` 与 rr-registry `rr3_dep_prio`
+两个解析面同时 fail-closed（类型错点名），缺省语义不变。补 `priority_typed` /
+`facts_bad_priority`，**负控已做**：把 rrd 侧改回静默折缺省用例即红（FAILED），
+复原后绿。判据——rrd lib 363 测、rr-registry lib 73 测、clippy `-D warnings`
+绿；`check.sh` rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、
+>50 行 0、长名 0，有效行 40710→40722）；三远端同哈希 `daf65a45`；CI 见回执
+（含批635 遗留两条 ESP 外部红的补覆盖结果）。
+**下轮任务拟定**：① 批637 候选：`rr-registry/src/topics.rs`（371 行）主题契约
+装载与叠加合并审计（保留命名空间拒绝、撞名合并、owner 前缀校验）；② 批478
+日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
