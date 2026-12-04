@@ -9312,3 +9312,21 @@ notice（无 Failed to save）；platforms 10/10、五芯片 5/5、四腿 succes
 批670 判据闭环）；`apt-dtb`/`br-deps` 等长作业待慢镜像日证据再推；② 批478
 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
 ⑤ 每轮例行。
+
+**2026-12-04 批672 apt 缓存推广到 riscv-image（`5b3d3798`）**：事实——调用点
+加 `cache: "true"`（机制与键策略同批670，零代码改动）。判据——冷缓存落盘
+`apt-v1-Linux-apt-riscv-img`（101.4MB，caches API 实证），riscv-image job
+2m58s、apt 步 21s、success；arm64-deb 第三拍 apt 步 11s、job 2m36s（三拍
+13/16/11s 全 ≤5min，批670 判据闭环）；platforms 10/10、五芯片 5/5、四腿
+success；`check.sh` rc=0（247 PASS）；三远端同哈希 `5b3d3798`；取证 rc=0、
+默认 rc=0。**顺带测得缓存预算**：仓内缓存总量 9.65GB/10GB（ESP 三份占
+8.6GB，其中旧键 `esp-Linux-…` 2.7GB 最后访问 12-02、7 天保留期后自然
+淘汰）——在旧键出清前**不再新增缓存条目**（br-deps/dtb 推广暂缓），避免
+LRU 误伤在用的 ESP 工具链缓存。**下轮任务拟定**：① 批673 候选：板侧
+`pi-periph-base` 的 UART 读失败退避与打点限流——批665 把挂断从 `Ok(0)` 归成
+`Err(BrokenPipe)` 后，`Board::run` 的读失败路径变成"每 100ms 一行日志 +
+10 次/秒唤醒"（设备拔线/对端恒挂断时约 3.6 万行/h）；改为 100ms×2 至 5s
+封顶的退避、首败必打其后每 30 次一条、恢复打一行并复位；判据 = 纯函数单测
+（退避档位与打点判据）+ pi-periph 套件全绿 + `check.sh`；② 缓存推广
+（br-deps/dtb）待旧 ESP 缓存出清后再评；③ 批478 日志留存 B+C（待拍板）；
+④ 批483 C 方案待真板；⑤ 批345 待 `v*` 发布窗；⑥ 每轮例行。
