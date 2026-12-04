@@ -268,6 +268,9 @@ jobs:
           packages: gcc-riscv64-linux-gnu
           title: apt-riscv-image
           log: apt-riscv-img
+          # 缓存 deb/索引（批672）：机制由批670/671 验证 fail-open 且热命中生效；
+          # 本腿 job 22min 量级，镜像慢时 apt 曾占 20min+。键按 log 区分。
+          cache: "true"
 
       - name: riscv64 工具链在位
         run: command -v riscv64-linux-gnu-gcc && command -v riscv64-linux-gnu-ar
