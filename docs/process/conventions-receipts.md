@@ -9289,3 +9289,26 @@ notice（无 Failed to save）；platforms 10/10、五芯片 5/5、四腿 succes
 已有 gen 但日志未用它，现场只能靠时间猜是哪一代连接），该推送同时给出 670
 的热命中判据；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
 ④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批671 断链面信息打印与测试去抖（`958196b5`）**：事实——断链行
+原先不带连接代号，现场只能靠时间猜是哪一代；`uds connected`、下行 EOF/读
+失败、`uds 断链`、`uart 断链` 四类行现统一带 `#gen`，两条断链行再加存活
+时长（`#1 存活 0.2s` / `#1 仅存活 251ms`）。实测发现 `shutdown` 对已 EOF
+的 socket 返回 ENOTCONN（macOS 57）被记成"收口失败"——正常路径被说成故障；
+改为按预期形状静默（`NotConnected` 分支），收口函数圈复杂度保持 2。**顺带
+补测试稳定性**：并行套件下 `uds_uart_reconnects`/`uds_reconnect_keeps_new`
+实测约 1/6 抖动——固定 `settle(100ms)` 等交接，负载抢占时上行字节落进"未
+接手即丢弃"窗口；改为确定性握手 `rr3_wait_handoff`（经 UDS→UART 探测并跳过
+空闲前导，证明交接完成后才发正文）。判据——日志逐行实测（--nocapture）；
+并行套件 12/12 全绿（改前约 1/6 红）；`check.sh` rc=0（247 PASS）；metrics
+2.47/8、重复率 0.33%；三远端同哈希 `958196b5`；CI 四腿 success（platforms
+10/10、五芯片 5/5；最慢腿 ESP32-S3 9.1min）；取证 rc=0、默认 rc=0；批670
+热命中判据同时到手（缓存 `last_accessed_at` 03:20:31Z 更新、apt 步 16s、
+作业 1m56s）。**下轮任务拟定**：① 批672 候选：apt 缓存推广到
+`apt-riscv-image`（同一交叉工具链家族、job 22min 量级；机制已验证 fail-open
+且热命中生效；调用点加 `cache: "true"`，键按 log 区分）——首拍判据 = 冷缓存
+落盘（caches API 见 `apt-v1-Linux-apt-riscv-img`）且 job success，次拍看
+`last_accessed_at` 与 apt 步 ≤5min；同时收下 arm64-deb 第 3 拍（≤5min 则
+批670 判据闭环）；`apt-dtb`/`br-deps` 等长作业待慢镜像日证据再推；② 批478
+日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
+⑤ 每轮例行。
