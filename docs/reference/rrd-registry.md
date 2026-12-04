@@ -25,7 +25,7 @@
 |---|---|---|
 | 类型 | `RrdRegistry`，字段 `modules`（`BTreeMap` 名→条目）、`by_task`（task→名）、`next_task`、`restart_base_ms`、`denied_publish`、`crash_streak`（`BTreeMap` 名→崩溃连击数）、`owned`（`BTreeSet` 名）、`stopped`（`BTreeSet` 名）、`providers`（能力→提供者名集合，**boot 仲裁产物**、只含非 base 能力；写入方 `rr3_reg_providers`，运行期不重排）、`low_power`（全局低电旗，T4b：conn 转发 `rr3-power/battery/low` 时置位、supervisor 的 spawn 漏斗读它拒新 spawn；批N5 件二笔3 起收到 `rr3-power/battery/ok` 清位、恢复新 spawn——与 `denied_publish` 同款 conn 与 supervisor 两路共见守护态，两个沿一个对，见 §10 末行） | `registry.rs` 的 `RrdRegistry` 结构体 |
 | 构造 | `RrdRegistry::new(restart_base_ms)`，`next_task` 起点 = `RR3_TASK_FIRST_MODULE`，其余账全部为空 | `registry.rs` 的 `RrdRegistry::new` |
-| 条目 | `Entry { name, src_task, phase, facts, last_beat_ms, registered_at_ms, tx }`——**两颗时间基准**：判死看 `last_beat_ms`（多久没喂狗）、恢复归零看 `registered_at_ms`（这一世活了多久），不许混用 | `registry.rs` 的 `Entry` 结构体 |
+| 条目 | `Entry { name, src_task, phase, facts, last_beat_ms, registered_at_ms, tx }`——**两颗时间基准**：判死看 `last_beat_ms`（多久没喂狗）、恢复归零的窗口看 `registered_at_ms`（这一世活了多久）+ 凭据看 `last_beat_ms`（窗口之后还在喂狗），不许混用 | `registry.rs` 的 `Entry` 结构体 |
 | 平台 | 平台无关：只碰 `BTreeMap` / `mpsc` / `u64` 单调毫秒；UDS 与进程派生在 `conn.rs` / `daemon.rs`（整体 `#[cfg(unix)]`） | `registry.rs` 的模块级文档注释 |
 | 共享 | 守护进程持一份 `Arc<Mutex<RrdRegistry>>`，每连接一份 `Rr3ConnCtx` 引用同一把锁；watchdog 与 supervisor 两条线程拿的都是同一份 `shared` 的克隆 | `daemon.rs` 的 `rr3_daemon_run` 中 `shared` 创建与 watchdog 启动段 |
 | 取锁 | `rr3_lock`：锁中毒只可能来自 panic 的持锁者，**继续用比弃连接/比整个守护停摆好**（`unwrap_or_else(into_inner)`）。自 `08d460f` 起它是 `lib.rs` 里的 `pub(crate)` **单点**，`conn.rs`（应答与收尾）与 `daemon.rs`（watchdog 扫描与广播）、`supervisor.rs`（收尸与起进程）共用，不再各写一份 | `lib.rs` 的 `rr3_lock` |
@@ -137,7 +137,7 @@ ReservedName → `Permission`(-22)。
 | 入口 | 返回 | 判定 | 出处 |
 |---|---|---|---|
 | `rr3_reg_beat(src_task, now_ms) -> Rr3Beat` | 三态：`Rejected`（未在册的 task / 条目已 `Failed`，**failed 的模块不得靠补心跳复活自己**）、`Kept`（已 `Running`/`Degraded`：只刷新 `last_beat_ms` 续命、**不升级**）、`Promoted`（`registered → running` 的唯一升级，conn 据此广播一次 running state） | 未在册 task 的判定走 `by_task` 反查 | `registry.rs` 的 `rr3_reg_beat` |
-| `rr3_reg_expire(now_ms) -> Vec<Rr3Expiry>` | 一趟扫描、两个生命周期决定：**①恢复归零**——`Running`、活满一整条自己的窗口（`now - registered_at_ms >= watchdog_ms`）**且本拍未到期**（`now - last_beat_ms < watchdog_ms`）即清掉 `crash_streak[name]`；**②判死**——`now_ms - last_beat_ms >= watchdog_ms` 即置 `Failed` 并把 `tx` 置 `None`（此后 fanout 不再往死连接塞），同时经 `rr3_charge` 记账出 `Rr3Expiry.restart`。段序固定：`Failed` 跳过在前（不重复回报、本拍也不归零）→ 归零段（只对未到期行）→ 判死段；"未到期"是归零的必要条件（批633：到期行 age 必 ≥ watchdog，先清后判会把 watchdog 这一路的连击永远压回 1，5 次上限对挂死型失败失效）；健康模块不受牵连 | `registry.rs` 的 `rr3_reg_expire` |
+| `rr3_reg_expire(now_ms) -> Vec<Rr3Expiry>` | 一趟扫描、两个生命周期决定：**①恢复归零**——`Running`、窗口之后还有一颗心跳（`last_beat_ms - registered_at_ms >= watchdog_ms`，这一世按点报过活）**且本拍未到期**（`now - last_beat_ms < watchdog_ms`）即清掉 `crash_streak[name]`；**②判死**——`now_ms - last_beat_ms >= watchdog_ms` 即置 `Failed` 并把 `tx` 置 `None`（此后 fanout 不再往死连接塞），同时经 `rr3_charge` 记账出 `Rr3Expiry.restart`。段序固定：`Failed` 跳过在前（不重复回报、本拍也不归零）→ 归零段（只对未到期行）→ 判死段；"未到期"是归零的必要条件（批633：到期行先清后判会把 watchdog 这一路的连击永远压回 1，5 次上限对挂死型失败失效）；"窗口之后的心跳"是第二条必要条件（批677：只看扫描时刻会给挂死进程留一条 `[reg+W, last_beat+W)` 的缝——账被清 0、下一拍判死只记 1，重启预算同样失效）；健康模块不受牵连 | `registry.rs` 的 `rr3_reg_expire` |
 
 `Rr3Expiry` 的字段形状见 `registry.rs` 的 `Rr3Expiry` 结构体，其中 `restart: Option<Rr3RestartPlan>` 是
 到期那一路的**记账结果**（`always`/`on-failure` 都给计划、`never` 给 `None`）——daemon 侧收下后
@@ -148,7 +148,7 @@ ReservedName → `Permission`(-22)。
 （`rr3_reg_facts` 只给 manifest 事实、不给心跳时刻，`registry.rs` 的 `Rr3Expiry` 把这条理由写在结构体上）；
 少了这两个字段，线级用例就只能靠掐时间来判"判得对不对"。单元侧由
 `expiry_report_carries_the_numbers_that_decided_it` 钉住（`elapsed_ms` 必须是 `now - last_beat`
-而非 `now - 注册时刻`）。两颗基准不许混：归零看 **registered_at_ms**、判死看 **last_beat_ms**。
+而非 `now - 注册时刻`）。两颗基准不许混：归零的窗口看 **registered_at_ms**、归零的凭据与判死看 **last_beat_ms**。
 
 ### 6.1 驱动它的那条线程：接口形状
 
