@@ -9238,14 +9238,37 @@ rc=0、默认 rc=0 且 REMOTE 同哈希。**下轮任务拟定**：① 批668 �
 PASS）；metrics 2.47/8、重复率 0.33%；三远端同哈希 `f1b8f180`；CI 四腿
 success（platforms 10/10、五芯片 5/5；最慢腿 arm64-deb 18.3min）；取证
 rc=0、默认 rc=0。取证期间 GitHub jobs 端点对 `per_page=100` 返回 502、
-`per_page=30` 正常——CHIPS 先显示未定后自行恢复，非代码红。**下轮任务
-拟定**：① 批669 候选：apt 面下载缓存治理——arm64-deb 实测 job 2.9/6.6/
-25.0min 三代，慢例的 apt 步骤独占 22.5min 而 build 仅 2.0min（jobs API
-步骤时间戳），镜像下载方差是唯一变量。在共享 `apt-retry` 动作内加**可选**
-缓存（默认关，`cache: true` 开启；键含 runner 镜像与 title），缓存
-`/var/cache/apt/archives` 与 `/var/lib/apt/lists`；目录属主用 sudo 预先
-移交，恢复/保存失败一律退回现状（fail-open），重试骨架与判据零改动。
-判据 = 后续 3 次 arm64-deb 的 apt 步骤 ≤5min（jobs API 时间戳）且
-riscv-image 不回归；3 次仍慢则回退，把"镜像侧不可控"结论记入 P2；② 批478
-日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；
-⑤ 每轮例行。
+`per_page=30` 正常——CHIPS 先显示未定后自行恢复，非代码红。**补记**：文档头
+`c93d27f` 的 gate 被取消——`scripts` 作业 01:16:40→01:27:55 撞 10min
+超时（历史同名作业 41–64s），取消不是结论，由批669 推送补覆盖；两个无界
+阻塞面（actionlint 下载缺总超时、守护壳自检缺外层时限）进批669 收口。
+**下轮任务拟定**：① 批669 候选：gate `scripts` 作业卡死面收口（`--max-time`/
+`--retry-max-time` + 步骤级 `timeout-minutes` + 自检 `timeout 240`，判据 =
+scripts ≤2min 且本地黑洞地址负控 ≤5min 内带注解判红）；② 批670 候选：apt
+面下载缓存治理（arm64-deb 2.9/6.6/25.0min，慢例 apt 步骤 22.5min，证据
+已留档）；③ 批478 日志留存 B+C（待拍板）；④ 批483 C 方案待真板；⑤ 批345
+待 `v*` 发布窗；⑥ 每轮例行。
+
+**2026-12-04 批669 scripts 作业卡死面收口（`cf9ed02d`）**：事实——批667/668
+的文档头 `c93d27f` gate 被取消：`scripts` 作业 01:16:40→01:27:55 撞 10min
+超时，整条 run 记 cancelled（无结论）；历史同名作业 41–64s，属某步骤无界
+阻塞而非规模增长。查明两个无界面：① actionlint 下载只有 `--connect-timeout`
+与重试，连接建立后停滞的传输无上界（既有注释只防了 5xx/半包）；② 守护壳
+自检起子进程、无外层时限。修复——下载加 `--max-time 60`/`--retry-max-time
+180` 与步骤级 `timeout-minutes: 5`，超时走既有 die 注解；自检加 `timeout
+240` 外层 + `timeout-minutes: 5`，124 单独压 `rrd-supervise-timeout` 注解；
+纯本地秒级步骤不动。判据——本地停滞后 curl 负控：缩放档（10s/20s）rc=28、
+21s 收口（真实档 worst≈240s < 步骤 300s）；本拍 gate success、`scripts`
+42s（≤2min 判据）；`check.sh` rc=0（247 PASS）；三远端同哈希 `cf9ed02d`；
+CI 四腿 success（platforms 10/10、五芯片 5/5；最慢腿 riscv-image 22.4min）；
+取证 rc=0、默认 rc=0 且 REMOTE 同哈希；被取消的 `c93d27f` 由本拍新头覆盖。
+**下轮任务拟定**：① 批670 候选：apt 面下载缓存治理——arm64-deb 本拍
+3.6min、前两拍 18.3/25.0min，慢例的 apt 步骤独占 22.5min 而 build 仅
+2.0min（jobs API 步骤时间戳），镜像下载方差是唯一变量。在共享 `apt-retry`
+动作内加**可选**缓存（默认关，调用方 `cache: true` 开启；键含 runner 镜像
+与 title），缓存 `/var/cache/apt/archives` 与 `/var/lib/apt/lists`；目录
+属主用 sudo 预先移交，恢复/保存失败一律退回现状（fail-open），重试骨架与
+判据零改动。判据 = 后续 3 次 arm64-deb 的 apt 步骤 ≤5min（jobs API 时间戳）
+且 riscv-image 不回归；3 次仍慢则回退，把"镜像侧不可控"结论记入 P2；
+② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
+发布窗；⑤ 每轮例行。
