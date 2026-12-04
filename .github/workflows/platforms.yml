@@ -87,6 +87,10 @@ jobs:
           packages: gcc-riscv64-linux-gnu qemu-user binfmt-support
           title: apt-riscv
           log: apt-riscv
+          # 缓存 deb/索引（批674）：本步实测曾被慢镜像拖到 2925s（48.8min），
+          # 是五芯片面最重的一处；机制同批670，fail-open。新条目约 140MB，
+          # 总量约 9.8GB < 10GB（旧 ESP 键 2.7GB 将于 12-09 前后自然淘汰）。
+          cache: "true"
 
       - name: riscv64 工具链在位与 binfmt 注册
         if: matrix.mode == 'gnu'
