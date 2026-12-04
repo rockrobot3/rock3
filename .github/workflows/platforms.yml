@@ -307,6 +307,8 @@ jobs:
           packages: gcc-aarch64-linux-gnu
           title: apt-aarch64-deb
           log: apt-aarch64-deb
+          # 缓存 deb/索引（批670）：该步曾独占 22.5min，build 仅 2min。fail-open。
+          cache: "true"
       - name: aarch64 deb 结构门（交叉构建 + rr3-pack + 结构断言）
         uses: ./.github/actions/guarded-run
         with:
