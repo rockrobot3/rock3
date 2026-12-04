@@ -9350,3 +9350,18 @@ pi-periph 30 条全绿（28+2）；`check.sh` rc=0（247 PASS）；metrics 2.47/
 success，次拍 `last_accessed_at` 更新、该步 ≤5min；② 缓存预算：旧 ESP 键
 出清前不再新增其他条目；③ 批478 日志留存 B+C（待拍板）；④ 批483 C 方案
 待真板；⑤ 批345 待 `v*` 发布窗；⑥ 每轮例行。
+
+**2026-12-04 批674 apt 缓存推广到 cross 的 SpacemiT 腿（`8e43fe76`）**：事实
+——背景是批673 的该腿 apt 步实测 2925s（慢镜像）。调用点加 `cache: "true"`；
+预算核对后仅新增一条：冷缓存落盘 `apt-v1-Linux-apt-riscv`（116.4MB），仓内
+总量 9.76GB < 10GB（旧 ESP 键 2.7GB 将于 12-09 前后自然淘汰）。判据——
+SpacemiT 腿 apt 步 15s、job 2m38s、success；三条 apt 缓存键齐备且
+arm64/riscv-img 本拍 `last_accessed_at` 更新；platforms 10/10、五芯片 5/5、
+四腿 success；`check.sh` rc=0（247 PASS）；三远端同哈希 `8e43fe76`；取证
+rc=0、默认 rc=0。**下轮任务拟定**：① 批675 候选：桥链路收口摘要——`run_link`
+在 UartDead 收口时打印 `上行 X B / 下行 Y B / 丢弃 Z B`（上行按成功写 UDS
+计、下行按成功写 UART 计；原子计数不参与控制流）；摘要格式抽纯函数单测，
+并用 `uart_hangup_closes_uds` 的 --nocapture 输出断言摘要行（0B 形状）；
+判据 = 桥套件全绿 + `check.sh` + metrics 不涨；② 缓存面：旧 ESP 键出清前
+不再新增条目（br-deps/dtb 待评）；③ 批478 日志留存 B+C（待拍板）；④ 批483
+C 方案待真板；⑤ 批345 待 `v*` 发布窗；⑥ 每轮例行。
