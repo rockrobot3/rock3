@@ -9272,3 +9272,20 @@ CI 四腿 success（platforms 10/10、五芯片 5/5；最慢腿 riscv-image 22.4
 且 riscv-image 不回归；3 次仍慢则回退，把"镜像侧不可控"结论记入 P2；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
 发布窗；⑤ 每轮例行。
+
+**2026-12-04 批670 apt-retry 可选 deb 缓存（`ff8b5145` + `b456568c`）**：事实
+——arm64-deb 的 apt 步骤曾独占 22.5min 而 build 仅 2min（镜像下载方差）。
+在共享动作内加可选缓存（`cache: "true"` 才启用；目录移交/恢复/保存三面全
+fail-open，重试与判红骨架零改动），只对 arm64-deb 开启。**首跑即抓到缓存
+自身的缺陷**：注解点名 `Failed to save: tar failed with exit code 2`——apt
+以 root 重建 root-only 的 `partial/` 子目录，runner 打包 EACCES；修复为安装
+后（always）把目录交还 runner，缓存成功落盘 `apt-v1-Linux-apt-aarch64-deb`
+（85.4MB）。判据——修复后 arm64-deb 作业 2m40s、apt 步 13s、注解只剩两条
+notice（无 Failed to save）；platforms 10/10、五芯片 5/5、四腿 success；
+`check.sh` rc=0（247 PASS）；三远端同哈希 `b456568c`；取证 rc=0、默认 rc=0。
+**待续判据**：热命中需下一次非文档推送（看缓存 `last_accessed_at` 与 apt 步
+≤5min），3 次仍慢则回退并记 P2。**下轮任务拟定**：① 批671 候选：桥断链面
+信息打印补全——`uds connected` 与两条断链行带连接代号与存活时长（批668
+已有 gen 但日志未用它，现场只能靠时间猜是哪一代连接），该推送同时给出 670
+的热命中判据；② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；
+④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
