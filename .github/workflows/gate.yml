@@ -251,18 +251,27 @@ jobs:
           [ "$fail" -eq 0 ] && echo "全部脚本语法通过"
       # 出厂轨守护壳自检（批475）：重启/退出/日志/控制台都是行为面，宿主可跑。
       # 放快反馈面：判据漂移不必等小时级镜像才显形（批474 首次红即此例漏在镜像侧）。
+      # 外层时限（批669）：自检起子进程，真挂死时曾把整个 scripts 作业拖到 10min
+      # 超时、整条 gate 记为 cancelled（无结论，须补覆盖）；有界后 124 走括号内
+      # 既有注解面点名，作业按红收口而不是把判据吞掉。
       - name: 出厂轨守护壳自检（重启/退出/日志/控制台，条数以输出为准）
+        timeout-minutes: 5
         run: |
           set -o pipefail
-          if ! out=$(sh base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test 2>&1); then
+          rc=0
+          out=$(timeout 240 sh base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test 2>&1) || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            if [ "$rc" -eq 124 ]; then
+              printf '::error title=rrd-supervise-timeout::自检 240s 未收口（子进程挂死面）\n'
+            fi
             # 注解上限 10 条/check-run，且只留最早的一批：诊断探针先发（批475）。
             probe=$(mktemp -d)
             printf '#!/bin/sh\nd=$(dirname "$0")\necho probe-ok >"$d/probe"\n' >"$probe/s"
             chmod 0755 "$probe/s"
             "$probe/s"
-            rc=$?
+            prc=$?
             {
-              echo "probe-rc=$rc tmp=$probe"
+              echo "probe-rc=$prc tmp=$probe"
               ls -l "$probe" 2>&1 | head -4
               cat "$probe/probe" 2>/dev/null || echo "probe-missing"
             } | while IFS= read -r line; do
@@ -335,7 +344,12 @@ jobs:
       # shellcheck/pyflakes 关掉，只保留语法与上下文判据，不吃风格噪音。
       # 安装走官方 release 并校验 sha256：taiki-e/install-action 的工具表不含
       # actionlint（2026-11-24 实跑 exit 76 实证），不能靠猜工具名。
+      # 总时限（批669）：此前只有连接超时与重试——连接建立后停滞的传输没有上界，
+      # 曾把 scripts 作业拖到 10min 超时、整条 gate 记为 cancelled（无结论）。
+      # `--max-time` 界单单次传输、`--retry-max-time` 界总重试窗，步骤级
+      # `timeout-minutes` 再兜一层；超时走既有 die 注解面点名。
       - name: 安装 actionlint（官方 release，仓内钉 sha256）
+        timeout-minutes: 5
         env:
           ACTIONLINT_VER: "1.7.7"
           # 仓内钉死 tarball sha256（2026-12-01 批472）：此前每次再取 checksums.txt，
@@ -349,10 +363,11 @@ jobs:
           tarball="/tmp/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz"
           # --retry-all-errors：curl 缺省只重试连接层错误，release CDN 的 5xx/半包
           # 不重试（实测红过）；下载是唯一网络面，已钉哈希，重试不吃完整性。
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 \
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+            --retry-max-time 180 --connect-timeout 20 --max-time 60 \
             -o "$tarball" \
             "${base}/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz" \
-            || die "下载 tar 失败（${base}）"
+            || die "下载 tar 失败或超时（${base}）"
           chk="$( cd /tmp && echo "${ACTIONLINT_SHA256}  $(basename "$tarball")" \
               | sha256sum -c - 2>&1 )" \
             || die "sha256 校验失败: ${chk:-（无输出）}"
