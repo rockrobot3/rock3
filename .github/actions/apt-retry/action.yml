@@ -72,3 +72,12 @@ runs:
             --sig 'unable to locate|has no installation candidate|depends|conflicts|error|404' --tail 3
           exit 1
         fi
+    # 保存前把目录交还 runner：apt 以 root 运行会重建 root-only 的 partial/ 等
+    # 子目录，缓存后置步骤以 runner 打包会 EACCES（批670 实证：注解 "Failed to
+    # save: tar failed with exit code 2"，缓存未落盘）。always() 保证失败路径也归还。
+    - name: ${{ inputs.title }} 缓存目录归还
+      if: always() && inputs.cache == 'true'
+      shell: bash
+      continue-on-error: true
+      run: |
+        sudo chown -R "$(id -u):$(id -g)" /var/cache/apt/archives /var/lib/apt/lists
