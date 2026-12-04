@@ -9504,3 +9504,20 @@ ESP32 classic 8.7min）；取证/默认 rc=0。**下轮任务拟定**：① 批6
 "首 3 次逐条 + 其后每 30 次摘要"，判据 = gate 单测 + 24 条宿主测试）；
 ② 批684：`esp32-periph-base` 同形面随 esp32-gates 腿验证；③ 批478 日志留存
 B+C（待拍板）；④ 批483 C 方案待真板；⑤ 批345 待 `v*` 发布窗；⑥ 每轮例行。
+
+**2026-12-04 批683 逐帧错误打点限流，板侧 gate 进 periph-mech（`5ebceca2`）**：
+事实——pi 板侧三条逐帧/逐行错误（帧面丢弃、收行失败、应答丢字节）此前按输入
+速率直打（100 帧/s = 10 万行/时）；限流进 `periph_mech::log_gate`
+（`rr3_log_gate` 前 3 次 + 每 30 次、`Rr3LogCount` hit/seen/reset），pi Board
+三计数接入，成功一次即复位（连续语义）；吞残尾/回 ERR 等动作照走。
+`Board::run` 拆出 `rr3_inbound`（入口分流，CC 9→5）。顺带把 gate 的 `(n+1)`
+改 `saturating_add`（批676 桥侧同款潜在 debug 溢出，同批修）。判据——
+periph-mech 20 条、pi 30 条、桥 15 条全绿；clippy -D warnings 0；`check.sh`
+rc=0（247 PASS）；metrics 2.47/8、重复率 0.40%；三远端同哈希 `5ebceca2`；
+CI 四腿 success（platforms 10/10、五芯片 5/5，ESP32 classic 8.3min）；取证/
+默认 rc=0。**下轮任务拟定**：① 批684：esp32 侧同形面收口（`cmd_loop` 的
+帧面丢弃/收行失败/UART 读失败三条入 `Rr3LogCount`，`CtlState` 三字段，成功
+即复位；判据 = esp32-gates 双目标编译 + 逐条对照）；② 批685：esp32 `runtime`
+逐帧渲染/移动失败行的同形收口（作业臂共用计数需先定槽位设计）；③ 批478
+日志留存 B+C（待拍板）；④ 批483 C 方案待真板；⑤ 批345 待 `v*` 发布窗；
+⑥ 每轮例行。
