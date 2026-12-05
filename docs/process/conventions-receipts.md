@@ -9791,3 +9791,18 @@ PASS。判据——`metrics --self-test` 全 PASS（新增 Python 档一例：1+
 沿用批686/687 的上下文结构体法，测试支撑件先判是否值得拆）；② 批701：OTA `bootenv`
 回滚链机制审计（沿用 677/679 的时序缝/绕过面方法）；③ 批478/483/批345 外部待办；
 ④ 每轮例行。
+
+**2026-12-06 批700 豁免账扩到 unused_imports 并改名到位（`7769f09d`）**：事实——
+`base/runtime/rrd/tests/support/mod.rs` 还有 5 处 `#[allow(unused_imports)]`：挂在四个
+子模块的 glob 重导出上，每个测试二进制只消费一两组、其余组按二进制口径被判"未用导入"，
+是分包口径产物而非漏用（批688 有散文裁定，无机器载体）。处置：① 账本与脚本改名到位
+（`dead_code.py`→`allow_ledger.py`、`dead-code-ledger.txt`→`allow-ledger.txt`）——门 ⑪
+现在管两类豁免，文件名不再只说一半；② 行形升为 `<文件> <kind> <条数> | <理由> |
+<解除条件>`，kind ∈ `dead_code`/`unused_imports`，判据仍是逐文件逐 kind 条数相等；
+③ 账本补该文件两条（dead_code 1 / unused_imports 5），实跑 **17 处 / 6 项**一致；
+④ 自检扩到六例（新增"两类分账"：同类不同 kind 不得互相顶账）。判据——`check.sh` rc=0
+（⑪ 步 PASS）；`allow_ledger --self-test` 6/6；文档门 rc=0；三远端同哈希 `7769f09d`。
+**下轮任务拟定**：① 批701：OTA `bootenv` 回滚链主机面**时序缝**复核（批692 已修 fsync
+与多副本 fail-closed，本轮看"上膛→重启→回滚三段里什么时候写、谁先写、断电落在哪"，
+沿用 677/679 方法）；② 批702：把"每个稳态循环必须有 gate + 摘要"写成评审清单条目；
+③ 批478/483/批345 外部待办；④ 每轮例行。
