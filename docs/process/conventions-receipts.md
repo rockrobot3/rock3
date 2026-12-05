@@ -9645,3 +9645,22 @@ metrics 2.47/8、重复率 0.45%；三远端同哈希 `1293436a`；CI 四腿 suc
 逐行读代码、不按规划推断，收口整篇重写）；② 批694：GitHub 缓存预算复核
 （12-09 旧 ESP 键过期后看总量/命中率）；③ 批478/483/批345 外部待办；
 ④ 每轮例行。
+
+**2026-12-06 批693 status.md 全表重读并重锚（`93b29160`）**：事实——v0.0.9 前置收口，
+能力表 40 行与里程碑 M0–M6 逐行按代码复核，锚点 `e22f20a`（2026-11-10）退役、
+重锚 `937f7205`。取证两层：① 数量型判据机械取数逐项对上（`RR3_IPC_HDR_SIZE=128` /
+`RR3_RESTART_FAILURE_CAP=5` / `RR3_CTL_METHODS` 9 项即模块四+ctl 九 / `rr3-ctl`
+`COMMANDS` 8 / `rr3-ota-ctl` 九子命令 / `contracts/events/*.schema.json` 8 份 /
+`contracts/slots.toml` 23 格 / `Rr3Phase` 四态 / `transport/` 无 `shm.rs` / 六模块
+`boot.rs`+`dispatch.rs` 齐 / `rr3mod` 四件）；② 逐行查路径与符号是否仍在，抓出 5 处
+漂移且形态同一（代码随拆分/迁移改名、表文未跟）：主题注册表"25→28 条"是 0.0.4 批D
+增量记录而非当前条数（实测 44）、`rr3_spawn_watchdog` 分片后住 `daemon/tick.rs`、
+计数 bump 旧记 `rr3_counters_bump`（现行 `Rr3BusClient::rr3_counter_bump`）、
+`rr3_try_recv` 已退役（公开面只 `rr3_poll`/`rr3_poll_wait`）、sense 判向
+`audio/doa.rs` 下沉到 `rr-audio-mech/src/doa.rs` 且占位 TTS 已随 MC-2 退役。
+判据——`check.sh` rc=0（247 PASS）；metrics 2.47/8、重复率 0.45%；文档门
+`check_docs` rc=0（**注意：须 `bash -c` 起，zsh 下 `BASH_SOURCE` 缺位会误报
+"缺剥码单点 /md_prose.py"**）；三远端同哈希 `93b29160`；本表 288 行。
+**下轮任务拟定**：① 批694：GitHub 缓存预算复核（12-09 旧 ESP 键过期后看总量/
+命中率）；② 批695：status.md 收口分类视图与新增 #32/#33 的"欠硬件载体"归纳对表；
+③ 批478/483/批345 外部待办；④ 每轮例行。
