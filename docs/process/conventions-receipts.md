@@ -9704,3 +9704,22 @@ apt 0.31 / docker 0.03。唯一异常项是批573 之前的旧键
 **下轮任务拟定**：① 批696：`tools/ci/platform/` ESP 五腿判据脚本抽公共件，目标
 `.sh` 分组重复率 2.92% → <2% 且五条腿行为零变化；② 批697：status.md 收口分类
 视图与 #32/#33 归纳对表；③ 批478/483/批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批696 ESP 两门判据抽公共件（`1fac82db`）**：事实——批695 扩面后最密集的
+脚本面克隆簇是 esp32 与 esp32s3 两条 `periph-base` 判据门（17 个共享 10 行窗）。根因：
+每条 cargo 调用各抄一份 rsproxy 镜像参数、release/bootloader/整片镜像三段判据各写一份
+复制体。处置（公共件收进 `tools/ci/lib/esp-env.sh`）：`RR3_ESP_MIRROR` /
+`RR3_ESP_TEST_RF` 两常量单点；`rr3_esp_cargo` / `rr3_esp_build` / `rr3_esp_test_build`
+三档；`rr3_esp_release` 把"ELF 解析 → release 构建 → bootloader 同树 → magic=e9"合成
+一个判据，产物经 `RR3_ESP_REL_ELF/BOOT` 交整片装配；`rr3_esp_image` 统一装配面（espflash
+缺位仍是 SKIP，不与装配失败混报）。两门 220→145 / 211→136 行，行为面零改动（classic
+主构建仍走 config 默认 target，S3 仍显式 `--target` + `--no-default-features`）。
+**顺带根因修复**：本地实测暴露落后于 CI 钉版的 esp 工具链不认 `-Cpanic=immediate-abort`，
+此前会让十几条腿各报一次同根因假红（读者得自己看出它们是一件事）——preflight 增一次
+能力探测，本地 SKIP 点名"版本落后"，CI 内 SKIP 即红。判据——`check.sh` rc=0（247 PASS）；
+metrics 重复率 0.94%→**0.77%**（`.sh` 分组 2.92%→**1.69%**）、CC 2.47/8；两门本地 SKIP
+口径 rc=0、`RR3_CI_STRICT=1` rc=1；真实编译面由 CI `esp32-gates`/`esp32-uart` 双腿验证
+（本地 esp 工具链落后，不冒充已验）；三远端同哈希 `1fac82db`。**下轮任务拟定**：
+① 批697：status.md 收口分类视图与 #32/#33 归纳对表；② 批698：Python 侧 CC 面的处置
+决策（普查均值 4.72/最大 33，>10 者 25 个——要么单独立基线，要么先拆最热五个，不并入
+Rust 阈值）；③ 批478/483/批345 外部待办；④ 每轮例行。
