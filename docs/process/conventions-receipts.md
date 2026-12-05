@@ -9756,3 +9756,19 @@ Rust 阈值）；② 批699：复查 `--head` 取证面与正常巡检是否还�
 4.72 / 最大 33，>10 者 25 个），只降不升、不并入 Rust 的 2.5/8；② 批699：拆最热三个
 Python 函数（`ci_runs.verdict` 27、`workflows_audit_selftest._cases` 33、`ci_busy.busy_job`
 15），每步用 `ci-status --self-test` 兜底；③ 批478/483/批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批698 Python 侧 CC 立独立基线（`84fd96a8`）**：事实——批695 已把重复率
+扩到 `.py`/`.sh`，但 CC 仍只扫 `*.rs`，Python 工具面（54 文件 / 8829 行）的复杂度对
+门禁不可见。普查（Rust 同族判定点）378 函数均值 4.72、最大 33、>10 者 25 个；照搬
+Rust 的 2.5/8 会立刻红一片，且多数是清单式 dispatch/规则表——合并阈值只会逼出无意义
+拆分。处置：① `tools/ci/audit/metrics_py.py`（ast 版 CC，判定点同族：if/for/while/
+except/三元/推导式/布尔短路，不计 `with`/`assert`，嵌套函数各算）；② `metrics_core.measure_py`
+（`.py` 全量，含 test 支撑件——脚本面无 `tests/` 约定）；③ `metrics.py` 增 `check_py_cc`，
+基线 `py_cc_mean_max`/`py_cc_max_fn` = **4.74 / 33**（实测即初值），只降不升。负例实测：
+基线压到 4.0 → 点名 4.74 与最热三个（`_cases` 33 / `verdict` 27 / `audit` 16），恢复即
+PASS。判据——`metrics --self-test` 全 PASS（新增 Python 档一例：1+if+两短路符+for+except+
+三元=7）；`metrics` 九项 PASS（Python 档 388 函数 4.74/33）；`check.sh` rc=0；三远端
+同哈希 `84fd96a8`。**下轮任务拟定**：① 批699：拆 Python 最热三个（`_cases` 33 按规则
+分表、`verdict` 27 按判据分族、`audit` 16 按校验面分组），每拆一个就把 `py_cc_*` 基线
+跟到新低水位（只降不升的另一半：基线不跟，低水位落不了地）；② 批700：status.md 能力
+表长行证据面复核；③ 批478/483/批345 外部待办；④ 每轮例行。
