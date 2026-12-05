@@ -9614,3 +9614,18 @@ store.rs 承载路径派生/目录自建/加载解析/原子写与落盘锁；�
 ① 批691：esp32 `playout.rs` 拆分（API 留父、播放线程内部拆 thread.rs，判据 =
 esp32-gates 双目标编译 + 搬块逐字比对）；② 批692：OTA `bootenv` 回滚链机制
 审计；③ 批693：`status.md` 全表重读；④ 批478/483/批345 外部待办；⑤ 每轮例行。
+
+**2026-12-06 批691 播放线程内部拆到 playout/thread.rs（`63f2b007`）**：事实——
+`esp32-periph-base` 的 `playout.rs` 454→288 行、新建 `playout/thread.rs` 181 行
+（均 <400）。thread.rs 承载 `play_run`/`play_idle`/`play_dead`/`play_take`/
+`play_write`/`play_done`/`err_pct` 与 `Action`；对外 API 与环状态留父模块。
+逐字搬迁（行级多重集 0 缺失）；父模块 `use std::thread` 改名 `std_thread`
+（`mod thread` 同名冲突 E0255），子模块显式 `use std::thread` 供搬移块原样调用；
+`play_run`/`err_pct` 提 `pub(super)`（父调用与测试经父转名），不外扩 API。
+esp32 无宿主测试面：判据 = esp32-gates 双目标编译（CI 绿，classic 12.5min）+
+本地 `check.sh` rc=0（247 PASS）、metrics 2.47/8、重复率 0.45%；三远端同哈希
+`63f2b007`；CI 四腿 success（platforms 10/10、五芯片 5/5）。**下轮任务拟定**：
+① 批692：OTA `bootenv` 回滚链机制审计（主机面 arm/ok/CRC/altbootcmd 与 M6
+判据逐条对齐，沿用 677/679 的时序缝/绕过面方法）；② 批693：`status.md` 全表
+重读锚到当前 HEAD；③ 批478/483/批345 外部待办；④ 每轮例行；⑤ 缓存预算
+12-09 复核。
