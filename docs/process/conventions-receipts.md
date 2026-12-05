@@ -9629,3 +9629,19 @@ esp32 无宿主测试面：判据 = esp32-gates 双目标编译（CI 绿，class
 判据逐条对齐，沿用 677/679 的时序缝/绕过面方法）；② 批693：`status.md` 全表
 重读锚到当前 HEAD；③ 批478/483/批345 外部待办；④ 每轮例行；⑤ 缓存预算
 12-09 复核。
+
+**2026-12-06 批692 回滚链写侧 fsync 与冗余双副本 fail-closed（`1293436a`）**：事实——
+M6 回滚链机制审计（主机面）认定两处假绿面：① `rr3_env_write` 落盘后只调
+`File::flush`（std 对 File 是空操作），上膛/解除返回成功后断电可能丢这笔更新——
+改 `sync_all()`（fsync）并点名"env 可能未落盘"；② `fw_env.config` 多行（U-Boot
+冗余双份 env）时 CLI 只写首条主副本，而 U-Boot 可能读另一份——"已上膛/已解除"
+会假绿，且 flags 字节/择份规则未实现——改 `rr3_env_dev` fail-closed 拒绝（点名
+条数/多副本写未落地/建议 fw_setenv 或单份布局），删"只写首条主副本"注记与
+`rr3_copies_note`。判据——rr-ota 36 条、rr3-ota-ctl 15 条（新增
+`rb_two_copies_refused`）全绿；clippy -D warnings 0；`check.sh` rc=0（247 PASS）；
+metrics 2.47/8、重复率 0.45%；三远端同哈希 `1293436a`；CI 四腿 success
+（platforms 10/10、五芯片 5/5）；设计册《分区布局与OTA槽位》同批改真。
+**下轮任务拟定**：① 批693：`status.md` 全表重读锚到当前 HEAD（v0.0.9 前置，
+逐行读代码、不按规划推断，收口整篇重写）；② 批694：GitHub 缓存预算复核
+（12-09 旧 ESP 键过期后看总量/命中率）；③ 批478/483/批345 外部待办；
+④ 每轮例行。
