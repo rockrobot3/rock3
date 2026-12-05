@@ -9591,3 +9591,26 @@ clippy -D warnings 0；`check.sh` rc=0（247 PASS）；metrics 2.47/8、重复�
 `counters.rs` 453、rr-ipc `uart.rs` 446，按职责拆到 <400 行，搬块逐字比对 +
 各 crate 全量测试）；② 批690：OTA `bootenv` 回滚链机制审计；③ 批691：
 `status.md` 全表重读锚到当前 HEAD；④ 批478/483/批345 外部待办；⑤ 每轮例行。
+
+**2026-12-06 批689 UART 读写数据面拆到 uart/io.rs（`29282952`）**：事实——
+`rr-ipc` 的 `transport/uart.rs` 446→174 行、新建 `uart/io.rs` 283 行（均 <400）。
+io.rs 承载零读/就绪读、写预算（阻塞/非阻塞写）、读超时设置、空闲前导与
+Read/Write impl；父模块只留类型/常量/open/close/波特率/flock/Drop。逐字搬迁，
+行级多重集比对仅 impl 头/闭合各 +1 与新增文件头注释（一个 impl 块拆成两个，
+行为等价）；`rr3_zero_read` 提 `pub(super)` + `#[cfg(test)]` 转名，保住
+`tests/conn.rs` 的 crate 内路径、不外扩 API。判据——rr-ipc 108+4 测试全绿；
+`check.sh` rc=0（247 PASS）；metrics 2.47/8、重复率 0.45%、>50 行函数 0。
+**下轮任务拟定**：① 批690：rrd 计数持久化拆分；② 批691：esp32 playout 拆分；
+③ 批478/483/批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批690 运维计数持久化拆到 counters/store.rs（`fd0187ae`）**：事实——
+`rrd` 的 `counters.rs` 453→321 行、新建 `counters/store.rs` 149 行（均 <400）。
+store.rs 承载路径派生/目录自建/加载解析/原子写与落盘锁；父模块留三态、故障
+可读面、合并写门与 `rrd-ctr-store` 线程。逐字搬迁（行级多重集比对 0 缺失，仅
+新增文件头）；生命周期常量与计数键常量按依赖留在父模块，避免为拆分抬高
+可见性；`pub use store::*` 保住 crate 内原路径。判据——rrd 368 单测全绿；
+三远端同哈希 `fd0187ae`；CI 四腿 success（platforms 10/10、五芯片 5/5）；
+`check.sh` rc=0（247 PASS）；metrics 2.47/8、重复率 0.45%。**下轮任务拟定**：
+① 批691：esp32 `playout.rs` 拆分（API 留父、播放线程内部拆 thread.rs，判据 =
+esp32-gates 双目标编译 + 搬块逐字比对）；② 批692：OTA `bootenv` 回滚链机制
+审计；③ 批693：`status.md` 全表重读；④ 批478/483/批345 外部待办；⑤ 每轮例行。
