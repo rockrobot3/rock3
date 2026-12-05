@@ -9576,3 +9576,18 @@ spawn/profile reject + sim drill repo 五处，只读上下文与启动现场表
 体）；② 批689：大文件预拆三件（esp32 playout 454 / rrd counters 453 / rr-ipc
 uart 446）；③ 批690：OTA bootenv 回滚链机制审计；④ 批478/483/批345 外部待办；
 ⑤ 每轮例行。
+
+**2026-12-06 批688 启动现场收成结构，too_many_arguments 收敛（`9fc13027`）**：事实——
+`Rr3SpawnCtx`（shared/t0/bus_path/boot_role）承载 supervisor 生命内不变的只读现场：
+`rr3_boot_spawn` 10→6、`rr3_boot_launch` 10→6、`rr3_super_tick` 9→6、
+`rr3_fire_due` 7→4，三处 `#[allow(clippy::too_many_arguments)]` 删除；
+`Rr3BootInput`（装配单 + 五张真值表 + root + pin_ids，全引用借用）使
+`rr3_boot_checks` 8→1，allow 删除、`load.rs` 单点构造。sim `rr3_manifest_ext`
+保留豁免（8 个调用点按契约字段直给的 wire 生成器，收结构体只把位置参数换成
+字段名，无机制收益），裁定写进注释。判据——rrd 368 单测 + 全部集成测试绿；
+clippy -D warnings 0；`check.sh` rc=0（247 PASS）；metrics 2.47/8、重复率
+0.45%；三远端同哈希 `9fc13027`；CI 四腿 success（platforms 10/10、五芯片 5/5）。
+**下轮任务拟定**：① 批689：大文件预拆三件（esp32 `playout.rs` 454、rrd
+`counters.rs` 453、rr-ipc `uart.rs` 446，按职责拆到 <400 行，搬块逐字比对 +
+各 crate 全量测试）；② 批690：OTA `bootenv` 回滚链机制审计；③ 批691：
+`status.md` 全表重读锚到当前 HEAD；④ 批478/483/批345 外部待办；⑤ 每轮例行。
