@@ -9538,3 +9538,41 @@ esp32-gates 双目标 clippy 0）。**下轮任务拟定**：① 批685：esp32 
 缺口（`check.sh` 只有 fmt 面，本批 needless_borrow 由 CI 抓到；评估显式声明由
 CI 兜底或本地最小子集，不新增本地工具链）；③ 批478 日志留存 B+C（待拍板）；
 ④ 批483 C 方案待真板；⑤ 批345 待 `v*` 发布窗；⑥ 每轮例行。
+
+**2026-12-06 批685 esp32 运行面逐帧错误打点限流（`6555f2ab`）**：事实——运行面
+11 处逐帧/逐拍错误行（OLED 角度行/胶囊眼/点阵、轨压采样、舵机 pan/tilt/SCAN/
+扫摆）此前按帧率直打；按 pi/桥同一纪律接入 `periph_mech::log_gate`——`RtPeriph`
+增 `row_log/expr_log/frame_log/rail_log/servo_log` 五计数（同一操作的两处入口共用
+一个计数，成功即复位），11 处日志改走 `rr3_note`（前 3 次逐条、其后每 30 次一条
+摘要，文案保留原前缀并带连续次数）；Move 作业级失败行不动（本就带持久累计且同步
+回 outbox ERR）。esp32 侧无宿主测试面：判据 = esp32-gates 双目标编译（CI 绿）+
+本地 `check.sh` rc=0（247 PASS）；metrics 2.47/8、重复率 0.45%；三远端同哈希
+`6555f2ab`；CI 四腿 success（platforms 10/10、五芯片 5/5，ESP32 classic 10.2min）。
+**下轮任务拟定**：① 批686：本地门禁 esp32 排除面显式化；② 批687：dead_code
+豁免审计；③ 批478/483/批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批686 本地门禁显式声明 esp 条件工程排除面（`f4c717d8`）**：事实——
+`check.sh` 的 ④/④b/⑥ 一直排除四件 esp 条件工程（本机无 xtensa/espidf 工具链），
+但排除在输出里完全隐身——批684 的 needless_borrow 只能由 CI 抓到，247 PASS 容易
+被读成"全部工程已覆盖"。修复：④ 与 ⑥ 各打一行 `SKIP ④-esp / ⑥-esp`（点名四件
+工程、排除原因与执法归属 CI platforms 腿），文件头注释同步登记；不改判据与退出
+码。判据——`bash -n` 通过、`check.sh` rc=0 且 PASS 仍 247、两行 SKIP 在输出中；
+三远端同哈希 `f4c717d8`；CI 四腿 success（platforms 10/10、五芯片 5/5）。
+**下轮任务拟定**：① 批687：dead_code 豁免审计（逐项裁定接线/删除/保留+理由）；
+② 批688：`too_many_arguments` 收敛；③ 批478/483/批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批687 dead_code 豁免审计（无源码改动）**：事实——全仓
+`#[allow(dead_code)]` 按符号 grep 消费面逐项核对（不看注释相信），12 处四组：
+① bt 状态机 6 处（`Connected` + 四转移方法 + 相位）——设计册 N-5/MC-9 已裁定
+`net.bt` 为 placeholder，事件面未登记、主循环不构造，消费面仅转移矩阵单测；
+触发条件 = 配网备选通道立项/BlueZ 真后端批。② pi `main.rs` 3 处——共享机制件
+（face/servo mech）与生成主题表的"完整面"，本板只消费子集；触发条件 = 停止
+跨板共享时收敛。③ interact `panel/server.rs` 2 处——两常量由 check.sh ⑩ 的
+awk 导出词表消费，Rust 侧无调用点；触发条件 = 门禁改读其他真值源。④ brain
+`dialog/mech.rs` 1 处——`Rr3DialogTurn` 已构造入库、字段读取面（面板回看）属
+后续批；触发条件 = 回看面落地。结论——无陈旧豁免可删、无真死码（本批不删任何
+符号）。**下轮任务拟定**：① 批688：`too_many_arguments` 收敛（rrd supervisor/
+spawn/profile reject + sim drill repo 五处，只读上下文与启动现场表分别收成结构
+体）；② 批689：大文件预拆三件（esp32 playout 454 / rrd counters 453 / rr-ipc
+uart 446）；③ 批690：OTA bootenv 回滚链机制审计；④ 批478/483/批345 外部待办；
+⑤ 每轮例行。
