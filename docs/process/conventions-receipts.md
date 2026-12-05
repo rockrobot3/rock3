@@ -9772,3 +9772,22 @@ PASS。判据——`metrics --self-test` 全 PASS（新增 Python 档一例：1+
 分表、`verdict` 27 按判据分族、`audit` 16 按校验面分组），每拆一个就把 `py_cc_*` 基线
 跟到新低水位（只降不升的另一半：基线不跟，低水位落不了地）；② 批700：status.md 能力
 表长行证据面复核；③ 批478/483/批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批699 死码豁免立机读账与门 ⑪（`98509b80`）**：事实——全仓
+`allow(dead_code)` 实测 16 处，其中 **4 处是 `cfg_attr(not(unix), allow(dead_code))`**
+（平台条件编译，非死码）；真死码 **12 处 / 5 文件**，与批688 人工审计数一致。处置：
+① `tools/ci/baseline/dead-code-ledger.txt` 逐文件记 条数 + 理由 + 解除条件（bt 5＝
+状态机骨架待 BlueZ 后端；pi main 3＝共享原子件整文件引入只消费子集；panel 2＝词表
+由门 ⑩ 读源码消费；dialog 1＝历史记录类型生产只写；rrd tests support 1＝测试件按需
+取用）；② `tools/ci/audit/dead_code.py` 接**门 ⑪**，判据是逐文件条数相等（总数相等
+会掩盖搬家），账缺项/源码多出/条数不符任一即红、账打空即失效；内层
+`#![allow(dead_code)]` 一并计数（**首跑即抓出漏计一例**）；③ 六处豁免点补行内理由。
+顺带：新增脚本把 Python CC 均值抬到 4.75（基线 4.74），按纪律**拆自己而不是抬基线**
+——`dead_code.ledger` 拆出 `_row`、`ci_cache.summarize` 拆出 `_families`/`_oldest`，
+均值回落到 **4.72** 并把基线跟到 4.72。判据——`check.sh` rc=0（含 ⑪ 步 PASS）；
+`dead_code` 自检五例全 PASS；`metrics` Python 档 4.72/33（403 函数）；文档门 rc=0；
+三远端同哈希 `98509b80`。**下轮任务拟定**：① 批700：`too_many_arguments` 余量两处
+结构体化（`tools/sim/src/drill/repo.rs`、`base/runtime/rrd/tests/support/inst.rs`，
+沿用批686/687 的上下文结构体法，测试支撑件先判是否值得拆）；② 批701：OTA `bootenv`
+回滚链机制审计（沿用 677/679 的时序缝/绕过面方法）；③ 批478/483/批345 外部待办；
+④ 每轮例行。
