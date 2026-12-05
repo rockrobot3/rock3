@@ -136,12 +136,17 @@ A/B 切换的断电安全不靠"翻标志不失败"，靠**失败可回**。U-Bo
 - raw env 载体（`[crc32 LE][k=v\0]…\0`）的解析/渲染/改键，CRC 与 A-IPC 载荷
   同一份实现（`rr3_crc32`）；坏 CRC、截断、重复键、非 UTF-8 一律 fail-closed 拒读。
 - `/etc/fw_env.config` 解析（`device offset env_size [sector_size num_sectors]`，
-  数支持 `0x`）——env 存储位置/偏移/容量从板上配置来，工具不猜。
+  数支持 `0x`）——env 存储位置/偏移/容量从板上配置来，工具不猜。**多行 config
+  （冗余双份 env）由 `rr3-ota-ctl` fail-closed 拒绝**（批692）：多副本同步写未
+  实现前，写首份而 U-Boot 读另一份就是假绿；拒绝文案点明改用 `fw_setenv` 或
+  先核对/改为单份布局。
 - 回滚链状态迁移：`rr3_rollback_arm(limit, altcmd)` 落第 4 步四变量、
   `rr3_rollback_ok()` 落第 6 步解除；`altbootcmd` 由调用方给（distro boot 的
   备援命令随板/构建而变，契约不预造），空落点与 `bootlimit=0` 当场拒。
 - 区读写走 `std::fs` 定位读写（无 ioctl），板上 Linux 与主机 macOS 测试面同一份
   代码；主机用例用临时文件顶替块设备，验证偏移、整区覆盖、区外字节不动。
+  **写侧落盘后 `fsync`**（批692：`File::flush` 是空操作，成功返回后断电不得丢
+  这笔上膛/解除）。
 - 第 3 步（extlinux 标签改写）仍由 `bootconf` 的 switch/factory 承担，两件拼起来
   才是完整的一轮 A/B 切换。
 
@@ -159,7 +164,10 @@ A/B 切换的断电安全不靠"翻标志不失败"，靠**失败可回**。U-Bo
    （env / RTC / I2C EEPROM）；无载体则 altbootcmd 链不生效，回滚退化为人工。
 4. 写侧改由 `rr_ota::bootenv` 自实装后**不再依赖** `fw_setenv`/`fw_printenv`
    （不再需要 `BR2_PACKAGE_UBOOT_TOOLS`）；仍需核对 `/etc/fw_env.config` 的
-   env 存储偏移/容量是否命中本板 U-Boot 布局，以及冗余双副本是否需要同步写。
+   env 存储偏移/容量是否命中本板 U-Boot 布局。**冗余双副本已按 fail-closed
+   裁定**（批692：多行 config 拒绝执行）；真板若确认是双副本布局，再立项
+   "双副本同步写"（含 U-Boot flags 字节/择份规则），在此之前不许单份写冒充
+   成功。
 5. `/proc/cmdline` 实际形态：确认 root 是 `LABEL=rr_X` 而非裸设备。
 6. boot 分区挂载点与读写权限（`/boot` 或独立挂载），以及 rr3-ota-ctl 的
    运行身份与最小权限面。
