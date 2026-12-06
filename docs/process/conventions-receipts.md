@@ -10070,3 +10070,12 @@ rc=0、`check.sh` rc=0（396 PASS）。
 三远端同哈希 `985cb82f`。
 **下轮任务拟定**：① 批721：`post-build.sh` 只读审计（镜像内容面与 S99rrd PID 身份面，
 改动触发 80 min 全量构建，先读后改）；② 缓存观察；③ 批478/483/批345 外部待办。
+
+**2026-12-06 批721 717–720 的 CI 正回执（证据头 `20126fdc`）**：gate / hosts /
+integration / platforms 四腿全绿；**hosts 的 macOS 腿正是批720 首拍真红的落点，
+本拍转绿＝根因修复在失败平台上被证**；platforms 五芯片 5/5；buildroot 保持第 14 拍
+success。批717 的 tick 拆册与批720 的桥/boot 用例改动随 gate 的 workspace 测试真跑。
+判据——`ci-status` 无 RUNNING 漂红；三远端同哈希 `20126fdc`。
+**下轮任务拟定**：① 批722：`post-build.sh` 只读审计（镜像内容面与 S99rrd PID 身份面，
+改动触发 80 min 全量构建，先读后改）；② 缓存观察（约 12-09 后复核 ≈82%）；
+③ 批478/483/批345 外部待办。
