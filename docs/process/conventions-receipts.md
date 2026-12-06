@@ -10020,3 +10020,26 @@ integration / platforms 四腿全绿；platforms 五芯片 5/5，最慢腿
 **下轮任务拟定**：① 批717：`post-build.sh`（216 行）只读审计（镜像内容面逐项对表，
 先读后改——全量构建 80 min）；② 缓存预算观察至旧 esp 键驱逐；③ 批478/483/批345
 外部待办；④ 每轮例行。
+
+**2026-12-06 批717 watchdog 摘要册拆出 tick.rs（`f2124f1d`）**：批715 把摘要累加器、
+行格式化与超时点名都放进 `daemon/tick.rs`，该文件 365→484 行，逼近 500 行门（本轮
+自造的余量风险）。处置：三者整段迁 `daemon/tick/wd_note.rs`（141 行，含行形用例），
+`tick.rs` 回到 365；跨册只提 `rr3_tick_over`/`WD_OVERRUNS` 两处 `pub(super)`，判据
+仍单点。行为零变化。判据——lib 374、`e2e_super_note` 1/1、clippy 干净、`check.sh`
+rc=0（396 PASS）、0.76% / CC 2.47；生产面最高 440 行、测试面最高 462；三远端同哈希
+`f2124f1d`。
+**下轮任务拟定**：① 批718：选中清单时效审计（`too_many_arguments` 仅剩 2 处豁免、
+esp32 逐帧日志已有闸、counters/uart/playout <320 行）；② 批719：OTA bootenv 回滚链
+只读审计；③ 缓存观察；④ 批478/483/批345 外部待办。
+
+**2026-12-06 批718 选中清单时效审计**：四条已闭、两条为已裁定豁免——①
+`too_many_arguments` 现仓仅 2 处（sim 的 manifest 契约生成器、rrd tests support 的
+spawn 夹具，均带裁定注释），清单里的 spawn / supervisor / profile::boot::reject
+三处已在批688 收进结构体；② 死码豁免账本 17 处 / 6 项逐项有理由与解除条件，门 ⑪
+执法；③ 测试面 unused_imports 5 处按"分包口径产物"裁定保留（账本单列）；④ esp32
+逐帧失败行批685 已有 `Rr3LogCount` 闸（前 3 条后每 30 条摘要），五条各自计数；
+⑤ counters 321 / uart 174 / playout 288 行，最高生产文件 440、测试 462（tick 拆分后
+365）。无需改码；OTA bootenv 审计单列批719。判据——账本实扫、`grep` 两处、
+`wc -l` 实测、`check.sh` rc=0（396 PASS）。
+**下轮任务拟定**：① 批719：OTA bootenv 回滚链只读审计（arm/ok/CRC/altbootcmd 对
+M6 判据）；② 缓存观察；③ 批478/483/批345 外部待办。
