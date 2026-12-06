@@ -10229,3 +10229,9 @@ reference 与用例。判据——e2e_ctl 7/7、`check.sh` rc=0（401 PASS）；
 工具登记为已知覆盖缺口。判据——workflows_audit 自检+真仓 rc=0、`check.sh` rc=0
 （401 PASS）；CI 四腿 `ab2c08f` 全绿（hosts 含 Windows/macOS）、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-07 批737 Windows 中性子集扩面（`c1e3a5af`）**：`periph-mech` 零平台
+叶子依赖、源码零 Unix 引用，纳入 Windows 独立工程编译面（4→5 条）；
+`rr3-sentinel-harness` 因直接用 `rr_ipc::transport::uart`（termios）不纳入，
+登记为排除理由。判据——workflows_audit rc=0、`check.sh` rc=0（401 PASS）；
+CI 四腿 `c1e3a5a` 全绿（Windows 腿真编 periph-mech）、五芯片 5/5；三远端同哈希。
