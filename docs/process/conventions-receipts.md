@@ -10010,3 +10010,13 @@ watchdog 共用；watchdog 每窗口一行 `watchdog 稳态 窗口/节拍/扫描
 **下轮任务拟定**：① 批716：计数器落盘线程的周期面复核（只有节流、无摘要——先判
 "卡住会不会被发现"）；② 缓存预算观察至旧 esp 键驱逐；③ 批478/483/批345 外部待办；
 ④ 每轮例行。
+
+**2026-12-06 批716 714/715 的 CI 正回执（证据头 `a4f0abad`）**：gate / hosts /
+integration / platforms 四腿全绿；platforms 五芯片 5/5，最慢腿
+`esp32-gates / ESP32（classic）` 8.x min；buildroot 保持第 14 拍 success。批714 的
+桥用例修复随 gate 的 workspace 测试真跑（hosts 的 macOS 腿同时绿），批715 的
+`e2e_super_note` 两行断言同拍覆盖。判据——`ci-status` 无 RUNNING 漂红；三远端同
+哈希 `a4f0abad`。
+**下轮任务拟定**：① 批717：`post-build.sh`（216 行）只读审计（镜像内容面逐项对表，
+先读后改——全量构建 80 min）；② 缓存预算观察至旧 esp 键驱逐；③ 批478/483/批345
+外部待办；④ 每轮例行。
