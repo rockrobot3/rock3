@@ -164,6 +164,14 @@ CLI 的成功行因此带有序后续步骤（`先 arm 后 switch`）——工�
 - 第 3 步（extlinux 标签改写）仍由 `bootconf` 的 switch/factory 承担，两件拼起来
   才是完整的一轮 A/B 切换。
 
+**单写者假设（批719 审计）**：`rr3-ota-ctl rollback arm/ok` 的读-改-写三步之间
+没有跨进程锁；当前 `rollback ok` 无运行期调用者（M6 板面接线后才会有"启动成功
+标记"与"OTA 代理"两个写者）。若两者并发，交错可能是 `arm` → `ok` → `switch`：
+清除把刚上膛的 `upgrade_available` 抹回 0，新槽就在无回滚保护下启动——正是本节
+禁止的"已 switch、未 arm"的反向变体。**M6 落地时必须把两个写者收进同一进程/
+同一事务，或在这层加跨进程锁**；在此之前保持单操作者纪律，不提前加锁（现在没有
+第二个写者，陈旧锁与 /var/lock 权限面只会新增失败模式）。
+
 ### 板上核对项清单（硬件未采购，以下全部未实测）
 
 1. **boot 分区是 vfat**（genimage.cfg `image boot.vfat`）：vfat 无日志，

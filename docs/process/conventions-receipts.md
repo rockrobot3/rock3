@@ -10043,3 +10043,16 @@ spawn 夹具，均带裁定注释），清单里的 spawn / supervisor / profile
 `wc -l` 实测、`check.sh` rc=0（396 PASS）。
 **下轮任务拟定**：① 批719：OTA bootenv 回滚链只读审计（arm/ok/CRC/altbootcmd 对
 M6 判据）；② 缓存观察；③ 批478/483/批345 外部待办。
+
+**2026-12-06 批719 OTA bootenv 回滚链审计**：逐条复核 `rr-ota::bootenv` 与
+`rr3-ota-ctl rollback`——载体 CRC 覆盖补齐尾部、坏 CRC/截断/重复键/非 UTF-8 全
+fail-closed；渲染先算容量、失败设备零字节改动；落盘整区写 + fsync + 逐字节回读
+（批692/701），偏移错误由回读独立暴露；`fw_env.config` 多行即拒、不写首份冒充
+成功；arm 四变量一次 blob 原子落盘、成功行钉"先 arm 后 switch"，ok 清两键保留
+bootlimit/altbootcmd；其余面在板上清单。**新发现**：读-改-写无跨进程锁，当前
+`rollback ok` 无运行期调用者；M6 接线后 `arm→ok→switch` 的并发交错会抹掉上膛
+状态——已写进设计文档"单写者假设"段（含 M6 落地要求：同一事务或跨进程锁），
+不提前加锁。判据——`cargo test -p rr-ota` 37/37、`rr3-ota-ctl` 15/15、文档门
+rc=0、`check.sh` rc=0（396 PASS）。
+**下轮任务拟定**：① 批720：`post-build.sh` 只读审计（镜像内容面）；② 缓存观察；
+③ 批478/483/批345 外部待办。
