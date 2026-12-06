@@ -19,7 +19,8 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
   不回流"一条大 ci.yml"。
 - **职责域七分**：门禁（gate）／平台（platforms）／集成（integration）／
   发布（publish）／出厂轨（buildroot）／覆盖率（coverage）／发布回读
-  （release-anon），互不混装。
+  （release-anon），互不混装；缓存预算治理（cache-prune，批727）是辅助面——
+  只按清单删除无生产者缓存键，不构建、不发制品。
 - **触发面按需**：gate 永远全量（规约门含文档门 ⑤，不设路径过滤）；
   integration、platforms 与 hosts 对纯文档改动跳过（`paths-ignore: docs/**`、
   `**.md`——集成/平台/宿主面对文档零敏感，文档变化由 gate 全量把守；
@@ -57,6 +58,7 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
 | `publish.yml` | build ×2 / build-riscv64 / merge / firmware / distro-bundle / release-verify | 发布面：原生架构双腿构建 + riscv64 交叉腿（QEMU）→ merge 去重（三架构）→ firmware 双芯片（release asset + ghcr OCI）→ distro-bundle（RK3566 快路轨 bundle：release 资产 + ghcr OCI + keyless 签名，批174）→ release-verify 发布总账（tag 窗齐套对拍）。批489 补记：本行此前只列四腿，漏记 distro-bundle / release-verify |
 | `buildroot.yml` | scope / dtb-backport / image / release | Buildroot 装配轨：scope 做镜像面准入（`buildroot-scope.sh` 判定 + 七例自检，漏 `[buildroot-full]` 直接红，批351；自检由 gate 的 `scripts` 腿每次跑，判据脚本自身不在触发面，批557）→ dtb-backport（Linux 6.6 + v6.12 dts 回移编译）→ image（全量镜像 + 内容断言）→ release（tag 窗 oras 推 ghcr）。批489 补记：本行此前漏记 scope |
 | `release-anon.yml` | anon | 发布面匿名回读（周程）：`release-verify.sh --tag auto --with-signature --classes image,firmware` 无凭据回读 ghcr 三架构镜像与固件资产；红经 error 注解压前 5 条 FAIL（判据仍在脚本）。批489 补记：本行此前整条缺失 |
+| `cache-prune.yml` | prune | 缓存预算治理（批727）：按 `tools/ci/baseline/cache-prune.txt` 的「无生产者键前缀」清单删除对应缓存（每条带理由），机制在 `tools/ci/audit/cache_prune.py`（自检五例随 `check.sh` ⑲）。推送清单/机制/本文件即触发，也可手动 dispatch（`dry_run` 默认 false）；凭据只用仓库自带 `github.token`（job 级 `actions: write`），不需要长期 PAT。**不做按年龄的通用清扫**：低频但仍在用的工具链缓存被误删的代价是下次全量重下 |
 
 **数值回传面（续轮二十八；续轮四十三起加丢帧面）**：job 日志匿名不可读（403 已实证），
 check-run annotation 是唯一无需凭据的取数通道。`sim-chain` 的稳态摘要（`since_max` /
@@ -270,6 +272,16 @@ apt 0.31 / kernel 0.14 / docker 0.03 / cargo 0.03——`cargo-esp-…`（crates 
 esp 8.61 / br-dl 1.05 / rust 0.79 / apt 0.31 / kernel 0.14 / docker 0.03 / cargo 0.03。
 键法不改：去掉哈希会让配置变更后的新包源无法落缓存（精确命中时 action 不保存），
 是设计而非缺陷；超预算由 GitHub LRU 驱逐承接，旧 esp 键约 12-09 释放后 ≈8.25 GB（82%）。
+**批727 出清机制（不靠等 7 天）**：本地无 GitHub 写凭据（无 `gh`、无
+`hosts.yml`/`.netrc`/`GITHUB_TOKEN`；GitHub MCP 工具面也没有 actions/caches 管理），
+所以治理动作放进流水线内、用仓库自带的 `github.token`（job 级 `actions: write`）：
+政策是 `tools/ci/baseline/cache-prune.txt`（`<键前缀> | <理由>`，只列**已无生产者**
+的键），机制是 `tools/ci/audit/cache_prune.py`（`--list`/`--dry-run`/`--self-test`，
+纯 stdlib），工作流 `cache-prune.yml` 只在清单/机制/自身变更时跑（或手动 dispatch）。
+设计上**不做按年龄的通用清扫**——低频但仍在用的 `br-dl`/工具链缓存被误删，代价是
+下次全量重下；`actions/cache` 精确命中时不保存，清对了也会在下次使用后重新落键。
+清单解析/前缀匹配是删除动作的唯一判据，自检接在 `check.sh` ⑲（删除是破坏性动作，
+错一行就误删在用键）。
 
 **时长基线（2026-11-27 立，只作评审基线、不成门）**：run 墙钟是"变慢"最早可见的信号；
 job 日志匿名不可读（403），故只记 run 级时长，**不宣称缓存命中率**。取证快照
