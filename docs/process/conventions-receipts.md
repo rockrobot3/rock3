@@ -10140,3 +10140,10 @@ P6 假红：pid 复用撞上 12-03 残留 `<socket>.log`（append 不 truncate�
 被判成 2——路径派生收敛到 support（`rr3_test_sock`/`rr3_test_log_dir`），P6
 起跑前清残根（与 P5 `stage_sink` 同一纪律）。判据——`check.sh` rc=0（401
 PASS）、metrics 全绿；三远端同哈希 `104b138c`。
+
+**2026-12-06 批727 CI 正回执（`104b138c` / `fd4e53e0`）**：gate（本地头
+`fd4e53e0`）/ hosts / integration / platforms 四腿全绿，platforms 五芯片 5/5；
+`cache-prune` 在 `104b138c` success；buildroot 保持第 15 拍 success（本批不触
+镜像面）。最慢腿 `esp32-gates / ESP32（classic）` **9.0 min**，S3 6.8 min——
+下一批评估并行/缓存细化的实测基线；`CACHE` 行同拍回读 8.25/10 GB（esp 5.91 /
+br-dl 1.05）。三远端同哈希 `fd4e53e0`。
