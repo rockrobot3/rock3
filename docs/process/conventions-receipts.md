@@ -10056,3 +10056,17 @@ bootlimit/altbootcmd；其余面在板上清单。**新发现**：读-改-写无
 rc=0、`check.sh` rc=0（396 PASS）。
 **下轮任务拟定**：① 批720：`post-build.sh` 只读审计（镜像内容面）；② 缓存观察；
 ③ 批478/483/批345 外部待办。
+
+**2026-12-06 批720 测试同步去固定等待赌注（`b83b0f74` / `985cb82f`）**：CI 真红两处，
+同一根因。① hosts/macOS `uart_hangup_closes_uds` 在 `wait_eof` 的 `set_read_timeout`
+处 panic（本地 12/12 不复现，注解截断拿不到错误值）；把"等数据/等 EOF"建在会失败的
+`setsockopt(SO_RCVTIMEO)` 上，且 `rr3_send_up` 的 15s 读超时把 800ms 重发节奏拖成
+15s——丢块后必超总期限。处置：三处读取与写窗口轮询全部改非阻塞读 + 内部期限
+（10–20ms 轮询），真错误照旧点名，故障不当 EOF。② 全 workspace 并行下
+`e2e_boot_miss` 三条同拍红：`sim_peer` exec→注册越过 5s（批533 是 2.3s）；宽限
+3s→8s（核对点 10s），未注册脚本寿命改 stop 文件 + 20s 上限（断言后落 stop，零泄漏，
+`/tmp` 与进程面已核无残留）。判据——桥套件 3 遍 15/15 + 四进程并行 4/4；boot_miss
+单跑 5/5 两遍 + 三份二进制并发 5/5；workspace 全绿；`check.sh` rc=0（396 PASS）；
+三远端同哈希 `985cb82f`。
+**下轮任务拟定**：① 批721：`post-build.sh` 只读审计（镜像内容面与 S99rrd PID 身份面，
+改动触发 80 min 全量构建，先读后改）；② 缓存观察；③ 批478/483/批345 外部待办。
