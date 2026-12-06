@@ -9956,3 +9956,19 @@ supervisor 单测 10/10、`e2e_super_note` 1/1、clippy 干净、`check.sh` rc=0
 **下轮任务拟定**：① 批711：platforms 收口回读（五芯片 5/5、SLOW 最慢腿）并核
 gate/hosts/integration；② 缓存预算观察至旧 esp 键驱逐；③ 批478/483/批345 外部
 待办；④ 每轮例行。
+
+**2026-12-06 批711 CI 收口回读（证据头 `62e98b82`）**：新头四腿全绿——gate / hosts /
+integration / platforms 均 success；platforms 五芯片 5/5，最慢腿
+`esp32-gates / ESP32（classic）` 8.6 min；buildroot 第 14 拍 success（80.8 min）。
+批708 的线级用例随 gate 的 `cargo test --workspace` 真跑，批710 的 `节拍=20ms`
+断言同拍覆盖。本条为纯文档提交（`paths-ignore` 不触发 platforms/integration/hosts）。
+
+**2026-12-06 批712 巡检自检并入本地门禁 ⑲（`46fb4968`）**：`ci-status.sh --self-test`
+此前只在 CI gate 跑——批707/709 改 CACHE 分族与告警渲染时，本地门禁没有执法点，
+"本地全绿、推送后红"正是 ⑲ 立门要治的同类缺口。处置：⑲ 块内先跑该自检（离线、
+不取真数据、不触网），不新增 step 行（`gate_steps.txt` 34 步契约不动）。判据——
+`check.sh` rc=0、PASS 269→396（差额为巡检自检明细）；步骤清单审计通过；三远端
+同哈希 `46fb4968`。
+**下轮任务拟定**：① 批713：rrd 收尸/到期路径二次审计（`reap.rs` / `spawn.rs` 的
+所有权与僵尸面）；② 缓存预算观察至旧 esp 键驱逐（约 12-09）；③ 批478/483/批345
+外部待办；④ 每轮例行。
