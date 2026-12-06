@@ -10235,3 +10235,12 @@ reference 与用例。判据——e2e_ctl 7/7、`check.sh` rc=0（401 PASS）；
 `rr3-sentinel-harness` 因直接用 `rr_ipc::transport::uart`（termios）不纳入，
 登记为排除理由。判据——workflows_audit rc=0、`check.sh` rc=0（401 PASS）；
 CI 四腿 `c1e3a5a` 全绿（Windows 腿真编 periph-mech）、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批738 Windows 独立工程覆盖账（`f7bdc5d6`）**：新增
+`tools/ci/baseline/windows-indep-exclude.txt`（16 条排除理由）与
+`windows_scope.py`（每个独立工程必须真编或带理由排除；未决策/重叠/账上多余/
+子集为空/坏行都点名），由 `workflow_rules.audit` 统一执法、随 workflows_audit
+自检（5 条纯判据用例）。modules/* 的排除理由经静态审计坐实（rr3mod 的
+bootstrap/serve 为 cfg(unix)，非 Unix 只余 manifest 常量）。判据——自检 5/5、
+真仓 rc=0、`check.sh` rc=0（406 PASS）；CI 四腿 `f7bdc5d` 全绿、五芯片 5/5；
+三远端同哈希。
