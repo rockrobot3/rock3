@@ -348,8 +348,12 @@ classic 具名腿只剩 periph-base 与整片镜像。判据一条不删、产�
 结构性节省是 153s（三门不再串在 classic 路径：若不迁，本拍 classic 应 ~10.3 min）；
 墙钟读数同时受 periph-base 编译在共享 runner 的波动影响，不把 7.8 全归因于配平。
 代价：classic 三门不再挂在五芯片具名腿前缀下（与 511 拆出的 uart 同款；workflow
-结论与 RED-JOB 行仍点名到腿/步骤，`CHIPS` 只判具名腿覆盖）。**下一触发**：若
-aux 或 S3 涨到 >8 min，或 periph-base 稳定 >7 min，再评估 target 缓存或减编译面。
+结论与 RED-JOB 行仍点名到腿/步骤，`CHIPS` 只判具名腿覆盖）。
+**第二拍（注释订正头 `8d36f2a1`，run `47663807400`）**：classic 8.7 / aux 4.6 /
+S3 7.0 / 墙钟 8.8——periph-base 在更慢宿主上约 7.5 min，证明配平省的是固定的
+153s 串行门，而绝对墙钟的主项仍是 periph-base 编译量（实测 5.0–7.5 min 波动）。
+**下一触发**：若 aux 或 S3 涨到 >8 min，或 periph-base 稳定 >7 min，再评估
+target 缓存（4.6 GB 超预算，暂不可行）或减 periph-base 编译量。
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =

@@ -10156,4 +10156,8 @@ br-dl 1.05）。三远端同哈希 `fd4e53e0`。
 ci-status --self-test 通过、`check.sh` rc=0（401 PASS）；落地 run `47662760168`
 success：aux 4.5 / classic 7.7（periph-base 6.65，宿主波动）/ S3 7.4，platforms
 墙钟 9.0→**7.8 min**，四腿全绿、五芯片 5/5。同批订正 S3 行"同 classic 五门"的
-旧误记（S3 实为 periph-base ＋ act-sense 两门）。
+旧误记（S3 实为 periph-base ＋ act-sense 两门）。**第二拍**（注释订正头
+`8d36f2a1`，run `47663807400`）classic 8.7 / aux 4.6 / S3 7.0 / 墙钟 8.8：
+periph-base 在更慢宿主上约 7.5 min，配平省的是固定 153s 串行门，绝对墙钟主项仍是
+periph-base 编译量（5.0–7.5 min 波动）；target 缓存 4.6 GB 超预算，下一手只能
+减编译面。
