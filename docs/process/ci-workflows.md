@@ -30,7 +30,10 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
   仓库根，本仓根无 `Cargo.toml`，等于空转）；凡跨多清单共写仓根
   target-dir（`/tmp/rr3-build`，见 `.cargo/config.toml`）的作业再加
   `cache-all-crates: "true"`，否则共享依赖每拍冷编。esp 工具链缓存在
-  `.github/actions/esp-toolchain` 内三处，单点维护。apt 安装（归档偶发单包
+  `.github/actions/esp-toolchain` 内三处，单点维护。预算实况以 `ci-status`
+  的 CACHE 行为准（2026-12-07 复核：8.25/10 GB，esp 两键 5.91 占七成；
+  余量小于单键 ≈2.96 GB，键换代的新键写入窗口可能瞬时越界触发 LRU，换代后
+  一拍须核对 CACHE 行与 br-dl/rust 是否被误伤）。apt 安装（归档偶发单包
   404/索引滞后）统一走 `.github/actions/apt-retry`（三次有界重试，末次经
   log-digest 压注解）——workflow 只给包名、标题与日志名。托管 macOS 腿的依赖
   预取走 `tools/ci/lib/fetch.sh`（三次有界重试；2026-11-27 实测 runner 偶发
