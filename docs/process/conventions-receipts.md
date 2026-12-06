@@ -10293,3 +10293,10 @@ Python CC max 33→16、均值 4.67→4.61、`check.sh` rc=0（408 PASS）；CI 
 健康路径每行只剩行字节一次分配。判据——rrd log 面单测 20/20、`check.sh` rc=0
 （408 PASS）、metrics 2.47/8 与重复率 0.75% 不动；CI 四腿 `916f13e` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批746 per-unit 轮转边界对表（`1f42307c`）**：材料"per-unit
+2 MiB×2 代"实为每次 spawn 打开前检查（长驻单元 stderr 无硬限，子进程持 fd
+直写）。订正材料口径（rrd 自身预算强制 / per-unit 仅 spawn 窗口收口 / 68 MB
+属崩溃循环口径）；新增 `unit_log_rotates_at_open`（3 MiB 打开即让位 `.1`、新代
+从零）把契约钉住。判据——supervisor 单测 2/2、`check.sh` rc=0（408 PASS）、
+metrics 不动；CI 四腿 `1f42307` 全绿、五芯片 5/5；三远端同哈希。
