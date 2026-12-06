@@ -10258,3 +10258,10 @@ bootstrap/serve 为 cfg(unix)，非 Unix 只余 manifest 常量）。判据—�
 旧代在前；两代各限 64KiB。新增 `rr3_backfill_order` / `rr3_backfill_merged`。
 判据——`backfill_rotated_order`（n1/n2 + o1/o2 → n2,n1,o2,o1）、log 16/16、
 `check.sh` rc=0（408 PASS）；CI 四腿 `304267d` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批741 轮转+重启回填 e2e（`3e3328ef`）**：新增
+`rrd_run_rotated_recall`：第一世收尸行落盘后把 `rrd.log` rename 成 `.1`，第二世
+同 socket 重启仍能经 `.1` 尾块回填在 `ctl.logs` 取到该行，且当前代文件不含它
+（判据独有）；夹具按 tag 参数化，原 `rrd_run_lines_disk` 判据不变。判据——
+e2e_profile 7/7、`check.sh` rc=0（408 PASS）；CI 四腿 `3e3328e` 全绿、五芯片
+5/5；三远端同哈希。
