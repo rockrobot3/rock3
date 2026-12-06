@@ -10207,3 +10207,10 @@ release 87 / 其余 54）、S3 297s（99/61/91/46），占比与首拍一致，�
 判据——`sink_rotate_fail_keeps_budget`（同名目录占 `.1` 制造失败）、sink 6/6、
 rrd lib 377、`check.sh` rc=0（401 PASS）；CI 四腿 `8548931` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-07 批734 counters 故障读面归一（`4fef5842`）**：`ctr_store_fails`
+与 `ctr_store_err` 分属两个同步点，恢复瞬间可能读到"0 失败 + 旧错误"；建目录
+失败的错误还带 `RR3_DATA_DIR` 绝对路径（文档声称已折）。处置：读面经
+`rr3_fault_norm` 归一（fails=0 ⇒ None）；建目录错误折成 `<data-dir>`。
+判据——`fault_read_no_stale_err`、`dir_err_folds_path`、counters 17/17、
+`check.sh` rc=0（401 PASS）；CI 四腿 `4fef584` 全绿、五芯片 5/5；三远端同哈希。
