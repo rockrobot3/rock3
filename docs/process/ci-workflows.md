@@ -220,6 +220,18 @@ aarch64 腿同一套步骤出 RK3566 快路轨的版本化 bundle（`cross-artif
 只读、不登录：`--tag auto --with-signature --classes image,firmware`——校验已发布最新
 正式版的三架构、证明面、固件九件与 keyless 签名；手动复跑不再需要拉五芯片全矩阵。
 
+**distro 首次发布的前置（2026-12-06 批704 审计，只读）**：机制面已同源，无需改码——
+`publish.yml` 的资产名取 `steps.meta.outputs.version`（`VERSION` 去 `v`，如 `0.0.9`），
+`release-verify` 的 `need_titles` 取 `TAG#v`（同值）；OCI 标签两边都用 `v<VER>`
+（`publish` 用 `github.ref_name`、总账用 `--tag`），`artifactType` 与签名 identity 正则
+也逐字对齐。**真正的前置是包可见性**：ghcr 首次推送出来的包默认**私有**，改
+visibility 只能人工在包设置里做（`GITHUB_TOKEN` 无权改），CI 永远不可能自愈。
+故首次 `v*` 发布后按此序收口：① `distro-bundle` 绿且 release 资产两件在册；
+② 包设置把 `rockrobot3-distro` 改 public；③ 才把 `release-anon.yml` 的 `--classes`
+扩到含 distro（批345 的触发条件）。在 ② 之前扩面，匿名回读会以 403 报**未定**而不是
+假绿——本轮已让 `release-verify` 在非 404 拒绝时补一行 `NOTE`（403 常见原因＝包私有），
+把"私有"与"没发"分开说。
+
 **整片烧录镜像（2026-11-26 补）**：classic safe 与 S3 full 各出单文件整片镜像
 （4 MB / 16 MB，bootloader + 分区表 + app，`write_flash 0x0` 直烧），由
 `tools/deploy/image-esp32.sh` 装配并自检三点 magic 与整片尺寸；espflash 固定
