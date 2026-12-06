@@ -9847,3 +9847,25 @@ rc=0；本批不触 workflow。**下轮任务拟定**：① 批704：容器/发�
 tag 推导与 ghcr 推送步是否与 `v<VER>` 同源；② 批705：按批702 新纪律复核 rrd 收尸/
 重启路径的日志两段（第一次把新规约用在自家代码上）；③ 批478/483/批345 外部待办；
 ④ 每轮例行。
+
+**2026-12-06 批704 distro 首发前置审计 + 镜像面收窄（`c1bd8340` / `16148aab`）**：事实——
+只读审计 distro 发布面（`v*` 回执未到，先查机制同源）：资产名 `publish` 取 `version`
+（`VERSION` 去 `v`）、`release-verify` 取 `TAG#v`，同值；OCI 标签两边都是 `v<VER>`；
+`artifactType` 与 keyless identity 正则逐字对齐；`distro-bundle` 已在
+`release-verify.needs`——**机制面同源、无需改码**。真正的前置是包可见性：ghcr 首推的包
+默认私有，改 visibility 只能人工在包设置里做（`GITHUB_TOKEN` 无权改），故首次 `v*`
+后按序收口：distro-bundle 绿 → 包转 public → 才把 `release-anon` 的 `--classes` 扩到
+含 distro（批345 触发条件）。同批改善分诊：`release-verify` 在非 404 拒绝时补 NOTE
+（403 常见原因＝包私有），把"私有"与"没发"分开说。**首拍真红与根因修复**：`c1bd8340`
+触发 buildroot `scope` 红——`release-verify.sh` 在镜像面清单里，一次诊断文案改动就要
+拉 87 min 全量镜像；根因是耦合过宽（该脚本只在 tag 门后的 release 腿跑，改不了镜像
+字节）。处置＝三源同步收窄（`buildroot.yml` paths / `buildroot-scope.sh` 正则 /
+`image_scope.py` `REF_EXEMPT` 带理由），并按规则在收窄提交上带 `[buildroot-full]`
+付一次全量构建（`16148aab`）。覆盖面不丢：其判据由 gate scripts 的 `--self-test` 每拍
+执法。判据——`buildroot-scope --self-test` 七例 PASS、`image_scope` 三向判等 PASS、
+`workflows_audit` PASS、`check.sh` rc=0；三远端同哈希 `16148aab`。
+**下轮任务拟定**：① 批705：按批702 日志两段纪律复核 rrd 收尸/重启路径（supervisor
+有状态变化行、无周期摘要行——稳态下无输出；拟加每窗口一行 alive/pending/降级数与最慢
+一拍，纯格式化函数可单测、env 可调窗口）；② 批706：TODO 面机读化（把"无真 TODO 债"
+变成门 ⑪ 的一个 kind，排除 `mktemp XXXXXX` 与 buildroot 注记占位符）；③ 批478/483/
+批345 外部待办；④ 每轮例行。
