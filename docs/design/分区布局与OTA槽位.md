@@ -120,16 +120,28 @@ A/B 切换的断电安全不靠"翻标志不失败"，靠**失败可回**。U-Bo
 | `altbootcmd` | 备援启动命令——回滚的落点（切回原槽） |
 | `upgrade_available` | 置 1 时 bootcount 才计数；新槽启动成功后清零，回滚链解除 |
 
-标准断电安全序（板上实装时不得违反，与上方"断电安全约束"同源）：
+标准断电安全序（板上实装时不得违反，与上方"断电安全约束"同源；**批701 订正 3/4 顺序**）：
 
 1. 写对侧槽镜像（任意时刻断电，原槽完好）；
 2. 校验对侧（hash + manifest 契约）；
-3. 翻引导标志——本批已实装的 extlinux 标签改写即此步；
-4. `fw_setenv upgrade_available=1 bootcount=0 bootlimit=N altbootcmd=<回原槽>`；
+3. **上膛**（必须先于翻标志）：`fw_setenv upgrade_available=1 bootcount=0
+   bootlimit=N altbootcmd=<回原槽>`；
+4. 翻引导标志——extlinux 标签改写（`switch`）；
 5. 重启进新槽；
 6. 启动成功（健康判定点）→ `bootcount=0 upgrade_available=0`，回滚链解除；
 7. 启动失败 → bootcount 达 bootlimit → U-Boot 自动走 `altbootcmd` 回原槽；
    恢复出厂场景则由 rr_factory 镜像内恢复流程把标签切回（最近好槽或 rr_a）。
+
+**为什么 3/4 不能互换（批701 时序缝审计）**：断电落在两步之间时——
+
+| 顺序 | 断在两步之间时的板子状态 | 后果 |
+|---|---|---|
+| 先上膛、后翻标志（本序） | 仍从原槽启动，`upgrade_available=1` 让 bootcount 照常累计，达限走 `altbootcmd`（落点仍是原槽） | 最坏多几次重启，**没有变砖面** |
+| 先翻标志、后上膛（旧序） | 新槽已生效而 `upgrade_available=0`：U-Boot 不计数、不执行 altbootcmd | 坏槽启动失败即**无回滚保护**，只能 maskrom |
+
+CLI 的成功行因此带有序后续步骤（`先 arm 后 switch`）——工具不知道操作者"现在
+到哪一步"，故不加检查；这句话是操作面的唯一提示，`rollback_ok_env_file` 用例
+把它钉住（文案被改掉即红）。
 
 **写侧实装面（`rr_ota::bootenv`，0.0.8 P1 审计件五）**：
 
@@ -146,7 +158,9 @@ A/B 切换的断电安全不靠"翻标志不失败"，靠**失败可回**。U-Bo
 - 区读写走 `std::fs` 定位读写（无 ioctl），板上 Linux 与主机 macOS 测试面同一份
   代码；主机用例用临时文件顶替块设备，验证偏移、整区覆盖、区外字节不动。
   **写侧落盘后 `fsync`**（批692：`File::flush` 是空操作，成功返回后断电不得丢
-  这笔上膛/解除）。
+  这笔上膛/解除）；**随后整段回读核对**（批701：`rr3_env_verify` 逐字节比对，
+  不一致即点名首个差异偏移——fsync 只证明内核接受了写，回读才证明设备上就是
+  这笔字节；短写/部分落盘/闪存缓存丢失都会让"已上膛"变成假绿）。
 - 第 3 步（extlinux 标签改写）仍由 `bootconf` 的 switch/factory 承担，两件拼起来
   才是完整的一轮 A/B 切换。
 
