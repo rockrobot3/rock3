@@ -10265,3 +10265,11 @@ bootstrap/serve 为 cfg(unix)，非 Unix 只余 manifest 常量）。判据—�
 （判据独有）；夹具按 tag 参数化，原 `rrd_run_lines_disk` 判据不变。判据——
 e2e_profile 7/7、`check.sh` rc=0（408 PASS）；CI 四腿 `3e3328e` 全绿、五芯片
 5/5；三远端同哈希。
+
+**2026-12-07 批742 缓存预算复核（`b59b5d7c`）**：API 实测 41 条 / 8.25 GB
+（82.5%）：esp 5.91（classic 2.71 + S3 3.20，均 `esp-ubuntu24-*`）/ br-dl
+1.05 / rust 0.79 / apt 0.31 / kernel 0.14 / docker 0.03 / cargo 0.03；批573
+前旧 esp 键已自然释放，出清清单 0 命中（run `47698043973` success）。风险登记：
+余量 1.75 GB 小于单键 ≈2.96 GB，换代写入窗口可能瞬时越界触发 LRU；`ci-workflows`
+缓存口径与清单理由同批订正。判据——`check.sh` rc=0（408 PASS）；CI 四腿 +
+cache-prune 在 `b59b5d7` 全绿、五芯片 5/5；三远端同哈希。
