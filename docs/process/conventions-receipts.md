@@ -10273,3 +10273,10 @@ e2e_profile 7/7、`check.sh` rc=0（408 PASS）；CI 四腿 `3e3328e` 全绿、�
 余量 1.75 GB 小于单键 ≈2.96 GB，换代写入窗口可能瞬时越界触发 LRU；`ci-workflows`
 缓存口径与清单理由同批订正。判据——`check.sh` rc=0（408 PASS）；CI 四腿 +
 cache-prune 在 `b59b5d7` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批743 巡检判据行构造与汇总分家（`63fa532f`）**：`ci_runs.verdict`
+原把行构造与 `|=` 汇总各算一遍（CC 27）；拆 `_verdict_row`（行 + facts 同源）、
+`_rollup`（只汇总）、`_no_run_line`（取证/常规文案单点），行为零变更。判据——
+`ci-status --self-test` 127/127（用例名逐条同集）、CC 27→12、Python 均值
+4.70→4.67、`check.sh` rc=0（408 PASS）；CI 四腿 `63fa532` 全绿、五芯片 5/5；
+三远端同哈希。
