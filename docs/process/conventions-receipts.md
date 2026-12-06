@@ -10214,3 +10214,10 @@ rrd lib 377、`check.sh` rc=0（401 PASS）；CI 四腿 `8548931` 全绿、五�
 `rr3_fault_norm` 归一（fails=0 ⇒ None）；建目录错误折成 `<data-dir>`。
 判据——`fault_read_no_stale_err`、`dir_err_folds_path`、counters 17/17、
 `check.sh` rc=0（401 PASS）；CI 四腿 `4fef584` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批735 读面字段对表（`b1a93667`）**：`ctl.status`/`ctl.health` 与
+reference §3 逐字段一致；订正两处口径——`ctr_store=dead` 只指起不来/外层展开
+（单轮 panic 被隔离，状态仍 `on`）；`ctr_store_err` 的数据目录折成 `<data-dir>`。
+机制面：`e2e_ctl` 对 status 11 键、health 4 键做集合相等断言，加字段必须同批改
+reference 与用例。判据——e2e_ctl 7/7、`check.sh` rc=0（401 PASS）；CI 四腿
+`b1a9366` 全绿、五芯片 5/5；三远端同哈希。
