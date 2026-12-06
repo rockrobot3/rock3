@@ -9869,3 +9869,21 @@ tag 推导与 ghcr 推送步是否与 `v<VER>` 同源；② 批705：按批702 �
 一拍，纯格式化函数可单测、env 可调窗口）；② 批706：TODO 面机读化（把"无真 TODO 债"
 变成门 ⑪ 的一个 kind，排除 `mktemp XXXXXX` 与 buildroot 注记占位符）；③ 批478/483/
 批345 外部待办；④ 每轮例行。
+
+**2026-12-06 批705 supervisor 稳态摘要行（`6321b6b7`）**：按批702 纪律复核 rrd 收尸/重启
+路径——状态变化行齐全（spawn / 收尸 / 跳过 / 取消 / 停止重启 / 杀掉挂死），但周期摘要
+一直缺席：稳态零输出，现场卡住时日志只能证明"最后一次变化是什么"，答不上"它还在转吗、
+现在欠什么"。处置＝新增 `base/runtime/rrd/src/supervisor/note.rs`：策略面收一格（窗口
+`RR3_SUPER_NOTE_MS` 缺省 600000、`0`=关闭；纯格式化 `rr3_super_note`；三态计数
+`rr3_phase_tally`——registered 与 running 都算在场，判活归心跳超时那条路），机制面留在
+supervisor.rs（每拍喂耗时，窗口末取一次注册表快照落一行，`worst` 按窗口清零，锁不进
+热路径）。摘要行：[窗口/运行/计划/活/待启/模块三态/最慢一拍]，与 `supervisor 启动` 行
+一并登记进 `docs/reference/rrd-registry.md` 日志字面量目录，并写明"不得逐拍打"。判据——
+`cargo test --lib supervisor` 10/10（新增行形/三态计数/窗口边界 3 例）；clippy
+`-D warnings` 干净；`check.sh` rc=0（265 PASS / 0 FAIL）；metrics 重复率 0.76%、
+CC 均值 2.48 / 最大 8（基线不动）；三远端同哈希 `6321b6b7`。
+**下轮任务拟定**：① 批706：TODO 面机读化（把"无真 TODO 债"变成门 ⑪ 的 `todo` kind，
+排除 `mktemp XXXXXX` 与 buildroot 注记占位符）；② 批707：cache 预算 99% 的清理判据
+（`ci-status` 已报"新缓存会被静默驱逐"，下一步要给可执行清单，不只在报告里诊断）；
+③ 回读 buildroot 全量镜像（`16148aab` 起第 14 拍）结论；④ 批478/483/批345 外部待办；
+⑤ 每轮例行。
