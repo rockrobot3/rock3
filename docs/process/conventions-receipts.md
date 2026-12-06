@@ -10300,3 +10300,9 @@ Python CC max 33→16、均值 4.67→4.61、`check.sh` rc=0（408 PASS）；CI 
 属崩溃循环口径）；新增 `unit_log_rotates_at_open`（3 MiB 打开即让位 `.1`、新代
 从零）把契约钉住。判据——supervisor 单测 2/2、`check.sh` rc=0（408 PASS）、
 metrics 不动；CI 四腿 `1f42307` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批747 ctl.status 落盘路径读面（`03c878d0`）**：`Rr3LogSinkInfo`
+增 `path`（未定格 None），`ctl.status` 增 `log_sink_path`（off ⇒ null），
+`rr3-ctl status` 同批渲染；reference §3、status.md、e2e 字段集合（11→12 键）
+与"off ⇔ 无路径"不变式对表。判据——rrd log 21/21、e2e_ctl 7/7、rrctl 测试绿、
+`check.sh` rc=0（408 PASS）；CI 四腿 `03c878d` 全绿、五芯片 5/5；三远端同哈希。
