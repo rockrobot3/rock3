@@ -10079,3 +10079,15 @@ success。批717 的 tick 拆册与批720 的桥/boot 用例改动随 gate 的 w
 **下轮任务拟定**：① 批722：`post-build.sh` 只读审计（镜像内容面与 S99rrd PID 身份面，
 改动触发 80 min 全量构建，先读后改）；② 缓存观察（约 12-09 后复核 ≈82%）；
 ③ 批478/483/批345 外部待办。
+
+**2026-12-06 批722 日志目录对表 + post-build 审计**：① 两份字面量目录补 6 条
+stdout 行（supervisor 退出 / 低电拒绝 spawn / 收尸跳过 / watchdog 拍超时 /
+时钟早于 UNIX_EPOCH / 依赖断供 degraded），watchdog 段"四行"改"七行"；713 那类
+"文档说 A、代码已 B"的漂移面收口。② `post-build.sh`/S99rrd 只读审计：
+`start-stop-daemon -S -b -m` 经 Buildroot 自带 `S50crond` 先例确认受支持；装配
+委托、fstab、tmpfs、双启/孤儿兜底与自检逐项无缺陷。两条待随镜像面批次处理
+（80 min 构建不单独付）：文件头"五件事"实为六件（注释）；pid 只按 `kill -0`
+认人（PID 复用窄口，建议下次功能改动加 `/proc/<pid>/cmdline` 认人）。判据——
+`check.sh` rc=0（396 PASS）；三远端同哈希（见计划册条目）。
+**下轮任务拟定**：① 批723：`status.md` 的 Buildroot 行与敞口表按 717–722 事实
+复核；② 缓存观察；③ 批478/483/批345 外部待办。

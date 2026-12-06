@@ -165,15 +165,19 @@ ReservedName → `Permission`(-22)。
   （`rr3_spawn_watchdog` 的广播段）——刻意不写"持锁 sleep"那种把整个守护卡住的形状。
 
 tick 的值就是 CLI 的 `--watchdog-tick-ms`（默认 200、拒 0），字面量见
-[`rrd-cli.md`](rrd-cli.md) §2 §3。这条线程对外的可观察面是 stdout 四行（行首 `rrd: `，
-前缀的由来见 `rrd-cli.md` §5），逐字如下——`{...}` 是 `Rr3Expiry` 对应字段的替换位
-（源里的格式串是四个 `{}`，`rr3_spawn_watchdog` 的判死日志格式串段）：
+[`rrd-cli.md`](rrd-cli.md) §2 §3。这条线程对外的可观察面是 stdout 七行（行首 `rrd: `，
+前缀的由来见 `rrd-cli.md` §5；状态变化 + 周期摘要，批722 与代码逐条对表补齐），
+逐字如下——`{...}` 是 `Rr3Expiry` 对应字段的替换位（源里的格式串是四个 `{}`，
+`rr3_spawn_watchdog` 的判死日志格式串段）：
 
 ```text
 watchdog 启动 tick={tick_ms}ms
 watchdog 判死 {name} task={src_task} 距上次心跳 {elapsed_ms}ms ≥ 超时 {watchdog_ms}ms
 watchdog 广播 failed 到 {n} 个连接
 watchdog 稳态 窗口={s}s 节拍={ms}ms 扫描={n} 超时={n} 判死={n} 最慢扫描={us}us
+watchdog 拍超时：本拍扫描耗时 {ms}ms > tick={ms}ms——判死按实际扫描时刻，下一拍按固定栅格重排（累计 {n} 次）
+系统时钟早于 UNIX_EPOCH：timestamp_ns 记 0，TLS/证据时间不可信——先校时再判
+{dep} 依赖断供 → degraded（提供者 {provider} 离开 Running）广播到 {n} 个连接
 ```
 
 末行（批715）每 `RR3_NOTE_MS`（缺省 600000，0 = 关闭）在**扫描拍末**落一次：判死线程
@@ -279,11 +283,13 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 
 ```text
 supervisor 启动 sweep={ms}ms
+supervisor 退出：已无投递方（不再忙等）
 supervisor 稳态 窗口={s}s 节拍={ms}ms 运行={s}s 计划={n} 活={n} 待启={n} 模块 up={n} degraded={n} failed={n} 最慢一拍={us}us
 spawn {name} pid={pid} entry={entry}[ attempt={n}]
 拒绝启动：manifest {path} 读取失败: {e}
 拒绝启动：manifest {path} 解析失败: {errs}
 拒绝启动 {name}：entry {entry} 不存在或不可执行
+低电兜底：拒绝 spawn {name}（全局低电旗已置位，停止新 spawn）；计划保留，{ms}ms 后重试（连续第 {n} 次被拒，旗解除即放行）
 跳过重启 {name}：不是本守护起的进程
 取消重启 {name}：已有在册实例
 停止重启 {name}：连续崩溃 {n} 次达上限（{cap}），运行时不再自动拉起——修复根因后重启 rrd 才会重新装载（spec §5.3）
@@ -292,6 +298,7 @@ spawn {name} pid={pid} entry={entry}[ attempt={n}]
 {name} 起进程失败: {e}（无 state 可广播，本次已计入崩溃预算）；计划第 {attempt} 次重启（延迟 {delay_ms}ms）
 {name} 子进程退出 status={status}，终态已有人记过
 {name} 起进程失败: {e}，终态已有人记过
+收尸跳过 {name}：children 有句柄但 jobs 无记录（内部账不一致，请查 spawn 链）
 退避不可表示，视为永久停止 {name}
 杀掉挂死的 {name} pid={pid}
 supervisor 已退出，boot 投递丢弃: {name}
