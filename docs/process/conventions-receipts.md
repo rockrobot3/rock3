@@ -10181,3 +10181,12 @@ drop；Linux 则在首帧读取处得到 `首帧读取失败: Closed`。两者�
 判据——`peer_gone_probe` 三分支、P6 负断言、rrd lib 375、e2e_profile 6/6、
 `check.sh` rc=0（401 PASS）；CI 四腿 `6c1ffc2` 全绿（Linux/macOS 双平台）、
 五芯片 5/5；三远端同哈希 `6c1ffc23`。
+
+**2026-12-07 批731 读上界对端已走分类（`a85b5d51`）**：批730 同族窄口——
+`rr3_idle_arm` 在注册完成后设 `SO_RCVTIMEO` 时对端刚断，macOS EINVAL 会让
+`rr3_conn_after` 返回 Err，`rr3_conn_finish(clean_exit=false)` 把正常 EOF 记成
+失败。处置：设/清读超时失败先探对端，已走即放行让读循环拿 EOF（干净收尾），
+其余失败照旧点名。判据——`idle_arm_peer_gone_ok` 三分支、rrd lib 376、
+e2e_profile 6/6、`check.sh` rc=0（401 PASS）；CI 四腿 `a85b5d5` 全绿、五芯片
+5/5；三远端同哈希 `a85b5d51`。同批第二拍逐档：classic 300s（clippy 100 / debug 59 /
+release 87 / 其余 54）、S3 297s（99/61/91/46），占比与首拍一致，墙钟差来自宿主。

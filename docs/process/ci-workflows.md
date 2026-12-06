@@ -365,6 +365,11 @@ S3 total=409s = clippy 132 ＋ debug 88 ＋ release 128 ＋ 其余 61。**审计
 超缓存预算。要把 periph-base 再压到 5 min 内，只剩"拆分必要面到并行作业"或
 "放宽缓存预算"两条路，两者都先动作业上限/预算，暂不做。此后每拍读
 `esp-build-time` 注解即可发现哪一档漂移。
+**第二拍（run `47669974890`，head `6c1ffc2`）**：classic total=300s（clippy 100 /
+debug 59 / release 87 / 其余六档 54）、S3 total=297s（clippy 99 / debug 61 /
+release 91 / 其余 46）——三头占比约 82%，与首拍一致；绝对墙钟 453→300s 的差
+来自宿主快慢（门与档完全同一份）。结论不变：无可安全删除的档，target 缓存仍
+超预算。（后续 run `a85b5d5` 又见 S3 9.2 min，进一步印证宿主波动是主项。）
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =
