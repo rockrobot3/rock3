@@ -51,7 +51,7 @@ CI 单一事实源在 GitHub Actions（R30 裁定：atomgit 无流水线功能�
 | 工作流 | 作业 | 职责 |
 |---|---|---|
 | `gate.yml` | conventions / release / supply / alsa / ota-bundle / scripts | 门禁主线（与本地 `tools/ci/check.sh` 同一入口）：规约全步（含 rustfmt/clippy、质量度量与仓面卫生）、release 档溢出检查测试、supply 供应链审计（cargo-deny --strict，周程定时复核公告）、ALSA 真后端编译门、OTA bundle 装配门、脚本卫生与基线棘轮审计、SKIP 纪律自检、门禁步骤清单审计；`scripts` 逐件自检覆盖判据件（含批464 补入的依赖键形态核 / 部署包契约 / 多架构清单三件）。风格/lint 不单列 job：判据体只在 check.sh ①c/①d/④b，避免第二份 find/clippy 形状 |
-| `platforms.yml` | cross-artifacts ×3 / riscv-image / arm64-deb / esp32-gates ×2 / esp32-uart / autonomy-face / ipct003 | 跨平台与跨架构面：交叉编译矩阵、RISC-V 运行镜像构建门（交叉产物 → stage → QEMU 两段冒烟，不推送）、瑞芯微 aarch64 deb 结构门（交叉 gnu 六模块出 deb，正例 + 三条负例只验包结构与 ELF 架构，不冒充安装）、ESP32 专用门（含 autonomy/tts 双档构建腿 + 双芯片整片烧录镜像装配；classic 的 UART 回环夹具独立成腿，批511）、自治健康面真跑（30 s 模拟 + 复位闸门）、ipct003 跨架构对拍（--strict）。**宿主等价面已迁出**（批518）——本册只回答"每个芯片平台能不能编/能不能跑" |
+| `platforms.yml` | cross-artifacts ×3 / riscv-image / arm64-deb / esp32-gates ×2 / esp32-classic-aux / autonomy-face / ipct003 | 跨平台与跨架构面：交叉编译矩阵、RISC-V 运行镜像构建门（交叉产物 → stage → QEMU 两段冒烟，不推送）、瑞芯微 aarch64 deb 结构门（交叉 gnu 六模块出 deb，正例 + 三条负例只验包结构与 ELF 架构，不冒充安装）、ESP32 专用门（含 autonomy/tts 双档构建腿 + 双芯片整片烧录镜像装配；classic 的辅助面——uart-echo / espidf-std / 哨兵 / act-sense——独立成腿，批511 拆出、批728 再平衡）、自治健康面真跑（30 s 模拟 + 复位闸门）、ipct003 跨架构对拍（--strict）。**宿主等价面已迁出**（批518）——本册只回答"每个芯片平台能不能编/能不能跑" |
 | `hosts.yml` | host-windows / host-macos | 宿主等价面（批518 从 platforms 分出）：证明"同一份代码换个宿主仍成立"，**不计入芯片覆盖**。分册理由：macOS 执行位争用会让作业被取消并把整条 run 判 failure，留在 platforms 里等于用宿主容量给五芯片覆盖判红（2026-12-01 连续两拍实测）；判据与步骤原样搬家，入口仍由 `workflows_audit` 按 job 名钉住 |
 | `integration.yml` | distro-smoke / install-smoke / ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain / matrix | 集成面：deb 装机冒烟、装机器正例（真 deb → systemd 起 rrd → 真 bundle 换树 → 装机面漂移门正例 → 坏包回滚）、OTA 签名链、板面装配断言、装配与全链闭环演练（含 60s 稳态与阻塞面判据；稳态摘要缺失即红，批487 fail-closed）、点验矩阵出数；七条判据腿的脚本步骤统一经 `guarded-run`——失败压单行注解，匿名读面可归因（批450 补齐 ota-sign / rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain 五腿） |
 | `coverage.yml` | workspace / independent ×9 | 覆盖率观测面：周程/手动跑 `cargo llvm-cov`，workspace 与独立工程（六模块 + rrctl / ota-ctl / pack）分开出 summary，artifact 留存；非阻断，先积累趋势再决定 ratchet |
@@ -104,8 +104,9 @@ esp-idf-sys（表面症状是 "`cargo metadata` 在 `/tmp` 找不到 Cargo.toml"
 run 的 S3 / UART / ipct003 腿仍绿——归因跨三层、极易误判。时间线佐证外部源抖动：
 同镜像的前 30 分钟 run 仍绿，00:31Z 起两连红。处置五条：① `tools/ci/lib/esp-env.sh`
 按环境分策略——CI 显式用官方 PyPI，本地保留国内镜像，显式 `PIP_INDEX_URL`
-永远优先；② 全部 ESP 工具链消费者（platforms 的 `esp32-gates` / `esp32-uart` /
-`ipct003`、integration 的 `matrix`、publish 的 `firmware`）`runs-on` 钉
+永远优先；② 全部 ESP 工具链消费者（platforms 的 `esp32-gates` /
+`esp32-classic-aux` / `ipct003`、integration 的 `matrix`、publish 的 `firmware`）
+`runs-on` 钉
 `ubuntu-24.04`（工具链敏感腿不跟 latest 漂移；IDF v5.2.2 的依赖轮子也未覆盖
 Python 3.13/3.14；`matrix` 在护栏落地后即红，证明"漂移面不止一条腿"）；③
 `esp-toolchain` 的缓存键带 `ImageOS`（镜像谱系隔离，旧
@@ -153,8 +154,8 @@ integration / platforms / publish / buildroot / **coverage** 的 job 名按 `REQ
 | 英特尔 / AMD（x86_64） | `x86_64-unknown-linux-gnu`（native，带 `with-brain`） | `platforms` / `cross-artifacts` 该腿 | `publish` / `build` amd64（`ubuntu-latest` 原生） | 交叉产物 + ISA 单测（`assert: any`）；发布腿过 `stage-image.sh` 与 `image-smoke.sh file\|run` |
 | 瑞芯微 RK3566 | `aarch64-unknown-linux-musl`（static 断言）；板档另走 Buildroot 交叉树 | `cross-artifacts` 该腿 + `integration` / `rk3566-onboard`（静态点验）+ `buildroot-assembly` + `buildroot.yml` / `dtb-backport` | `publish` / `build` arm64（`ubuntu-24.04-arm` 原生）；`buildroot.yml` / `image` 出整机镜像 | musl 静态可执行断言；装机面装配断言；镜像六分区与内容断言（实烧仍缺载体，见 status 敞口 6） |
 | 进迭时空（SpacemiT K1/K3） | `riscv64gc-unknown-linux-gnu`（apt 交叉 gcc + QEMU） | `cross-artifacts` 该腿 + `platforms` / `riscv-image`（交叉产物 → stage → QEMU 两段冒烟，不推送） | `publish` / `build-riscv64`（同一脚本 `--push`） | ISA 单测（`assert: any`）+ 镜像文件面/运行面冒烟；合并清单三架构集合判等 |
-| ESP32（classic，xtensa LX6） | `esp32` 工具链（espup + ESP-IDF 5.2.2） | `platforms` / `esp32-gates` 该腿（四门，含整片镜像装配）＋ `esp32-uart` 腿（回环夹具，批511 拆出） | `publish` / `firmware`：classic `safe` ELF + 整片 + bootloader | **五门**（`{chip}-periph-base` 外设底座编译 / `esp-uart-echo` 板级回环夹具 / `espidf-std` 构建链冒烟 / `espidf-sentinel` 机制核真板消费者 / `{chip}-act-sense` 执行+感知编译）经 `guarded-run` 执行，任一 SKIP 在 CI 内即红（`skip.sh` 口径）+ 整片镜像装配的三点 magic 与尺寸 fail-closed；实板回执见证据 0014 |
-| ESP32-S3（N16R8，xtensa LX7） | `esp32s3` 工具链（同上） | `esp32-gates` 该腿 | `publish` / `firmware`：S3 `full`（`esp32s3,autonomy,tts`）+ 同版 bootloader | 同 classic 五门（腿内 `chip=esp32s3`）+ 整片 16MB 装配；另上传 `esp32s3-solo-firmware`（release/debug 两档）；实板回执见证据 0018/0019/0021/0022 |
+| ESP32（classic，xtensa LX6） | `esp32` 工具链（espup + ESP-IDF 5.2.2） | `platforms` / `esp32-gates` 该腿（periph-base + 整片镜像装配）＋ `esp32-classic-aux` 腿（uart/std/哨兵/act-sense，批511 拆、批728 再平衡） | `publish` / `firmware`：classic `safe` ELF + 整片 + bootloader | **五门**（`{chip}-periph-base` 外设底座编译 / `esp-uart-echo` 板级回环夹具 / `espidf-std` 构建链冒烟 / `espidf-sentinel` 机制核真板消费者 / `{chip}-act-sense` 执行+感知编译）经 `guarded-run` 执行，任一 SKIP 在 CI 内即红（`skip.sh` 口径）+ 整片镜像装配的三点 magic 与尺寸 fail-closed；实板回执见证据 0014 |
+| ESP32-S3（N16R8，xtensa LX7） | `esp32s3` 工具链（同上） | `esp32-gates` 该腿 | `publish` / `firmware`：S3 `full`（`esp32s3,autonomy,tts`）+ 同版 bootloader | S3 面两门（`esp32s3-periph-base` 含整片 16MB 装配 / `act-sense` 的 S3 check 对拍；classic 专属三门不在本腿）+ 上传 `esp32s3-solo-firmware`（release/debug 两档）；实板回执见证据 0018/0019/0021/0022 |
 
 两条口径写明，免得矩阵被读成"六芯片"：**英特尔与 AMD 同属 `x86_64`**，一条腿覆盖两家，
 不造两条同 target 的重复腿——但**如实记边界**：该腿跑在 GitHub 的 `ubuntu-latest`（x86_64 宿主），
@@ -302,8 +303,9 @@ job 日志匿名不可读（403），故只记 run 级时长，**不宣称缓存
 （与 `CHIPS` 同一份 platforms jobs 响应，零额外请求）——漂移看巡检输出；**批511 拆腿前**
 已实测的最慢腿是 `esp32-gates / ESP32（classic）`（13.6–19.1 min，`cargo_cache=hit`、
 `target=4.6G`，慢在编译量本身；逐门耗时：periph-base ≈6.1 min ＋ uart-echo ≈6.4 min
-＋ 其余三门合计 ≈4.3 min）。**批511 起** uart-echo 独立成 `esp32-uart` 腿与 classic 腿
-并行；拆腿后的最慢腿以 `SLOW` 行实测为准，不在此预写数字。
+＋ 其余三门合计 ≈4.3 min）。**批511 起** uart-echo 独立成 classic 辅助腿
+（批728 更名 `esp32-classic-aux`，见下段）与 classic 腿并行；拆腿后的最慢腿以
+`SLOW` 行实测为准，不在此预写数字。
 
 （匿名 REST，只读）：
 
@@ -332,6 +334,18 @@ PY
 ③ 缓存面上 esp 工具链已按 target 分键（esp32 / esp32s3 各一份），拆作业不减少还原量。
 **重估触发条件**：platforms 最慢腿 >15 min，或作业上限放宽到 12。在那之前，
 "慢在编译量本身"只能靠减编译面（feature 档合并、增量缓存命中）解决，不靠拆腿。
+**批728 复核（结论改为"现有两腿配平"，仍不新增作业）**：run `47651969702`
+（head `104b138`）逐 step 实测 classic 9:00 = 固定开销 1:11（setup 3s / checkout
+4s / crates 缓存 4s / rust 9s / esp 工具链 51s）＋ periph-base 5:03 ＋ espidf-std
+53s ＋ 哨兵 52s ＋ act-sense 48s ＋ 上传 7s；S3 6:45（periph-base 4:46 ＋
+act-sense 53s）；uart 2:06（固定 74s ＋ uart 52s）。"新增作业"的否决理由不变，
+但把 classic 三门平移到既有 uart 腿不付第二份固定开销：该腿更名
+`esp32-classic-aux`，承接 uart-echo ＋ std ＋ 哨兵 ＋ act-sense(classic)；
+classic 具名腿只剩 periph-base 与整片镜像。判据一条不删、产物不搬家、作业数不变，
+classic 腿 9.0→~6.5 min，platforms 墙钟改由 S3（~6.8 min）决定。代价：classic
+三门不再挂在五芯片具名腿前缀下（与 511 拆出的 uart 同款；workflow 结论与
+RED-JOB 行仍点名到腿/步骤，`CHIPS` 只判具名腿覆盖）。**落地后以 `SLOW` 行实测
+为准**；若 aux 或 S3 涨到 >8 min，再评估 target 缓存或减编译面。
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =

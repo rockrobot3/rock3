@@ -329,10 +329,12 @@ jobs:
   #
   # 按芯片拆腿（2026-11-16 二轮治理）：此前六门串行共用一个 job（实测 18–20 分钟），
   # S3 档失败会连带掩盖 classic 档结论，且单腿只能看到"第几个 step 挂了"。矩阵按芯片
-  # 各成一条腿：每腿独立装工具链（targets 只给自己那一档）、独立跑该芯片的全部门，
-  # 失败注解的 title 带芯片前缀，归因不再跨芯片混淆。**六门判据与覆盖面零缩水**——
-  # classic 腿 5 门（periph-base / uart-echo / espidf-std / espidf-sentinel /
-  # act-sense-espidf 的 classic 面），S3 腿 2 门（S3 periph-base / act-sense 的 S3 面）。
+  # 各成一条腿：每腿独立装工具链（targets 只给自己那一档）、独立跑判据，失败注解的
+  # title 带芯片前缀，归因不再跨芯片混淆。**覆盖面零缩水**——classic 面现分两个并行
+  # 作业（批511 拆出 uart-echo，批728 按实测再平衡）：本作业跑 periph-base 并产出
+  # 固件/整片镜像；espidf-std / 哨兵 / act-sense 的 classic 面与 uart-echo 在
+  # `esp32-classic-aux` 并行。两腿按成本配平后，本腿 9.0→~6.5 min，platforms 墙钟
+  # 改由 S3 腿（~6.8 min）决定。
   esp32-gates:
     # 镜像钉 LTS（批573）：工具链敏感腿不跟 ubuntu-latest 漂移（2026-12-02 该
     # 镜像已到 Python 3.14，IDF v5.2.2 的依赖轮子未覆盖 3.13/3.14）。同日真红的
@@ -390,25 +392,13 @@ jobs:
           title: ${{ matrix.chip }}-periph-base
           prelude: ~/export-esp.sh
           command: bash tools/ci/platform/${{ matrix.chip }}-periph-base-check.sh
-      # 以下三门是 classic（ESP32）专属工程：espidf std / 哨兵，S3 腿不适用（S3 的
-      # 对应面由 periph-base 的 S3 档与 act-sense 的 S3 腿覆盖）。
-      # uart-echo 回环夹具门（约 6 min）已拆到独立腿 `esp32-uart`（批511）：两门各
-      # ~6 min 串行时占 classic 腿墙钟三分之二，拆腿只换并行度、不搬产物。
+      # classic 专属的 espidf-std / 哨兵 / act-sense 已随批728 移到 `esp32-classic-aux`
+      # （与 uart-echo 同腿并行）：判据一条未删，拆的是墙钟不是覆盖。本腿只剩
+      # periph-base（含整片镜像产物）与 S3 面。
+      # 双档模块门：脚本接芯片参数（esp32 / esp32s3 / all），本矩阵只跑 S3 档；
+      # classic 档在 `esp32-classic-aux`，缺省 all 保持本地整门口径不变。
       - uses: ./.github/actions/guarded-run
-        if: matrix.chip == 'esp32'
-        with:
-          title: espidf-std
-          prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/espidf-std-check.sh
-      - uses: ./.github/actions/guarded-run
-        if: matrix.chip == 'esp32'
-        with:
-          title: espidf-sentinel
-          prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/espidf-sentinel-check.sh
-      # 双档模块门：脚本接芯片参数（esp32 / esp32s3 / all），每条腿只跑自己那一档；
-      # 缺省 all 保持本地整门口径不变。
-      - uses: ./.github/actions/guarded-run
+        if: matrix.chip == 'esp32s3'
         with:
           title: ${{ matrix.chip }}-act-sense
           prelude: ~/export-esp.sh
@@ -487,15 +477,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # ESP32 classic 的 UART 回环夹具门（批511 从 esp32-gates 拆出）：该门与
-  # periph-base 各约 6 min，串行时占 classic 腿墙钟三分之二；拆腿只换并行度，
-  # 不搬产物（nohttp 探针与整片镜像都在 periph-base 门内产出，归 esp32-gates 上传）。
+  # ESP32 classic 辅助判据腿（批511 拆出 uart-echo，批728 再平衡）：classic 面的
+  # 判据此前全挤在 esp32-gates，单腿 9.0 min（实测 periph-base 5.05 / 其余三门 2.6 /
+  # 固定开销 1.2）。本腿与 esp32-gates 并行、共用同一份 esp32 工具链缓存与 crates 键，
+  # 承接 uart-echo + espidf-std + 哨兵 + act-sense(classic)——不新增作业、不搬产物
+  # （nohttp 探针与整片镜像仍在 periph-base 门内产出，归 esp32-gates 上传）、判据
+  # 一条不删；两腿按成本配平后 platforms 墙钟改由 S3 腿（~6.8 min）决定。
   # 判据入口由 workflows_audit 的 JOB_STEPS 按 job 名钉住，删/换即红。
-  esp32-uart:
+  esp32-classic-aux:
     # 与 esp32-gates 同镜像（批573）：共用 esp-toolchain 与 Python 支持面。
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    name: esp32-uart / ESP32（classic）
+    name: esp32-classic-aux / ESP32（classic）
     steps:
       - uses: actions/checkout@v7
       # 与 esp32-gates 同一份缓存口径（key/restore-keys 逐字同源）：两腿并行时
@@ -520,6 +513,22 @@ jobs:
           title: esp-uart-echo
           prelude: ~/export-esp.sh
           command: bash tools/ci/platform/esp-uart-echo-check.sh
+      # 以下三门自 esp32-gates 迁入（批728）：classic 专属工程，与 S3 面无关。
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: espidf-std
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/espidf-std-check.sh
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: espidf-sentinel
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/espidf-sentinel-check.sh
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: esp32-act-sense
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/rr3-act-sense-espidf-check.sh esp32
 
   # 自治健康面集成腿（W3-3/W4-2）：host 真跑监督核状态迁移（30 s 模拟 + 复位
   # 闸门），不占 ESP 工具链；双芯片 autonomy/tts 构建面仍归 esp32-gates。
