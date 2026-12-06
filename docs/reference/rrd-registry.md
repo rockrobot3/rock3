@@ -267,13 +267,13 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 | 退避不是睡眠（E-4） | 计划进 `due: Vec<(Instant, Rr3RestartPlan)>` 到期才起；`delay_ms == u64::MAX` 时 `checked_add` 溢出、打 `退避不可表示` 并丢弃，**绝不 sleep**——一个模块的 60 秒退避不许停摆整台机器的收尸 |
 | 环境注入三件（E-6） | `RR3_BUS_PATH` / `RR3_MANIFEST` / `RR3_SIM_PEER_ROLE`（值来自 `--boot-role`，原样透传不校验）；子进程 `stdout(null)`、`stderr(inherit)`——绝不混进 rrd 自己的 stdout 管道 |
 | boot 期配置错误不吃预算（E-3） | entry 不存在/不是文件/无执行位 → `拒绝启动`，不 own、不 spawn、不记账；那是确定性配置错误，不是运行时降级 |
-| 稳态摘要（批705） | 每 `RR3_SUPER_NOTE_MS`（缺省 600000，`0` = 关闭）落一行：窗口 / 运行时长 / 计划 / 存活 / 待启 / 模块三态 / 窗口内最慢一拍。状态变化行答"刚才发生了什么"，摘要行答"它还在转吗、现在欠什么"——**不得**逐拍打 |
+| 稳态摘要（批705） | 每 `RR3_SUPER_NOTE_MS`（缺省 600000，`0` = 关闭）落一行：窗口 / 节拍 / 运行时长 / 计划 / 存活 / 待启 / 模块三态 / 窗口内最慢一拍。状态变化行答"刚才发生了什么"，摘要行答"它还在转吗、现在欠什么"——**不得**逐拍打。节拍与最慢一拍同行（批710）：稳态下一拍≈节拍，少了这个基线，"最慢一拍=200000us"分不清闲等与真卡 |
 
 日志字面量（行首 `rrd: `；`rr3_assert_no_log` 的 needle 与这些字面量同源，改前要一起看）：
 
 ```text
 supervisor 启动 sweep={ms}ms
-supervisor 稳态 窗口={s}s 运行={s}s 计划={n} 活={n} 待启={n} 模块 up={n} degraded={n} failed={n} 最慢一拍={us}us
+supervisor 稳态 窗口={s}s 节拍={ms}ms 运行={s}s 计划={n} 活={n} 待启={n} 模块 up={n} degraded={n} failed={n} 最慢一拍={us}us
 spawn {name} pid={pid} entry={entry}[ attempt={n}]
 拒绝启动：manifest {path} 读取失败: {e}
 拒绝启动：manifest {path} 解析失败: {errs}
