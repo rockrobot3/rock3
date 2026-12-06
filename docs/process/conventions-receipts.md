@@ -10252,3 +10252,9 @@ bootstrap/serve 为 cfg(unix)，非 Unix 只余 manifest 常量）。判据—�
 292s，逐档与 729 口径一致。判据——自检 2/2、真实回读 rc=0、缓存命中；
 `check.sh` rc=0（408 PASS）、Python CC 4.70；CI 四腿 `7f0976c` 全绿、五芯片
 5/5；三远端同哈希。
+
+**2026-12-07 批740 日志回填跨轮转（`304267d4`）**：当期文件不足环容量时补读
+`<名>.1` 的 64KiB 尾块；合并序 = 当前代新→旧 + 上一代新→旧，push_front 后
+旧代在前；两代各限 64KiB。新增 `rr3_backfill_order` / `rr3_backfill_merged`。
+判据——`backfill_rotated_order`（n1/n2 + o1/o2 → n2,n1,o2,o1）、log 16/16、
+`check.sh` rc=0（408 PASS）；CI 四腿 `304267d` 全绿、五芯片 5/5；三远端同哈希。
