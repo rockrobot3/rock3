@@ -134,7 +134,7 @@ EOF 同样算干净收尾（`conn.rs` 的 `rr3_serve_request`、`conn.rs` 的 `r
 
 | 序 | 检查 | 码 | 文案要点 |
 |---|---|---|---|
-| 1 | 首帧能读出来 | 无从应答 | `首帧读取失败: {e:?}`（只进日志） |
+| 1 | 首帧能读出来 | 无从应答 | 干净 EOF（探针连接/早退客户端）= 静默收尾、不写日志（批730）；其余读错 `首帧读取失败: {e:?}`（只进日志） |
 | 2 | payload 前缀合法 | `Invalid` | `首帧 payload 前缀非法: {e:?}` |
 | 3 | `dst_task` == `RR3_TASK_RRD` | `Invalid` | `首帧 dst_task 必须为 1，收到 {n}` |
 | 4 | 类型是 `Request` | `Invalid` | `首帧 payload 类型必须是 Request，收到 {ty:?}` |
