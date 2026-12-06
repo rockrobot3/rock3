@@ -370,6 +370,10 @@ debug 59 / release 87 / 其余六档 54）、S3 total=297s（clippy 99 / debug 6
 release 91 / 其余 46）——三头占比约 82%，与首拍一致；绝对墙钟 453→300s 的差
 来自宿主快慢（门与档完全同一份）。结论不变：无可安全删除的档，target 缓存仍
 超预算。（后续 run `a85b5d5` 又见 S3 9.2 min，进一步印证宿主波动是主项。）
+**读口（批739）**：`python3 tools/ci/audit/esp_times.py --run <id>`（或
+`--head <sha>`）按 run 取两条腿的逐档行；结果缓存 1 小时
+（`$TMPDIR/rr3-ci-esp-times/<run>.txt`），重复巡检零额外请求；自检 2 例随
+`check.sh` ⑲。
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =
