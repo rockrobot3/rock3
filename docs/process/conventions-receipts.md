@@ -10124,3 +10124,19 @@ tmpfs、同一次开机内 PID 可复用——只按 `kill -0` 认人会在 `sto
 （396 PASS）、非镜像四腿全绿；三远端同哈希 `5ea9132`。
 **下轮任务拟定**：① 批727：缓存观察（约 12-09 释放后复核 ≈82%）；② 批478/483/
 批345 外部待办；③ 每轮例行。
+
+**2026-12-06 批727 缓存 110% 出清（`104b138c`）**：缓存 10.95/10 GB（110%，
+42 条），唯一无生产者大键是批573 前字面 `esp-Linux-esp32-v0.17.1-idf5.2.2`
+（2.70 GB，末次访问 12-02）。本地无 GitHub 写凭据（`gh` 未装；无
+hosts.yml/.netrc/.git-credentials；env 无 GITHUB_TOKEN；GitHub MCP 工具面不含
+actions/caches），故用仓库自带 `github.token`（job 级 actions: write）在
+`cache-prune.yml` 里执行：政策清单 `tools/ci/baseline/cache-prune.txt`（前缀 +
+理由，只收无生产者键）、机制 `tools/ci/audit/cache_prune.py`
+（--list/--dry-run/--self-test）、自检接 `check.sh` ⑲、`ci-status.sh` 巡检清单
+加名；**不做按年龄的通用清扫**。真跑前用匿名 API 预演清单命中面：恰 1 条、
+2.70 GB，删除后 41 条 / 8.25 GB（82.5%）。推送后 run `47651969607`（head
+`104b138c`）success；匿名回读 41 条 / 8.25 GB，`esp-Linux-` 零残留。同批根修
+P6 假红：pid 复用撞上 12-03 残留 `<socket>.log`（append 不 truncate），启动摘要
+被判成 2——路径派生收敛到 support（`rr3_test_sock`/`rr3_test_log_dir`），P6
+起跑前清残根（与 P5 `stage_sink` 同一纪律）。判据——`check.sh` rc=0（401
+PASS）、metrics 全绿；三远端同哈希 `104b138c`。
