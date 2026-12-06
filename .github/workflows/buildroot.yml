@@ -29,13 +29,15 @@ on:
       - ".github/workflows/buildroot.yml"
       # 本流水线消费的判据/产物脚本同属触发面（2026-11-28 批339）：镜像 job 跑
       # buildroot-image-check.sh 与 cross-artifacts.sh；release 腿跑 ota-bundle.sh /
-      # release-tag.sh / release-verify.sh。脚本改了不触发 = "判据改了没人跑"，正是
-      # 本流水线最该防的假绿形态。log-digest.sh 只做失败归因、不改镜像字节也不参与
-      # 判据，不在触发/镜像面（批458；其判据由 gate scripts 的 --self-test 守）。
+      # release-tag.sh。脚本改了不触发 = "判据改了没人跑"，正是本流水线最该防的
+      # 假绿形态。两类**有意不收**（各带理由，由 image_scope.py 的 REF_EXEMPT 守）：
+      # log-digest.sh 只做失败归因、不改镜像字节（批458）；release-verify.sh 只在
+      # tag 门后的 release 腿跑（`needs: image` + `refs/tags/v*`），改它不可能改镜像
+      # 字节，而它自己的判据由 gate scripts 的 `--self-test` 每拍执法（批704 收窄：
+      # 此前一次诊断文案改动就要拉动一次 87 min 全量镜像，属过宽耦合）。
       - "tools/ci/platform/buildroot-image-check.sh"
       - "tools/ci/platform/cross-artifacts.sh"
       - "tools/ci/lib/release-tag.sh"
-      - "tools/ci/lib/release-verify.sh"
       - "tools/deploy/ota-bundle.sh"
   workflow_dispatch:
     inputs:
