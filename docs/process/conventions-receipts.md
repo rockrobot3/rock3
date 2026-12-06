@@ -10091,3 +10091,18 @@ stdout 行（supervisor 退出 / 低电拒绝 spawn / 收尸跳过 / watchdog �
 `check.sh` rc=0（396 PASS）；三远端同哈希（见计划册条目）。
 **下轮任务拟定**：① 批723：`status.md` 的 Buildroot 行与敞口表按 717–722 事实
 复核；② 缓存观察；③ 批478/483/批345 外部待办。
+
+**2026-12-06 批723 status.md 镜像回执补第 14 拍（`f590e6ca`）**：Buildroot 行的
+最新镜像证据此前停在批480/481；补第 14 拍（run `47589148993`，head `16148aab`，
+24 步全 success、80.8 min、artifact 209,988,182 B）与缓存事实（`br-dl` 单列、
+10.95/10 GB、旧 esp 键约 12-09 释放后 ≈82%）。只追加不改历史段。判据——文档门
+rc=0；`check.sh` rc=0（396 PASS）。
+
+**2026-12-06 批725 bootconf 落盘 fsync 事实订正**：设计文档板上清单第 2 条仍写
+"fsync 主机面未做"，而 `rr3_bootconf_store` 已委托 `rr_ipc::persist::rr3_store_perm`
+（tmp 独占建 → 文件 fsync → rename → 父目录 fsync）。订正为"主机面已做"，保留
+板上实测项（vfat 目录 fsync 返回值与 rename 语义）。判据——`cargo test -p rr-ota`
+37/37（store 路径由 `atomic_tmp_leftover`/`concurrent_part_file` 覆盖）；文档门
+rc=0。
+**下轮任务拟定**：① 批724 全量镜像回执（`c43d5eb6` 已推，等 image 结论）；
+② 缓存观察；③ 批478/483/批345 外部待办。

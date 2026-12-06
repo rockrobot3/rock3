@@ -180,8 +180,10 @@ CLI 的成功行因此带有序后续步骤（`先 arm 后 switch`）——工�
    搜索路径上，不会被误读；最坏情形 = extlinux.conf 缺失，U-Boot 落回默认
    bootcmd 或需 maskrom 人工恢复。板上需实测 rename 行为，必要时改
    "写副本 + 验读 + 原位覆盖"序。
-2. `rr3_bootconf_store` 落盘后补 **fsync（文件与目录）**——主机面
-   未做，板上加固项。
+2. `rr3_bootconf_store` **已委托** `rr_ipc::persist::rr3_store_perm`（tmp 独占建 →
+   文件 fsync → rename → 父目录 fsync，批725 订正：原"主机面未做"已不成立，
+   该单点同时服务凭据/标定/计数落盘）；板上仍需实测 vfat 对目录 fsync 的返回值
+   与 rename 语义（不支持 fsync 时该调用尽力而为，文件级保证仍在）。
 3. U-Boot defconfig 是否启用 `CONFIG_BOOTCOUNT_LIMIT` 及其计数载体
    （env / RTC / I2C EEPROM）；无载体则 altbootcmd 链不生效，回滚退化为人工。
 4. 写侧改由 `rr_ota::bootenv` 自实装后**不再依赖** `fw_setenv`/`fw_printenv`
