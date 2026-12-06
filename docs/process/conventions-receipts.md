@@ -10221,3 +10221,11 @@ reference §3 逐字段一致；订正两处口径——`ctr_store=dead` 只指�
 机制面：`e2e_ctl` 对 status 11 键、health 4 键做集合相等断言，加字段必须同批改
 reference 与用例。判据——e2e_ctl 7/7、`check.sh` rc=0（401 PASS）；CI 四腿
 `b1a9366` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批736 Windows 独立工程子集入锚（`ab2c08f0`）**：host-windows 的
+独立工程"中性子集"是手维护数组，此前 `JOB_STEPS` 只钉 workspace 一步——删行或
+清空数组审计仍绿。处置：mkmodule / rr3-codegen / rrctl / rr3-pack 四条路径逐条
+入锚（删行即红）；订正"测试面随后再加"的旧注释；未列入的 modules/ota/esp/UDS
+工具登记为已知覆盖缺口。判据——workflows_audit 自检+真仓 rc=0、`check.sh` rc=0
+（401 PASS）；CI 四腿 `ab2c08f` 全绿（hosts 含 Windows/macOS）、五芯片 5/5；
+三远端同哈希。
