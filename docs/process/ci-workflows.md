@@ -341,11 +341,15 @@ PY
 act-sense 53s）；uart 2:06（固定 74s ＋ uart 52s）。"新增作业"的否决理由不变，
 但把 classic 三门平移到既有 uart 腿不付第二份固定开销：该腿更名
 `esp32-classic-aux`，承接 uart-echo ＋ std ＋ 哨兵 ＋ act-sense(classic)；
-classic 具名腿只剩 periph-base 与整片镜像。判据一条不删、产物不搬家、作业数不变，
-classic 腿 9.0→~6.5 min，platforms 墙钟改由 S3（~6.8 min）决定。代价：classic
-三门不再挂在五芯片具名腿前缀下（与 511 拆出的 uart 同款；workflow 结论与
-RED-JOB 行仍点名到腿/步骤，`CHIPS` 只判具名腿覆盖）。**落地后以 `SLOW` 行实测
-为准**；若 aux 或 S3 涨到 >8 min，再评估 target 缓存或减编译面。
+classic 具名腿只剩 periph-base 与整片镜像。判据一条不删、产物不搬家、作业数不变。
+**落地实测（run `47662760168`，head `c85fb50f`）**：aux 4.5 min（uart 45s ＋ std
+77s ＋ 哨兵 54s ＋ act-sense 45s 四门全过）、classic 7.7 min（periph-base 6.65
+——同门前拍 5.05，共享 runner 波动）、S3 7.4 min；platforms 墙钟 9.0→**7.8 min**。
+结构性节省是 153s（三门不再串在 classic 路径：若不迁，本拍 classic 应 ~10.3 min）；
+墙钟读数同时受 periph-base 编译在共享 runner 的波动影响，不把 7.8 全归因于配平。
+代价：classic 三门不再挂在五芯片具名腿前缀下（与 511 拆出的 uart 同款；workflow
+结论与 RED-JOB 行仍点名到腿/步骤，`CHIPS` 只判具名腿覆盖）。**下一触发**：若
+aux 或 S3 涨到 >8 min，或 periph-base 稳定 >7 min，再评估 target 缓存或减编译面。
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =

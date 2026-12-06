@@ -10147,3 +10147,13 @@ PASS）、metrics 全绿；三远端同哈希 `104b138c`。
 镜像面）。最慢腿 `esp32-gates / ESP32（classic）` **9.0 min**，S3 6.8 min——
 下一批评估并行/缓存细化的实测基线；`CACHE` 行同拍回读 8.25/10 GB（esp 5.91 /
 br-dl 1.05）。三远端同哈希 `fd4e53e0`。
+
+**2026-12-06 批728 ESP32 classic 两腿配平（`c85fb50f`）**：逐 step 实测（run
+`47651969702`）classic 9:00 = 固定 1:11 ＋ periph-base 5:03 ＋ std 53s ＋ 哨兵
+52s ＋ act 48s ＋ 上传 7s；S3 6:45；uart 2:06。把 classic 三门平移到既有 uart 腿
+（更名 `esp32-classic-aux`），不新增作业、不搬产物、判据零删减；`JOB_STEPS` /
+`REQUIRED_JOBS` / 文档腿归属同批。判据——workflows_audit 自检+真仓 rc=0、
+ci-status --self-test 通过、`check.sh` rc=0（401 PASS）；落地 run `47662760168`
+success：aux 4.5 / classic 7.7（periph-base 6.65，宿主波动）/ S3 7.4，platforms
+墙钟 9.0→**7.8 min**，四腿全绿、五芯片 5/5。同批订正 S3 行"同 classic 五门"的
+旧误记（S3 实为 periph-base ＋ act-sense 两门）。

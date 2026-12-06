@@ -333,8 +333,8 @@ jobs:
   # title 带芯片前缀，归因不再跨芯片混淆。**覆盖面零缩水**——classic 面现分两个并行
   # 作业（批511 拆出 uart-echo，批728 按实测再平衡）：本作业跑 periph-base 并产出
   # 固件/整片镜像；espidf-std / 哨兵 / act-sense 的 classic 面与 uart-echo 在
-  # `esp32-classic-aux` 并行。两腿按成本配平后，本腿 9.0→~6.5 min，platforms 墙钟
-  # 改由 S3 腿（~6.8 min）决定。
+  # `esp32-classic-aux` 并行。配平后本腿不再串 153s 的判据门，墙钟由 periph-base
+  # 编译量（共享 runner 实测 5.0–6.7 min）与 S3 腿共同决定。
   esp32-gates:
     # 镜像钉 LTS（批573）：工具链敏感腿不跟 ubuntu-latest 漂移（2026-12-02 该
     # 镜像已到 Python 3.14，IDF v5.2.2 的依赖轮子未覆盖 3.13/3.14）。同日真红的
@@ -482,7 +482,7 @@ jobs:
   # 固定开销 1.2）。本腿与 esp32-gates 并行、共用同一份 esp32 工具链缓存与 crates 键，
   # 承接 uart-echo + espidf-std + 哨兵 + act-sense(classic)——不新增作业、不搬产物
   # （nohttp 探针与整片镜像仍在 periph-base 门内产出，归 esp32-gates 上传）、判据
-  # 一条不删；两腿按成本配平后 platforms 墙钟改由 S3 腿（~6.8 min）决定。
+  # 一条不删；配平后本腿实测 ~4.5 min，classic 墙钟改由 periph-base 编译量决定。
   # 判据入口由 workflows_audit 的 JOB_STEPS 按 job 名钉住，删/换即红。
   esp32-classic-aux:
     # 与 esp32-gates 同镜像（批573）：共用 esp-toolchain 与 Python 支持面。
