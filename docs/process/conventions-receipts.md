@@ -10244,3 +10244,11 @@ CI 四腿 `c1e3a5a` 全绿（Windows 腿真编 periph-mech）、五芯片 5/5；
 bootstrap/serve 为 cfg(unix)，非 Unix 只余 manifest 常量）。判据——自检 5/5、
 真仓 rc=0、`check.sh` rc=0（406 PASS）；CI 四腿 `f7bdc5d` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-07 批739 esp 逐档巡检读口（`7f0976c0`）**：新增
+`tools/ci/audit/esp_times.py`（`--run`/`--head`，只收带注解面的 esp32-gates
+腿与 `esp-build-time` 标题；按 run 缓存 1 小时，重复巡检零额外请求；纯 stdlib
+匿名）。自检 2 例接 `check.sh` ⑲。首跑实读 `f7bdc5d`：classic 363s / S3
+292s，逐档与 729 口径一致。判据——自检 2/2、真实回读 rc=0、缓存命中；
+`check.sh` rc=0（408 PASS）、Python CC 4.70；CI 四腿 `7f0976c` 全绿、五芯片
+5/5；三远端同哈希。
