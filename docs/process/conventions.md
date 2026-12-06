@@ -197,7 +197,7 @@ fd/条目确实让位"）；S5 孤儿卫生（`drop(rrd)` 后有界轮询 `/proc
 kill+wait 当场收掉、从不经过 `rr3_reap`，故 S4 对"退出码那一路在记账"不承重，该判据的承重用例是 S1/S2/S3。
 ②去掉 E-1 的 `jobs` 成员判据（外来模块也起）→ W4 与 `killed_foreign_peer_…` 红（3s 等待超时的日志 dump 里
 正多出 `spawn rr3-sima pid=… attempt=1` 一条），顺带暴露配套事实：外来子进程进了 `children` 后
-`rr3_reap` 的 `expect("children 里的 name 必有 job")` panic、supervisor 线程死掉——E-1 破口的账在记账面同样有。**所有权边界一句话**：
+`rr3_reap` 的 `expect("children 里的 name 必有 job")` panic、supervisor 线程死掉——E-1 破口的账在记账面同样有（批602 起该分支已改为点名跳过、不 panic，判据见 `reap_orphan_handle`；此处保留当时的实验事实）。**所有权边界一句话**：
 只有本守护起的模块（`jobs` 由 `--manifest` 填）才会被 rrd 重启；外来自注册的照样记账、照样出计划，
 执行时只有一行 `跳过重启 {name}：不是本守护起的进程`（spec §5.4"自动重启要求 rrd 是父进程"；代价是
 外来永不可被 rrd 重启，见 E-1/E-2）。**conn.rs:216 同形残留**（11a 评审点名）本轮自加项修掉：
