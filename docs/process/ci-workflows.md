@@ -354,6 +354,17 @@ S3 7.0 / 墙钟 8.8——periph-base 在更慢宿主上约 7.5 min，证明配�
 153s 串行门，而绝对墙钟的主项仍是 periph-base 编译量（实测 5.0–7.5 min 波动）。
 **下一触发**：若 aux 或 S3 涨到 >8 min，或 periph-base 稳定 >7 min，再评估
 target 缓存（4.6 GB 超预算，暂不可行）或减 periph-base 编译量。
+**批729 逐档计时（只观测，不进判据）**：`esp-env.sh` 增 `rr3_esp_step` /
+`rr3_esp_time_note`，两门每个构建档套计时，收尾以
+`::notice title=esp-build-time::<门> total=… clippy=… …` 公开回传（job 日志
+匿名 403，注解是唯一公开面）。首拍 run `47666457335`（head `ff7c8247`）：
+classic total=453s = clippy 146 ＋ debug 97 ＋ release 138 ＋ 其余六档合计 72；
+S3 total=409s = clippy 132 ＋ debug 88 ＋ release 128 ＋ 其余 61。**审计结论**：
+三个大头都是必要面（all-targets clippy -D warnings、debug 产物、release 生产档），
+便宜档合计仅 ~72s——删 feature 档换不来分钟级收益且会丢覆盖；target 树 4.6 GB
+超缓存预算。要把 periph-base 再压到 5 min 内，只剩"拆分必要面到并行作业"或
+"放宽缓存预算"两条路，两者都先动作业上限/预算，暂不做。此后每拍读
+`esp-build-time` 注解即可发现哪一档漂移。
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =

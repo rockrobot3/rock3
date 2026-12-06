@@ -10161,3 +10161,12 @@ success：aux 4.5 / classic 7.7（periph-base 6.65，宿主波动）/ S3 7.4，p
 periph-base 在更慢宿主上约 7.5 min，配平省的是固定 153s 串行门，绝对墙钟主项仍是
 periph-base 编译量（5.0–7.5 min 波动）；target 缓存 4.6 GB 超预算，下一手只能
 减编译面。
+
+**2026-12-06 批729 esp periph-base 逐档计时（`ff7c8247`）**：`esp-env.sh` 增
+`rr3_esp_step`/`rr3_esp_time_note`（观测面，不进判据），classic/S3 两门全部构建
+档套计时并以 `esp-build-time` notice 公开回传。首拍 run `47666457335`：classic
+total=453s = clippy 146 / debug 97 / release 138 / 其余六档合计 72；S3
+total=409s = clippy 132 / debug 88 / release 128 / 其余 61。结论——三个大头都是
+必要面；便宜档删掉换不来分钟级收益且丢覆盖；target 树 4.6 GB 超预算。判据——
+`bash -n` 三件、计时助手冒烟、`check.sh` rc=0（401 PASS）；platforms success、
+五芯片 5/5、四腿全绿；三远端同哈希 `ff7c8247`。
