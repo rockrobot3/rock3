@@ -10170,3 +10170,14 @@ total=409s = clippy 132 / debug 88 / release 128 / 其余 61。结论——三�
 必要面；便宜档删掉换不来分钟级收益且丢覆盖；target 树 4.6 GB 超预算。判据——
 `bash -n` 三件、计时助手冒烟、`check.sh` rc=0（401 PASS）；platforms success、
 五芯片 5/5、四腿全绿；三远端同哈希 `ff7c8247`。
+
+**2026-12-06 批730 探测连接假错误静音（`6c1ffc23`）**：P6 日志每拍出现
+`连接收尾: set_write_timeout 失败: Invalid argument (os error 22)`。根因 =
+macOS 对已断开的 UNIX socket 设 SO_SNDTIMEO/SO_RCVTIMEO 返回 EINVAL（socketpair
+复现：peer close 后 setsockopt errno=22），bind 独占探测正是 connect 后立即
+drop；Linux 则在首帧读取处得到 `首帧读取失败: Closed`。两者都是正常形状却写进
+活实例日志。处置：收尾结论类型化 `Rr3End { Gone, Note }`；设超时失败先用
+`recv(MSG_PEEK|MSG_DONTWAIT)` 探对端；首帧只把 `Rr3FrameError::Closed` 判 Gone。
+判据——`peer_gone_probe` 三分支、P6 负断言、rrd lib 375、e2e_profile 6/6、
+`check.sh` rc=0（401 PASS）；CI 四腿 `6c1ffc2` 全绿（Linux/macOS 双平台）、
+五芯片 5/5；三远端同哈希 `6c1ffc23`。
