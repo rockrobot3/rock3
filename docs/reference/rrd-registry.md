@@ -165,7 +165,7 @@ ReservedName → `Permission`(-22)。
   （`rr3_spawn_watchdog` 的广播段）——刻意不写"持锁 sleep"那种把整个守护卡住的形状。
 
 tick 的值就是 CLI 的 `--watchdog-tick-ms`（默认 200、拒 0），字面量见
-[`rrd-cli.md`](rrd-cli.md) §2 §3。这条线程对外的可观察面只有 stdout 三行（行首 `rrd: `，
+[`rrd-cli.md`](rrd-cli.md) §2 §3。这条线程对外的可观察面是 stdout 四行（行首 `rrd: `，
 前缀的由来见 `rrd-cli.md` §5），逐字如下——`{...}` 是 `Rr3Expiry` 对应字段的替换位
 （源里的格式串是四个 `{}`，`rr3_spawn_watchdog` 的判死日志格式串段）：
 
@@ -173,7 +173,13 @@ tick 的值就是 CLI 的 `--watchdog-tick-ms`（默认 200、拒 0），字面�
 watchdog 启动 tick={tick_ms}ms
 watchdog 判死 {name} task={src_task} 距上次心跳 {elapsed_ms}ms ≥ 超时 {watchdog_ms}ms
 watchdog 广播 failed 到 {n} 个连接
+watchdog 稳态 窗口={s}s 节拍={ms}ms 扫描={n} 超时={n} 判死={n} 最慢扫描={us}us
 ```
+
+末行（批715）每 `RR3_NOTE_MS`（缺省 600000，0 = 关闭）在**扫描拍末**落一次：判死线程
+停摆时没有任何别的周期证据，这一行是"还在扫吗"的唯一回答；只在扫描拍判窗口，长 tick
+下"只喂狗"的唤醒不会刷出"扫描=0"的噪声。窗口判定与 supervisor 摘要同源
+（`src/period.rs`），计数（扫描 / 超时 / 判死 / 最慢扫描）全归本线程。
 
 到期那一路**已经产计划**：`Rr3Expiry.restart` 由 `rr3_charge` 记账得出（见 §6），daemon 侧
 `sup.rr3_restart(p)` 只做一次 `mpsc::send` 交给 supervisor（`rr3_spawn_watchdog` 的 `sup.rr3_restart` 调用段）——这条线程里
@@ -267,7 +273,7 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 | 退避不是睡眠（E-4） | 计划进 `due: Vec<(Instant, Rr3RestartPlan)>` 到期才起；`delay_ms == u64::MAX` 时 `checked_add` 溢出、打 `退避不可表示` 并丢弃，**绝不 sleep**——一个模块的 60 秒退避不许停摆整台机器的收尸 |
 | 环境注入三件（E-6） | `RR3_BUS_PATH` / `RR3_MANIFEST` / `RR3_SIM_PEER_ROLE`（值来自 `--boot-role`，原样透传不校验）；子进程 `stdout(null)`、`stderr(inherit)`——绝不混进 rrd 自己的 stdout 管道 |
 | boot 期配置错误不吃预算（E-3） | entry 不存在/不是文件/无执行位 → `拒绝启动`，不 own、不 spawn、不记账；那是确定性配置错误，不是运行时降级 |
-| 稳态摘要（批705） | 每 `RR3_SUPER_NOTE_MS`（缺省 600000，`0` = 关闭）落一行：窗口 / 节拍 / 运行时长 / 计划 / 存活 / 待启 / 模块三态 / 窗口内最慢一拍。状态变化行答"刚才发生了什么"，摘要行答"它还在转吗、现在欠什么"——**不得**逐拍打。节拍与最慢一拍同行（批710）：稳态下一拍≈节拍，少了这个基线，"最慢一拍=200000us"分不清闲等与真卡 |
+| 稳态摘要（批705） | 每 `RR3_NOTE_MS`（缺省 600000，`0` = 关闭；批715 由 `RR3_SUPER_NOTE_MS` 改名，同窗口口径扩到 watchdog）落一行：窗口 / 节拍 / 运行时长 / 计划 / 存活 / 待启 / 模块三态 / 窗口内最慢一拍。状态变化行答"刚才发生了什么"，摘要行答"它还在转吗、现在欠什么"——**不得**逐拍打。节拍与最慢一拍同行（批710）：稳态下一拍≈节拍，少了这个基线，"最慢一拍=200000us"分不清闲等与真卡 |
 
 日志字面量（行首 `rrd: `；`rr3_assert_no_log` 的 needle 与这些字面量同源，改前要一起看）：
 
