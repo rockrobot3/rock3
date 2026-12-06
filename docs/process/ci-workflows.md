@@ -267,6 +267,7 @@ job 日志匿名不可读（403），故只记 run 级时长，**不宣称缓存
 `target=4.6G`，慢在编译量本身；逐门耗时：periph-base ≈6.1 min ＋ uart-echo ≈6.4 min
 ＋ 其余三门合计 ≈4.3 min）。**批511 起** uart-echo 独立成 `esp32-uart` 腿与 classic 腿
 并行；拆腿后的最慢腿以 `SLOW` 行实测为准，不在此预写数字。
+
 （匿名 REST，只读）：
 
 ```bash
@@ -283,6 +284,17 @@ for wf in ['gate.yml','integration.yml','platforms.yml','buildroot.yml','publish
         print(wf, w['head_sha'][:8], w['conclusion'], f"{(e-c).total_seconds()/60:.1f}min")
 PY
 ```
+
+**classic 腿再拆的评估（2026-12-06 批703，结论：不拆）**：批511 后 classic 腿仍是最
+慢腿（`SLOW` 实测 12.5 min，S3 6.8 min），账面上还剩"periph-base ≈6.1 / 其余三门
+≈4.3"两段可并行，理论上限省 ≈4 min。但每拆一个新作业要重付一次固定开销——checkout
+＋ crates 注册表缓存 ＋ esp 工具链还原 ＋ espflash 安装 ≈1.5–2 min，**净收益 ≤2 min**；
+代价是三件：① platforms 现有 9 个作业，CI 结构纪律的上限是 10，这一刀之后就没有
+余量给后续平台腿；② 新作业的显示名要进五芯片覆盖判据（`ci_jobs.CHIP_LEGS` 按作业名
+前缀配对）与 `workflow_catalog` 的判据入口锚，等于为了 2 分钟去动平台覆盖的执法面；
+③ 缓存面上 esp 工具链已按 target 分键（esp32 / esp32s3 各一份），拆作业不减少还原量。
+**重估触发条件**：platforms 最慢腿 >15 min，或作业上限放宽到 12。在那之前，
+"慢在编译量本身"只能靠减编译面（feature 档合并、增量缓存命中）解决，不靠拆腿。
 
 **运行时基线（2026-11-24 弃用面巡检）**：GitHub 已强制 Node 24 运行 action，
 Node 20 档引用会在 annotations 里持续告警并将于后续移除。现行矩阵（真源 =
