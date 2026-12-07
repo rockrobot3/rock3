@@ -10524,3 +10524,16 @@ RUSTSEC-2026-0649 动机实证）。判据——`check.sh` rc=0（412 PASS）；
 `ci-status.sh --self-test` 全 PASS、`check.sh` rc=0；巡检实测行已现
 （`CACHE 余量 1.30 GB < 最大单键 3.20 GB（esp：…）`）；CI 四腿 `702a750` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批784 rr3-connect 摘要周期上界（`303d23ee`）**：`link_report_period_ms`
+只有下限，超大值会让同态链路摘要静默停更（面板卡片只剩翻转帧），部分平台时基还会
+在 `now + period` 溢出 panic；新增 `RR3_MAX_LINK_PERIOD_MS=3_600_000` 与
+`rr3_period_cap`，越界拒 boot 不钳位，`cfg_period_domains` 补两断言。判据——
+定向测试通过、`check.sh` rc=0；CI 四腿 `303d23e` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批785 rr3-power 采样周期上界（`124a6f24`）**：battery/charger/rail
+三个 `sample_period_ms` 只有下限，超大值使低电保护与轨压判定首拍后静默停更（进程
+照常 running）；新增 `RR3_MAX_PERIOD_MS=3_600_000` 与 `rr3_period_cap`（三键同门、
+段/键名进文案），越界拒 boot；`cfg_period_ceiling` 补上界合法与三键越界点名。判据——
+定向测试通过、`check.sh` rc=0；CI 四腿 `124a6f2` 全绿、五芯片腿逐名成功；三远端
+同哈希。
