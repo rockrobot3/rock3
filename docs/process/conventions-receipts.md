@@ -10357,3 +10357,9 @@ CI 四腿 `de1d18a` 全绿、五芯片 5/5；三远端同哈希。
 coverage 命令改 `--failure-mode all`（坏档跳过、有效档照常合并）。验证——
 coverage run `47729975013` 在 `5bcb2348` success（同提交集此前红）；`check.sh`
 rc=0（408 PASS）；四腿 + coverage 全绿、五芯片 5/5；`ci-status` rc=0。
+
+**2026-12-07 批757 boot 核对目录缺席点名行（`e917a7a0`）**：日志目录取不到时
+错误串被塞进路径位（`（日志目录取不到: …）/<模块>.log`）；目录改 Option，
+缺席单独点名，三类行拆 `_absent/_dead/_left`（首版 CC max 11 被 ⑫ 门检出，
+拆分后回 8）。判据——miss 单测 6/6、`check.sh` rc=0（408 PASS）、metrics
+2.48/8；CI 四腿 `e917a7a` 全绿、五芯片 5/5；三远端同哈希。
