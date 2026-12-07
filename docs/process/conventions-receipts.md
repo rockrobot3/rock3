@@ -10497,3 +10497,9 @@ CI `a16885a` 的 gate（供应链 `--strict`）success；hosts 取消，下一�
 生产文件 300 行。判据——devices::tests 4/4、`check.sh` rc=0（412 PASS）；
 CI 四腿 `377e068` 全绿（host-macos 补覆盖，777/778 的取消结清）、五芯片 5/5；
 三远端同哈希；缓存 8.70/10 GB（rust 1.21）。
+
+**2026-12-07 批780 本地门并入供应链审计 ⑳（`0897b8fb`）**：`check.sh` 新增第 35 步
+调用 `supply-audit.sh`（无 cargo-deny 按脚本纪律 SKIP 明说；CI supply 作业仍
+`--strict` 执法），`gate_steps.txt` 与 `conventions.md` 的 ①–⑳ 口径同步。判据——
+`check.sh` rc=0（35 步逐字一致、⑳ 显式 SKIP）；CI 四腿 `0897b8f` 全绿、五芯片
+5/5；三远端同哈希。
