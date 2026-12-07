@@ -10647,3 +10647,10 @@ CI gate `a6c70b6` 绿（纯文档增量）；三远端同哈希。
 复用 bootstrap 路径），sense 删重复 manifest env 读取（拒因回归 bootstrap 文案）。
 判据——`check.sh` rc=0、重复率 0.74% / CC 2.48/8 不升；CI 四腿 `ddd2966`
 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-08 批803 min_pass_len 类型/符号错拒 boot（`7d3ddba5`）**：解析用
+`as_integer().filter(>=0).unwrap_or(8)`，键在但为字符串/负数时被当成"没写"，
+静默回落 legacy 8（运维以为 12 生效）；同文件其余键对类型错均点名拒。处置：
+缺键才回落 8，键在但非法带原值拒 boot（0 仍按 1、上界 64 不变）；
+`cfg_pass_len_eight` 补字符串/负数两负例。判据——定向测试通过、`check.sh`
+rc=0、重复率/CC 不升；CI 四腿 `7d3ddba` 全绿、五芯片腿齐；三远端同哈希。
