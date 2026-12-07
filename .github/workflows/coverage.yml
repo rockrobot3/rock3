@@ -6,6 +6,12 @@ on:
     # UTC 周日 19:15 = 北京周一 03:15，错开 gate（18:30）与 platforms（18:00）。
     - cron: "15 19 * * 0"
   workflow_dispatch:
+  # 定义自验证（批755）：本文件变更即跑一次——周程失败面此前只能靠管理员日志，
+  # 匿名回读看不到；改定义时同拍验证新注解面，红也有据可查。
+  push:
+    branches: [main, "dev/**"]
+    paths:
+      - ".github/workflows/coverage.yml"
 permissions:
   contents: read
 concurrency:
@@ -37,6 +43,10 @@ jobs:
           if ! cargo llvm-cov --locked --workspace \
                --manifest-path base/runtime/Cargo.toml \
                --summary-only 2>&1 | tee /tmp/coverage.txt; then
+            # 失败归因进注解（批755）：作业日志要管理员权限，匿名巡检读不到；
+            # log-digest 把信号行压成单行 ::error，红拍当天就能定位。
+            bash tools/ci/lib/log-digest.sh \
+              --title "coverage/workspace" --log /tmp/coverage.txt --tail 12 --ctx 2 || true
             echo "::warning title=coverage::覆盖率报表失败（周程非阻断，先看日志）"
             exit 1
           fi
@@ -95,6 +105,8 @@ jobs:
           out="/tmp/coverage-${{ matrix.name }}.txt"
           if ! cargo llvm-cov --locked --manifest-path "${{ matrix.manifest }}" \
                --summary-only 2>&1 | tee "$out"; then
+            bash tools/ci/lib/log-digest.sh \
+              --title "coverage/${{ matrix.name }}" --log "$out" --tail 12 --ctx 2 || true
             echo "::warning title=coverage(${{ matrix.name }})::覆盖率报表失败（周程非阻断，先看日志）"
             exit 1
           fi
