@@ -10558,3 +10558,21 @@ e2e/sim 的"安静监督"夹具改 3_599_999/3_600_000（五处），`health_cap
 与上界合法。判据——`health_cap` 通过、`check.sh` rc=0（含全部 rrd e2e）；CI
 gate/integration/platforms `88b2a5e` 全绿，hosts 的 `host-macos` 因 runner 未获取
 被取消（注解点名容量，非代码红），由批789 推送补覆盖；三远端同哈希。
+
+**2026-12-07 批789 rr3-brain 话轮封顶上界（`958d24b9`）**：`max_utterance_ms`
+注释写"起轮即过期/永不过期都是误配"但只拒 ≤0；新增
+`RR3_DIALOG_MAX_UTTERANCE_MS=60_000`，boot 与 ops/set 写臂共用（≤0 文案不变），
+两处测试补越界与上界合法。判据——定向测试通过、`check.sh` rc=0；CI 四腿
+`958d24b` 全绿（macOS 腿补上批788 被取消的覆盖）；三远端同哈希。
+
+**2026-12-07 批790 rr3-interact 面板资源限额（`067bb12a`）**：`max_conns`/
+`header_limit`/`body_limit` 只有下界，无界等于把线程栈/请求内存交给对端；新增
+64/64KiB/1MiB 三上界与 `rr3_panel_cap`，三项连同两超时收进 `rr3_panel_caps`
+（解析主体 CC 保持 8 基线内）；`cfg_panel_ceiling` 补三键越界。判据——定向测试
+通过、metrics 最大 CC 8、`check.sh` rc=0；CI 四腿 `067bb12` 全绿、五芯片逐名
+成功；三远端同哈希。
+
+**2026-12-07 批791 配置域回填 config 注释（`7a61b35a`）**：批784–790 的上界
+补进 connect/power/act/interact/brain 五份 `config.toml` 注释（值域 + 越界拒
+boot），保持运维第一读面与代码同口径。判据——`check.sh` rc=0；CI 四腿
+`7a61b35` 全绿、五芯片逐名成功；三远端同哈希。
