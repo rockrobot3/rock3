@@ -10638,3 +10638,12 @@ CI gate `a6c70b6` 绿（纯文档增量）；三远端同哈希。
 文案交回闸门、形状门 helper 收 `&mut` 连接盒；`bridge_log_due_shape` 钉闸门形状。
 判据——定向测试通过、metrics 最大 CC 8、`check.sh` rc=0；CI 四腿 `cba3f52`
 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-08 批802 config 横幅点名实读路径（`ddd2966d`）**：`RR3_*_CONFIG`
+覆盖到另一份内容合法的 config 时，启动横幅不回显文件名，运维无法确认生效的
+是哪份（批797 只覆盖拒绝路径）；六模块中仅 sense 回显且标签"来源"。处置：
+`bootstrap` 第三元交回 `rr3_cfg_parse` 的路径投影（解析仍单点），六模块横幅统一
+`config 就绪（{path}）:`；brain 删 `rr3_brain_cfg_path` 二次投影（模型行落盘
+复用 bootstrap 路径），sense 删重复 manifest env 读取（拒因回归 bootstrap 文案）。
+判据——`check.sh` rc=0、重复率 0.74% / CC 2.48/8 不升；CI 四腿 `ddd2966`
+全绿、五芯片腿齐；三远端同哈希。
