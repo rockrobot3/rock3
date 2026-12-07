@@ -10654,3 +10654,26 @@ CI gate `a6c70b6` 绿（纯文档增量）；三远端同哈希。
 缺键才回落 8，键在但非法带原值拒 boot（0 仍按 1、上界 64 不变）；
 `cfg_pass_len_eight` 补字符串/负数两负例。判据——定向测试通过、`check.sh`
 rc=0、重复率/CC 不升；CI 四腿 `7d3ddba` 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-08 批804 模型行 mode/api_format 错型拒 boot（`d636e208`）**：两键
+`as_str().unwrap_or(缺省)`，显式数字等错型静默回落 api/openai；mode 错型会把
+local 行静默改走云端（费用/隐私策略失效）。处置：缺键才回落缺省，键在须字符串
+（词表外文案逐字不变）；`model_rej_violations` 补两错型负例。判据——定向测试
+通过、`check.sh` rc=0；gate/integration/platforms 在 `f2c1190` 全绿、五芯片
+5/5；hosts 的 `host-macos` 被取消（runner 未获取，环境性），下一拍代码推送补
+覆盖；三远端同哈希。
+
+**2026-12-08 批805 巡检显形 Actions 外部故障（`dbb9640d`）**：major_outage 期间
+推送不产生 run，巡检把"缺 run"报成覆盖不全；本轮实测读者会按仓库问题排查。
+处置：`rr3_outage_state` 读 githubstatus 组件表，非 operational 打
+`OUTAGE  GitHub Actions: <状态>（外部故障；缺 run 按未定计，不是覆盖缺口）`；
+只诊断不改退出码，取不到状态静默；`st_outage_cases` 三例（operational/outage/
+坏档）。判据——`ci-status --self-test` 通过、`check.sh` rc=0；CI 覆盖同批804。
+
+**2026-12-08 批806 面板请求总时限（`f2c1190c`）**：`read_timeout` 文档语义是
+"请求读耐心"，实现只在每次 read 设超时——滴灌客户端每字节都落在耐心窗内，单请求
+可拖过任意长，8 槽位被占即面板失联。处置：`Rr3DeadlineConn` 每次 read 前按剩余
+总预算重设超时，耗尽即 `TimedOut`，单次读仍不超过 patience；
+`req_deadline_expired` 确定性锚。判据——定向用例通过、`check.sh` rc=0、
+metrics 0.74%/2.48/8；gate/integration/platforms 在 `f2c1190` 全绿、五芯片
+5/5；hosts 取消同上。
