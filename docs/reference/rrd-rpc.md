@@ -227,7 +227,7 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 |---|---|---|
 | `rr3_rpc_topic_ref` | 借用取发布帧体的 `topic`，非空字符串口径同 `param_str`（`rpc.rs`；热路径每帧一条 Event，不复制字符串） | `conn/publish.rs` 的 `rr3_publish` |
 | `RrdRegistry::rr3_reg_pub_check` | `(sender_name, topic, topics) -> Result<(), Rr3PublishDeny>` | `conn/publish.rs` 的 `rr3_publish` |
-| `RrdRegistry::rr3_reg_pub_owns` | `(name, src_task) -> bool`：这条连接是否仍是该名字的**在世实例**（批614，身份门） | `conn/publish.rs` 的 `rr3_pub_forward` |
+| `RrdRegistry::rr3_reg_pub_gate` | `(name, src_task) -> Result<(), Rr3Stale>`：这条连接是否仍是该名字的**在世实例**；拒因三分（批614 立、批763 分拒因） | `conn/publish.rs` 的 `rr3_pub_forward` |
 | `rr3_rpc_deny_status` | `&Rr3PublishDeny -> Rr3StatusCode`（映射见 §5） | `conn/publish.rs` 的 `rr3_publish` |
 
 `rr3_publish` 的处理序：取 `topic`（缺键或类型错 → 回 `Invalid` + 保留连接，**不按崩溃收尾、
@@ -239,14 +239,16 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 
 **身份门（批614）在归属门之后、扇出之前**（`conn/publish.rs` 的 `rr3_pub_forward`）：
 归属判的是"名字能不能发这个主题"，身份判的是"这条连接还配不配代表这个名字"——
-`rr3_reg_pub_owns(name, me.task)` 要求条目 `src_task` 与连接一致且相位非 `Failed`。
+`rr3_reg_pub_gate(name, me.task)` 要求条目 `src_task` 与连接一致且相位非 `Failed`，
+拒因按 `Rr3Stale` 三分（`Absent` / `Replaced{live_task}` / `Failed`）。
 心跳早已是这个口径（`rr3_reg_beat` 按 `by_task` 查 task，被换代/判死的一律 `Rejected`），
 而归属门是关联函数、看不见在册表（[`rrd-registry.md`](rrd-registry.md) §8 的"调用方义务"）。
 没有这一道时两种旧连接仍能上行：watchdog 判死后条目还在、task 没变；同身份重注册把旧条目
 整体替换后旧连接的 task 已从 `by_task` 摘掉。它们的帧会以**已不在册的 task** 署名进总线，
 还能与新实例同主题并存。身份门不通过时整帧丢弃（低电兜底也不参与）、**不回帧**，只按
-`(name, task)` 首见 + 每 64 次落一行 `发布拒收 …：本连接已换代或已被判死`——对端已不是
-这条名字的在世实例，回帧既无处可去，也可能把它的 reader 卡在写超时上。
+`(name, task)` 首见 + 每 64 次落一行 `发布拒收 …：<拒因>`（换代点名在册 task、判死点名相位
+与 supervisor 归属、摘除点名条目已清）——对端已不是这条名字的在世实例，回帧既无处可去，
+也可能把它的 reader 卡在写超时上。
 
 **低电兜底钩子（T4b，0.0.2 方案 Q4 裁定）挂在转发点之后**：原帧已照常扇出后，若 `topic == rr3-power/battery/low`
 （`conn/publish.rs` 的 `RR3_BATTERY_LOW_TOPIC` 常量），调 `rr3_reg_lp_raise`（[`rrd-registry.md`](rrd-registry.md) §10）——
@@ -269,7 +271,7 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 缓存的 `me.name`，二者都是"连接持有的身份"、都不来自帧体，语义等价。判定函数本身是关联函数、
 看不见在册表，替不了调用方保证这件事。**"这个名字还在不在册"是同一义务的另一半**：
 `rr3_reg_pub_check` 对已判死或已换代的名字照样回 `Ok`，由 `rr3_pub_forward` 在同一把锁内用
-`rr3_reg_pub_owns(me.name, me.task)` 兑现（见上文身份门）。
+`rr3_reg_pub_gate(me.name, me.task)` 兑现（见上文身份门）。
 
 ## 8 模块间点名 `rr3.call`（M3，请求路由 + 应答回路）
 

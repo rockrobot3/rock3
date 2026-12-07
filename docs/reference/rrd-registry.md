@@ -224,7 +224,7 @@ watchdog 拍超时：本拍扫描耗时 {ms}ms > tick={ms}ms——判死按实�
 
 - `Rr3Death` 三态定义在 `registry.rs` 的 `Rr3Death` 枚举，`rr3_plan()` 只从 `Broadcast` 取计划。
 - `src_task` 取连接注册时拿到的 `me.task`（`Rr3Peer` 随握手成功才存在）；心跳
-  （`rr3_reg_beat` 走 `by_task`）与发布资格（`rr3_reg_pub_owns`）都是同一身份口径，本函数是第三条面。
+  （`rr3_reg_beat` 走 `by_task`）与发布身份门（`rr3_reg_pub_gate`）都是同一身份口径，本函数是第三条面。
 - `now_ms` 在本函数里**没有读者**（签名冻结，conn 层照样传 `rr3_ctx_now_ms()`）：
   死亡时刻不进基准（`rr3_reg_death` 的文档注释）。
 - 表级用例不追踪 task 时用 `#[cfg(test)]` 的 `rr3_reg_death_cur(name, clean_exit, now_ms)`
@@ -358,7 +358,7 @@ doc 注与这里同口径（登记期身份 + `src_task` 强校验）；`rr3_reg
 反查读面，目前只用于测试断言 `by_task` 不残留旧映射，不在发布路径上。
 **"这个名字还在不在册"是同一义务的另一半**（批614）：本函数对已判死或已被新实例换代的
 名字照样回 `Ok`，所以 `conn/publish.rs` 的 `rr3_pub_forward` 在扇出前用
-`rr3_reg_pub_owns(me.name, me.task)` 再判一次身份（同锁内查活 + 投递，无窗口），
+`rr3_reg_pub_gate(me.name, me.task)` 再判一次身份（同锁内查活 + 投递，无窗口），
 不通过则整帧丢弃、低电兜底不参与，见 [`rrd-rpc.md`](rrd-rpc.md) §7 身份门。进度归 [`../status.md`](../status.md)。
 
 越权**只计数不牵连**：`rr3_reg_note_denied` 对 `denied_publish` 做**饱和加**
@@ -385,7 +385,7 @@ doc 注与这里同口径（登记期身份 + `src_task` 强校验）；`rr3_reg
 |---|---|---|---|
 | `rr3_reg_remove(name) -> bool` | 是否真删了 | 连带摘掉 `by_task` 映射并把名字记进 `stopped`（显式退场，之后子进程退出码不得再记账成崩溃，`rr3_reg_add` 移出）；task 号**不回收**；重复移除回 `false` | `registry.rs` 的 `rr3_reg_remove` |
 | `rr3_reg_live(name) -> bool` | — | 相位不是 `Failed` **且** 句柄是 `Some`，两者缺一即不活；不在册也是 `false` | `registry.rs` 的 `rr3_reg_live` |
-| `rr3_reg_pub_owns(name, src_task) -> bool` | — | 发布资格（身份面，批614）：条目在册、`src_task` 与连接的 task 相等、相位非 `Failed`。心跳早已按 task 判活（`rr3_reg_beat` 走 `by_task`），本函数把发布面拉回同一身份口径——判死或换代后的旧连接不得再上行 Event。唯一生产调用点是 `conn/publish.rs` 的 `rr3_pub_forward`（见 [`rrd-rpc.md`](rrd-rpc.md) §7 身份门） | `registry.rs` 的 `rr3_reg_pub_owns` |
+| `rr3_reg_pub_gate(name, src_task) -> Result<(), Rr3Stale>` | `Rr3Stale` 三分支：`Absent` / `Replaced{live_task}` / `Failed` | 发布身份门（批614 立；批763 返回拒因）：条目在册、`src_task` 与连接的 task 相等、相位非 `Failed`。心跳早已按 task 判活（`rr3_reg_beat` 走 `by_task`），本函数把发布面拉回同一身份口径——判死或换代后的旧连接不得再上行 Event。拒因分开返回，日志据此分别点名换代/判死/摘除。生产调用点是 `conn/publish.rs` 的 `rr3_pub_forward` 与 `rr3_reg_lp_edge`（见 [`rrd-rpc.md`](rrd-rpc.md) §7 身份门） | `registry.rs` 的 `rr3_reg_pub_gate` |
 | `rr3_reg_name_of(src_task) -> Option<String>` | — | task→名反查，测试与运维可用；**目前无生产调用点**——conn 层的 `src_task` 校验直接用连接自带的 `me.task`（`rr3_serve_frame` 的 `src_task` 校验段），`sender_name` 用登记期身份 `me.name`（`conn/publish.rs` 的 `rr3_publish`），都不经此函数（见 §8 调用方义务） | `registry.rs` 的 `rr3_reg_name_of` |
 | `rr3_reg_facts(name) -> Option<Rr3ManifestFacts>` | 入库那份的克隆 | 不在册回 `None`（不 panic、不给半数据）；spawn 序靠它取 `start_priority` 与 `entry` | `registry.rs` 的 `rr3_reg_facts` |
 | `rr3_reg_own(name)` / `rr3_reg_unown(name)` / `rr3_reg_is_owned(name) -> bool` | — | 所有权标记，语义与写入/清除方见 §7.2 | `registry.rs` 的 `rr3_reg_own` / `rr3_reg_unown` / `rr3_reg_is_owned` |
