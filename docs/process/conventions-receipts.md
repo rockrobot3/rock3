@@ -10715,3 +10715,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 `take(max+1)` 带帽读尽：面板按坏档拒读并点名"过大"，云端与坏 json 同折 None；
 两模块各补超界用例。判据——定向用例通过、`check.sh` rc=0、metrics
 0.74%/2.48/8；CI 四腿 `22aed33` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批812 manifest/config 启动期读取共享体量上界（`3a05adad`）**：
+`bootstrap` 的 manifest 与 config 两处 `read_to_string` 无上界——路径指错
+（日志/镜像/归档）时先整读再等 TOML 失败，错路径升级成内存峰值。处置：
+`rr3mod` 立单一上界 `RR3_BOOT_FILE_MAX`（1 MiB），两处经 `rr3_read_boot_text`
+带帽读尽；读失败文案逐字保留，超界按坏档点名路径与上限；补 `boot_file_cap`
+两负例。判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
+`3a05ada` 全绿、五芯片 5/5；三远端同哈希。
