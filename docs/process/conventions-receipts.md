@@ -10537,3 +10537,24 @@ RUSTSEC-2026-0649 动机实证）。判据——`check.sh` rc=0（412 PASS）；
 段/键名进文案），越界拒 boot；`cfg_period_ceiling` 补上界合法与三键越界点名。判据——
 定向测试通过、`check.sh` rc=0；CI 四腿 `124a6f2` 全绿、五芯片腿逐名成功；三远端
 同哈希。
+
+**2026-12-07 批786 rr3-interact 时延键上界（`bd23c6e1`）**：`prebuffer_ms`/
+`face_tick_ms`/`read_timeout_ms`/`call_timeout_ms` 只有下限，超大值分别让 TTS
+永不开始、动画冻结、慢连接占槽、调用无限等；新增 `RR3_MAX_ITACT_MS=60_000` 与
+`rr3_itact_ms_cap`，四键同门拒 boot；`cfg_ms_ceiling` 补四键越界与上界合法。判据——
+定向测试通过、`check.sh` rc=0；CI 四腿 `bd23c6e` 全绿、五芯片腿逐名成功；三远端
+同哈希。
+
+**2026-12-07 批787 rr3-act 时限/节拍双界（`70bc188a`）**：`move_timeout_ms` 允许 0
+（无时限策略洞），`state_min_interval_ms`/`blink_period_ms` 无上界（状态流与灯效
+停更）；新增 `RR3_MAX_MOVE_MS=10_000`（0 与超界均拒）与 `RR3_MAX_TICK_MS=60_000`
+（两节拍键同门），越界拒 boot；`cfg_rej_time_bounds` 补三键四例。判据——定向测试
+通过、`check.sh` rc=0；CI 四腿 `70bc188` 全绿、五芯片腿逐名成功；三远端同哈希。
+
+**2026-12-07 批788 rrd manifest 判活窗口上界（`88b2a5ea`）**：`heartbeat_ms`/
+`watchdog_timeout_ms` 只校正整数与次序，超大值让 watchdog 永不判死（假死发现机制
+被配置关闭）；新增 `RR3_MAX_HEALTH_MS=3_600_000` 与 `rr3_hb_cap`，越界点名拒注册；
+e2e/sim 的"安静监督"夹具改 3_599_999/3_600_000（五处），`health_cap` 补两键越界
+与上界合法。判据——`health_cap` 通过、`check.sh` rc=0（含全部 rrd e2e）；CI
+gate/integration/platforms `88b2a5e` 全绿，hosts 的 `host-macos` 因 runner 未获取
+被取消（注解点名容量，非代码红），由批789 推送补覆盖；三远端同哈希。
