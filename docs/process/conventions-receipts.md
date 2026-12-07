@@ -10705,5 +10705,13 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 `name`/`mode`/`api_format` 的"键在错型即拒"，以及 sense 采集面/判向 ring 的
 量程，注释未写。处置：六个 `config.toml` 按已实现判据回填，不改解析代码。
 判据——`check.sh` rc=0；gate/integration/platforms 在 `5bbfaf9` 全绿、五芯片
-5/5；hosts 的 `host-macos` 被取消（runner 未获取，环境性），下一拍代码推送补
-覆盖；三远端同哈希。
+5/5；hosts 的 `host-macos` 被取消（runner 未获取，环境性），由批811 拍补覆盖
+（`22aed33` 四腿全绿）；三远端同哈希。
+
+**2026-12-08 批811 secrets 两读面共享体量上界（`22aed338`）**：面板
+`rr3_secret_slurp` 与云端 `rr3_secrets_get` 均整读 secrets 无上界——文件体量
+直接决定运行期读者内存（损坏/误指的大文件会在面板线程或对话轮内被整读）。
+处置：`rr3mod` 立单一上界 `RR3_SECRETS_FILE_MAX`（64 KiB），两读面
+`take(max+1)` 带帽读尽：面板按坏档拒读并点名"过大"，云端与坏 json 同折 None；
+两模块各补超界用例。判据——定向用例通过、`check.sh` rc=0、metrics
+0.74%/2.48/8；CI 四腿 `22aed33` 全绿、五芯片 5/5；三远端同哈希。
