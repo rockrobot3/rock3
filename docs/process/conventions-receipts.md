@@ -10363,3 +10363,10 @@ rc=0（408 PASS）；四腿 + coverage 全绿、五芯片 5/5；`ci-status` rc=0
 缺席单独点名，三类行拆 `_absent/_dead/_left`（首版 CC max 11 被 ⑫ 门检出，
 拆分后回 8）。判据——miss 单测 6/6、`check.sh` rc=0（408 PASS）、metrics
 2.48/8；CI 四腿 `e917a7a` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批758 周程缓存负结果短 TTL（`0cb69fc0`）**：周程缓存 30 分钟不区分
+红/绿，coverage 修复后巡检仍报旧红（假红窗口实测）；新增 `rr3_runs_ok_now`，
+负结果（红/未收口/无 run/坏形）只信 `SCHED_NEG_TTL=300s`，绿结果沿用 1800s。
+自检 4 条（现值五形 + 红缓存复用/过期重取/绿缓存长 TTL）。判据——
+`ci-status --self-test` 131/131、`check.sh` rc=0（412 PASS）；CI 四腿
+`0cb69fc` 全绿、五芯片 5/5；三远端同哈希。
