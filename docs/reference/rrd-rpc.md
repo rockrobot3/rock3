@@ -237,6 +237,11 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 头改写成发布者 task + `RR3_BROADCAST_DST_TASK`，`rr3_reg_fanout(frame, me.task)` 排除发布者自己
 （`conn/publish.rs` 的 `rr3_publish`）。
 
+**答复行的单一审计源（批765）**：归属拒的应答帧走 `rr3_err_send`（只写帧），不再逐帧落
+"应答错误"行——`rr3_reg_note_deny` 的 `(name, topic)` 首见 + 每 64 次行是唯一审计行，否则
+越权刷屏会绕过节流冲垮日志环；形状错（非 JSON / 缺坏 `topic`）回帧仍不断连，点名按每连接
+第 1/64 次（`Rr3Peer.pub_bad`，节奏与心跳拒收共用 `rr3_rej_due`），且不计数 `denied_publish`。
+
 **身份门（批614）在归属门之后、扇出之前**（`conn/publish.rs` 的 `rr3_pub_forward`）：
 归属判的是"名字能不能发这个主题"，身份判的是"这条连接还配不配代表这个名字"——
 `rr3_reg_pub_gate(name, me.task)` 要求条目 `src_task` 与连接一致且相位非 `Failed`，
