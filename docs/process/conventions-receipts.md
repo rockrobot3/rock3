@@ -10477,3 +10477,17 @@ CI 四腿 `c1a1e9a` 全绿、五芯片 5/5；三远端同哈希。
 门，测试面整段迁 `log/sink/tests.rs`（逐行比对等同），生产文件 342 行。判据——
 sink 6/6、`check.sh` rc=0（412 PASS）；CI 四腿 `2a21c88` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-07 批777 连接建立窗口抽成 conn/arm.rs（`68e3e68f`）**：建立窗口三件
+（写超时/注册前读超时/对端已走探针）整段搬 `conn/arm.rs`，逐行比对仅可见性差异；
+`conn.rs` 463→415 行。判据——peer_gone/idle_arm 用例通过、`check.sh` rc=0
+（412 PASS）；首推 gate 红在供应链审计（新公告 RUSTSEC-2026-0649，与本批无关，
+归批778），合并头 `a16885a` gate/integration/platforms 全绿；hosts 排队超时被
+取消（runner 未获取），下一拍补覆盖。
+
+**2026-12-07 批778 serde_json 升 1.0.157（`a16885a5`）**：RUSTSEC-2026-0649
+（RawValue 从 Map 反序列化跳过校验）命中全工程根锁文件；19 个 `Cargo.lock`
+`cargo update -p serde_json --precise 1.0.157`（每档仅 version/checksum 两行，
+其余依赖零变动；三档无该依赖不动）。判据——本地 `check.sh` rc=0（412 PASS）；
+CI `a16885a` 的 gate（供应链 `--strict`）success；hosts 取消，下一拍补覆盖；
+缓存 8.63/10 GB（rust 1.14），仍在预算内。
