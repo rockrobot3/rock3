@@ -10432,3 +10432,9 @@ rrctl `status_denied_pub` 通过（37 测）、`check.sh` rc=0（412 PASS）；C
 加读数，缺行渲染 `?`；只收数不设零门。判据——sim steady 9/9（新增
 `steady_beat_rej_readout`）、`check.sh` rc=0（412 PASS）；CI 四腿 `c2bdb3e` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批769 发布留痕闸加 256 键上限（`ace11aae`）**：`deny_logged` 键由对端
+可控输入生成且无上限；钉 `RR3_DENY_LOG_MAX=256`，两路共用 `rr3_deny_slot`（到顶
+不再新建键、旧键照常计数），`deny_full_noted` 恰点一次名；新增 `deny_log_capped`
+五条断言。判据——rrd lib 389、publish 14/14、`check.sh` rc=0（412 PASS）；
+CI 四腿 `ace11aa` 全绿、五芯片 5/5；三远端同哈希。
