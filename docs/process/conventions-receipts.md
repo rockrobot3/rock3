@@ -10503,3 +10503,9 @@ CI 四腿 `377e068` 全绿（host-macos 补覆盖，777/778 的取消结清）�
 `--strict` 执法），`gate_steps.txt` 与 `conventions.md` 的 ①–⑳ 口径同步。判据——
 `check.sh` rc=0（35 步逐字一致、⑳ 显式 SKIP）；CI 四腿 `0897b8f` 全绿、五芯片
 5/5；三远端同哈希。
+
+**2026-12-07 批781 interact 出帧失败点名节流（`3f253d86`）**：坏显示后端在
+`face_tick_ms` 节拍上逐帧打日志会写穿 per-unit 文件；新增 `face_bad` 累计并复用
+`rr3_bad_log_due`（首帧＋每 64 帧，行内带累计数），与 TTS 弃帧同一闸门。判据——
+`dispatch::tests` 通过、`check.sh` rc=0（412 PASS）；CI 四腿 `3f253d8` 全绿、
+五芯片 5/5；三远端同哈希。
