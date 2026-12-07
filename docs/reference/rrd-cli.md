@@ -81,7 +81,8 @@ rrd 在 `<RR3_DATA_DIR>/counters.json` 维护**心跳计数聚合账**（`rr3.ct
 线形状见 [`rrd-rpc.md`](rrd-rpc.md) §3）：
 
 - **启动序**（`daemon/boot.rs 的 rr3_daemon_counters`）：路径判定（`counters.rs 的 rr3_counters_path`）→ 装载
-  （`rr3_counters_load`：文件不存在=首启静默；坏文件=空表起账 + 一条日志，**不致命**）→
+  （`rr3_counters_load`：文件不存在=首启静默；坏文件=空表起账 + 一条日志，**不致命**；
+  对象里部分键非非负整数=逐键跳过并点名跳过条数，其余键照常起账，批772）→
   `boots` 自增 → `rr3_reg_ctr_replace` → 立即回写一次（日志 `counters 持久化已启用: {path}（boots 自增已回写）`）。
 - **运行期心跳合并写**（`conn/beat.rs` 心跳分支；0.0.5 增补轮四 R26 改判，续轮十三把
   执行面移出 reader 线程）：心跳带 `counters` 且归并**有变化**先过合并写闸门
