@@ -10340,3 +10340,20 @@ hosts/platforms。判据——结构审计自检 67/67、真仓 rc=0、Python �
 status.md 同批。`metrics_scan.strip_code` 经评审不拆（度量解析器状态机核心，
 风险高于收益）。判据——rrctl 测试 37+4、`check.sh` rc=0（408 PASS）；
 CI 四腿 `de1d18a` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批754 systemd notify 恢复点名（`adceefe6`）**：`rr3_notify_warn`
+一次性置位永不复位，瞬时故障恢复后仍留永久"失败"行；sendto 成功改调
+`rr3_notify_ok` 清位并点名恢复一次。判据——notify 单测 2/2、`check.sh` rc=0
+（408 PASS）；CI 四腿 `adceefe` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批755 coverage 失败可诊断（`17f419d3`）**：coverage 作业日志
+需管理员权限，红拍无法归因；增 `push`（仅本文件）定义自验证，失败分支接
+`log-digest.sh` 输出单行 `::error` 注解。自验证拍 `47729076164` 复现红并给出
+根因证据（截断 profraw → `no profile can be merged`）。判据——注解可匿名回读、
+`check.sh` rc=0（408 PASS）；四腿绿；三远端同哈希。
+
+**2026-12-07 批756 截断 profraw 容忍（`5bcb2348`）**：e2e 故意 SIGKILL 子进程
+留下截断的连续模式 profraw，merge 默认 `--failure-mode any` 整拍判红；两处
+coverage 命令改 `--failure-mode all`（坏档跳过、有效档照常合并）。验证——
+coverage run `47729975013` 在 `5bcb2348` success（同提交集此前红）；`check.sh`
+rc=0（408 PASS）；四腿 + coverage 全绿、五芯片 5/5；`ci-status` rc=0。
