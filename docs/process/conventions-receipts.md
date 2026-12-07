@@ -10466,3 +10466,9 @@ per-unit）的 rename 失败原被静默吞掉，文件可越过 2MiB 上限；�
 不重启路补 `attempt/delay_ms`；新增 `fire_due_skip_note` 走真实跳过分支，断言
 计划面在场与到期项不滞留。判据——rrd lib 390、`check.sh` rc=0（412 PASS）；
 CI 四腿 `c1a1e9a` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批775 boots 饱和与加载文案（`cb0e87b1`）**：坏档 `boots=u64::MAX` 时
+`+= 1` 会 debug panic / release 回绕；新增 `rr3_ctr_boot_bump` 饱和单点并改 boot
+路径调用，加载异常行改为"其余照常起账"（表非空分支不再说假话）；新增
+`boot_bump_saturates`。判据——rrd lib 391、counters 20/20、`check.sh` rc=0
+（412 PASS）；CI 四腿 `cb0e87b` 全绿、五芯片 5/5；三远端同哈希。
