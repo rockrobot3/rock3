@@ -10594,3 +10594,14 @@ CC 8、`check.sh` rc=0；CI 四腿 `3729b17` 全绿、五芯片腿齐；三远�
 `RR3_MAX_PASS_LEN=64` 与 `rr3_pass_len_cap`，解析函数改回 Result 进 boot 拒链，
 测试补 64 合法/65 拒。判据——定向测试通过、`check.sh` rc=0；CI 四腿
 `6da172f` 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-07 批795 rr3-brain 跟进窗上界（`7560cfac`）**：`wake.followup_ms`
+无上界，超大值让跟进窗永不关闭、唤醒门被配置常开（任何语音进 LLM）；新增
+`RR3_MAX_FOLLOWUP_MS=600_000` 与 `rr3_followup_cap`，测试补上界合法与 600001
+拒，config 注释回填值域。判据——定向测试通过、`check.sh` rc=0；CI 四腿
+`7560cfa` 全绿、五芯片逐名成功；三远端同哈希。
+
+**2026-12-07 批796 rrd-cli 参考册补上界（`a6c70b60`）**：`--pre-register-timeout-ms`
+（5min）与 `--watchdog-tick-ms`（1h）的 parse 上界未进参考册；两行补上界、常量名
+与拒绝理由（读超时失效 / 判死迟到 / `Instant` 溢出）。判据——`check.sh` rc=0；
+CI gate `a6c70b6` 绿（纯文档增量）；三远端同哈希。
