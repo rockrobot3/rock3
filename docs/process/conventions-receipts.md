@@ -10370,3 +10370,9 @@ rc=0（408 PASS）；四腿 + coverage 全绿、五芯片 5/5；`ci-status` rc=0
 自检 4 条（现值五形 + 红缓存复用/过期重取/绿缓存长 TTL）。判据——
 `ci-status --self-test` 131/131、`check.sh` rc=0（412 PASS）；CI 四腿
 `0cb69fc` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批759 启动横幅点名落盘路径（`808b267f`）**：`rr3_log_sink_set`
+成功返回定格路径，启动横幅一行点名 `rrd 日志落盘: <path>`（此前只有 ctl.status
+能看到）；路径由 sink 单点返回，不拼第二份。判据——rrd lib 383、e2e_profile
+7/7、`check.sh` rc=0（412 PASS）、metrics 2.48/8 不动；CI 四腿 `808b267`
+全绿、五芯片 5/5；三远端同哈希。
