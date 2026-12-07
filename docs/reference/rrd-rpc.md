@@ -241,6 +241,9 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 "应答错误"行——`rr3_reg_note_deny` 的 `(name, topic)` 首见 + 每 64 次行是唯一审计行，否则
 越权刷屏会绕过节流冲垮日志环；形状错（非 JSON / 缺坏 `topic`）回帧仍不断连，点名按每连接
 第 1/64 次（`Rr3Peer.pub_bad`，节奏与心跳拒收共用 `rr3_rej_due`），且不计数 `denied_publish`。
+**留痕闸有上限（批769）**：键由对端可控输入生成（主题串、换代 task），表钉
+`RR3_DENY_LOG_MAX=256` 键；到顶后新键不再逐键点名（拒绝总数与应答照常）并点一次名——
+否则一条坏客户端用无限主题串就能把 rrd 内存与日志一起拖垮。
 
 **身份门（批614）在归属门之后、扇出之前**（`conn/publish.rs` 的 `rr3_pub_forward`）：
 归属判的是"名字能不能发这个主题"，身份判的是"这条连接还配不配代表这个名字"——
