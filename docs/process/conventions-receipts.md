@@ -10605,3 +10605,15 @@ CC 8、`check.sh` rc=0；CI 四腿 `3729b17` 全绿、五芯片腿齐；三远�
 （5min）与 `--watchdog-tick-ms`（1h）的 parse 上界未进参考册；两行补上界、常量名
 与拒绝理由（读超时失效 / 判死迟到 / `Instant` 溢出）。判据——`check.sh` rc=0；
 CI gate `a6c70b6` 绿（纯文档增量）；三远端同哈希。
+
+**2026-12-08 批797 rr3mod config 拒绝点名文件（`7bfe6956`）**：解析拒因只含
+段/键名，`RR3_*_CONFIG` 覆盖时不知读的是哪份文件；`rr3_cfg_parse` 失败处补
+`config <path> 拒绝:` 前缀（路径走 `rr3_config_path` 单点），补
+`cfg_parse_err_names_path`。判据——定向测试通过、`check.sh` rc=0；CI 四腿
+`7bfe695` 全绿、五芯片逐名成功；三远端同哈希。
+
+**2026-12-08 批798 rr3mod 接入失败点名 manifest（`2b7170f6`）**：身份/entry/
+注册拒因不含 manifest 路径，换档或注入路径错时不可定位；`bootstrap` 在
+`rr3_connect` 失败处补 `总线接入失败（manifest <path>）:`，补
+`bootstrap_err_names_manifest`（坏 manifest 连 socket 前失败）。判据——定向
+测试通过、`check.sh` rc=0；CI 四腿 `2b7170f` 全绿、五芯片腿齐；三远端同哈希。
