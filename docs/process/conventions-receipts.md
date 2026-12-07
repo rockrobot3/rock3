@@ -10413,3 +10413,15 @@ register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `49bca19` 全
 502 行触 ⑯ 门，连接身份抽成 `conn/peer.rs`（463 行）。判据——rrd lib 388、
 register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `c171dd5` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批766 拒心跳计数进 status（`c427426e`）**：764 的日志节流让"被拒
+多少次"没有数字面；`conn/beat.rs` 增进程级 `RR3_BEAT_REJECTS`，`ctl.status` 增
+`beat_rejected` 列，e2e 键集与 `rejected_beat_merges` 计数断言同步，参考档补字段。
+判据——rrd lib 388、e2e_ctl 7/7、`check.sh` rc=0（412 PASS）；CI 四腿在 `7ecee5d`
+（766+767 合并树）全绿、五芯片 5/5（766 单独 run 被 767 并发组取消）。
+
+**2026-12-07 批767 CLI 渲染拒心跳计数（`7ecee5de`）**：`rr3-ctl status` 在
+`fan_write_timeout` 后渲染 `beat_rejected`，`status_denied_pub` 的 JSON/行序断言
+同步；撤回 `status.md` "稳态四计数"越界表述（sim 稳态仍只判三条）。判据——
+rrctl `status_denied_pub` 通过（37 测）、`check.sh` rc=0（412 PASS）；CI 四腿
+`7ecee5d` 全绿、五芯片 5/5；三远端同哈希。
