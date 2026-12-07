@@ -10376,3 +10376,8 @@ rc=0（408 PASS）；四腿 + coverage 全绿、五芯片 5/5；`ci-status` rc=0
 能看到）；路径由 sink 单点返回，不拼第二份。判据——rrd lib 383、e2e_profile
 7/7、`check.sh` rc=0（412 PASS）、metrics 2.48/8 不动；CI 四腿 `808b267`
 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批760 横幅落盘路径 e2e 判据（`da4f54d3`）**：`first_life` 等
+`rrd 日志落盘: ` 行并断言路径等于 `<socket>.log/rrd.log`（两个 sink 用例共用
+夹具）。判据——e2e_profile 7/7、`check.sh` rc=0（412 PASS）；CI 四腿
+`da4f54d` 全绿、五芯片 5/5；三远端同哈希。
