@@ -10333,3 +10333,10 @@ CI 四腿 `11d4b37` 全绿、五芯片 5/5；三远端同哈希。
 `_missing`（缺针行形单点）/`_chip_matrix`/`_chip_steps`，CC 15→4，只分派
 hosts/platforms。判据——结构审计自检 67/67、真仓 rc=0、Python 均值 4.54→4.50、
 `check.sh` rc=0（408 PASS）；CI 四腿 `6164660` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批753 `rr3-ctl logs --file`（`de1d18a5`）**：`logs` 补直读
+`<socket>.log/rrd.log` 最近 50 行的入口（与 `--unit` 同派生、不走总线、
+跨重启与超环容量可读）；`--file`/`--unit` 二选一 fail-closed；usage 与
+status.md 同批。`metrics_scan.strip_code` 经评审不拆（度量解析器状态机核心，
+风险高于收益）。判据——rrctl 测试 37+4、`check.sh` rc=0（408 PASS）；
+CI 四腿 `de1d18a` 全绿、五芯片 5/5；三远端同哈希。
