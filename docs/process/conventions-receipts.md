@@ -10515,3 +10515,12 @@ CI 四腿 `377e068` 全绿（host-macos 补覆盖，777/778 的取消结清）�
 RUSTSEC-2026-0649 动机实证）。判据——`check.sh` rc=0（412 PASS）；CI gate 在
 `77923bb` 绿，hosts/integration/platforms 在代码头 `3f253d8` 全绿（纯文档增量）；
 三远端同哈希。
+
+**2026-12-07 批783 缓存换代余量告警（`702a750e`）**：总量 87% 未越 90% 线，但余量
+1.30 GB 小于最大单键 3.20 GB（esp classic）——换代写新键会瞬时越预算，LRU 按最近
+访问驱逐，可能误伤在用族而该拍 run 仍绿；`ci_cache.py` 的 `summarize` 增余量与
+最大单键（族/键），`render` 按同源风险二选一渲染（越线行优先，不叠两遍），自检补
+"余量告警/越线不叠行"两例，README 同步。判据——`ci_cache.py --self-test` 13 例与
+`ci-status.sh --self-test` 全 PASS、`check.sh` rc=0；巡检实测行已现
+（`CACHE 余量 1.30 GB < 最大单键 3.20 GB（esp：…）`）；CI 四腿 `702a750` 全绿、
+五芯片 5/5；三远端同哈希。
