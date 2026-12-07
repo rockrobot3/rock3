@@ -10392,3 +10392,10 @@ rc=0（412 PASS）；CI 四腿 `b81da1c` 全绿、五芯片 5/5；三远端同�
 `rr3_wr_timeout_msg`，补 `本帧载荷 XB` 并保留生死归属。新增
 `wr_timeout_msg_shape` 四条断言。判据——rrd lib 385、`check.sh` rc=0（412 PASS）；
 CI 四腿 `8977d58` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批763 发布身份门拒因分型（`49bca195`）**：拒收行原把换代/判死/摘除
+合成"已换代或已被判死"；改为 `rr3_reg_pub_gate -> Result<(), Rr3Stale>`（三分支
+各有 Display，换代点名在册 task），`rr3_reg_note_stale` 收拒因，e2e 断言收紧为
+"已被判死"，新增 `stale_kind_msg` 三拒因判据与节流断言。判据——rrd lib 386、
+register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `49bca19` 全绿、
+五芯片 5/5；三远端同哈希。
