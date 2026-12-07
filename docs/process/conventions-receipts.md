@@ -10698,3 +10698,12 @@ active 行与其余行逐行校验；`model_rej_violations` 补错型/空串/非
 两路（非法值带原值），各自补类型错负例。判据——四模块定向用例通过、
 `check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `a427e87` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-08 批810 config 注释回填新拒因与量程（`5bbfaf9e`）**：配置注释比代码
+少一条策略结论——connect `bt.up`/`min_pass_len`、act `effects`/`open_topics`、
+power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模型行
+`name`/`mode`/`api_format` 的"键在错型即拒"，以及 sense 采集面/判向 ring 的
+量程，注释未写。处置：六个 `config.toml` 按已实现判据回填，不改解析代码。
+判据——`check.sh` rc=0；gate/integration/platforms 在 `5bbfaf9` 全绿、五芯片
+5/5；hosts 的 `host-macos` 被取消（runner 未获取，环境性），下一拍代码推送补
+覆盖；三远端同哈希。
