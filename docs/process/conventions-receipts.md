@@ -10461,3 +10461,8 @@ per-unit）的 rename 失败原被静默吞掉，文件可越过 2MiB 上限；�
 `rr3_schedule_due` 溢出行补 `delay_ms/attempt`，`schedule_saturates` 在丢弃分支
 断言两数。判据——schedule_saturates 通过、`check.sh` rc=0（412 PASS）；CI 四腿
 `454b23b` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批774 到期取消/跳过行点名计划面（`c1a1e9a3`）**：`rr3_fire_due` 两条
+不重启路补 `attempt/delay_ms`；新增 `fire_due_skip_note` 走真实跳过分支，断言
+计划面在场与到期项不滞留。判据——rrd lib 390、`check.sh` rc=0（412 PASS）；
+CI 四腿 `c1a1e9a` 全绿、五芯片 5/5；三远端同哈希。
