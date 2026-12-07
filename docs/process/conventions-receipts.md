@@ -10425,3 +10425,10 @@ register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `c171dd5` 全
 同步；撤回 `status.md` "稳态四计数"越界表述（sim 稳态仍只判三条）。判据——
 rrctl `status_denied_pub` 通过（37 测）、`check.sh` rc=0（412 PASS）；CI 四腿
 `7ecee5d` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批768 稳态报告采集拒心跳读数（`c2bdb3eb`）**：`sim-chain` 收尾解析
+`beat_rejected` 入 `Rr3SteadyTail`（替代 5 元组，消 clippy type_complexity），
+`rr3_steady_line` 拆出 `rr3_steady_counter`（CC 9→≤8）；报告与 check-run 摘要各
+加读数，缺行渲染 `?`；只收数不设零门。判据——sim steady 9/9（新增
+`steady_beat_rej_readout`）、`check.sh` rc=0（412 PASS）；CI 四腿 `c2bdb3e` 全绿、
+五芯片 5/5；三远端同哈希。
