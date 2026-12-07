@@ -10684,3 +10684,17 @@ metrics 0.74%/2.48/8；CI 四腿 `2c2d75d` 全绿、五芯片 5/5。
 active 行与其余行逐行校验；`model_rej_violations` 补错型/空串/非 active 行三负例。
 判据——定向测试通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `2c2d75d`
 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批808 标量配置键拒因区分缺键与类型错（`afba7c87`）**：
+`rr3-connect`/`rr3-act`/`rr3-power`/`rr3-brain` 的整数/字符串 helper 把"键在但
+类型或符号错"也报成"缺 <键>"，排障会被引向不存在的键。处置：五处 helper 拆
+缺键（原文案不变）与非法值（"须为…，收到 <原值>"）两路；四模块各补类型错负例。
+判据——定向用例通过、`check.sh` rc=0、metrics 不升；CI 四腿在 `a427e87` 全绿
+（本拍 hosts 曾取消，由 809 拍补覆盖）、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批809 布尔/数组/字符串键拒因收口（`a427e871`）**：connect
+`bt.up`、act `effects`/`open_topics`、power `rail.up`/`rail.domain`、interact
+`face.non_pointable` 键在但类型错时均报"缺 <键>"。处置：六处拆缺键与非法值
+两路（非法值带原值），各自补类型错负例。判据——四模块定向用例通过、
+`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `a427e87` 全绿、五芯片 5/5；
+三远端同哈希。
