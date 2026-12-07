@@ -163,7 +163,7 @@ CI runner 首=11 / 末=64 / 最大=64（全列 11/59/63/64，run `46807247627`�
 丢帧时错误文案点名到具体模块）。
 判据＝四产品模块末拍 `running`、两路峰值不触各自 `watchdog_ms`（sim 档心跳 200ms /
 看门狗 1000ms），且收尾 `rr3-ctl status` 的 `fan_dropped` / `fan_write_timeout` /
-`log_sink_slow` 为 0（积压丢帧 / 对端不收 / 慢写三条单调计数收尾为 0 即全程未发生）。CI `sim-chain` 缺省 hold 60s
+`log_sink_slow` / `beat_rejected` 为 0（积压丢帧 / 对端不收 / 慢写 / 拒心跳四条单调计数收尾为 0 即全程未发生）。CI `sim-chain` 缺省 hold 60s
 （`RR3_SIM_HOLD_MS` 可覆写，0 关闭），稳态摘要以 check-run 注解回传（续轮二十八）。
 
 | 环境 | 保持时长 / 采样 | since_beat 峰值（act / brain / interact / sense） | 阻塞面（写超时 / 慢写 / 落盘峰值） | 读法 |
