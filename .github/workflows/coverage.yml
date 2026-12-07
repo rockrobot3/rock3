@@ -40,9 +40,12 @@ jobs:
       - name: workspace 行覆盖率（summary-only）
         run: |
           set -o pipefail
+          # 坏档容忍（批756）：e2e 用例故意 SIGKILL 子进程（崩溃语义），连续模式
+          # profraw 会留下截断档；merge 默认 failure-mode=any 会因此整拍判红。
+          # `all` = 只有全部档都不可合并才失败——有效档照常合并，坏档跳过。
           if ! cargo llvm-cov --locked --workspace \
                --manifest-path base/runtime/Cargo.toml \
-               --summary-only 2>&1 | tee /tmp/coverage.txt; then
+               --summary-only --failure-mode all 2>&1 | tee /tmp/coverage.txt; then
             # 失败归因进注解（批755）：作业日志要管理员权限，匿名巡检读不到；
             # log-digest 把信号行压成单行 ::error，红拍当天就能定位。
             bash tools/ci/lib/log-digest.sh \
@@ -104,7 +107,7 @@ jobs:
           set -o pipefail
           out="/tmp/coverage-${{ matrix.name }}.txt"
           if ! cargo llvm-cov --locked --manifest-path "${{ matrix.manifest }}" \
-               --summary-only 2>&1 | tee "$out"; then
+               --summary-only --failure-mode all 2>&1 | tee "$out"; then
             bash tools/ci/lib/log-digest.sh \
               --title "coverage/${{ matrix.name }}" --log "$out" --tail 12 --ctx 2 || true
             echo "::warning title=coverage(${{ matrix.name }})::覆盖率报表失败（周程非阻断，先看日志）"
