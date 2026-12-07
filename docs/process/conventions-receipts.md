@@ -10576,3 +10576,9 @@ gate/integration/platforms `88b2a5e` 全绿，hosts 的 `host-macos` 因 runner 
 补进 connect/power/act/interact/brain 五份 `config.toml` 注释（值域 + 越界拒
 boot），保持运维第一读面与代码同口径。判据——`check.sh` rc=0；CI 四腿
 `7a61b35` 全绿、五芯片逐名成功；三远端同哈希。
+
+**2026-12-07 批792 缓存分页截断明说下界（`ebad9413`）**：`/actions/caches`
+单页上限 100 条，截断时 pct/余量只是下界；`summarize` 输出 `count`，`render`
+在截断且未越 90% 时另起一行"仅统计前 N 条（共 M 条）"，与越线/换代行互斥；
+自检补截断用例、README 同步。判据——两套自检全 PASS、`check.sh` rc=0；CI
+四腿 `ebad941` 全绿；三远端同哈希。
