@@ -10455,3 +10455,9 @@ per-unit）的 rename 失败原被静默吞掉，文件可越过 2MiB 上限；�
 键并回显 `N 个键不是非负整数，已跳过（其余键照常起账）`，坏键不毒化整表；
 用例改正向断言跳过条数，`rrd-cli.md` 同批补口径。判据——counters 19/19、
 `check.sh` rc=0（412 PASS）；CI 四腿 `718f7dd` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批773 调度溢出与旧进程清理文案（`454b23b2`）**：`rr3_boot_kill_old`
+按 kill 结果分流（成功原句不变、失败改"清理旧进程 … kill 未生效，已收尸"）；
+`rr3_schedule_due` 溢出行补 `delay_ms/attempt`，`schedule_saturates` 在丢弃分支
+断言两数。判据——schedule_saturates 通过、`check.sh` rc=0（412 PASS）；CI 四腿
+`454b23b` 全绿、五芯片 5/5；三远端同哈希。
