@@ -136,7 +136,7 @@ ReservedName → `Permission`(-22)。
 
 | 入口 | 返回 | 判定 | 出处 |
 |---|---|---|---|
-| `rr3_reg_beat(src_task, now_ms) -> Rr3Beat` | 三态：`Rejected`（未在册的 task / 条目已 `Failed`，**failed 的模块不得靠补心跳复活自己**）、`Kept`（已 `Running`/`Degraded`：只刷新 `last_beat_ms` 续命、**不升级**）、`Promoted`（`registered → running` 的唯一升级，conn 据此广播一次 running state） | 未在册 task 的判定走 `by_task` 反查 | `registry.rs` 的 `rr3_reg_beat` |
+| `rr3_reg_beat(src_task, now_ms) -> Rr3Beat` | 四态（批764 起拒因分型）：`Rejected`（不在册的 task）、`Expired`（条目已 `Failed`，**failed 的模块不得靠补心跳复活自己**）、`Kept`（已 `Running`/`Degraded`：只刷新 `last_beat_ms` 续命、**不升级**）、`Promoted`（`registered → running` 的唯一升级，conn 据此广播一次 running state） | 未在册 task 的判定走 `by_task` 反查；两态拒因在 conn 侧重：重连重注册 vs 退出等重启 | `registry.rs` 的 `rr3_reg_beat` |
 | `rr3_reg_expire(now_ms) -> Vec<Rr3Expiry>` | 一趟扫描、两个生命周期决定：**①恢复归零**——`Running`、窗口之后还有一颗心跳（`last_beat_ms - registered_at_ms >= watchdog_ms`，这一世按点报过活）**且本拍未到期**（`now - last_beat_ms < watchdog_ms`）即清掉 `crash_streak[name]`；**②判死**——`now_ms - last_beat_ms >= watchdog_ms` 即置 `Failed` 并把 `tx` 置 `None`（此后 fanout 不再往死连接塞），同时经 `rr3_charge` 记账出 `Rr3Expiry.restart`。段序固定：`Failed` 跳过在前（不重复回报、本拍也不归零）→ 归零段（只对未到期行）→ 判死段；"未到期"是归零的必要条件（批633：到期行先清后判会把 watchdog 这一路的连击永远压回 1，5 次上限对挂死型失败失效）；"窗口之后的心跳"是第二条必要条件（批677：只看扫描时刻会给挂死进程留一条 `[reg+W, last_beat+W)` 的缝——账被清 0、下一拍判死只记 1，重启预算同样失效）；健康模块不受牵连 | `registry.rs` 的 `rr3_reg_expire` |
 
 `Rr3Expiry` 的字段形状见 `registry.rs` 的 `Rr3Expiry` 结构体，其中 `restart: Option<Rr3RestartPlan>` 是

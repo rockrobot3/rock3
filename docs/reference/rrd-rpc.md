@@ -161,7 +161,7 @@ EOF 同样算干净收尾（`conn.rs` 的 `rr3_serve_request`、`conn.rs` 的 `r
 | `Invalid` | -2 | `AIRY_EINVAL` | §2 全部、§4 的 2–10 步、`src_task` 伪造、`Event` 之外的非 `Request` 上行、注册后重复 `rr3.register`、`Rr3PublishDeny::NotRegistered`（在册表第三道门，**经映射函数**得出）。发布面的**形状错**是另外两支：帧体非 JSON、体里缺/坏 `topic`——`conn/publish.rs` 的 `rr3_publish` 直接回 `Invalid`，**既不套进 `Rr3PublishDeny` 枚举、也不计数**（`rr3_reg_note_denied` 只在归属被拒时调，`conn/publish.rs` 的 `rr3_publish`） | `rpc.rs` 的 `rr3_rpc_reg_status` / `rr3_rpc_deny_status`、`conn.rs` 的 `rr3_serve_frame` |
 | `Busy` | -16 | `AIRY_EBUSY` | `Rr3RegisterError::Duplicate`、`Rr3RegisterError::Capacity` | `rpc.rs` 的 `rr3_rpc_reg_status` |
 | `Permission` | -22 | `AIRY_EPERM` | `Rr3RegisterError::ReservedName`；`Rr3PublishDeny::ReservedNamespace`、`Rr3PublishDeny::ForeignPrefix`；**F3 起**：`rr3.ctl.ota` 恒拒（文案点 M6，`conn/ctl.rs` 的 `rr3_serve_ctl`）与已注册连接上行 `rr3.ctl.*`（`conn.rs` 的 `rr3_serve_request`，**不断连**）；**0.0.4 批C 起**：`rr3.ctl.reboot` 执行面未解锁（双重门，见 §3 该行） | `rpc.rs` 的 `rr3_rpc_reg_status` / `rr3_rpc_deny_status` |
-| `TimedOut` | -1004 | `AIRY_ETIMEDOUT` | `rr3.heartbeat` 的 task 已过期或不在册：`该 task 已过期或不在册，需重新注册` | `conn.rs` 的 `rr3_serve_request` |
+| `TimedOut` | -1004 | `AIRY_ETIMEDOUT` | `rr3.heartbeat` 拒因两态（批764）：不在册 → `task 不在册（已注销或已被换代），需重新连接并重新注册`；已判死 → `本实例已被判死，退出等 supervisor 重启（补心跳不能复活）`。rrd 侧点名按第 1 次与每 64 次（心跳是周期帧） | `conn/beat.rs` 的 `rr3_beat_reject` |
 | `Ok` | 0 | `AIRY_EOK` | 不单独上帧：成功走 `result` 而不是 `error` | `header.rs` 的 `Rr3StatusCode::Ok` 变体 |
 
 两个映射函数是**唯一**真值点，别在调用方重写一遍：
