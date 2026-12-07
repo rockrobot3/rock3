@@ -10617,3 +10617,15 @@ CI gate `a6c70b6` 绿（纯文档增量）；三远端同哈希。
 `rr3_connect` 失败处补 `总线接入失败（manifest <path>）:`，补
 `bootstrap_err_names_manifest`（坏 manifest 连 socket 前失败）。判据——定向
 测试通过、`check.sh` rc=0；CI 四腿 `2b7170f` 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-08 批799 rr3-interact 面板拒连节流（`8044b715`）**：拒连按连接逐条
+打日志、accept 失败 5 行/秒，洪水下会写穿日志；两路共用 `rr3_panel_rej_due`
+（首见＋每 64 次带累计），计数键 `panel_conn_reject`/`panel_accept_fail` 随心跳
+归并；`rej_log_due_shape` 钉形状。判据——定向测试通过、metrics 最大 CC 8、
+`check.sh` rc=0；CI 四腿 `8044b71` 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-08 批800 rr3-act LED 写失败节流（`cee160a4`）**：blink 写失败约 4 行/秒，
+坏 GPIO 持续时写穿日志；新增 `led_bad` 与 `rr3_led_log_due`（首见＋每 64 次），
+计数键 `led_write_fail` 随心跳归并；用例钉形状（测试模块置文件末尾守 clippy）。
+判据——定向测试通过、metrics 最大 CC 8、`check.sh` rc=0；CI 四腿 `cee160a`
+全绿、五芯片腿齐；三远端同哈希。
