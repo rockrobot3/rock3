@@ -10328,3 +10328,8 @@ busy_job CC 15→6；自检 6/6 逐条同集。判据——自检 6/6、Python �
 拆 `_item_line`（单件判定与文案同源），judge 只 max 合流；自检 12 例逐条同集。
 判据——自检 12/12、Python 均值 4.55→4.54、`check.sh` rc=0（408 PASS）；
 CI 四腿 `11d4b37` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批752 五芯片判据逐腿拆分（`61646607`）**：`chip_problems` 拆
+`_missing`（缺针行形单点）/`_chip_matrix`/`_chip_steps`，CC 15→4，只分派
+hosts/platforms。判据——结构审计自检 67/67、真仓 rc=0、Python 均值 4.54→4.50、
+`check.sh` rc=0（408 PASS）；CI 四腿 `6164660` 全绿、五芯片 5/5；三远端同哈希。
