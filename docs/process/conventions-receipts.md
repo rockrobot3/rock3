@@ -10406,3 +10406,10 @@ register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `49bca19` 全
 每连接第 1/64 次点名（旧路径逐颗"应答错误"会冲垮日志环）。`Rr3Peer` 构造收成
 `rr3_new` 单点（消 ⑫ >50 行回涨）。判据——rrd lib 387、register_publish 20/20、
 `check.sh` rc=0（412 PASS）；CI 四腿 `a18259d` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批765 发布拒绝单一审计源与结构拆分（`c171dd5a`）**：归属拒应答改走
+`rr3_err_send`（不逐帧落"应答错误"），注册表 `rr3_reg_note_deny` 是唯一审计行；
+形状错改走 `rr3_pub_bad`（每连接第 1/64 次，节奏共用 `rr3_rej_due`）。`conn.rs`
+502 行触 ⑯ 门，连接身份抽成 `conn/peer.rs`（463 行）。判据——rrd lib 388、
+register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `c171dd5` 全绿、
+五芯片 5/5；三远端同哈希。
