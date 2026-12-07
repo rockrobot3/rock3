@@ -10381,3 +10381,8 @@ rc=0（408 PASS）；四腿 + coverage 全绿、五芯片 5/5；`ci-status` rc=0
 `rrd 日志落盘: ` 行并断言路径等于 `<socket>.log/rrd.log`（两个 sink 用例共用
 夹具）。判据——e2e_profile 7/7、`check.sh` rc=0（412 PASS）；CI 四腿
 `da4f54d` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批761 静默超时文案口径（`b81da1cb`）**：旧文案"上界 = 2 ×
+看门狗 {上界}ms"易把上界当看门狗窗；改为同时给 `上界 Xms = 2 × 看门狗 Yms`
+（与 ADR-0025 一致）。新增两分支文案判据。判据——conn::read 2/2、`check.sh`
+rc=0（412 PASS）；CI 四腿 `b81da1c` 全绿、五芯片 5/5；三远端同哈希。
