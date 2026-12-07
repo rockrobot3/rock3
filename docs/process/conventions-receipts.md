@@ -10491,3 +10491,9 @@ sink 6/6、`check.sh` rc=0（412 PASS）；CI 四腿 `2a21c88` 全绿、五芯�
 其余依赖零变动；三档无该依赖不动）。判据——本地 `check.sh` rc=0（412 PASS）；
 CI `a16885a` 的 gate（供应链 `--strict`）success；hosts 取消，下一拍补覆盖；
 缓存 8.63/10 GB（rust 1.14），仍在预算内。
+
+**2026-12-07 批779 devices 测试面迁出（`377e0687`）**：`devices.rs` 440 行逼近结构
+门，测试面迁 `devices/tests.rs`（`include_str!` 多一层，逐行比对仅该行差异），
+生产文件 300 行。判据——devices::tests 4/4、`check.sh` rc=0（412 PASS）；
+CI 四腿 `377e068` 全绿（host-macos 补覆盖，777/778 的取消结清）、五芯片 5/5；
+三远端同哈希；缓存 8.70/10 GB（rust 1.21）。
