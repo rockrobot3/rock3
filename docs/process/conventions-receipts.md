@@ -10509,3 +10509,9 @@ CI 四腿 `377e068` 全绿（host-macos 补覆盖，777/778 的取消结清）�
 `rr3_bad_log_due`（首帧＋每 64 帧，行内带累计数），与 TTS 弃帧同一闸门。判据——
 `dispatch::tests` 通过、`check.sh` rc=0（412 PASS）；CI 四腿 `3f253d8` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批782 CI README 门步表补 ⑳（`77923bb2`）**：`tools/ci/README.md` 的
+门步表此前只到 ⑲；补 ⑳ 行（命令、四判据、SKIP 纪律与 CI `--strict` 关系、
+RUSTSEC-2026-0649 动机实证）。判据——`check.sh` rc=0（412 PASS）；CI gate 在
+`77923bb` 绿，hosts/integration/platforms 在代码头 `3f253d8` 全绿（纯文档增量）；
+三远端同哈希。
