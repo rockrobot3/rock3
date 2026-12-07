@@ -10399,3 +10399,10 @@ CI 四腿 `8977d58` 全绿、五芯片 5/5；三远端同哈希。
 "已被判死"，新增 `stale_kind_msg` 三拒因判据与节流断言。判据——rrd lib 386、
 register_publish 20/20、`check.sh` rc=0（412 PASS）；CI 四腿 `49bca19` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批764 心跳拒因分型与点名节流（`a18259d7`）**：`Rr3Beat` 增
+`Expired`（Failed 相位），`Rejected` 只留不在册；两种拒因各给下一步（重连重注册 /
+退出等重启）。`rr3_reply_err` 拆出只写帧的 `rr3_err_send`，心跳路径改走它并按
+每连接第 1/64 次点名（旧路径逐颗"应答错误"会冲垮日志环）。`Rr3Peer` 构造收成
+`rr3_new` 单点（消 ⑫ >50 行回涨）。判据——rrd lib 387、register_publish 20/20、
+`check.sh` rc=0（412 PASS）；CI 四腿 `a18259d` 全绿、五芯片 5/5；三远端同哈希。
