@@ -10582,3 +10582,15 @@ boot），保持运维第一读面与代码同口径。判据——`check.sh` rc
 在截断且未越 90% 时另起一行"仅统计前 N 条（共 M 条）"，与越线/换代行互斥；
 自检补截断用例、README 同步。判据——两套自检全 PASS、`check.sh` rc=0；CI
 四腿 `ebad941` 全绿；三远端同哈希。
+
+**2026-12-07 批793 rr3-sense VAD 时间窗上界（`3729b170`）**：超长
+`min_speech_ms` 让 Onset 永不发生、超长 `silence_tail_ms` 让 Offset 永不发生
+（功能静默停更）；新增 `RR3_MAX_VAD_MS=60_000` 与 `rr3_vad_ms_cap`，两键同门，
+测试补越界与上界取满，config 注释回填值域。判据——定向测试通过、metrics 最大
+CC 8、`check.sh` rc=0；CI 四腿 `3729b17` 全绿、五芯片腿齐；三远端同哈希。
+
+**2026-12-07 批794 rr3-connect 口令下限上界（`6da172f4`）**：`min_pass_len`
+无上界，超过 WPA 口令最长 64 时没有任何合法口令能满足（配网静默全拒）；新增
+`RR3_MAX_PASS_LEN=64` 与 `rr3_pass_len_cap`，解析函数改回 Result 进 boot 拒链，
+测试补 64 合法/65 拒。判据——定向测试通过、`check.sh` rc=0；CI 四腿
+`6da172f` 全绿、五芯片腿齐；三远端同哈希。
