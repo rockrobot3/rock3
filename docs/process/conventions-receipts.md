@@ -10438,3 +10438,9 @@ rrctl `status_denied_pub` 通过（37 测）、`check.sh` rc=0（412 PASS）；C
 不再新建键、旧键照常计数），`deny_full_noted` 恰点一次名；新增 `deny_log_capped`
 五条断言。判据——rrd lib 389、publish 14/14、`check.sh` rc=0（412 PASS）；
 CI 四腿 `ace11aa` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-07 批770 拒绝点名节奏单点化（`c9e19c9a`）**：`RR3_REJ_LOG_EVERY=64`
+落在注册表 `model.rs`，两路留痕、`rr3_rej_due`、心跳/坏发布文案数字全部由它
+渲染（渲染值不变，日志逐字等价）。判据——rrd lib 389、publish 14/14、
+beat 14/14、`check.sh` rc=0（412 PASS）；CI 四腿 `c9e19c9` 全绿、五芯片 5/5；
+三远端同哈希。
