@@ -10866,3 +10866,14 @@ metrics 0.74%/2.48/8；CI 四腿 `0aa9368` 全绿、五芯片 5/5；三远端同
 `rrd::read::rr3_text_read`（1 MiB），文案保持；⑨-aa 扩到 `tools/rr3-pack`
 （361 份源零命中）。判据——`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `481c858` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批832 带帽读机制收口 rr-ipc（`4baa4c43`）**：rrd 与 rr3-ota-ctl
+各持一份同机制的带帽读（`take(max+1)` + 超界/UTF-8 判定），rrd 侧又与
+`rr_ipc::persist` 的写序单点同属文件面；契约层 rr-registry 的副本则受
+"出边为 0"结构约束不能并入。处置：机制与四例负例（压线/超界/缺失/非 UTF-8）
+迁入 `rr_ipc::read`（`NotFound` 保留、超界与非 UTF-8 归 `InvalidData`），
+`rrd::read` 收为入口门面（仓内调用点与 rr3-pack/sim_peer 路径不变），
+rr3-ota-ctl 删 `read.rs`、64 KiB 上界随消费者落 `bootconf_cmd`，rr-registry
+副本头注写明保留原因。度量 n 4319→4317、sum 10731→10725、均值 2.4844；
+重复率 0.74% 不变；⑨-aa 361 份生产源零整读。判据——`check.sh` rc=0
+（rr-ipc 114 用例）；CI 四腿 `4baa4c4` 全绿、五芯片 5/5；三远端同哈希。
