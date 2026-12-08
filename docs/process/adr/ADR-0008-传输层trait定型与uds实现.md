@@ -29,7 +29,7 @@ rrd 的并发形状是"每连接 2 线程 + 阻塞 IO + 唯一 watchdog/supervis
 | `Rr3TransportListener` | 监听侧 | `rr3_accept` 产出连接；一次 accept 的 `Err` 只属于那一次（rrd 口径：记日志不带走守护进程） |
 | `Rr3TransportEndpoint` | 端点建立 | `rr3_cleanup`（uds：删残留 socket 文件，不存在不报错）→ `rr3_bind` |
 
-- 零拷贝不落在方法数上，落在 [`Rr3FrameBuf`](../../../base/runtime/rr-ipc/src/transport/buf.rs)：
+- 零拷贝不落在方法数上，落在 [`Rr3FrameBuf`](../../../base/runtime/protocols/rr-ipc/src/transport/buf.rs)：
   单块连续内存 `[0..128)` 头预留区 + `[128..)` payload；payload 直接填进缓冲（不另配
   payload Vec 再拷贝），`rr3_seal` 原地编头（幂等）。uds 整块读写；**M5 的 shm 在同一签名
   下把"拷贝"降为环形缓冲 grant，接口不改**——这正是裁定 3 要的"造一次就不再推翻"。

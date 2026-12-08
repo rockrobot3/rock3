@@ -2,7 +2,7 @@
 
 本目录是"这台机器启用哪些能力、绑定到哪些件"的**纯数据**真值：零逻辑、零代码路径。
 装载期由 rrd `--profile` 读取并逐格校验（缺格点名拒启动，fail-closed）；形状与
-在册性由 `base/runtime/rr-registry/tests/contract/profile_*.rs` 钉死——新增/删除
+在册性由 `base/runtime/services/rr-registry/tests/contract/profile_*.rs` 钉死——新增/删除
 一份装配单必须同批改那条 pin，否则契约测试红。
 
 ## 名册
@@ -36,7 +36,7 @@
   `--machine <名>` 可覆盖（物理机器 ≠ 装配档名时用）。
 
 - `schema_version = 5`，`[runtime]` 段必填（缺即红）；字段字典唯一真源是
-  [`../base/runtime/rr-registry/src/module.schema.toml`](../base/runtime/rr-registry/src/module.schema.toml)。
+  [`../base/runtime/services/rr-registry/src/module.schema.toml`](../base/runtime/services/rr-registry/src/module.schema.toml)。
 - **段形状**（2026-11-27 批85 十份逐份对表）：`[runtime]`（必填）→ `[platform]` →
   `[supplies]`（含 `[[supplies.domain]]` / `[supplies.budget]`）→ `[bindings]` →
   `[hardware]`（含 `[[pin]]`）→ `[enabled_slots]` → `[slots]`；**唯一可缺的段是 `[os]`**：

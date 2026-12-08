@@ -24,7 +24,7 @@
   本轮**零 `.rs`、零 `contracts/*.toml` 改动**。
 - **修订记录（续）**：v0.17（2026-10-17 同日第十轮）**把"待裁"本身当对象，并第一次量依赖面**——承
   [增补轮六全案](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) §24（决策闭合与依赖面极小性，
-  代码基线 `ced8946`，发现号 `裁-1…裁-14`）。本档四处改动：① **§12.8 接缝一处补"消费者"这一维**——`base/runtime/rr-hal-api` **已存在**
+  代码基线 `ced8946`，发现号 `裁-1…裁-14`）。本档四处改动：① **§12.8 接缝一处补"消费者"这一维**——`base/runtime/sdk/rr-hal-api` **已存在**
   （373 行、7 个 `pub trait`、`no_std`，`rr-registry/src/assemble.rs:43` 的注释自认它是真值源），可 **5/5 单元的 `Cargo.toml` 依赖写的是实现 crate `rr-hal`**、
   `modules/**` 内 `use rr_hal_api` **零行**，全靠 `rr-hal/src/lib.rs:19` 的 re-export 才编译得过 ⇒ **"能力面已抽象"不等于"依赖面已解耦"**，
   换一块板的 HAL 今天要改 5 份 Cargo 清单（修件 **基-35** ＋ 新拟步 **⑨-w 依赖面禁令**）；② **§13 装载门行补覆盖面口径**——`contracts/roles.toml`
@@ -102,7 +102,7 @@
   （`pwm_chip`/`pwm_channel`/`gpio_chip`/`gpio_led_line`/`gpio_relay_line`/`i2c_bus`+`ina219_addr`）
   **下移为 `[pins]` 的派生视图**，`[hardware]` 只留 `alsa_device`/`link_ifname` 两键。理由不是美观：
   现役注入路径 `件 handles[].desc_key → [hardware] → descriptor → backend`（实读
-  `base/runtime/rr-hal/src/backend.rs:327`、`modules/rr3-act/atoms/servo/assemble.toml:9-11`）照旧生效，
+  `base/runtime/platform/rr-hal/src/backend.rs:327`、`modules/rr3-act/atoms/servo/assemble.toml:9-11`）照旧生效，
   再加一段 `[pins]` 就是**同一个句柄两份取值、而门只判一份**；新立**拟 ⑨-n 注入路径唯一**门。
   ② **`pin_id` 等式定义**（`per_instance=false` ⇒ `role`；`true` ⇒ `role "." instance`），能源域的三个绑定位
   （`sense`/`current_sense`/`switch`）改引 `pin_id`——首版写法 `sense = "adc:gp34"` 是第三套语法，
@@ -505,7 +505,7 @@ rock3/
 > | ~~机制核 `no_std` 下沉——总线语义~~ | ADR-0018 裁定 1/5 | **已落盘**（2026-10-09，`rr-core`：常量/寻址/帧组装；帧形状下沉 `rr-ipc` protocol::wire；见上方 §3 树） |
 > | ~~机制核 `no_std` 下沉——模块运行时~~ | ADR-0018 裁定 1/3 | **已落盘**（2026-10-09，`rr-core` runtime：执行环状态机 + 心跳拍点 + 分发分类，`rr-bus` client 改 std 驱动器消费；net.online 格机制核切片 = `Rr3LinkState`） |
 > | ~~机制核 `no_std` 下沉——控制与安全核~~ | ADR-0018 裁定 1/5 | **已落盘**（2026-10-09，`rr-core` control：限速门/低电边沿/饱和检测三件自模块面迁入 + 限位钳位新原语，rr3-act/rr3-power re-export 保路径、RPC/intent 两路落角接安全核钳位；xtensa 双绿；见上方 §3 树） |
-> | ~~`base/runtime/rr-hal-api/`（能力面契约，no_std）~~ | ADR-0018 修订 1 ③ 接缝一 · §12.8 | **已落盘**（2026-10-10，批I）：7 trait + 值类型 + `Rr3HalError` 自 `rr-hal` 提出，同步签名 / 去 `Send + Sync` / 去 `String`；`rr-hal` 退成其 Linux/sim 实现层，对外路径 re-export 不变（见上方 §3 树） |
+> | ~~`base/runtime/sdk/rr-hal-api/`（能力面契约，no_std）~~ | ADR-0018 修订 1 ③ 接缝一 · §12.8 | **已落盘**（2026-10-10，批I）：7 trait + 值类型 + `Rr3HalError` 自 `rr-hal` 提出，同步签名 / 去 `Send + Sync` / 去 `String`；`rr-hal` 退成其 Linux/sim 实现层，对外路径 re-export 不变（见上方 §3 树） |
 > | ~~`Rr3ByteStream`（总线字节流窄缝）~~ | ADR-0018 修订 1 ③ 接缝二 · §12.8 | **已落盘**（2026-10-10，批J）：两方法 trait 落 `rr-core` bytestream.rs，`Rr3TransportConn` blanket impl 换底，`std::io` 单向 adapter；transport 层 cfg 门解除、xtensa 门真绿——`⊙` 在 rtos/bare 两档可达 |
 > | ~~描述符 `[platform]` / `[supplies]` / `[slots].present` 三段~~ | ADR-0018 修订 1 ④ · §4.3 | **已落盘**（2026-10-10，批J）：profiles schema v2 + `slots.toml` status/tier_scope 两字段 + rr-registry 查册门接线运行期装载 + 17 份 assemble.toml 升 v2 |
 > | ~~注入面 `assemble.handles` / `assemble.ops` 被装配段读~~ | ADR-0019 修订 1 ③ · §12.8 接缝三 | **已落盘**（2026-10-10，批J）：装配校验真值单点（rr-registry）+ rrd 预降级（在册即 Degraded、undegrade_after 不捞回），handles/ops 成为缺格降级的判据来源 |
@@ -637,7 +637,7 @@ rock3/
 > 能力声明、主题归属，功能守恒下不动；§4.0.4 说的 Atom（原子件）与 Facade（职责面）层 manifest 由
 > 0.0.5 批B 引入。本节先给现行 owner 级字段形状。
 
-字段字典的唯一权威是 `base/runtime/rr-registry/src/module.schema.toml`（必填项、`kind`、`rule`
+字段字典的唯一权威是 `base/runtime/services/rr-registry/src/module.schema.toml`（必填项、`kind`、`rule`
 与取值白名单全在那份文件里，本文档不复列）。下面这份示例只演示**字段形状**：
 
 ```toml
@@ -694,7 +694,7 @@ watchdog_timeout_ms = 5000
 
 ### 4.2 生命周期（rrd 在册表阶段机）
 
-阶段集是**四个名字**，来自 `base/runtime/rrd/src/registry.rs` 的
+阶段集是**四个名字**，来自 `base/runtime/services/rrd/src/registry.rs` 的
 `enum Rr3Phase { Registered, Running, Degraded, Failed }`；`as_str()` 的回显
 （`registered`/`running`/`degraded`/`failed`）就是下行广播
 `rr3-runtime/module/state` 里的 `phase` 字面量，两边同一词表。本档旧版列过的 `resolved`、
@@ -832,15 +832,15 @@ brain）分立；**F⊗F 非法**——brain 不许运行期决定能力归属�
 
 ## 5. HAL 分层（rr-hal）
 
-本节只写**接口形状与设计裁定**。trait 名的权威落点是 `base/runtime/rr-hal/src/lib.rs`，
-后端标识常量与"哪个后端承载什么"的表在 `base/runtime/rr-hal/src/backend.rs`；
+本节只写**接口形状与设计裁定**。trait 名的权威落点是 `base/runtime/platform/rr-hal/src/lib.rs`，
+后端标识常量与"哪个后端承载什么"的表在 `base/runtime/platform/rr-hal/src/backend.rs`；
 两者之外的任何"某后端已经有实现/还没有实现"都不属于本节，见 [`../status.md`](../status.md)。
 
 > **本节签名是改造前存档（2026-10-10 订正）**：下面这份 `#[async_trait]` + `Send + Sync` 的签名描述的
 > 是**批I 之前的两层共同形状**，今天**两侧都已是同步实现**——`async_trait`/`async fn` 在 `rr-hal` 已零命中、
 > `rr3_block_on` 全仓不存在。当时"async 只许进模块侧"的论证（ADR-0008 裁定 1）不再成立，
-> 所以本块只作历史读，**代码真相以 `base/runtime/rr-hal-api/src/lib.rs`（契约面）与
-> `base/runtime/rr-hal/src/backend.rs`（std 实现层）为准**。机制核侧的能力面契约见 §12.8 接缝一（已落地）：同步签名、
+> 所以本块只作历史读，**代码真相以 `base/runtime/sdk/rr-hal-api/src/lib.rs`（契约面）与
+> `base/runtime/platform/rr-hal/src/backend.rs`（std 实现层）为准**。机制核侧的能力面契约见 §12.8 接缝一（已落地）：同步签名、
 > 去 `Send + Sync`、值类型去 `String`。原子件与无承载档只认后者——**件不许把 std 的调度形状当成机制**。
 > 这一层分离已随批I 收口（件面经 re-export 消费同步 trait，`rr3_block_on` 在件面清零）。
 
@@ -1001,7 +1001,7 @@ rr3-runtime/module/state       rr3-runtime/system/heartbeat
 1. **`rr3-mkmod` 生成自检**（`tools/cli/rr3-mkmod`）：骨架落盘前先自查前缀与形状，让不合规的模块
    生成不出来。
 2. **`rr-registry` 契约测试**（`cargo test -p rr-registry`，用例面在
-   `base/runtime/rr-registry/tests/contract.rs`）：按 `module.schema.toml` 逐字段与跨字段规则
+   `base/runtime/services/rr-registry/tests/contract.rs`）：按 `module.schema.toml` 逐字段与跨字段规则
    校验每份真实 manifest，含"引用了未注册主题即拒"。
 3. **rrd 在册表判定**：`RrdRegistry::rr3_reg_pub_check(sender_name, topic, topics)`，
    返回 `Result<(), Rr3PublishDeny>`。它是**四道门按固定顺序**：
@@ -1054,7 +1054,7 @@ kernel → init → rrd → 读装配单 + 硬件探测（格位匹配，缺格 
 加载 manifests → 依赖仲裁（能力格坐标系，拓扑序） → 拉起模块 → 心跳监督 → 事件总线就绪
 ```
 
-`rrd` 自己这一段的契约是**定死的顺序**，`base/runtime/rrd/src/main.rs` 与
+`rrd` 自己这一段的契约是**定死的顺序**，`base/runtime/services/rrd/src/main.rs` 与
 `tests/socket_banner.rs` 一起把它钉住——每一步的失败都当场以非 0 退出，绝不静默回落：
 
 ```
@@ -1267,7 +1267,7 @@ kernel → init → rrd → 读装配单 + 硬件探测（格位匹配，缺格 
 **但"七位"今天只有 2 位可机判**（2026-10-15 §19 X-5 查出，这是把上面那句旧文从"四类"改成"七位"时
 立刻暴露的事实）：装载器只认 `[supplies]` 六键——`watchdog_present`/`watchdog_timeout_ms`/`watchdog_feeder`
 （第六位）与 `tick_period_ms`/`tick_jitter_ms`/`safety_core_interval_ms`（第五位），见
-`base/runtime/rrd/src/profile.rs:45,228` 与三份 profile 实读。于是**时基（1）、内存（2）、事件循环（3）、
+`base/runtime/services/rrd/src/profile.rs:45,228` 与三份 profile 实读。于是**时基（1）、内存（2）、事件循环（3）、
 传输（4）、能源域（7）五位今天没有描述符键**，"齐不齐"只能靠人工自证表 ⇒ 分档判据的**分母与键位不闭合**。
 处置二选一，且**结果必须写在本节同一张表里**：**(a) 批N1 随 `schema_version` 3 补键**——
 `timebase`（`monotonic｜esp_timer｜systemtime`，这正是墙钟那一族的执法位）与 `heap`（`yes｜no` +
@@ -1323,7 +1323,7 @@ pub trait Rr3ByteStream {                     // 4. 传输实现（§12.8 接缝
 （今天的 `rr-bus` client 心跳线程、`rr3-act` 的 `rr3_now_ms`）必须改为从 `Rr3TimeBase` 取时基——
 这一改顺带结掉"墙钟当单调时基"的债（`rr-bus/src/client.rs` 的 `rr3_now_ms` 注释把 `SystemTime`
 称作"ADR-0018 裁定 3 的单调时基"，那是错的：墙钟会回拨，回拨时长内心跳停摆；该文件
-2026-11-27 现址＝`base/runtime/rr-bus-api/src/client/`，批N9 件一迁入承载契约面 crate）。**②** 板侧的
+2026-11-27 现址＝`base/runtime/protocols/rr-bus-api/src/client/`，批N9 件一迁入承载契约面 crate）。**②** 板侧的
 `Rr3ByteStream` 实现必须能在 `target_os = "none"` 编译（前置是解除 `rr-ipc` transport 层的
 `cfg(not(target_os = "none"))` 门，ADR-0018 修订 3 ①）。**③** 三 trait 的**存在与可编译**是点验矩阵
 第③列（供给自证）的机械内容，不再是自由文本表。实施落点：批J（批K 的矩阵②③⑦列以其为前提）。
@@ -1540,7 +1540,7 @@ MC-7 的"件承载三缺"正指此）。所以"微型形态已验证"这句话�
 ⇒ 接缝一现在缺的第三维是**"在册 trait 必须有 ≥1 个实现者，或显式标 `规划中` 并给终点"**，归 `基-27`/`基-39`）**
 **改造前**形状（下面描述的是历史，代码里已不存在）：`rr-hal` 七个 trait 全挂 `#[async_trait]` + `Send + Sync`，件侧经 `rr3_block_on`
 （`std::thread::yield_now()` 自旋）驱动。一次件内调用 = 一个装箱 future + 一个 std 调度假设；
-**现在的形状**：`base/runtime/rr-hal-api/src/lib.rs` 七个**同步** trait（无 `async_trait`、无 `Send + Sync`、
+**现在的形状**：`base/runtime/sdk/rr-hal-api/src/lib.rs` 七个**同步** trait（无 `async_trait`、无 `Send + Sync`、
 签名里无 `String`/`Vec`/`Box`/`dyn`），`rr3_block_on` 在全仓代码中已不存在。
 `Rr3LinkState.ssid: Option<String>`、`Rr3PcmStream.samples: Vec<i16>` 这类值形状又把平台 crate
 焊进了件的签名。**这两处现已各自归位**：契约面改 `Rr3SsidText { bytes: [u8; 32], len: u8 }`（定容 + 长度），

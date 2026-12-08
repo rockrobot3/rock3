@@ -26,9 +26,9 @@
 
 ## 决策
 
-### 裁定 1：新建 `base/runtime/rr-periph-proto`（协议机制唯一实现）
+### 裁定 1：新建 `base/runtime/mechanisms/rr-periph-proto`（协议机制唯一实现）
 
-- 路径 `base/runtime/rr-periph-proto/`，lib 名 `rr_periph_proto`；依赖**仅** `rr-ipc` + `serde_json`，
+- 路径 `base/runtime/mechanisms/rr-periph-proto/`，lib 名 `rr_periph_proto`；依赖**仅** `rr-ipc` + `serde_json`，
   **禁止任何 `esp-idf-*`**——宿主（rr-hal）与 xtensa 固件都要引用它，依赖方向必须双向可编译。
 - 模块与职责：
 
@@ -46,7 +46,7 @@
 - **策略不外溢**：音频载荷四道门与解码、行程/步进/栈/分片大小等策略量仍留各自消费面
   （rr-hal / 固件 `board.rs`）；crate 只收"宿主与固件必须逐字节一致"的协议机制。
 
-### 裁定 2：五端口 trait（P0-A A1 起住 `base/runtime/rr-periph-proto/src/ports.rs`）
+### 裁定 2：五端口 trait（P0-A A1 起住 `base/runtime/mechanisms/rr-periph-proto/src/ports.rs`）
 
 | trait | 方法 | 语义 |
 |---|---|---|
@@ -131,9 +131,9 @@
 
 ## 回写清单
 
-- `base/runtime/rr-periph-proto/`（新 crate：`consts/request/response/host_call/cmd/ports`）+
+- `base/runtime/mechanisms/rr-periph-proto/`（新 crate：`consts/request/response/host_call/cmd/ports`）+
   `base/runtime/Cargo.toml` members；
-- `base/runtime/rr-hal`：`Cargo.toml`、`src/esp32_uart.rs`、`src/esp32audio.rs`（改 `pub use`）；
+- `base/runtime/platform/rr-hal`：`Cargo.toml`、`src/esp32_uart.rs`、`src/esp32audio.rs`（改 `pub use`）；
 - `tools/firmware/esp32-periph-base`：`Cargo.toml`、`src/board.rs`、`src/frame.rs`、`src/ports_impl.rs`
   （原 `src/ports.rs` 随 A1 迁入协议 crate，本档只留实现）、`src/periph.rs`、`src/oled.rs`、
   `src/power.rs`、`src/runtime.rs`、`src/state.rs`、`src/commands.rs`、`src/main.rs`、

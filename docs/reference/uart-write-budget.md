@@ -1,7 +1,7 @@
 # UART 写预算定档表
 
 本表是"哪些 `Rr3UartConn` 所有者定档写预算、哪些有意不定档"的唯一权威落点
-（批658 收口）。机制面在 `base/runtime/rr-ipc/src/transport/uart.rs`：
+（批658 收口）。机制面在 `base/runtime/protocols/rr-ipc/src/transport/uart.rs`：
 `rr3_wr_timeout_ms(ms)` 置 per-conn 预算（`0` 取消；缺省 `None` = 纯阻塞语义）。
 置档后每次落笔临时切 `O_NONBLOCK`，以 write 自身 `EAGAIN` 为唯一"队列满"判据、
 按 1ms 步进等到预算耗尽 → `TimedOut`（文案点名"对端不消费"），完毕恢复阻塞档。

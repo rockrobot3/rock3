@@ -105,15 +105,15 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | [`../base/os/distro/README.md`](../base/os/distro/README.md) | 发行版快路：payload 打包、systemd 单元、已验证板卡笔记 |
 | [`../base/ota/README.md`](../base/ota/README.md) | 槽位 CLI（`rr3-ota-ctl`）与切槽/签名命令链；分区布局文档已归 [`design/分区布局与OTA槽位.md`](design/分区布局与OTA槽位.md) |
 | [`../base/runtime/README.md`](../base/runtime/README.md) | 基座 Rust workspace 的 crate 职责表与依赖预算 |
-| [`../base/runtime/rr-ipc/README.md`](../base/runtime/rr-ipc/README.md) | 协议层 + 传输层：帧读写、契约版本再导出 |
-| [`../base/runtime/rr-core/README.md`](../base/runtime/rr-core/README.md) | 机制核切片：总线语义 + 模块运行时执行环状态机（no_std） |
-| [`../base/runtime/rr-bus/README.md`](../base/runtime/rr-bus/README.md) | 总线常量层，及订阅/QoS/回压的落点位置 |
-| [`../base/runtime/rr-registry/README.md`](../base/runtime/rr-registry/README.md) | manifest 字段字典与主题注册表校验器 |
-| [`../base/runtime/rr-hal-api/README.md`](../base/runtime/rr-hal-api/README.md) | 能力面契约层：7 trait 同步签名 + 值类型（no_std，rr-hal 的实现底座，0.0.5 批I） |
-| [`../base/runtime/rr-hal/README.md`](../base/runtime/rr-hal/README.md) | HAL 的 trait 面、数据类型与后端规划 |
-| [`../base/runtime/rr-ota/README.md`](../base/runtime/rr-ota/README.md) | 升级"双轨"的类型形状 |
-| [`../base/runtime/rrd/README.md`](../base/runtime/rrd/README.md) | 守护进程装配层：supervisor / health / config / 在册表宿主 |
-| [`../base/runtime/rr3mod/README.md`](../base/runtime/rr3mod/README.md) | 模块公共骨架：bootstrap / serve / Dispatcher 同构启动序列编排（0.0.8 W-A 批0），只编排不重写 |
+| [`../base/runtime/protocols/rr-ipc/README.md`](../base/runtime/protocols/rr-ipc/README.md) | 协议层 + 传输层：帧读写、契约版本再导出 |
+| [`../base/runtime/kernel/rr-core/README.md`](../base/runtime/kernel/rr-core/README.md) | 机制核切片：总线语义 + 模块运行时执行环状态机（no_std） |
+| [`../base/runtime/kernel/rr-bus/README.md`](../base/runtime/kernel/rr-bus/README.md) | 总线常量层，及订阅/QoS/回压的落点位置 |
+| [`../base/runtime/services/rr-registry/README.md`](../base/runtime/services/rr-registry/README.md) | manifest 字段字典与主题注册表校验器 |
+| [`../base/runtime/sdk/rr-hal-api/README.md`](../base/runtime/sdk/rr-hal-api/README.md) | 能力面契约层：7 trait 同步签名 + 值类型（no_std，rr-hal 的实现底座，0.0.5 批I） |
+| [`../base/runtime/platform/rr-hal/README.md`](../base/runtime/platform/rr-hal/README.md) | HAL 的 trait 面、数据类型与后端规划 |
+| [`../base/runtime/protocols/rr-ota/README.md`](../base/runtime/protocols/rr-ota/README.md) | 升级"双轨"的类型形状 |
+| [`../base/runtime/services/rrd/README.md`](../base/runtime/services/rrd/README.md) | 守护进程装配层：supervisor / health / config / 在册表宿主 |
+| [`../base/runtime/sdk/rr3mod/README.md`](../base/runtime/sdk/rr3mod/README.md) | 模块公共骨架：bootstrap / serve / Dispatcher 同构启动序列编排（0.0.8 W-A 批0），只编排不重写 |
 | [`../modules/README.md`](../modules/README.md) | 模块名册与固定五件（加模块第一站） |
 | [`../modules/rr3-sense/README.md`](../modules/rr3-sense/README.md) | 感知：麦克风阵列、环境传感器、IMU |
 | [`../modules/rr3-act/README.md`](../modules/rr3-act/README.md) | 执行：舵机、LED、反射环宿主 |
@@ -160,7 +160,7 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | **这个切分是最小的吗 / 为什么恰好是七位·六类·十条·三档 / 一个 crate 为什么被好几类不相干的原因改 / 出的包到底带不带契约** | [`process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md`](process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) §23（第九轮，模块化尺子，`块-1…块-22`；三条可判形状：**集合必须给成员判据**、**一事实一方向**、**状态词必须带取证基线号**）＋ [architecture](architecture/architecture.md) §12.1/§12.2（分档改**两轴**：供给齐备度 × 承载形态，今天两轴都不完全可判）＋ §13（**基-25 必须先于 基-23**：平台表已成装载必需件而打包与装机断言都没跟上）＋ 索引 §11 **L-32 过度抽象没有账**（845 行 shm 零外部消费者是首批一例） |
 | **今天一共有几个决定悬着 / 这条"待裁"到底裁了没有 / 我该拍哪一刀 / 单元到底依赖实现 crate 还是能力面 crate** | [`process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md`](process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) **§24**（第十轮，决策闭合，`裁-1…裁-14`；登记处四问：**唯一登记处／今天能不能判／不裁的缺省态／裁完落点在哪**；§24.4 十六项**代理推荐**各写足六段，**2026-10-17 全部拍板**——裁定记录唯一落点 = [decisions.md](process/decisions.md)（基-34 收口件））＋ 新类 **L-33**（索引 §11）与收口件 **基-34**（未决对象唯一登记处）＋ **⑨-w 依赖面禁令** | 实测：`待裁` 散在 **18 文件 / 70 处**而无处能答总数，且**已裁的没人撤**（施工图 §6 第三问四轮前就落定了）⇒ 问"该拍什么"之前先问"这条还活着吗"；**依赖面看 Cargo.toml 不看注释**（5/5 单元直依 `rr-hal`，`use rr_hal_api` 零行） |
 | **接一块新板 / 加一类外设 / 引脚与接线冲突 / 电机标定与复位 / 面板该看到什么** | [`process/adr/ADR-0021`](process/adr/ADR-0021-三独立形态与资源供给面-能力原子化补课.md)（裁定：能源是第七位供给、`[pins]` 角色绑定三层对象、九键闭集改判、执行件档案、面板覆盖率门；**修订 2** 六处数据结构改判：`[hardware]` 六物理键下移（**第八轮 实-9 订正计数：实为七个派生键**，裁定源 `RR3_PIN_DERIVED_KEYS: [&str; 7]`）、`pin_id` 等式、`devices.toml` 新立、门 a 六表、校验缺失语义与后果三态、撤名 `Rr3PowerDomain`）+ [`process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md`](process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md)（逐部件十一问盘点、装载期十条校验、批N1…批N7）；裁定记录 D10–D15 与结论行在 [`design/模块设计索引.md`](design/模块设计索引.md) §8、细则在全案 §12；**各平台各缺哪一列**见 [`design/平台接入成熟度.md`](design/平台接入成熟度.md)（六列对表：平台表/装配单/接线档/平台册/流水线腿/真板证据） |
-| 动 OTA 槽位与双轨 | [`../base/ota/README.md`](../base/ota/README.md) + [`../base/runtime/rr-ota/README.md`](../base/runtime/rr-ota/README.md) |
+| 动 OTA 槽位与双轨 | [`../base/ota/README.md`](../base/ota/README.md) + [`../base/runtime/protocols/rr-ota/README.md`](../base/runtime/protocols/rr-ota/README.md) |
 | 无硬件跑通整条链路 | [`../tools/sim/rr3-sim/README.md`](../tools/sim/rr3-sim/README.md) |
 | 器件到货做验收 / 装配 / 标定 | [`process/dev/0.0.8/0.0.8版本真件装配与标定手册.md`](process/dev/0.0.8/0.0.8版本真件装配与标定手册.md)（接线对照 [`process/dev/0.0.6/0.0.6版本洛克三号树莓派验证方案.md`](process/dev/0.0.6/0.0.6版本洛克三号树莓派验证方案.md) §5.5.2） |
 | 对照 legacy ESP32 固件 | [`process/legacy-digest.md`](process/legacy-digest.md)（归档台账）+ [`architecture/architecture.md`](architecture/architecture.md) §8（`legacy/` 整树已随 0.0.4 退役批删除，源码在 git 历史） |
@@ -172,7 +172,7 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | 门禁步序、测试条数 | [`process/conventions.md`](process/conventions.md) §2 | "步序与条数见 conventions §2"——`tools/ci/check.sh` 头部注释已立此规 |
 | 已实装 / 未实装、里程碑进度 | [`status.md`](status.md) | 不写。`architecture/` 只写设计语义，不写"当前 HEAD 有没有" |
 | 主题清单与 kind | [`../contracts/topics.toml`](../contracts/topics.toml) | 只写"如何登记、如何校验、前缀归属"，不抄表 |
-| manifest 字段字典 | [`../base/runtime/rr-registry/src/module.schema.toml`](../base/runtime/rr-registry/src/module.schema.toml) | 只写字段语义与一份合规示例 |
+| manifest 字段字典 | [`../base/runtime/services/rr-registry/src/module.schema.toml`](../base/runtime/services/rr-registry/src/module.schema.toml) | 只写字段语义与一份合规示例 |
 | 字节布局（128B 头 / payload 枚举） | [`../contracts/envelope.schema.json`](../contracts/envelope.schema.json) + [`../contracts/golden/`](../contracts/golden/) | 只写语义与歧义裁定 |
 | 运行期接口字面量（rrd 参数与默认值、RPC 方法与错误码、在册表常量与门序） | [`reference/`](reference/) 三件 | 架构文档只留判据与设计语义，指针指向 reference/；断言口径分档（`Display`/错误码逐字 `assert_eq`，横幅只 `contains`，`RRD_UNSUPPORTED` 无用例断言——见各文件顶部），**改代码须同批改 reference/** |
 | 契约类清单与"到底数什么" | 全案 §16.4"契约层文件"行 + **基-27** | **判据未立之前不再宣称数**（第九轮 块-1：同一个"六类"在三处指三个互不包含的集合）。立判据前，凡"N 类 / N 位 / N 表 / N 档"必须**同句给成员清单或成员判据**，只给数即视为不合规（门 ⑪ 新机判形状） |

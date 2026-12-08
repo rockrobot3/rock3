@@ -274,7 +274,7 @@
    （文档示例值会被装机档抄）的活体，由我自己犯了。
    **同轮第二条打在施工图的"预写台账文本"上（实-15，同一 F-5 病形的加重形态）**：施工图 Task 9 Step 2 已经替下一个执行者
    写好了要往本表加的那一整行字，而那行断言"`spi_*` 派生键**未入** `RR3_ASSEMBLE_DESC_KEYS`"与
-   `base/runtime/rr-registry/src/assemble.rs:56-67` **直接矛盾**——十名里第十名就是 `spi_device`
+   `base/runtime/services/rr-registry/src/assemble.rs:56-67` **直接矛盾**——十名里第十名就是 `spi_device`
    （其注释还写明它是 0.0.6 链④按裁定流程扩进去的）。真正的缺口在**另一张表**：门 n 的扫面
    `rrd/src/profile.rs` 的 `RR3_PIN_DERIVED_KEYS: [&str; 7]`（取证时点 `e9a764f` :92；原记 `:91-99` 系 `b11dd2f` 时点）**不含**它，
    而两张表相差的三名（`alsa_device`/`link_ifname`/`spi_device`）恰好就是 `[hardware]` 的三个非引脚键。
@@ -1055,7 +1055,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   :746；排查面＝板侧事件帧组装发送（[mic.rs](../tools/firmware/esp32-periph-base/src/mic.rs) 组帧/audio_q →
   [state.rs](../tools/firmware/esp32-periph-base/src/state.rs) drain_audio 整帧写、写不全不计 sent →
   [link.rs](../tools/firmware/esp32-periph-base/src/link.rs) :85-100 写侧 Err/Ok(0) 即 break）vs 宿主
-  [FrameAssembler](../base/runtime/rr-ipc/src/framing.rs) 读面；run6 同跑取证＋本机代码面，六条证据闭环：
+  [FrameAssembler](../base/runtime/protocols/rr-ipc/src/framing.rs) 读面；run6 同跑取证＋本机代码面，六条证据闭环：
   ①板面 INFO 对账 `seq=4688 sent=4688 drop=0 q=0`——板侧零丢弃全量发出（背压/组帧面洗清）；②宿主终账
   chunks=4486＋err=100，4688−4486=202≈gaps 200（1 拒收≈2 缺失）；③拒收错误全型 `trailing characters`
   100/100（EOF/invalid character 零条）；④干净窗口 seq 全连续（375/375）——丢片只在拒收窗口内；⑤trailing
@@ -1304,12 +1304,12 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   （LLM 腿真云）就此通过**；敞口改记：acc④ 全语音真云环待全栈云 key（SiliconFlow）或本地
   模型（mode=local）——DeepSeek 官方仅 LLM，演练 mock/real 是全局档无 per-leg 开关。
 - **Mac 宿主真麦全环首通 + 真云 opt-in 冒烟落库（2026-10-14）**：四步收口——① rr-hal 新增
-  [macaudio.rs](../base/runtime/rr-hal/src/macaudio.rs)：CoreAudio AudioQueue **手写 extern 面**
+  [macaudio.rs](../base/runtime/platform/rr-hal/src/macaudio.rs)：CoreAudio AudioQueue **手写 extern 面**
   （零 crates.io 增量，同 shm 先例），源/汇 16k mono s16、回调锁内零分配、Drop 时序
   Stop(true)→Dispose(true)→回收 Shared；选择面 `RR3_HAL_BACKEND=mac` **显式启用**（缺省仍
   sim，CI/e2e 零改动）；② mac 宿主档显示面落 sim 同款虚拟点阵（宿主无 LED 矩阵是平台事实
   非能力缺失，R11③ 的探活回错退出保留给 linux 真件档——首跑 interact 显示面探活判死即修，
-  [backend.rs](../base/runtime/rr-hal/src/backend.rs) `rr3_hal_display` mac 臂）；③ tools/sim/rr3-sim
+  [backend.rs](../base/runtime/platform/rr-hal/src/backend.rs) `rr3_hal_display` mac 臂）；③ tools/sim/rr3-sim
   `--brain` 三旗标 `--audio-backend / --brain-cloud / --brain-base-url`（取值白名单 +
   real 缺端点 fail-closed 拒起）；④ 真云 base_url 修正（云客户端自拼 `/v1/<路径>`，契约 =
   主机根；config.toml 与 sim 演练镜像值去 `/v1` 尾缀，防 `/v1/v1/...` 404）+
@@ -1336,7 +1336,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
 - **0.0.5 增补轮五 批C 收官——能力帧进城 + 宿主格位 + e2e + 胶囊眼（2026-10-12，提交
   `60a8b81` + `bbc60e4` + `ff9de83`）**：路线二落地——板上 esp32-periph-base 加**帧执行面**
   （双面分流：首字节 0x31 走帧面 rr3.call 分发应答、字母首字节走批B 行面），宿主 HAL 桥后端
-  [rr-hal::esp32_uart](../base/runtime/rr-hal/src/esp32_uart.rs) 长连接直发（src=1/dst=2，
+  [rr-hal::esp32_uart](../base/runtime/platform/rr-hal/src/esp32_uart.rs) 长连接直发（src=1/dst=2，
   舵机/表情复用在册主题零改表）；e2e 真板两连全绿：判据① display.draw(idle) applied=true、
   判据② frame() 读回一致、判据③ servo round-trip 90/45/135/90 逐度一致，console 八帧零
   丢弃——"帧面失步"破案结项（排障脚本把 payload 写进 128B 头保留区，板侧 ReservedNotZero
@@ -1464,7 +1464,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   卡片（deepseek/glm/qwen/siliconflow 四预设 + 手填）；契约 39→42 条（request 19→22），
   `rr-registry` 两处 + `rrd` 三处 pin 同步。`bash tools/ci/check.sh` 全绿。
 - **ESP32 协议共享 crate + 固件端口层（2026-10-24，提交 `b0fa690` 与本批，ADR-0024）**：帧协议真值从
-  "宿主/固件各一份"收成一处——新 crate `base/runtime/rr-periph-proto`（依赖仅 `rr-ipc` + `serde_json`，
+  "宿主/固件各一份"收成一处——新 crate `base/runtime/mechanisms/rr-periph-proto`（依赖仅 `rr-ipc` + `serde_json`，
   零 `esp-idf-*`，故两端双向可编译）收拢 task 位形/主题/magic/请求解析/应答组帧/桥调用帧/板命令帧；
   `rr-hal` 两文件改 `pub use`（既有 `rr_hal::esp32_uart::*` 路径与测试零改动），固件 `frame.rs`
   收帧/回帧改吃 crate 单点，`board.rs` 只 re-export 并以编译期 `const` 断言钉住生成物主题串

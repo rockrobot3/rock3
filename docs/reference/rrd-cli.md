@@ -1,9 +1,9 @@
 # rrd 命令行与启动面参考
 
 > **代码即文档**：本档的参数名、默认值、错误文案与横幅格式全部取自
-> [`rrd/src/cli.rs`](../../base/runtime/rrd/src/cli.rs)、
-> [`rrd/src/lib.rs`](../../base/runtime/rrd/src/lib.rs)、
-> [`rrd/src/main.rs`](../../base/runtime/rrd/src/main.rs) 的字面量。
+> [`rrd/src/cli.rs`](../../base/runtime/services/rrd/src/cli.rs)、
+> [`rrd/src/lib.rs`](../../base/runtime/services/rrd/src/lib.rs)、
+> [`rrd/src/main.rs`](../../base/runtime/services/rrd/src/main.rs) 的字面量。
 > 断言口径分三档，说清楚免得改字面量时踩空：启动横幅（`rr3_banner`）由
 > `lib.rs 的 rr3_banner` 与 `socket_banner.rs 的 banner_and_listen_line_show_the_resolved_absolute_path 用例` 用 `contains` 片段钉住，**不是逐字**；
 > `Rr3RegisterError` / `Rr3PublishDeny` 的 `Display` 文案在 `registry/tests/fanout.rs` 的
@@ -13,7 +13,7 @@
 > `rpc/tests.rs 的 reg_error_maps_code 与 pub_deny_maps_code 用例` 的单元用例里逐枚举断言判别值。**唯一例外**：非 Unix 退出文案
 > `RRD_UNSUPPORTED` 本 HEAD 的 Rust 用例里**没有任何一条按字面断言**它——全仓只有
 > `lib.rs 的 RRD_UNSUPPORTED 常量`（定义）、`main.rs 的 rrd::RRD_UNSUPPORTED 导入` 与 `main.rs 的 rr3_run`（非 Unix 分支打印）三处使用，
-> `base/runtime/rrd/README.md` 复述过它——改这个字面量的话，这两处与运行期任何按
+> `base/runtime/services/rrd/README.md` 复述过它——改这个字面量的话，这两处与运行期任何按
 > 字面匹配的脚本要同批查。**改代码必须同批改本档的对应字面量**，否则文档与线上文案各说一套。
 > "接到了哪一步"属实况，唯一落点是 [`../status.md`](../status.md)，本档只写接口契约。
 
@@ -238,7 +238,7 @@ rrd: 本平台不支持 UDS 总线（需 Unix；Windows 侧只编译协议层与
 该串是 `rrd::RRD_UNSUPPORTED` 常量的唯一真值（`lib.rs 的 RRD_UNSUPPORTED 常量`），走 **stderr**，
 前面那句"非 Unix 也装载契约"意味着这行之前还会先打出一条横幅。
 `RRD_UNSUPPORTED 常量` 的注释称它被某步实证按字面断言；本 HEAD 的 Rust 用例里没有逐字断言它的
-那一条，`base/runtime/rrd/README.md` 复述过它——改这个字面量的话，这两处与运行期
+那一条，`base/runtime/services/rrd/README.md` 复述过它——改这个字面量的话，这两处与运行期
 任何按字面匹配的脚本要同批查。
 
 ## 6 相关文档

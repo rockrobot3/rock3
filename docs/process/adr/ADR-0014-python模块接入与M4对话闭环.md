@@ -20,7 +20,7 @@ Python 不能依赖）；云端三家的 key 自 legacy 泄露轮换后本机不
 
 `rr3_brain/bus.py` 用 **标准库**（`socket` / `struct` / `json` / `threading` / `queue` /
 `tomllib`）手写 128B 头编解码 + UDS 客户端。**不引任何第三方依赖**（pyproject 的
-`dependencies = []` 不动）。并发形状与语义逐条对齐 `base/runtime/rr-bus/src/client.rs`：
+`dependencies = []` 不动）。并发形状与语义逐条对齐 `base/runtime/kernel/rr-bus/src/client.rs`：
 
 - reader 线程独占读；应答按 JSON-RPC id 投 pending 表，其余帧进 inbox 队列，`poll` 排空；
 - 心跳线程按 manifest 的 `heartbeat_ms` 喂 `rr3.heartbeat`，失败 = stderr 一行 +

@@ -731,7 +731,7 @@ tmp+rename 正是第二条。处置——`rr_ipc::persist` 把目录 fsync 提�
 
 **2026-11-17 文档对表（status.md 方法数与 OTA 行订正）**：事实——status.md
 是唯一实况快照，但三处与 HEAD 不一致：①RPC 行写"十二方法（模块四 + 控制八）"，
-[rpc.rs](../../base/runtime/rrd/src/rpc.rs) 实为 **13/9**（漏 `rr3.ctl.domain.set`）；
+[rpc.rs](../../base/runtime/services/rrd/src/rpc.rs) 实为 **13/9**（漏 `rr3.ctl.domain.set`）；
 ②`rr3-ctl` 行写"rrd ctl 六方法 / rrctl 逐一同名对齐"，实际 ctl 9 方法、
 rrctl 仅覆盖其中 6 个；③A/B OTA 行写"CLI 三子命令 / 落盘 fsync 加固未做"，
 实际 9 子命令且 bootconf 已走 `rr_ipc::persist`（文件 + 父目录 fsync）。处置——
@@ -779,7 +779,7 @@ cfg 守卫挤在一个函数里）。处置——按后端拆成 `rr3_src_linux`
 **2026-11-17 长阻塞静态门（生产长睡字面量基线 0）**：事实——"长阻塞主循环"
 此前只有评审、没有机器判据；模块/守护面一旦有人写 `sleep(2s)`，检查全绿而
 看门狗窗口可能小于它。处置——[metrics.py](../../tools/ci/audit/metrics.py) 增"生产长睡字面量"
-项：只扫 `modules/rr3-*` 与 `base/runtime/rrd/src`（排除 bin），认
+项：只扫 `modules/rr3-*` 与 `base/runtime/services/rrd/src`（排除 bin），认
 `sleep(Duration::from_millis|from_secs(数字))`（含 `std::time::Duration` 全限定）
 且 ≥1000ms，基线 `long_sleep_max = 0`；`check.sh` ⑫ 标题同步。**负例实测**——
 临时向 rr3-power 生产面注入 `sleep(from_secs(2))`，metrics 退 1 并点名
@@ -1262,7 +1262,7 @@ scripts job。判据——`commit_msg_audit.py` 自检与主体通过（2 条豁
 五项全绿；负例（临时追踪文件含真实本机路径）当场判红并点名文件行。
 
 **2026-11-26 批52 门禁负例体检（六条，均判红）**：在 detached worktree 注入违规、
-验后回滚，避免污染主工作区。① ⑤：`base/runtime/rr-core/NOTES.md`（docs/ 外散落）
+验后回滚，避免污染主工作区。① ⑤：`base/runtime/kernel/rr-core/NOTES.md`（docs/ 外散落）
 → 退 1 并点名；② ⑯：505 行 `.rs` → `fail=1` 并点行数；③ ⑫：71 行生产函数 →
 退 1 并给文件/函数/行数；④ ⑬ 文件面：追踪文件含本机绝对路径 → `fail=1` 点名行；
 ⑤ ⑬ 提交面：提交标题含本机路径 → `fail=1`；⑥ `release-tag`：`v0.0.9`（与
@@ -1796,7 +1796,7 @@ selftest/reboot/domain 七路。处置——[rrd-rpc §3](../reference/rrd-rpc.m
 **2026-11-27 批119 通用底座计划现状盘点订正**：事实——该计划 §2 的"现状盘点"四项已
 过期：五端口 trait 已迁 `rr-periph-proto::ports`（`pub`，P0-A1）、本地 `ports.rs` 已删；
 S3 已装配并出全链证据；Pi 宿主与 Pi 当板均已兑现。处置——逐条加"2026-11-27 订正"注，
-原计划行保留；§8.2 A1 标"已完成"。判据——⑤ 绿；`base/runtime/rr-periph-proto/src/ports.rs`
+原计划行保留；§8.2 A1 标"已完成"。判据——⑤ 绿；`base/runtime/mechanisms/rr-periph-proto/src/ports.rs`
 五 trait 均 `pub`，`tools/firmware/esp32-periph-base/src/ports.rs` 零命中。
 
 **2026-11-27 批120 分压比打印口径根修**：事实——`board.rs` 的
@@ -6325,7 +6325,7 @@ HAL/设备初始化`；正常注册路径不产出该行（空差集提前返回
 都会留下 owned 未在册）；③ `daemon.rs` 模块头把"除 watchdog/supervisor 两条外不养
 其它常驻线程"的例外清单补上这条**一次性**线程（批508 落地时漏记，文档与实现不符）；
 ④ `docs/reference/rrd-cli.md` 日志面补这一行的精确 needle 与"谁没上来一次列全"的
-读法；`base/runtime/rrd/README.md` 的宽限口径同步改"`--pre-register-timeout-ms`＋2s"。
+读法；`base/runtime/services/rrd/README.md` 的宽限口径同步改"`--pre-register-timeout-ms`＋2s"。
 判据——真跑复验：同一假模块（`sleep 30`、不连 socket）在 5094ms 打出
 `boot 未注册点名: rr3-hang 已 spawn 但 5094ms 内未完成注册（连不上总线或握手失败）…`
 （= 3000＋2000，随 CLI 值动）；`cargo test -p rrd --lib miss` 29 项匹配全过（含两例
@@ -7597,7 +7597,7 @@ rrd/握手/收包夹具，用例按场景分册 `tests/{connect,publish,runtime}
 四文件通过；`check.sh` 全 PASS（①b 真跑）；三远端同哈希 `b0ef5ed2`；收口巡检
 **rc=0**（gate 在本地头 success，hosts/integration/platforms 在代码头
 `488ba36` success、五芯片 5/5）。
-**下轮任务拟定**：① 批592 候选：`base/runtime/rrd/src/cli/tests.rs`（447 行）按
+**下轮任务拟定**：① 批592 候选：`base/runtime/services/rrd/src/cli/tests.rs`（447 行）按
 "参数解析 / 互斥拒启 / 启动摘要"拆子模块，验收 = 用例名与断言逐条保留、
 `check.sh` ①b 全绿；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板
 取证后落批；④ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
@@ -9787,13 +9787,13 @@ PASS。判据——`metrics --self-test` 全 PASS（新增 Python 档一例：1+
 均值回落到 **4.72** 并把基线跟到 4.72。判据——`check.sh` rc=0（含 ⑪ 步 PASS）；
 `dead_code` 自检五例全 PASS；`metrics` Python 档 4.72/33（403 函数）；文档门 rc=0；
 三远端同哈希 `98509b80`。**下轮任务拟定**：① 批700：`too_many_arguments` 余量两处
-结构体化（`tools/sim/rr3-sim/src/drill/repo.rs`、`base/runtime/rrd/tests/support/inst.rs`，
+结构体化（`tools/sim/rr3-sim/src/drill/repo.rs`、`base/runtime/services/rrd/tests/support/inst.rs`，
 沿用批686/687 的上下文结构体法，测试支撑件先判是否值得拆）；② 批701：OTA `bootenv`
 回滚链机制审计（沿用 677/679 的时序缝/绕过面方法）；③ 批478/483/批345 外部待办；
 ④ 每轮例行。
 
 **2026-12-06 批700 豁免账扩到 unused_imports 并改名到位（`7769f09d`）**：事实——
-`base/runtime/rrd/tests/support/mod.rs` 还有 5 处 `#[allow(unused_imports)]`：挂在四个
+`base/runtime/services/rrd/tests/support/mod.rs` 还有 5 处 `#[allow(unused_imports)]`：挂在四个
 子模块的 glob 重导出上，每个测试二进制只消费一两组、其余组按二进制口径被判"未用导入"，
 是分包口径产物而非漏用（批688 有散文裁定，无机器载体）。处置：① 账本与脚本改名到位
 （`dead_code.py`→`allow_ledger.py`、`dead-code-ledger.txt`→`allow-ledger.txt`）——门 ⑪
@@ -9873,7 +9873,7 @@ tag 推导与 ghcr 推送步是否与 `v<VER>` 同源；② 批705：按批702 �
 **2026-12-06 批705 supervisor 稳态摘要行（`6321b6b7`）**：按批702 纪律复核 rrd 收尸/重启
 路径——状态变化行齐全（spawn / 收尸 / 跳过 / 取消 / 停止重启 / 杀掉挂死），但周期摘要
 一直缺席：稳态零输出，现场卡住时日志只能证明"最后一次变化是什么"，答不上"它还在转吗、
-现在欠什么"。处置＝新增 `base/runtime/rrd/src/supervisor/note.rs`：策略面收一格（窗口
+现在欠什么"。处置＝新增 `base/runtime/services/rrd/src/supervisor/note.rs`：策略面收一格（窗口
 `RR3_SUPER_NOTE_MS` 缺省 600000、`0`=关闭；纯格式化 `rr3_super_note`；三态计数
 `rr3_phase_tally`——registered 与 running 都算在场，判活归心跳超时那条路），机制面留在
 supervisor.rs（每拍喂耗时，窗口末取一次注册表快照落一行，`worst` 按窗口清零，锁不进

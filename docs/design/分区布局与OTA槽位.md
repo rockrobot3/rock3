@@ -1,7 +1,7 @@
 # OTA 分区布局（RK3566 / Radxa ZERO 3）
 
 > **状态**：v0.0.1 只冻结**分区集合与标签**，不冻结容量。标签的唯一事实源是
-> `base/runtime/rr-ota/src/lib.rs`（`Rr3Slot::rr3_slot_label` 与
+> `base/runtime/protocols/rr-ota/src/lib.rs`（`Rr3Slot::rr3_slot_label` 与
 > `RR3_OTA_SLOT_NAMES` / `RR3_OTA_STAGING_PARTITION`），由 `cargo test -p rr-ota`
 > 的用例（含 include_str 把 genimage.cfg 拉进来逐字对拍）钉死；`rr3-ota-ctl slots` 打印的就是那份常量，不再抄一遍。
 > 容量不在本目录冻结（本机无 Buildroot 与板子，凭想象写下的 size 是最贵的那种错误）。

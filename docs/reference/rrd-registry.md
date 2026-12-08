@@ -1,7 +1,7 @@
 # rrd 在册表参考（阶段机 · 退避 · 发布归属）
 
 > **代码即文档**：本档的阶段名、常量值、门序与拒绝文案全部取自
-> [`rrd/src/registry.rs`](../../base/runtime/rrd/src/registry.rs) 的字面量，
+> [`rrd/src/registry.rs`](../../base/runtime/services/rrd/src/registry.rs) 的字面量，
 > 其中 `Rr3Phase` 的 `as_str` 四个词与 `Rr3RegisterError` / `Rr3PublishDeny` 的
 > `Display` 文案是**线上词表**（下行 state 帧与集成侧按字面比对）。断言口径分档：
 > 线上词表里**只有两枚 `Display`**——`Rr3RegisterError` 三条 + `Rr3PublishDeny` 三条，共六串文案，
@@ -153,7 +153,7 @@ ReservedName → `Permission`(-22)。
 ### 6.1 驱动它的那条线程：接口形状
 
 `rr3_reg_expire` 的文档注释自题"（唯一的监视线程调用）"（`registry.rs` 的 `rr3_reg_expire`）——**那条线程存在**：
-[`daemon.rs`](../../base/runtime/rrd/src/daemon.rs) 的 `rr3_spawn_watchdog`，
+[`daemon.rs`](../../base/runtime/services/rrd/src/daemon.rs) 的 `rr3_spawn_watchdog`，
 由 `rr3_daemon_run` 在 accept 循环之前调用，循环体每拍执行
 `rr3_lock(&shared).rr3_reg_expire(rr3_now_ms(t0))`（`daemon.rs` 的 `rr3_spawn_watchdog`）。三条形状（改线程先看这三条）：
 
@@ -267,7 +267,7 @@ supervisor 收尸的唯一落点（`registry.rs` 的 `rr3_reg_child_exit`），�
 
 ### 7.3 执行计划的那条线程：supervisor 形状与日志字面量
 
-重启与 boot 的唯一执行者是 [`supervisor.rs`](../../base/runtime/rrd/src/supervisor.rs)——
+重启与 boot 的唯一执行者是 [`supervisor.rs`](../../base/runtime/services/rrd/src/supervisor.rs)——
 全 daemon 唯一的执行线程 + 唯一 watchdog 线程（E-5），收尸与重启必须串行：
 
 | 事实 | 说明 |

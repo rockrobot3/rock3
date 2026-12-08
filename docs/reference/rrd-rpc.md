@@ -1,8 +1,8 @@
 # rrd 上行 RPC 参考（JSON-RPC 2.0 over UDS）
 
 > **代码即文档**：本档的方法白名单、参数约束、应答形状与错误码全部取自
-> [`rrd/src/rpc.rs`](../../base/runtime/rrd/src/rpc.rs) 与
-> [`rrd/src/conn.rs`](../../base/runtime/rrd/src/conn.rs) 的字面量。
+> [`rrd/src/rpc.rs`](../../base/runtime/services/rrd/src/rpc.rs) 与
+> [`rrd/src/conn.rs`](../../base/runtime/services/rrd/src/conn.rs) 的字面量。
 > 断言口径要分档说清，免得改字面量时踩空：**错误码映射**
 > （`rr3_rpc_reg_status` / `rr3_rpc_deny_status`）在
 > `rpc/tests.rs` 的 `reg_error_maps_code` / `pub_deny_maps_code`
@@ -208,7 +208,7 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 一条 state、一次判死只回报一条，靠的是两处各自 `rr3_reg_fanout` 恰好一次（`conn.rs` 的 `rr3_conn_finish`、
 `daemon.rs` 的 `rr3_spawn_watchdog`）且 `rr3_reg_expire` 跳过已 `Failed` 的条目（`registry.rs` 的 `rr3_reg_expire`），所以判死过的
 模块不会被第二拍再回报一次——线上由 `watchdog_broadcasts_exactly_one_failed_state`
-（`base/runtime/rrd/tests/e2e_watchdog.rs`）钉住。**收尾记账按 (name, me.task) 判身份**（批616）：
+（`base/runtime/services/rrd/tests/e2e_watchdog.rs`）钉住。**收尾记账按 (name, me.task) 判身份**（批616）：
 旧连接晚到的 EOF（判死后同身份新实例已注册）回 `Rr3Death::Silent`，不得把新实例置 Failed 或
 二次记账——线上由 `stale_eof_not_new`（同文件）钉住。
 
@@ -316,11 +316,11 @@ payload 类型 `Notification`（`daemon.rs` 的 `rr3_state_frame`），`src_task
 路由拒绝——业务失败与传输失败在线上是两个槽位。
 
 模块侧的完整闭环（连接 / 注册 / 收点名 / 应答）由 `rr-bus-api` 的同步客户端承载
-（`base/runtime/rr-bus-api/src/client/mod.rs`，模块与 rrd 之间唯一的标准说话方式；
+（`base/runtime/protocols/rr-bus-api/src/client/mod.rs`，模块与 rrd 之间唯一的标准说话方式；
 `rr-bus` 本体只是语义常量 re-export 层）；线级钉住
-"头三处改写 + 三种拒法不断连"的是 `base/runtime/rrd/tests/module_call.rs`，
+"头三处改写 + 三种拒法不断连"的是 `base/runtime/services/rrd/tests/module_call.rs`，
 三真进程端到端（TTS / 表情 / 坏参数折 `result.error`）的是
-`base/runtime/rrd/tests/e2e_audio_chain.rs`。
+`base/runtime/services/rrd/tests/e2e_audio_chain.rs`。
 
 ## 9 相关文档
 
