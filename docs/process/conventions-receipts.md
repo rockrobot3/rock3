@@ -10747,3 +10747,14 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 `job_manifest_cap` 钉超界拒。首次门禁 CC 均值升 2.49 触红，按读取面拆件回到
 2.48。判据——定向用例通过、`check.sh` rc=0；CI 四腿 `3465acd` 全绿、五芯片
 5/5；三远端同哈希。
+
+**2026-12-08 批816 装配/契约面文本读取上界（`b0f79958`）**：`axis` 档案装载
+与 `topics_load` 契约/叠加层仍用 `read_to_string` 无上界——叠加层路径来自 CLI、
+档案来自装配链，指错大文件时 boot/面板线程整读。处置：新增 `rrd/src/read.rs`
+单一带帽入口 `rr3_text_read`（`RR3_TEXT_FILE_MAX` 1 MiB，与模块侧
+`RR3_BOOT_FILE_MAX` 同口径；`NotFound` 原样保留、读错/超界/非 UTF-8 归
+`InvalidData`），axis 与 topics 两处接入，超界不得折成"无档案"；补 `read_*`
+四条边界用例与 `load_oversize_rej`/`overlay_oversize_rej` 两条接入负例。
+首次门禁 CC 均值 2.49 触红，按"读面拆件 + `io::Error` 承载"回到 2.48。
+判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
+`b0f7995` 全绿、五芯片 5/5；三远端同哈希。
