@@ -22,7 +22,7 @@
 #
 # 与 esp32-mini 的差别：
 #   - 控制器词形是 Linux sysfs 名（pwm0 = pwmchip0，channel 0/1 = pwm0/pwm1
-#     子目录；见 contracts/platform/raspberry-pi-4.toml 的 pwm0 channels = 2）；
+#     子目录；见 hardware/soc/raspberry-pi-4.toml 的 pwm0 channels = 2）；
 #   - 没有 on-chip ADC（ADS1115 外挂 I2C，外部 A0 + 2×10k 分压量 5V 轨；2026-11-05
 #     实物模块输入端不跟踪中点（重复 RAIL 4544–4595mV vs DMM 5.25V），不用于验收；
 #     换直入型模块后按 2:1 重测），ADC 读面
@@ -50,7 +50,7 @@ hal_backend = "linux"
 [platform]
 # 板端点薄档（见文件头 1.）：rrd 不派生注入键，板侧按 [[pin]] 自行装配。
 tier = "rtos"
-# 平台事实表外键（§4.6）：contracts/platform/raspberry-pi-4.toml。pwm0 = pwmchip0，
+# 平台事实表外键（§4.6）：hardware/soc/raspberry-pi-4.toml。pwm0 = pwmchip0，
 # channels = 2（pwm-2chan overlay 的两个通道），故双轴用同一 controller 的两个 channel。
 chip = "raspberry-pi-4"
 

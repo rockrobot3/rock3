@@ -34,7 +34,7 @@ servo_backend = "esp32"
 [platform]
 # host 档（ADR-0018 修订 1）：完整 Linux 底座 + 五模块全跑在 Pi 上。
 tier = "host"
-# 平台事实表外键（§4.6）：contracts/platform/raspberry-pi-4.toml。
+# 平台事实表外键（§4.6）：hardware/soc/raspberry-pi-4.toml。
 chip = "raspberry-pi-4"
 
 [supplies]

@@ -10,7 +10,7 @@
 | 项 | 值 | 来源 |
 |---|---|---|
 | 执行单元 | 独立进程（host）；`restart_policy = "always"`、`mem_limit_mb = 32` | `module.toml` |
-| 格 | `net.wifi` · `net.bt`（body 层）；`net.online` 属 base 层（基座内建，本单元**供数不占有**） | `contracts/slots.toml` |
+| 格 | `net.wifi` · `net.bt`（body 层）；`net.online` 属 base 层（基座内建，本单元**供数不占有**） | `contracts/capability/slots.toml` |
 | 件 | `wifi` · `bt`；组合件成分：`session.rs`（云会话事务） | `atoms/`、`src/` |
 | 主题 | 发布 `net/link`；RPC `cloud/session`、`wifi/scan`、`wifi/connect`、`wifi/forget`；订阅面为空；`[depends].optional = ["net.online"]` | `module.toml` |
 | 句柄 | `rr3_hal_link()` → `dyn Rr3Link`（`state() -> Rr3LinkState`） | `src/composite.rs` |
@@ -68,7 +68,7 @@
 
 | 主题 | kind | seq | 触发 | 载荷必填 | 申报与实现 |
 |---|---|---|---|---|---|
-| `net/link` | **event**（`contracts/topics.toml` 登记的就是 event，本册旧版写 stream/event 两可是笔误） | 自增 | 翻转必发 + 5 s 保底 | `seq, up, ssid?, rssi_dbm?, mode`（键名是 **rssi_dbm**，不是 rssi） | 一致；⚠️ `contracts/events/` 里**没有** net/link 的载荷 schema，§8 的"腿二"只能引件内 golden 与面板取键——**2026-10-19 对表：schema 已补 `events/connect-net-link.schema.json`（随 D5 落码），up 语义定案已写进 schema 注记；三 RPC 应答仍无 schema（口径不变）** |
+| `net/link` | **event**（`contracts/messaging/topics.toml` 登记的就是 event，本册旧版写 stream/event 两可是笔误） | 自增 | 翻转必发 + 5 s 保底 | `seq, up, ssid?, rssi_dbm?, mode`（键名是 **rssi_dbm**，不是 rssi） | 一致；⚠️ `contracts/messaging/events/` 里**没有** net/link 的载荷 schema，§8 的"腿二"只能引件内 golden 与面板取键——**2026-10-19 对表：schema 已补 `events/connect-net-link.schema.json`（随 D5 落码），up 语义定案已写进 schema 注记；三 RPC 应答仍无 schema（口径不变）** |
 | `wifi/scan` | RPC | — | 点名 | `{backend:"sim", items:[{ssid,rssi,auth}]}` | 一致（`backend` 标注是诚实面，不得删） |
 | `wifi/connect` | RPC | — | 点名 | `{ok, connected, mode, ssid}` | `connected` **如实取链路读数**，不 fake |
 | `wifi/forget` | RPC | — | 点名 | 清 + 回 ap | 一致 |
@@ -96,7 +96,7 @@
 |---|---|---|---|---|
 | bt 矩阵 | 八种事件序列（含 `connected` 直接断电） | §2 矩阵（件外可写成常量表） | 同态、非法转移 | ✅ 件内矩阵用例 |
 | link 边沿 | `up` 序列 = **首读无基线** + `[true,true,false,false,true]`（`last: Option<bool>` 要求第一拍先建立基线） | 翻转必发 + 断链抹 ssid（裁定） | 首拍基线、重复同态、翻转 | ✅ 已有：设备侧 `sim.rs` 的 `sim_link_reads_up_ssid_rssi_and_blanks_them_when_down` 与件面 `mech.rs` 的 nulls 断言，e2e 侧另有一条——旧版"只有 e2e 有"不成立 |
-| 载荷两腿 | 三 RPC 应答 | **`contracts/events/` 里没有 wifi/net 的载荷 schema**，期望值只能取件内 golden + 面板取键（与 interact 同病，N-6） | 必填缺失、多余字段 | ✅ 已有 `wifi_scan_and_forget_shapes`（断 `backend:"sim"`、三条 items 的 `ssid/rssi/auth`、forget 回 `mode:"ap"`）；⚠️ 缺 connect 应答的"永不因请求成功而置真"这条 |
+| 载荷两腿 | 三 RPC 应答 | **`contracts/messaging/events/` 里没有 wifi/net 的载荷 schema**，期望值只能取件内 golden + 面板取键（与 interact 同病，N-6） | 必填缺失、多余字段 | ✅ 已有 `wifi_scan_and_forget_shapes`（断 `backend:"sim"`、三条 items 的 `ssid/rssi/auth`、forget 回 `mode:"ap"`）；⚠️ 缺 connect 应答的"永不因请求成功而置真"这条 |
 | provision | `connect → forget → connect` 序列 | §2 不变式（重启即忘 = 新进程新态） | 未连先忘 | ✅ 已有 `provision_roundtrips_ap_station`；⚠️ 未连先忘这一条确实还没有 |
 | 密码长度 | `pass.len() ∈ {0,7,8}` | 裁定字面（legacy 契约"密码至少 8 位"） | **等号 8** | ⚠️ 现有用例用的是 9 位与 5 位，**恰好的 8 位没测**——边界用例缺的正是这条，旧版"✅ 有"要打折 |
 

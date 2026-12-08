@@ -27,7 +27,7 @@
   代码基线 `ced8946`，发现号 `裁-1…裁-14`）。本档四处改动：① **§12.8 接缝一处补"消费者"这一维**——`base/runtime/sdk/rr-hal-api` **已存在**
   （373 行、7 个 `pub trait`、`no_std`，`rr-registry/src/assemble.rs:43` 的注释自认它是真值源），可 **5/5 单元的 `Cargo.toml` 依赖写的是实现 crate `rr-hal`**、
   `modules/**` 内 `use rr_hal_api` **零行**，全靠 `rr-hal/src/lib.rs:19` 的 re-export 才编译得过 ⇒ **"能力面已抽象"不等于"依赖面已解耦"**，
-  换一块板的 HAL 今天要改 5 份 Cargo 清单（修件 **基-35** ＋ 新拟步 **⑨-w 依赖面禁令**）；② **§13 装载门行补覆盖面口径**——`contracts/roles.toml`
+  换一块板的 HAL 今天要改 5 份 Cargo 清单（修件 **基-35** ＋ 新拟步 **⑨-w 依赖面禁令**）；② **§13 装载门行补覆盖面口径**——`contracts/capability/roles.toml`
   4 个角色只覆盖 **4／18** 个 normal 格，门 ⑨-a 今天置红即 **22 条**（全格口径 25 条）且 roles 侧**零悬空** ⇒ "契约层文件齐"与"契约覆盖面"必须分开报（转绿件 **基-39**）；
   ③ **§14 待建门 22 → 23 把**；④ 两处口径订正：**基-32 的范围**由"44 处爬路"改为"**未收口的 4 处非 test 爬路**"（44 实为 Cargo 边数；实测 ≥3 级 54 行、剔 test 后 14 行、其中 5 处已收口常量），
   并把"**路径无关**"这句改为"**契约根由构建期注入后才路径无关**"——机制核今天编译期内嵌仓布局（`rr-ipc/src/protocol/header.rs:289`、`rr-core/src/lib.rs:3`、`rr-mech/src/lib.rs:3`）。
@@ -58,7 +58,7 @@
   覆盖率由 42% 升到 45% **不得读成进展**（实-3）。**双向对账纪律**自此立：既查"设计写了没实现"，
   也查"代码实现了没登记"，后者更危险，因为没人会去读一个没被承诺的判据的红；
   ② **`[hardware]` 由"两键"改判"三个非引脚键"**（`alsa_device`/`link_ifname`/**`spi_device`**）：
-  `contracts/roles.toml:23` 与 `profile.rs:1192-1193` 实装都是三键，本档 §4.3 与 §14 速查原写两键（实-9）。
+  `contracts/capability/roles.toml:23` 与 `profile.rs:1192-1193` 实装都是三键，本档 §4.3 与 §14 速查原写两键（实-9）。
   门 n 的扫面 `RR3_PIN_DERIVED_KEYS` 是 **7** 键、而 `RR3_ASSEMBLE_DESC_KEYS` 是 **10** 名 ⇒ `spi_device`
   **合法地**留在本段直给，SPI 器件（MAX7219 点阵）仍走 schema 2 旧路；其收口终点写在 §4.3
   （批N3 随显示面角色提升为派生键，扫面 7→8）；
@@ -85,7 +85,7 @@
   本轮**零 `.rs`、零契约文件改动**。
   v0.14（2026-10-15 同日第七轮）**拿"这条设计有没有终点"量回前六轮立起来的一切**——承
   [增补轮六全案](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) §21（闭合性审查：十一条断头 T-1…T-11）。
-  本档三处改动：① **§12.8 接缝四由"定形四件"扩为五件**，新立 `contracts/platform/<平台>.toml`——
+  本档三处改动：① **§12.8 接缝四由"定形四件"扩为五件**，新立 `hardware/soc/<平台>.toml`——
   装载校验 ④-b/⑤-a/⑤-b/⑧-a/⑧-b **五个判定位一直在读这张表，而它从头到尾没有住处**（索引 §11 新立 **L-28 判据前件未立**：
   判据写得再严，判的东西不存在，建成即全红而施工者无处改绿，这与"恒真判据"是同一枚硬币的两面）；
   §12.3/§13 的规划件表同批补该文件一行，**§14 速查"契约五件"改判"契约六类"**；
@@ -107,7 +107,7 @@
   ② **`pin_id` 等式定义**（`per_instance=false` ⇒ `role`；`true` ⇒ `role "." instance`），能源域的三个绑定位
   （`sense`/`current_sense`/`switch`）改引 `pin_id`——首版写法 `sense = "adc:gp34"` 是第三套语法，
   且**同格注记自己写着"角色名，非裸引脚"**，而 `gp34` 就是裸引脚名：八条装载校验一条都打不到它。
-  ③ 新立契约文件 **`contracts/devices.toml`**（型号 → 总线类型 / 速率档 / 合法地址集 / 峰值电流 /
+  ③ 新立契约文件 **`contracts/capability/devices.toml`**（型号 → 总线类型 / 速率档 / 合法地址集 / 峰值电流 /
   **寄存器 ID 字节**）与新门**拟 ⑨-o devices 在册**。它是三处共同的缺件：坑"50k 恒 `ESP_FAIL`"要的
   速率取值域、L-14 器件级在位探测要的 ID 比对源、以及"注释不得独承载器件事实"要能机判的型号词表。
   与"装载期不认器件型号"不冲突——**装载期不认，评审期与出厂自检必须认**。
@@ -148,7 +148,7 @@
   ① §12.2 补**第七位供给：能源域**（`[[supplies.domain]]` + 件 `demands` 申报 + 装载期电流加总），
   判据与当年给看门狗补位同一条——**结论引用的能力必须在前提里供给**；
   ② §4.3/§12.3 描述符由七段扩**八段**（新 `[pins]` 角色→槽位绑定），`[hardware]` 的九键闭集改判为
-  "由 `contracts/roles.toml` 角色词表导出、未知键仍拒"（C4"不扩键"作废）；
+  "由 `contracts/capability/roles.toml` 角色词表导出、未知键仍拒"（C4"不扩键"作废）；
   ③ §12.8 新增**接缝四 资源与语义缝**，并明写那处不可消除的不对称（`esp-idf-hal` 要具名引脚类型 ⇒
   引脚编号必然出现两次），核心口号由"两件码 + 七段"改判为"**三件码 + 八段 + domains + 一行矩阵**"；
   ④ §12.7 形态谱系**改两轴**：三台独立形态（RK3566 / 树莓派 / ESP32）**两两零关系**，桥是链路选项不是
@@ -176,7 +176,7 @@
   ③ **时序预算位**入 `[supplies]`，并规定"逐拍一致"只保证数值语义、不保证实时性（§12.2/§12.5/§12.6）；
   ④ 件级对拍判据补**第二条腿**（期望值必须引自契约 schema/golden/裁定语义 + 边界覆盖），否则门会
   奖励空件（§4.0.3/§13）；⑤ 立 **retired（号位下线）**一档，解决"只增不改 + 不留空格"制度性制造空壳件
-  的问题，并把 正常/占位/retired 三态的**唯一真值点**定在 `contracts/slots.toml` 标记位（§4.0.3/§4.3/§13）；
+  的问题，并把 正常/占位/retired 三态的**唯一真值点**定在 `contracts/capability/slots.toml` 标记位（§4.0.3/§4.3/§13）；
   ⑥ 点验矩阵列**重定性**——③供给自证与④描述符装载属"装载门"（证描述符没撒谎），只有 ①②⑤⑥⑦ 是行为
   证据；① 列必须记"实跑第几路"，且承载体在远端缺位时明确用本地 runner 替代（§12.6）；⑦ 矩阵与描述符
   的**参数真值合并规则**（profile 优先、留痕）与**形态身份可读面**补齐（§4.3/§7.1）；⑧ §12.8 末句
@@ -326,7 +326,7 @@ Yocto（后期再评估，双轨不含第三轨）、容器编排层（OCI 只�
 │  底座 payload Layer 1（rock3 本体）                    │
 │  rrd 守护进程：事件总线 · 模块注册表 · HAL · 看门狗     │
 │  rr-ipc / rr-bus / rr-registry / rr-hal / rr-ota     │
-│  能力格坐标系 contracts/slots.toml · 装配单 profiles/  │
+│  能力格坐标系 contracts/capability/slots.toml · 装配单 profiles/  │
 │  （ADR-0012）                                          │
 ├─────────────────────────────────────────────────────┤
 │  OS 层 Layer 0（ADR-0013 双轨）                       │
@@ -498,7 +498,7 @@ rock3/
 >
 > | 落点 | 归属 | 语义 |
 > |---|---|---|
-> | ~~`contracts/slots.toml`~~ | ADR-0012 裁定 1 | **已落盘**（2026-10-01，见上方 §3 树；查册门接线于 rr-registry） |
+> | ~~`contracts/capability/slots.toml`~~ | ADR-0012 裁定 1 | **已落盘**（2026-10-01，见上方 §3 树；查册门接线于 rr-registry） |
 > | ~~`profiles/`~~ | ADR-0012 裁定 3 | **已落盘**（2026-10-01，`default.toml` RK3566 参考机） |
 > | ~~`base/os/buildroot/` + `base/os/distro/`~~ | ADR-0013 裁定 3 | **已落盘**（2026-10-01，见上方 §3 树） |
 > | payload 打包器 + CI 双矩阵 | ADR-0013 裁定 2/5 | 同一 payload 两轨同批验证 |
@@ -510,10 +510,10 @@ rock3/
 > | ~~描述符 `[platform]` / `[supplies]` / `[slots].present` 三段~~ | ADR-0018 修订 1 ④ · §4.3 | **已落盘**（2026-10-10，批J）：profiles schema v2 + `slots.toml` status/tier_scope 两字段 + rr-registry 查册门接线运行期装载 + 17 份 assemble.toml 升 v2 |
 > | ~~注入面 `assemble.handles` / `assemble.ops` 被装配段读~~ | ADR-0019 修订 1 ③ · §12.8 接缝三 | **已落盘**（2026-10-10，批J）：装配校验真值单点（rr-registry）+ rrd 预降级（在册即 Degraded、undegrade_after 不捞回），handles/ops 成为缺格降级的判据来源 |
 > | 平台 port 接口（时基 / 内存 / 事件循环 / 传输 / 能源读面） | ADR-0018 裁定 3 · ADR-0021 裁定 2 | 设计落点；具体 crate 划分随实施批进本树同批补画 |
-> | ~~`contracts/roles.toml`~~（角色词表，契约层） | ADR-0021 裁定 3 与修订 2 · §12.8 接缝四 | **已落盘**（2026-10-15，批N1 n1-4/n1-5，见上方 §3 树）：4 角色（`act.axis.pwm` / `act.led.gpio` / `act.relay.gpio` / `power.battery.meter`），含 v0.13 补的两个**必填**键 `iface`（→ trait 表）与 `requires`（→ 键词表）、封闭 `kind` 取值域为 `signal｜power｜logic`、以及批N1 实装新增的 **`derives`**（该角色向 `[pins]` 派生视图供给的键集，门 n 的另一侧真值；非引脚键 `alsa_device`/`link_ifname`/`spi_device` 不派生）。**v0.15 实测敞口**：4 角色只覆盖 4 格，而 `slots.toml` 的 `status = "normal"` 是 **18** 格 ⇒ 其余 **14 格**（含显示面：`devices.toml` 有 SSD1306/MAX7219、trait 表有 `Rr3Display`、desc_key 表有 `i2c_bus`/`spi_device`，**却无任何角色能驱动**）的绑定完备性今天判不了，新立元判据 **②-a0** 建即红 14 条（全案 §22 实-7）；判等范围由"四表"订正为**六表**（§13 门 a） |
-> | ~~`contracts/devices.toml`~~（**v0.13 新立**，契约层第五份文件） | 全案 §4.1b · §13 拟 ⑨-o | **已落盘**（2026-10-15，批N1 n1-6b，54 行，见上方 §3 树）：型号 → 总线类型 / 合法速率档 / 合法地址集 / 峰值电流 / **寄存器 ID 字节** / 对端连接器（`mate`）。它是三处共同的前件：坑"50k 恒 `ESP_FAIL`"的取值域、L-14 器件级在位探测的比对源、门 ⑨-g"什么算器件事实"的可判词表。**装载期不认型号，评审期与出厂自检必须认**。**v0.15 实测**：装载 fail-closed 成立（`profile.rs:834` 空表即拒启动），但坏文本只报"解析后为空"、**不报语法错行号** ⇒ 装机排障成本，修法 = 装载器一律回 `Result<表, Vec<String>>`（全案 §22 实-10，随基-2/基-22 同批） |
+> | ~~`contracts/capability/roles.toml`~~（角色词表，契约层） | ADR-0021 裁定 3 与修订 2 · §12.8 接缝四 | **已落盘**（2026-10-15，批N1 n1-4/n1-5，见上方 §3 树）：4 角色（`act.axis.pwm` / `act.led.gpio` / `act.relay.gpio` / `power.battery.meter`），含 v0.13 补的两个**必填**键 `iface`（→ trait 表）与 `requires`（→ 键词表）、封闭 `kind` 取值域为 `signal｜power｜logic`、以及批N1 实装新增的 **`derives`**（该角色向 `[pins]` 派生视图供给的键集，门 n 的另一侧真值；非引脚键 `alsa_device`/`link_ifname`/`spi_device` 不派生）。**v0.15 实测敞口**：4 角色只覆盖 4 格，而 `slots.toml` 的 `status = "normal"` 是 **18** 格 ⇒ 其余 **14 格**（含显示面：`devices.toml` 有 SSD1306/MAX7219、trait 表有 `Rr3Display`、desc_key 表有 `i2c_bus`/`spi_device`，**却无任何角色能驱动**）的绑定完备性今天判不了，新立元判据 **②-a0** 建即红 14 条（全案 §22 实-7）；判等范围由"四表"订正为**六表**（§13 门 a） |
+> | ~~`contracts/capability/devices.toml`~~（**v0.13 新立**，契约层第五份文件） | 全案 §4.1b · §13 拟 ⑨-o | **已落盘**（2026-10-15，批N1 n1-6b，54 行，见上方 §3 树）：型号 → 总线类型 / 合法速率档 / 合法地址集 / 峰值电流 / **寄存器 ID 字节** / 对端连接器（`mate`）。它是三处共同的前件：坑"50k 恒 `ESP_FAIL`"的取值域、L-14 器件级在位探测的比对源、门 ⑨-g"什么算器件事实"的可判词表。**装载期不认型号，评审期与出厂自检必须认**。**v0.15 实测**：装载 fail-closed 成立（`profile.rs:834` 空表即拒启动），但坏文本只报"解析后为空"、**不报语法错行号** ⇒ 装机排障成本，修法 = 装载器一律回 `Result<表, Vec<String>>`（全案 §22 实-10，随基-2/基-22 同批） |
 > | ~~`profiles/<形态>.toml` 的 `[pins]` 段~~（描述符第八段） | ADR-0021 裁定 3 与修订 2 · §4.3/§12.3 | **已落盘**（2026-10-15，批N1 n1-4/n1-5，schema 2→3）：`role/instance/controller/channel/physical[]/direction/rail/mux_group[]/failsafe`；装载期十条校验（**31 个判定位**，v0.15 口径；实判 14）的判据来源。两条 v0.13 定形：① **`pin_id` 等式**（`per_instance=false` ⇒ `role`，`true` ⇒ `role "." instance`）——接线档、能源域绑定位、轴档案的 `pin` 外键一律引它，不再各造语法；② **七个**物理键从 `[hardware]` **下移**为本段的派生视图（v0.15 订正计数：原写"六个"而枚举七键，裁定源＝`RR3_PIN_DERIVED_KEYS: [&str; 7]` 及其"以枚举为准"注释（`rrd/src/profile.rs`，取证时点 `e9a764f` :92；v0.15 时点记 `:88-99`），全案 §22 实-9）（拟 ⑨-n 注入路径唯一门执法；**v0.15 实测门 n 两条稳态判据已落 `profile.rs:1042-1056`（`b11dd2f` 时点；现行位 :1089-1100，基-37），是当时 20 把待建门里唯一有装载期实体的；其反例用例经 `check.sh:79-80` 步 ①b `cargo test --workspace` 已进 CI（`base/runtime/Cargo.toml:3` members 含 `rrd`），缺的是点名它的 ⑨-n **专属执法步**——三层判据见全案 §22 实-14**） |
-> | `contracts/platform/<平台>.toml`（**v0.14 新立**，按平台一份） | 全案 §4.6 · §12.8 接缝四第 5 件 · §13 装载门 ④-b/⑤-a/⑤-b/⑧-a/⑧-b 的前件 | **规划**：`[[controller]]` 在册控制器词表（含通道上界）/ `[capabilities]` 的 `adc_pins`、`input_only_pins`、`no_open_drain` / `[[conflict]]` 冲突子集与反推的互斥组名 / `[construction]` 三元键 `(controller, role, instance)` → 具名构造路径。**它此前被五个判定位共引却没有文件住处**（第七轮 T-4，索引 §11 **L-28**），本行给它一个可指的名字；施工 = 批N1 **基-22**，取值待器件（status 敞口第 17 行）。**v0.15 实测：仍未落盘，且全仓 `contracts/platform｜RR3_CONTRACT_PLATFORM｜platform_table` 在 `*.rs` 中 0 命中**；同时查出 host 档的 controller 词形规则（`pwm<N>`/`gpiochip<N>`/`i2c<N>`）**硬编码在 `rrd/src/profile.rs:660`**——它本该住这张表（策略住机制侧，且 ⑦-a 禁词扫面不含 rrd ⇒ 结构性逃逸），随基-22 下移，并**加 `controller_wordform` 一段**（全案 §22 实-6） |
+> | `hardware/soc/<平台>.toml`（**v0.14 新立**，按平台一份） | 全案 §4.6 · §12.8 接缝四第 5 件 · §13 装载门 ④-b/⑤-a/⑤-b/⑧-a/⑧-b 的前件 | **规划**：`[[controller]]` 在册控制器词表（含通道上界）/ `[capabilities]` 的 `adc_pins`、`input_only_pins`、`no_open_drain` / `[[conflict]]` 冲突子集与反推的互斥组名 / `[construction]` 三元键 `(controller, role, instance)` → 具名构造路径。**它此前被五个判定位共引却没有文件住处**（第七轮 T-4，索引 §11 **L-28**），本行给它一个可指的名字；施工 = 批N1 **基-22**，取值待器件（status 敞口第 17 行）。**v0.15 实测：仍未落盘，且全仓 `contracts/platform｜RR3_CONTRACT_PLATFORM｜platform_table` 在 `*.rs` 中 0 命中**；同时查出 host 档的 controller 词形规则（`pwm<N>`/`gpiochip<N>`/`i2c<N>`）**硬编码在 `rrd/src/profile.rs:660`**——它本该住这张表（策略住机制侧，且 ⑦-a 禁词扫面不含 rrd ⇒ 结构性逃逸），随基-22 下移，并**加 `controller_wordform` 一段**（全案 §22 实-6） |
 > | ~~`hardware/<形态>/wiring.toml`~~ + `hardware/<形态>/axis/<instance>.toml` | ADR-0021 裁定 3/5 · §12.2 第七位 | 接线档**已落盘**（2026-10-15，批N1 n1-6b：三份 `wiring.toml`，`.gitignore` 白名单已放开，见上方 §3 树）——连接器/防呆/额定电流/共地/`feeds` 闭包/`mate`；装载期校验 ⑦-a/⑦-b/⑦-d 已实判（`wiring.rs::rr3_wiring_check`）。**执行件档案 `axis/<instance>.toml` 仍规划**（批N3，机械行程的唯一真值点：行程/极性/速率/激磁/电流上限/标定状态） |
 > | 板侧常量生成物（主题串 / payload 形状 / task 位形 / 表情白名单） | ADR-0021 裁定 7 · §12.8 接缝四第 4 件 | **规划**：真值点在 `contracts/`，板侧副本由构建期生成；一致性门判"重跑生成器 diff 为空"，替掉今天靠注释"与 topics.toml 同串"维持的双份手写 |
 > | ~~描述符扩展硬件物理绑定 + `rr-hal` 板特定缺省收口~~ | ADR-0018 裁定 4 | **已落盘**（2026-10-09，批D④：`profiles/<机型>.toml` 新增 `[hardware]` 物理绑定段两份、rrd 装配链解析后 spawn 注入 `RR3_HAL_BINDINGS`、rr-hal `descriptor` 模块合成生效绑定——描述符为底/env 应急覆盖/无则 fail-closed；五选择函数接绑定、板缺省常量与构造删除，见 §12.3 注记） |
@@ -532,7 +532,7 @@ rock3/
 
 | 中文 | 英文 | 定义 | 落点 |
 |---|---|---|---|
-| **能力格** | **Slot** | 机器人能力的最小归类坐标，固定不变、只增不改 | `contracts/slots.toml`（格数、层分布以文件为真源；契约测试 `contract/slots.rs` 钉全集） |
+| **能力格** | **Slot** | 机器人能力的最小归类坐标，固定不变、只增不改 | `contracts/capability/slots.toml`（格数、层分布以文件为真源；契约测试 `contract/slots.rs` 钉全集） |
 | **原子件** | **Atom** | 填一个格、不可再分、只含机制的最小实现件；每个原子一个目录、板无关、经描述符注入句柄 | 源码目录（0.0.5 重铺） |
 | **组合件** | **Composite** | 两个及以上原子件按 `⊗` 装配得到的组件，是执行单元的承载 | 运行期落为一个执行单元 |
 | **形态面** | **Facade** | 按职责面暴露的组合件集合；**组合件的职责视图，无独立声明物**（v0.8 修订，§4.0.2） | 见下"职责四面" |
@@ -590,7 +590,7 @@ rock3/
      **腿一·确定性**——给定合成输入序列与注入时钟，件的公开面产出确定输出序列，无 IO、无线程、无墙上
      时钟，同输入两跑逐拍相等（范式已立在 `rr-core/src/control.rs` 的
      `same_control_graph_beat_for_beat_identical`）；**腿二·正确性**——**期望值不得由件自己产出**，
-     必须引自外部真值（`contracts/events/*.schema.json`、`contracts/golden/` 线格式、或裁定写死的语义：
+     必须引自外部真值（`contracts/messaging/events/*.schema.json`、`contracts/wire/golden/` 线格式、或裁定写死的语义：
      限位端点、低电阈值等号、饱和半拍线、`window_ms = 0` 往"不触发动作"方向收敛），并覆盖边界
      （下界/上界/等号/零值/畸形）。**只有腿一的用例记"未达标"**——否则恒输出 0 的空件照样过门，
      门就成了对空壳件的奖励。
@@ -607,7 +607,7 @@ rock3/
 - **扇入分档**（rock3 化，非全盘 ≥3）：`N ≥ 3` 是**新建/收编跨形态复用机制原子**的准入杠杆；单消费者的能力格
   （如 `power.battery`、`sensor.imu` 在某形态只一处用）沿用 [ADR-0012](../process/adr/ADR-0012-能力格坐标系与装配单.md)
   裁定 6 的成格判据（≥1 真实依赖者），两档不互覆盖。
-- **格的三态与唯一真值点**（v0.9 承 ADR-0019 修订 2）：`contracts/slots.toml` 每格除 `layer` 外带一个
+- **格的三态与唯一真值点**（v0.9 承 ADR-0019 修订 2）：`contracts/capability/slots.toml` 每格除 `layer` 外带一个
   状态标记，取 **正常 / 占位 / retired** 三值，**门只读这一处**——不许散进 conventions 散文、脚本内
   `if`、模块 README（今天 ⑦-c 的 brain 豁免就是硬编码在步骤里的反例）：
 
@@ -685,7 +685,7 @@ watchdog_timeout_ms = 5000
   下游置 `Degraded`、任一恢复 → 解除（降级不重启、不吃预算）。裁定全文见
   [ADR-0009](../process/adr/ADR-0009-依赖仲裁-启动序与降级传播.md)；接线到哪一步属实况，
   见 [`../status.md`](../status.md)。**能力名的坐标系收敛**：可引用的能力最终收敛到
-  `contracts/slots.toml` 能力格总表（§4.3、ADR-0012 裁定 1/5）——manifest 只许引用表内格位，
+  `contracts/capability/slots.toml` 能力格总表（§4.3、ADR-0012 裁定 1/5）——manifest 只许引用表内格位，
   "未知能力"的查册由 CI 全集层与仲裁共用同一真值实现。
 - 事件/RPC 主题必须以 `manifest.name` 为前缀，越权发布一律拒绝；三个校验入口见 §6.3
 - **上面的示例只演示字段形状，其中 `audio/asr_final`、`audio/set_mute` 并未登记**：照抄会被
@@ -741,11 +741,11 @@ Registered ──── rr3_reg_beat（心跳，刷新到期基准）───�
 ### 4.3 能力格坐标系与装配单（ADR-0012）
 
 > 本节是设计语义；裁定全文（含备选否决与不做清单）见
-> [ADR-0012](../process/adr/ADR-0012-能力格坐标系与装配单.md)。`contracts/slots.toml` 与
+> [ADR-0012](../process/adr/ADR-0012-能力格坐标系与装配单.md)。`contracts/capability/slots.toml` 与
 > `profiles/` 已于 2026-10-01 落盘（§3 树），实体不得与本节冲突。
 
 **立格**：能力格（slot）= 一个固定命名的能力位，只描述"这里需要/可以有什么"，不描述
-"谁来填"。总表 `contracts/slots.toml` 分三层——基础层（`bus.publish`/`bus.subscribe`/
+"谁来填"。总表 `contracts/capability/slots.toml` 分三层——基础层（`bus.publish`/`bus.subscribe`/
 `bus.rpc`/`net.online`/`power.battery`，即 `base_capabilities` 的表内化，格名随原能力名。
 **"永远在位"要按承载档分两族读**（v0.9 同日三轮补，依据 = [模块设计索引](../design/模块设计索引.md) §11 审计 L-10
 与 [ADR-0012](../process/adr/ADR-0012-能力格坐标系与装配单.md) 增补注记）：**base-supply**（时基 / 内存 /
@@ -776,7 +776,7 @@ v0.8 的"六段"漏了既有的 `[os]`——`rrd/src/profile.rs` 与查册门测
 | `[slots]` | `present` = 本板物理在位集——缺格从此是**声明**，不是由启用集反推 | 硬件在位性 |
 | `[bindings]` | 格位 → 件（哪个原子件填哪个格） | 换实现件 |
 | `[enabled_slots]` | 模块 → 本形态启用的格位集合 | 裁剪形态 |
-| `[hardware]` | **底板走线**：控制器编号 / 总线 / 设备名 / 速率等物理绑定。键集**不再是九键闭集**——由 `contracts/roles.toml` 的角色词表导出，未知键仍拒（C4"不扩键"随 ADR-0021 裁定 4 作废）。**条件必填**（v0.12，承 [ADR-0022](../process/adr/ADR-0022-代码事实复盘-机制核纯净度与申报面逃逸与安全语义身体.md) 裁定 3；其取值判据经 v0.13 订正为"在册角色 `kind ∈ {signal, power}`"，原写 `kind != logic` 时 `logic` 尚未进取值域）：`[slots].present ∩ enabled_slots` 中任一格需要物理绑定 ⇒ 该段与对应键必填，缺则拒 boot 并点名缺哪个键。**"可选"是为纯 sim 形态设计的，不能被外设最多的形态拿来当缺省**（现例：`profiles/esp32-mini.toml` 整段缺席，而该固件实驱动 SSD1306 + 双轴 + 双麦）。**v0.13 键归属改判**：**七个**物理绑定键（`pwm_chip`/`pwm_channel`/`gpio_chip`/`gpio_led_line`/`gpio_relay_line`/`i2c_bus`+`ina219_addr`；**v0.15 订正计数**：原写"六个"而同一句枚举了七键，裁定源 `rrd/src/profile.rs` 的 `RR3_PIN_DERIVED_KEYS: [&str; 7]` 与其"以枚举为准"注，全案 §22 实-9）**下移为 `[pins]` 的派生视图**，本段只留**三个非引脚键** `alsa_device`/`link_ifname`/**`spi_device`**（**v0.15 订正**：原写两键，而 `contracts/roles.toml:23` 与 `rrd/src/profile.rs:1192-1193` 实装都是三键，全案 §22 实-9）——不这么做，`件 handles[].desc_key → [hardware]` 这条现役注入路径与新增 `[pins]` 就是**同一句柄两份取值**（拟 ⑨-n 注入路径唯一门执法，承全案 §18 F-1）。**`spi_device` 的收口终点**：门 n 的扫面 `RR3_PIN_DERIVED_KEYS` 只有 **7** 个派生键，而 `RR3_ASSEMBLE_DESC_KEYS` 是 **10** 名 ⇒ `spi_device` 今天**合法地**留在本段直给，SPI 器件（MAX7219 点阵）仍走 schema 2 旧路、L-23 对 SPI **未闭**；批N3 随显示面角色（**取决于施工图 §6 第二问：`ui.face` 是否拆 oled/matrix**）把它提升为派生键，扫面 7→8；不拆则它**永久**留本段直给、门 n 对 SPI 永远不闭（挂敞口账）。**2026-10-19 对表：批N3 件六已收口**——`ui.face` 拆格裁定 2 落地为 **SPI 词形规则**（`spi_device` = controller `spidev<N>` ＋ `channel` 的派生对，非拆 slot），角色 `ui.face.spi` 进 `contracts/roles.toml`（过 slots 两段式 ＋ roles 前缀两条例），`RR3_PIN_DERIVED_KEYS` 7→8，profiles 两份 `[[pin]]` 迁移完毕、本段只留两非引脚键，装载红例三条随步 ①b 进 CI；**角色名不在本档预定**——造名须过 slots 两段式 + roles 前缀＝格名动作侧两条例（全案 §4.2 已就地收回原稿造的一个名，属 F-5 病形） | 换底板 |
+| `[hardware]` | **底板走线**：控制器编号 / 总线 / 设备名 / 速率等物理绑定。键集**不再是九键闭集**——由 `contracts/capability/roles.toml` 的角色词表导出，未知键仍拒（C4"不扩键"随 ADR-0021 裁定 4 作废）。**条件必填**（v0.12，承 [ADR-0022](../process/adr/ADR-0022-代码事实复盘-机制核纯净度与申报面逃逸与安全语义身体.md) 裁定 3；其取值判据经 v0.13 订正为"在册角色 `kind ∈ {signal, power}`"，原写 `kind != logic` 时 `logic` 尚未进取值域）：`[slots].present ∩ enabled_slots` 中任一格需要物理绑定 ⇒ 该段与对应键必填，缺则拒 boot 并点名缺哪个键。**"可选"是为纯 sim 形态设计的，不能被外设最多的形态拿来当缺省**（现例：`profiles/esp32-mini.toml` 整段缺席，而该固件实驱动 SSD1306 + 双轴 + 双麦）。**v0.13 键归属改判**：**七个**物理绑定键（`pwm_chip`/`pwm_channel`/`gpio_chip`/`gpio_led_line`/`gpio_relay_line`/`i2c_bus`+`ina219_addr`；**v0.15 订正计数**：原写"六个"而同一句枚举了七键，裁定源 `rrd/src/profile.rs` 的 `RR3_PIN_DERIVED_KEYS: [&str; 7]` 与其"以枚举为准"注，全案 §22 实-9）**下移为 `[pins]` 的派生视图**，本段只留**三个非引脚键** `alsa_device`/`link_ifname`/**`spi_device`**（**v0.15 订正**：原写两键，而 `contracts/capability/roles.toml:23` 与 `rrd/src/profile.rs:1192-1193` 实装都是三键，全案 §22 实-9）——不这么做，`件 handles[].desc_key → [hardware]` 这条现役注入路径与新增 `[pins]` 就是**同一句柄两份取值**（拟 ⑨-n 注入路径唯一门执法，承全案 §18 F-1）。**`spi_device` 的收口终点**：门 n 的扫面 `RR3_PIN_DERIVED_KEYS` 只有 **7** 个派生键，而 `RR3_ASSEMBLE_DESC_KEYS` 是 **10** 名 ⇒ `spi_device` 今天**合法地**留在本段直给，SPI 器件（MAX7219 点阵）仍走 schema 2 旧路、L-23 对 SPI **未闭**；批N3 随显示面角色（**取决于施工图 §6 第二问：`ui.face` 是否拆 oled/matrix**）把它提升为派生键，扫面 7→8；不拆则它**永久**留本段直给、门 n 对 SPI 永远不闭（挂敞口账）。**2026-10-19 对表：批N3 件六已收口**——`ui.face` 拆格裁定 2 落地为 **SPI 词形规则**（`spi_device` = controller `spidev<N>` ＋ `channel` 的派生对，非拆 slot），角色 `ui.face.spi` 进 `contracts/capability/roles.toml`（过 slots 两段式 ＋ roles 前缀两条例），`RR3_PIN_DERIVED_KEYS` 7→8，profiles 两份 `[[pin]]` 迁移完毕、本段只留两非引脚键，装载红例三条随步 ①b 进 CI；**角色名不在本档预定**——造名须过 slots 两段式 + roles 前缀＝格名动作侧两条例（全案 §4.2 已就地收回原稿造的一个名，属 F-5 病形） | 换底板 |
 | `[pins]` | **角色 → 槽位绑定**（v0.11 新立）：`role / instance / controller / channel / physical[] / direction / rail / mux_group[] / failsafe`；装载期十项资源校验在此判（§12.8 接缝四、[增补轮六全案](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) §5）。**2026-10-19 对表：批N3 件八加第十键 `device`**——I2C pin 的器件型号身份键（词表 `RR3_PIN_KEYS` 10→11），共址判据 ③-c 的身份面：同 (bus,addr) 共址须同 `device` 非空且型号在册，P-5 共读源由此合法 | 换走线 / 换外设 |
 
 `[platform]` 与 `[hardware]` 必须分开：一颗芯片可以配若干底板，把两者混在一段里，换底板就要改平台档、
@@ -923,7 +923,7 @@ SSD1306 128×64（板侧已真跑）、点阵（预留）与 host 屏——改�
 
 ### 6.1 协议：采用 Airy IPC 线格式
 
-- **128B 定长消息头**（Layout C，L1 永久稳定）+ **5 种 payload 类型**：REQUEST/RESPONSE（RPC）、EVENT（事件总线）、STREAM（音频/运动数据流，有序投递）、NOTIFICATION（心跳/系统通知）。枚举是 `Rr3PayloadType`（`Request` = 0x0001 起连续取值），字节布局的唯一事实源是 `contracts/envelope.schema.json`
+- **128B 定长消息头**（Layout C，L1 永久稳定）+ **5 种 payload 类型**：REQUEST/RESPONSE（RPC）、EVENT（事件总线）、STREAM（音频/运动数据流，有序投递）、NOTIFICATION（心跳/系统通知）。枚举是 `Rr3PayloadType`（`Request` = 0x0001 起连续取值），字节布局的唯一事实源是 `contracts/wire/envelope.schema.json`
 - 事务面 payload 默认 JSON-RPC 2.0；rock3 的 topic 字符串与 `phase` 置于 payload 内，不占用消息头 reserved 区。`phase` 的字面量就是 §4.2 那张词表（`registered`/`running`/`degraded`/`failed`），由 `Rr3Phase` 的 `as_str` 给出；模块主动退场那条广播额外用 `unregistered`
 - RESPONSE.status 采用 AIRY_E* 子集（枚举 `Rr3StatusCode`）；`src_task` 由 rrd（受信运行时）在模块注册时分配并校验——用户态自设的 `src_task` 属协议违例，那一帧被拒但连接不断（AOS-STD-IPC-024，接线见 `conn.rs` 与 §4.2 的 task 号不变式）
 - capability 令牌、内核强制等 AirymaxRT 运行时机制不引入（单机可信环境），具身化时再评估（ADR-0007）
@@ -993,7 +993,7 @@ rr3-runtime/module/state       rr3-runtime/system/heartbeat
 > `rr3-runtime/system/heartbeat`），不用 `base/` 前缀——契约要求每段主题首段等于某个
 > `[manifest].name`，而模块名规则是 `^rr3-[a-z]+$`。`rr3-runtime/*` 因此是**内建命名空间**：
 > 它是 rrd 的下行广播，模块上行冒充必须被拒（常量 `RR3_RESERVED_OWNER`）。
-> 全量已登记主题以 [`../../contracts/topics.toml`](../../contracts/topics.toml) 为准，
+> 全量已登记主题以 [`../../contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml) 为准，
 > 本档既不抄表也不抄计数。
 
 **校验入口有三个，职责各不相同**：
@@ -1019,7 +1019,7 @@ rr3-runtime/module/state       rr3-runtime/system/heartbeat
 
 入口 ③ 给的是**判定逻辑**；把它接到线上流量（UDS 受理路径上的发布分支）是 `conn.rs` 的职责，
 "接到了哪一步"属实况，见 [`../status.md`](../status.md)。上面的代码块是**设计期草图**，
-`contracts/topics.toml` 才是事实源，两者不一致时以注册表为准；注册表按"只增不改"演进，
+`contracts/messaging/topics.toml` 才是事实源，两者不一致时以注册表为准；注册表按"只增不改"演进，
 各模块其余主题随里程碑逐条 append，不预先占位。登记之前，任何 manifest 的
 `events.publishes`/`rpc.exposes` 引用未注册主题都会被入口 ② 拒绝。
 
@@ -1029,7 +1029,7 @@ rr3-runtime/module/state       rr3-runtime/system/heartbeat
 > `rr3-act/relay/state` event，owner 角色写作"执行：舵机/电机、反射环宿主进程"）。
 > ADR-0002 §1 把 rr3-act 的职责写作"继电器、未来运动控制（gpiod、PWM）"——继电器那一半已于
 > 2026-10-04 按 0.0.2 方案 Q1 裁定立格（`act.relay`，立格判据真实依赖者 = M5 验收"语音控继电器"），
-> `rr3-act/relay/set`（request）已同批 **APPEND** 进 `contracts/topics.toml`（形状 pin 同批更新）；
+> `rr3-act/relay/set`（request）已同批 **APPEND** 进 `contracts/messaging/topics.toml`（形状 pin 同批更新）；
 > 2026-10-05 又按 0.0.3 方案 T3 补裁定 **APPEND** `rr3-act/relay/state`（event，L2）——意图执行
 > 效果的可观测面，RPC 与 intent actions 两条驱动路共用同一条状态流，本节草图与 §7.2 数据流图
 > 里的 `relay/state` 已是在册主题（不再走"先 append 再引用"的待办）。
@@ -1061,7 +1061,7 @@ kernel → init → rrd → 读装配单 + 硬件探测（格位匹配，缺格 
 ① 解析 CLI（`cli::rr3_cli_parse`）         失败 → stderr 打用法 + 非 0 退出
 ② 套接字路径绝对化                          失败 → 致命（横幅与 bind 必须共用同一个值）
 ③ 叠加层路径绝对化（若给了）                 失败 → 致命（横幅是"叠加层已生效"的可见凭证）
-④ 装载 contracts/topics.toml + 叠加层       失败 → 逐条点名后非 0 退出
+④ 装载 contracts/messaging/topics.toml + 叠加层       失败 → 逐条点名后非 0 退出
 ⑤ 打印横幅（发布版本（编译期嵌入仓根 `VERSION`）、契约/manifest schema 版本、总线绝对路径、装载到的主题数）
    主题数取自装载结果，不写死；给了叠加层就再打一行绝对路径与新增条目清单
 ⑥ 平台分岔：
@@ -1089,7 +1089,7 @@ kernel → init → rrd → 读装配单 + 硬件探测（格位匹配，缺格 
 
 ### 7.2 对话主闭环（legacy main.c 对话策略的分布式版）
 
-> **草图（示意）**：下图只表达数据流向。其中的主题串**以 `contracts/topics.toml` 为准**——
+> **草图（示意）**：下图只表达数据流向。其中的主题串**以 `contracts/messaging/topics.toml` 为准**——
 > `rr3-act/relay/state`、`rr3-power/battery/low` 已登记（前者 0.0.3 方案 T3 补裁定 append），
 > `rr3-brain/dialog/response`、`rr3-connect/wifi/state` 仍**未登记**（对账见 §6.3 的
 > `rr3-act` 注记），使用前须先 append 契约。注：0.0.4 批D 起配网面以
@@ -1120,7 +1120,7 @@ kernel → init → rrd → 读装配单 + 硬件探测（格位匹配，缺格 
 - 反射环（限位这类 1kHz 闭环）永不进总线（§7.4、ADR-0007 §裁定 1），因此这一层的兜底与
   传输层可用性无关；跨进程的那一层才依赖 rrd 的下行广播（`rr3_state_frame` →
   `rr3-runtime/module/state`）与扇出（`rr3_reg_fanout`）这条通路。
-- **主题串以 `contracts/topics.toml` 为准**：本句里的 `rr3-power/battery/low` 是草图用串，
+- **主题串以 `contracts/messaging/topics.toml` 为准**：本句里的 `rr3-power/battery/low` 是草图用串，
   在册与否只查注册表；要用它做兜底触发，必须先按"契约只增不改"把它 append 进注册表、再让 rrd
   订阅——顺序反了就会被 §6.3 入口 ② 拒。
 
@@ -1422,7 +1422,7 @@ provides / subscribes / exposes、能力格绑定、§6 的消息语义）**不�
 1. 实现 §12.2 的七位供给 + 该平台提供的能力格后端；
 2. 交一份该平台/形态的描述符（§12.3）；
 3. 过一遍**点验矩阵**——一套机械检查，确认：底座按描述符起来了、能力协商与缺格降级正确、
-   字节契约对得上 golden 向量（§6、`contracts/golden/`）、安全核生效、具备主承载层时模块
+   字节契约对得上 golden 向量（§6、`contracts/wire/golden/`）、安全核生效、具备主承载层时模块
    生命周期正常。
 
 **矩阵定形（v0.8；此前它是"有名字没有内容"的东西——十余处引用、零行列）**：行 = 一块板/一档，
@@ -1430,7 +1430,7 @@ provides / subscribes / exposes、能力格绑定、§6 的消息语义）**不�
 
 | 列 | 检查项 | 判据 | 载体 |
 |---|---|---|---|
-| ① | 字节契约 | 128B 头 + payload 枚举 + magic 对 `contracts/golden/` 逐字节 | `tools/ci/platform/ipct003.sh` 多路对拍（已有，随档扩目标） |
+| ① | 字节契约 | 128B 头 + payload 枚举 + magic 对 `contracts/wire/golden/` 逐字节 | `tools/ci/platform/ipct003.sh` 多路对拍（已有，随档扩目标） |
 | ② | 机制核编译面 | 目标三元组下 `core + alloc` 编译通过；无 std 逃逸、无全局分配器假设 tripwire | `tools/ci/platform/rr-core-xtensa-check.sh`（已有） |
 | ③ | **供给自证**（装载门，非行为证据） | port 交一张表：时基分辨率与是否单调、内存模型、事件循环形态、传输是否保消息边界；与描述符 `[supplies]` 逐键核对，不一致即红 | **待建（批J）**。v0.9 定性：这一列只证"描述符没撒谎"，**不证 port 正确** |
 | ④ | 描述符装载（装载门） | **八段**全解析、未知键与坏值当场点名、缺格显式置 `Degraded`（不许静默落占位后端）；v0.11 起判据扩为**装载期十条校验 / 31 个判定位**（v0.15 口径；角色在册含 `instance` 合法性 / 所需角色齐含档案 `pin` 外键 / 不双占判**三个资源空间**（脚、`(controller, channel)`、`(bus, addr)`）/ 互斥组**双向**判（平台 `conflicts` 表反推，漏声明即红）/ 输出方向与**模拟测点须落 ADC 集**两半 / 每角色有轨且轨在册 + 域绑定位改引 `pin_id` / 接线闭合 + 额定电流按 `feeds` 闭包**加总** + `mate` 须在 devices 册 / 表与绑定按**三元键**对账 / 电流预算按**缺省全重叠**加总 / 栈与堆两条，逐条见增补轮六 §5）。**v0.13 每条补两列必填**：缺失语义（留空即红）与后果三态（拒 boot / 降级+点名 / 仅点名） | descriptor 错误上报 + 探测实装（**待修**，§12.3 末条）；十条校验**部分建成**（v0.15 实测 **14 / 31** 位已实判：①-a…①-f、②-a、⑥-a/b/c1/d、⑦-a/b/d 在 `rrd/src/profile.rs:944-1125`，⑦ 三位经 `wiring.rs::rr3_wiring_check`；其余 17 位待建，增补轮六批N1/批N2）。**入口条件（v0.15，L-31）**：这 31 位的入口是"装配单在场"，而 `daemon.rs:248-253` 的 `None` 臂让不传 `--profile` 的调用**合法跳过全部**——出厂轨 `S99rrd` 正是这么起的 ⇒ 门建了也照不到出厂轨，修法 = `--profile` 升必选 + **基-23** |
@@ -1535,7 +1535,7 @@ MC-7 的"件承载三缺"正指此）。所以"微型形态已验证"这句话�
 单元侧 `use rr_hal_api` 的行数与文件数、trait 数都**不抄进本档**（真源：`modules/**` 的
 `use rr_hal_api` 与 `rr-hal-api/src/` 的 `pub trait` 集合）⇒ 接缝一今后要判的是
 **禁令不被绕过**，不再是"补消费者"。
-但同轮查出**新的一条裁-17**：`Rr3Sensor` 与 `Rr3DigitalIn` 的 **prod 实现数＝0、多态调用点＝0**，而 `contracts/roles.toml` 已有两个角色（`sensor.env.meter`/`sensor.imu.meter`）
+但同轮查出**新的一条裁-17**：`Rr3Sensor` 与 `Rr3DigitalIn` 的 **prod 实现数＝0、多态调用点＝0**，而 `contracts/capability/roles.toml` 已有两个角色（`sensor.env.meter`/`sensor.imu.meter`）
 以 `iface = "Rr3Sensor"` 在册——门 a 的 B 段只判"名字在不在册"，**判不出"契约合法地引用了一张空能力面"，所以它是绿的**。
 ⇒ 接缝一现在缺的第三维是**"在册 trait 必须有 ≥1 个实现者，或显式标 `规划中` 并给终点"**，归 `基-27`/`基-39`）**
 **改造前**形状（下面描述的是历史，代码里已不存在）：`rr-hal` 七个 trait 全挂 `#[async_trait]` + `Send + Sync`，件侧经 `rr3_block_on`
@@ -1589,21 +1589,21 @@ pub trait Rr3ByteStream {
 **前三条缝把"能不能跑起来"接通了，没有一条管"接了什么物理东西、给它多少电"**——本周的硬件损失
 （舵机堵转发烫、轨压拉塌致 BOD 复位、外设点不亮、引脚互斥跨平台两次复发）全部发生在缝四的位置。定形五件：
 
-1. `contracts/roles.toml`——**角色词表**（跨形态共享：这个角色归哪格、信号类还是功率类、可否被降载切断）；
+1. `contracts/capability/roles.toml`——**角色词表**（跨形态共享：这个角色归哪格、信号类还是功率类、可否被降载切断）；
 2. `profiles/<形态>.toml` 的 `[pins]`——**角色 → 槽位绑定**（§4.3 第八段：`role/instance/controller/channel/
    physical[]/direction/rail/mux_group[]/failsafe`）；
 3. `[[supplies.domain]]` + 件的 `[[atom.demand]]`——**能源域与需求申报**（§12.2 第七位供给）；
 4. **板侧副本由生成器产出**——主题串、payload 形状、task 位形常量、表情白名单这类"两端各写一份"的常量，
-   真值点在 `contracts/`，板侧那份由构建期生成（`contracts/topics.toml` 的 `board.rs` 手写镜像件 + 板侧自抄
+   真值点在 `contracts/`，板侧那份由构建期生成（`contracts/messaging/topics.toml` 的 `board.rs` 手写镜像件 + 板侧自抄
    `body["topic"]` 形状是今日病形），一致性由"重跑生成器 diff 为空"判；
-5. **`contracts/platform/<平台>.toml`（v0.14 新立）——平台事实登记表**：`[[controller]]` 在册控制器词表（含通道上界，
+5. **`hardware/soc/<平台>.toml`（v0.14 新立）——平台事实登记表**：`[[controller]]` 在册控制器词表（含通道上界，
    供 ③-b 判通道双占）、`[capabilities]`（`adc_pins` / `input_only_pins` / `no_open_drain`，供 ⑤-a/⑤-b）、
    `[[conflict]]` 冲突子集与**由表反推的互斥组名**（供 ④-b，组名不许装机档自起，否则互斥声明又退回自愿填写）、
    `[construction]` 三元键 `(controller, role, instance)` → 具名构造路径（供 ⑧-a/⑧-b）。
    **它是 1–4 的前件而不是并列的第五件**：装载校验 ④-b/⑤-a/⑤-b/⑧-a/⑧-b 五个判定位读的就是这张表，
    而 v0.11–v0.13 期间它**只有引用、没有住处**（第七轮 T-4，索引 §11 **L-28 判据前件未立**）。
    三条边界同批定死：表或段**缺失即红**（不是跳过）；`[[conflict]]` 空数组须显式写并带评审注记；
-   **栈/堆预算不住这里**（住 `[supplies].budget`）、**器件型号能力不住这里**（住 `contracts/devices.toml`）——
+   **栈/堆预算不住这里**（住 `[supplies].budget`）、**器件型号能力不住这里**（住 `contracts/capability/devices.toml`）——
    "芯片有什么 / 这块板供多少 / 这颗器件叫什么"是三问三个主人，**不许并表**。
    细则唯一落点 = [增补轮六全案 §4.6](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md)，施工 = 批N1 **基-22**。
 
@@ -1667,8 +1667,8 @@ pub trait Rr3ByteStream {
 | 机制核零策略载荷 | 机制核面（`rr-mech` 全部（0.0.5 批M 起，MC-10 L-4 补）+ `rr-core` 全部 + `rr-ipc` protocol + 传输抽象 + `rr-hal-api` + **原子件面 `modules/*/atoms/*/*.rs`**——SURFACE 常量与 println 同在载荷面，批K H2/L-6 扩）源码 grep 外部板卡厂商名 / 产品名 / 器件名 / `if (vendor == …)` 命中即红（自家标识不在禁词，见 §13 注） | 静态断言（`check.sh` ⑦-a，已接） | **fail-closed** |
 | 件内字面阈值位点 | 原子件里的业务阈值与厂商/产品**注释**逐条列位点清单，随批迁出到 ops/config/描述符。**不宣称 grep 命中即红**——阈值字面量无可靠静态判据（注释里的版本号同为点分数值），v0.8 把这条从"静态门"降为"清单 + 评审"，免得文档口径高于门的实际断言 | 位点清单 + 评审 | 清单登记，评审收口 |
 | 件级依赖闭包 | **分两级执法**（v0.9，0.0.5 批K 接线）：L0 机制核可达集 {`core`, `alloc`, `rr-ipc` protocol, `rr-core`, `rr-hal-api`}；L1 承载层机制件集 = L0 + `serde_json`（线格式载体，属承载层形状）。`modules/**/atoms/**` 的**非 test 面**（行注释与 `#[cfg(test)]` 块先剥）出现 `std::`（含 `use std::` / `extern crate std` / 全限定内联三态）或 `serde_json` 即红。`rr_hal::` 引用**不进本门 grep 执法面**（trait 注入与 sim 假后端是批I F2/I-10 定形的合法形状；承载类型违例无 grep 可靠判据，归评审条款——批I 深挖收口清退 capture 承载类型为在册案例） | 静态断言（`check.sh` ⑧-b，已接） | **fail-closed** |
-| 件级逐拍对拍 | 每件**两条腿**：① 确定性（合成输入序列 → 输出序列，无 IO / 无线程 / 无墙上时钟，同输入两跑逐拍相等，范式同 `rr-core::control` 的 `same_control_graph_beat_for_beat_identical`）；② 正确性（期望值引自 `contracts/events/*.schema.json` / `contracts/golden/` / 裁定写死的语义，并覆盖下界/上界/等号/零值/畸形）。**只有腿一记未达标**。门按 `fn parity_leg1_<件名>_*` / `fn parity_leg2_<件名>_*` 命名锚计数（slots.toml `status` join atom.toml `provides`：normal 格两腿各 ≥1，placeholder 记不适用、retired 退出分母），门内置"恒输出 0 + 只有腿一"的 stub 反例自证（C10，拦不住则门本身红） | 计数断言（`check.sh` ⑧-a，已接） | **fail-closed** |
-| 格状态标记 | 正常 / 占位 / retired 三态 + 档位适用读 `contracts/slots.toml` 的格标记位（0.0.5 批J **C17** 已落：schema_version=2 每格带 `status`/`tier_scope`，运行期形状门在 rrd 装载接线、CI 契约测试钉格全集）——**豁免与档位适用已全数据化**：⑧-a 读 `status` 判分母（占位记"不适用"、retired 退分母）**并扩读 `tier_scope` 记档位适用、校验非空且档名在册**（0.0.5 批M MC-10 L-2 收口，此前 `tier_scope` 门禁不读、读者只有运行期 `rrd` 装载与 CI 契约测试）；
+| 件级逐拍对拍 | 每件**两条腿**：① 确定性（合成输入序列 → 输出序列，无 IO / 无线程 / 无墙上时钟，同输入两跑逐拍相等，范式同 `rr-core::control` 的 `same_control_graph_beat_for_beat_identical`）；② 正确性（期望值引自 `contracts/messaging/events/*.schema.json` / `contracts/wire/golden/` / 裁定写死的语义，并覆盖下界/上界/等号/零值/畸形）。**只有腿一记未达标**。门按 `fn parity_leg1_<件名>_*` / `fn parity_leg2_<件名>_*` 命名锚计数（slots.toml `status` join atom.toml `provides`：normal 格两腿各 ≥1，placeholder 记不适用、retired 退出分母），门内置"恒输出 0 + 只有腿一"的 stub 反例自证（C10，拦不住则门本身红） | 计数断言（`check.sh` ⑧-a，已接） | **fail-closed** |
+| 格状态标记 | 正常 / 占位 / retired 三态 + 档位适用读 `contracts/capability/slots.toml` 的格标记位（0.0.5 批J **C17** 已落：schema_version=2 每格带 `status`/`tier_scope`，运行期形状门在 rrd 装载接线、CI 契约测试钉格全集）——**豁免与档位适用已全数据化**：⑧-a 读 `status` 判分母（占位记"不适用"、retired 退分母）**并扩读 `tier_scope` 记档位适用、校验非空且档名在册**（0.0.5 批M MC-10 L-2 收口，此前 `tier_scope` 门禁不读、读者只有运行期 `rrd` 装载与 CI 契约测试）；
   **⑦-c/⑦-d 脚本内 `if [ "$mod" = "rr3-brain" ]` 与零件名硬编码已数据化**（件形与入口路径按 `module.toml` 的 `lang` 判——"门内不许有硬编码 if"这句宣称对 ⑦/⑧ 已全成立）；占位件记"不适用"而非"通过"，retired 格退出"每格一件"分母（⑧-a 对拍门即读此标记位） | 查册门 + 数据面校验（`check.sh` ⑧-a / rrd 装载，已接） | **fail-closed** |
 | **档位判定校验**（v0.9 同日五轮新立，此前只有散文规则） | 声明 `tier=bare` 而 `[supplies].watchdog` 缺位即拒 boot 并点名缺哪一位；无 WDT 的板只能归 rtos + 外部监督 | 描述符装载门（0.0.5 批J **G6**，承 C15） | **fail-closed**。**v0.16 补（块-4）**：本行只判 `bare` 一条真值表；`tier` 今天仍是 `[platform].tier` **自报字符串**，全仓**没有第二侧可与它对账**（`[os]` 段只有 `route`、平台表六键白名单不含档位维、`tier_scope` 只判相容不判真伪）⇒ 标错档位不红、只改行为（`:1053` 非 host 整段跳过 `[pins]` 派生）。需补 `tier ↔ [os].kernel` 三条真值表（`none+host`／`linux+rtos`／`freertos+host` 即红），归 **基-29** |
 | **⑦ 时序证据回填**（v0.9 同日五轮新立） | ⑦ 列只认 E4 真板证据：`matrix.sh --manual ⑦ --evidence <路径>`，证据文件必须带环境指纹 + 采样窗口与样本数 + 原始数据，缺一判"证据不足"不判 PASS；手测行与自动行分色 | `tools/ci/platform/matrix.sh`（0.0.5 批K **H3/C12**） | **fail-closed** |
@@ -1683,21 +1683,21 @@ pub trait Rr3ByteStream {
 | 契约冻结 | 128B 头/payload 枚举对 `envelope.schema.json` + golden 逐字节；主题/格只增不改 | `envelope_meta` + 形状 pin（§6、§4.3） | **fail-closed** |
 | 层界单向 | 依赖只从上层指向下层，无反向、无模块 crate 互依赖 | 链接图断言（承 §2 原则、ADR-0002） | **fail-closed** |
 | 准入三问留痕 | 新建/收编原子件的三问结论登记录（评审项，非静态门）；第①问的可答法见 §4.0.3 | 评审 | 记录留痕 |
-| **六表一致**（v0.11 拟"四表"，**v0.13 改判为六表**） | 实际参与判等的是**六张**而非四张：`contracts/roles.toml`、`contracts/slots.toml`、`RR3_ASSEMBLE_HANDLE_TRAITS`（v0.15 实测 **7** 名：`Rr3GpioOut`/`Rr3PwmServo`/`Rr3AudioSource`/`Rr3AudioSink`/`Rr3Power`/`Rr3Link`/`Rr3Display`，`assemble.rs:44-52`；本全案要立 7 个**句柄面** trait ⇒ 扩至 14 名）、`RR3_ASSEMBLE_DESC_KEYS`（v0.15 实测 **10** 名，含 `spi_device`，`assemble.rs:56-67`；**此前文档写 9 键，本轮读码确定为 10**）× 件 `handles[].desc_key`、`[pins]` 字段词表、平台 `role→具名构造` 表（键为三元 `(controller, role, instance)`）；其中两张今天已在 CI 有执法。**v0.13 同时补 `roles.toml` 两个必填键**：`iface`（值域 = 扩面后的 trait 表）与 `requires`（值域 = 下移后的键词表）——首版没有它们，所以"∃trait(role) / ∃key(role)"这两条判据**无判据对象**，门建成即全红且**无从改绿**。`kind` 取值域一并封闭为 `signal｜power｜logic`（ADR-0022 裁定 3.1 的条件必填引用过不存在的 `logic`） | 静态断言（拟 `check.sh` ⑨-a——**2026-10-18 对表：已建·报告模式**（批N2 件六）：报告三段 A 未覆盖 normal 格／B roles 四外键悬空（应恒 0、硬红不进基线）／C TRAITS·PIN_KEYS 差集，红账对低水位基线 `tools/ci/baseline/gate-a-baseline.txt`（count 不增机器判据，键集自代码常量导出）；**转红随基-39 全刀落完**——switch/charger 归批N3，logic 内建格覆盖口径归转红收口件另裁）**2026-10-19 对表：批N3 件八已收口**——`RR3_ASSEMBLE_HANDLE_TRAITS` 7→9（+`Rr3Sensor`/`Rr3DigitalIn` 契约面先行，无实现件），`power.charger.meter`/`sensor.env.meter`/`sensor.imu.meter` 三计量角色进 `roles.toml`（`device` pin 键同批进场，`RR3_PIN_KEYS` 10→11），A 14→13（power.charger 格获覆盖；sensor.env/imu 格仍 placeholder 不在分母）、C 7→8（trait 差集 +`Rr3DigitalIn`），红账 21 = 基线 21 持平。**2026-11-12 对表（P1 审计件四，转执法收口）**：红账 **21→0**、基线归零、本门由报告模式**转执法**（任何新红即 FAIL）——两件事同批落：① 真覆盖——`net.wifi.link`/`audio.capture.mic`/`audio.playback.spk`/`audio.vad.gate` 四格能力面角色进 `roles.toml`（`kind = logic`：按头注定义无 `[pins]` 物理绑定，`requires`/`derives` 双显式空；iface 取 `Rr3Link`/`Rr3AudioSource`/`Rr3AudioSink` 真实承载面），`rr3_role_gaps` 同批把 logic 角色移出"缺角色"点名面（否则能力面角色化反把 boot 判降）；② 口径裁定——A 段分母收为 `layer = body` 的 normal 格（base 内建四族与 cognition 软件四格无 `[pins]` 角色域，计入即永久红），C 段豁免 `Rr3DigitalIn`（S-10 数字输入面未立项、零格位消费者）与 `role`/`instance`/`direction`/`mux_group` 四枚永不进 `requires` 的键（自指/条件键/独立判据/互斥组归平台 conflicts），逐条理由写在 `check.sh` ⑨-a 段内。审计存照 `docs/process/dev/0.0.8/静态生产审计/0.0.8版本静态生产审计-第七轮-P1落地.md` | fail-closed（B 段悬空即红、红账回涨即红；A/C 已知红按基线放行、按批转绿；**"表数错了"本身就是要判红的的第一件事**） |
-| **资源与接线装载门**（v0.11 拟，**v0.13 判据重写**） | §12.8 接缝四的装载期校验逐条判，**口径是"十条 / 31 个判定位"**（v0.15；v0.11 写"十项"掩盖了每条实际含 2–4 个判定位，v0.13 细化为 24）。v0.13 补的四处：③ **不双占判三个资源空间**（脚 `physical` / `(controller, channel)` / `(bus, addr)`——板侧 LEDC 是"脚 + 通道"两维，只判脚则双轴同通道仍绿）；④ 互斥组改**双向**（每平台一份 `conflicts` 集，命中同一冲突子集而未声明同组 ⇒ **漏声明即红**；自愿填的 `mux_group` 就是注释搬了家，坑 1 那种"不同脚但同外设矩阵"的冲突它一条也抓不到）；⑤ 拆方向与 **ADC 能力**两半（模拟测点落无 ADC 的脚读回 0 mV ⇒ 档位恒真或恒假）；⑦ 额定电流按 `wire.feeds` 闭包**加总**（逐条判单角色则 1A 主供线载 2.2A 峰值全绿——那正是本周 BOD 的实物形状）；⑧ 对账键定为**三元** `(controller, role, instance)`；⑨ "并发窗口"改为**缺省全部同时**（无数据源的限定词使判据恒可满足）；⑩ 拆栈与堆两条。**v0.15 补的五处**（承全案 §22）：**①-c…①-f** 追认四条代码已实装而设计未登记的判据（`direction` 与角色一致 / `role.slot ∈ slots` / 多实例共键须同值 / controller 词形漂移，`profile.rs:989/:998/:1017/:1027-1040`）；**②-a0** 元判据"每个 `status = normal` 的格至少有一个在册角色"（`roles.toml` 今天只有 4 角色覆盖 4 格，而 normal 格是 18 ⇒ ②-a 的空集包含对其余 **14 格恒真**、永远绿而从未判过，实-7；建即红 14 条如实登记，禁缩分母）；**⑥-c 拆 c1/c2**（装载期 `armed ⇒ sense≠none ∧ max_age_ms>0` 已实判 / 运行期 `age_ms > max_age_ms ⇒ tier = Unknown` 前件是 `Rr3RailState.age_ms`，归 P-15，**一位不得骑两层**否则"⑥-c 已过"不可核，实-11）；**⑦-c 拆 c1/c2**（器件侧额定加总的三个判据对象 `wiring.rated_a`/`feeds` 闭包/`devices.toml peak_ma` **今天全部落盘、零前置**，原挂"等件 demands、批N2"是把 ⑦-c 与 ⑨ 的对象混为一谈，实-4）；**③④ 五位的批次归属**（此前在 §9 五个批次判据列**零归属**，本门是它们唯一的归属处，实-2）。**每条两列必填**：**缺失语义**（留空即红；合法不适用要显式写 `none`/`false`，范式抄仓内既有的 `assemble.rs::no_injection`）与**后果三态**（拒 boot / 降级+点名 / 仅点名——安全相关 ⑤⑥⑦⑨ 一律拒 boot；解开"② 说降级、门 b 说拒 boot"的矛盾）。且**每条带一条反例用例 + 一条留空用例**（把 pan 绑到输入专用脚必须让 boot 变红；把 `rail`/`rated_a` 删掉也必须变红） | 描述符装载门（拟 ⑨-b/⑨-c，**部分建成——三层里缺第三层**：v0.15 实测 **14 / 31** 位已实判；门 n 两条稳态判据已落 `profile.rs:1042-1056`（`b11dd2f` 时点；现行位 :1089-1100，基-37）；反例用例**已有并进 CI**——`profile.rs:1271-1272` 的 `#[cfg(test)] mod tests` 有 **42** 个 `#[test]`、10 处以"反例"注释逐条点名 ①-b/⑥-a…⑥-d/⑦ 与门 n，经 `check.sh:79-80` 步 ①b `cargo test --workspace` 跑；真缺两件 = 反例**未按判定位编号组织**（"31 位每位至少一条反例"今天不可机判）+ **无 ⑨-b/⑨-n 专属执法步**（⑨/⑩/⑪ 在脚本中零命中）。三层分档见全案 §22 实-14；并入 §12.6 矩阵 ④ 列判据）。**入口条件（v0.15，L-31）**：全部 31 位的入口是"装配单在场"，`daemon.rs:248-253` 的 `None` 臂使不传 `--profile` 即合法跳过整张表 ⇒ `--profile` 升必选 + 出厂轨齐装（**基-23**）。**v0.16 施工顺序约束（块-15）：基-25 必须先于基-23**——n1-7 已把 `contracts/platform/<chip>.toml` 变成装载必需件（`profile.rs:894-901` 读不到即**拒 boot**），而 `rr3-pack/src/main.rs:324-327` 仍只打四册、`distro-smoke.sh:91-100` 六条 `must_file` 不含平台册、buildroot `post-build.sh` 一册都不装（`grep -c contracts` = 0）⇒ **先收旁路会把出厂机与装机轨锁死在 boot 前**；今天 sim 轨传整个 `--contracts <仓根>/contracts` 把这个洞完全遮住（CI 因此全绿）。**2026-10-20 对表（批N5 件三）：本约束 host 半边已兑现**——`rr3-pack` 按 `rrd::profile::rr3_runtime_truth_set` 唯一清单照单扩包（＋平台册＋轴档案目录）、`distro-smoke` 补平台册装机断言、buildroot `post-build.sh` 三目录整目录随装（`280da7b`/`497e1a6`；OTA 消费方判据冻结在 `docs/design/分区布局与OTA槽位.md` 批N5 占位随 M6，espflash 烧录半边等真板）；历史缺口表述为 v0.16 时点取证，按纪律保留／**2026-10-20 对表（批N5 件四，基-23 收官）**：入口条件旁路修法半边已落——`--profile` 升必选（cli parse 双缺即拒，`8b1390c`）＋出厂轨 `S99rrd` 改传 `--socket`/`--contracts`/`--profile` 三参数（与 `rrd.service` ExecStart 逐字同源）＋安装根迁 `/usr/lib/rockrobot3`（`ff2f318`，镜像级断言随装配冒烟 22 项）——"None 臂跳过整张表"自此非 0 退出不可达，31 位入口条件由"装配单在场"升为"装配单必在场"；真跑证据（出厂机启动日志＋坏接线档拒起对照）仍归敞口 20 真板批 | fail-closed——**缺省语义不写清的判据等于没有判据；入口条件能被省略参数绕开的门等于没有门** |
+| **六表一致**（v0.11 拟"四表"，**v0.13 改判为六表**） | 实际参与判等的是**六张**而非四张：`contracts/capability/roles.toml`、`contracts/capability/slots.toml`、`RR3_ASSEMBLE_HANDLE_TRAITS`（v0.15 实测 **7** 名：`Rr3GpioOut`/`Rr3PwmServo`/`Rr3AudioSource`/`Rr3AudioSink`/`Rr3Power`/`Rr3Link`/`Rr3Display`，`assemble.rs:44-52`；本全案要立 7 个**句柄面** trait ⇒ 扩至 14 名）、`RR3_ASSEMBLE_DESC_KEYS`（v0.15 实测 **10** 名，含 `spi_device`，`assemble.rs:56-67`；**此前文档写 9 键，本轮读码确定为 10**）× 件 `handles[].desc_key`、`[pins]` 字段词表、平台 `role→具名构造` 表（键为三元 `(controller, role, instance)`）；其中两张今天已在 CI 有执法。**v0.13 同时补 `roles.toml` 两个必填键**：`iface`（值域 = 扩面后的 trait 表）与 `requires`（值域 = 下移后的键词表）——首版没有它们，所以"∃trait(role) / ∃key(role)"这两条判据**无判据对象**，门建成即全红且**无从改绿**。`kind` 取值域一并封闭为 `signal｜power｜logic`（ADR-0022 裁定 3.1 的条件必填引用过不存在的 `logic`） | 静态断言（拟 `check.sh` ⑨-a——**2026-10-18 对表：已建·报告模式**（批N2 件六）：报告三段 A 未覆盖 normal 格／B roles 四外键悬空（应恒 0、硬红不进基线）／C TRAITS·PIN_KEYS 差集，红账对低水位基线 `tools/ci/baseline/gate-a-baseline.txt`（count 不增机器判据，键集自代码常量导出）；**转红随基-39 全刀落完**——switch/charger 归批N3，logic 内建格覆盖口径归转红收口件另裁）**2026-10-19 对表：批N3 件八已收口**——`RR3_ASSEMBLE_HANDLE_TRAITS` 7→9（+`Rr3Sensor`/`Rr3DigitalIn` 契约面先行，无实现件），`power.charger.meter`/`sensor.env.meter`/`sensor.imu.meter` 三计量角色进 `roles.toml`（`device` pin 键同批进场，`RR3_PIN_KEYS` 10→11），A 14→13（power.charger 格获覆盖；sensor.env/imu 格仍 placeholder 不在分母）、C 7→8（trait 差集 +`Rr3DigitalIn`），红账 21 = 基线 21 持平。**2026-11-12 对表（P1 审计件四，转执法收口）**：红账 **21→0**、基线归零、本门由报告模式**转执法**（任何新红即 FAIL）——两件事同批落：① 真覆盖——`net.wifi.link`/`audio.capture.mic`/`audio.playback.spk`/`audio.vad.gate` 四格能力面角色进 `roles.toml`（`kind = logic`：按头注定义无 `[pins]` 物理绑定，`requires`/`derives` 双显式空；iface 取 `Rr3Link`/`Rr3AudioSource`/`Rr3AudioSink` 真实承载面），`rr3_role_gaps` 同批把 logic 角色移出"缺角色"点名面（否则能力面角色化反把 boot 判降）；② 口径裁定——A 段分母收为 `layer = body` 的 normal 格（base 内建四族与 cognition 软件四格无 `[pins]` 角色域，计入即永久红），C 段豁免 `Rr3DigitalIn`（S-10 数字输入面未立项、零格位消费者）与 `role`/`instance`/`direction`/`mux_group` 四枚永不进 `requires` 的键（自指/条件键/独立判据/互斥组归平台 conflicts），逐条理由写在 `check.sh` ⑨-a 段内。审计存照 `docs/process/dev/0.0.8/静态生产审计/0.0.8版本静态生产审计-第七轮-P1落地.md` | fail-closed（B 段悬空即红、红账回涨即红；A/C 已知红按基线放行、按批转绿；**"表数错了"本身就是要判红的的第一件事**） |
+| **资源与接线装载门**（v0.11 拟，**v0.13 判据重写**） | §12.8 接缝四的装载期校验逐条判，**口径是"十条 / 31 个判定位"**（v0.15；v0.11 写"十项"掩盖了每条实际含 2–4 个判定位，v0.13 细化为 24）。v0.13 补的四处：③ **不双占判三个资源空间**（脚 `physical` / `(controller, channel)` / `(bus, addr)`——板侧 LEDC 是"脚 + 通道"两维，只判脚则双轴同通道仍绿）；④ 互斥组改**双向**（每平台一份 `conflicts` 集，命中同一冲突子集而未声明同组 ⇒ **漏声明即红**；自愿填的 `mux_group` 就是注释搬了家，坑 1 那种"不同脚但同外设矩阵"的冲突它一条也抓不到）；⑤ 拆方向与 **ADC 能力**两半（模拟测点落无 ADC 的脚读回 0 mV ⇒ 档位恒真或恒假）；⑦ 额定电流按 `wire.feeds` 闭包**加总**（逐条判单角色则 1A 主供线载 2.2A 峰值全绿——那正是本周 BOD 的实物形状）；⑧ 对账键定为**三元** `(controller, role, instance)`；⑨ "并发窗口"改为**缺省全部同时**（无数据源的限定词使判据恒可满足）；⑩ 拆栈与堆两条。**v0.15 补的五处**（承全案 §22）：**①-c…①-f** 追认四条代码已实装而设计未登记的判据（`direction` 与角色一致 / `role.slot ∈ slots` / 多实例共键须同值 / controller 词形漂移，`profile.rs:989/:998/:1017/:1027-1040`）；**②-a0** 元判据"每个 `status = normal` 的格至少有一个在册角色"（`roles.toml` 今天只有 4 角色覆盖 4 格，而 normal 格是 18 ⇒ ②-a 的空集包含对其余 **14 格恒真**、永远绿而从未判过，实-7；建即红 14 条如实登记，禁缩分母）；**⑥-c 拆 c1/c2**（装载期 `armed ⇒ sense≠none ∧ max_age_ms>0` 已实判 / 运行期 `age_ms > max_age_ms ⇒ tier = Unknown` 前件是 `Rr3RailState.age_ms`，归 P-15，**一位不得骑两层**否则"⑥-c 已过"不可核，实-11）；**⑦-c 拆 c1/c2**（器件侧额定加总的三个判据对象 `wiring.rated_a`/`feeds` 闭包/`devices.toml peak_ma` **今天全部落盘、零前置**，原挂"等件 demands、批N2"是把 ⑦-c 与 ⑨ 的对象混为一谈，实-4）；**③④ 五位的批次归属**（此前在 §9 五个批次判据列**零归属**，本门是它们唯一的归属处，实-2）。**每条两列必填**：**缺失语义**（留空即红；合法不适用要显式写 `none`/`false`，范式抄仓内既有的 `assemble.rs::no_injection`）与**后果三态**（拒 boot / 降级+点名 / 仅点名——安全相关 ⑤⑥⑦⑨ 一律拒 boot；解开"② 说降级、门 b 说拒 boot"的矛盾）。且**每条带一条反例用例 + 一条留空用例**（把 pan 绑到输入专用脚必须让 boot 变红；把 `rail`/`rated_a` 删掉也必须变红） | 描述符装载门（拟 ⑨-b/⑨-c，**部分建成——三层里缺第三层**：v0.15 实测 **14 / 31** 位已实判；门 n 两条稳态判据已落 `profile.rs:1042-1056`（`b11dd2f` 时点；现行位 :1089-1100，基-37）；反例用例**已有并进 CI**——`profile.rs:1271-1272` 的 `#[cfg(test)] mod tests` 有 **42** 个 `#[test]`、10 处以"反例"注释逐条点名 ①-b/⑥-a…⑥-d/⑦ 与门 n，经 `check.sh:79-80` 步 ①b `cargo test --workspace` 跑；真缺两件 = 反例**未按判定位编号组织**（"31 位每位至少一条反例"今天不可机判）+ **无 ⑨-b/⑨-n 专属执法步**（⑨/⑩/⑪ 在脚本中零命中）。三层分档见全案 §22 实-14；并入 §12.6 矩阵 ④ 列判据）。**入口条件（v0.15，L-31）**：全部 31 位的入口是"装配单在场"，`daemon.rs:248-253` 的 `None` 臂使不传 `--profile` 即合法跳过整张表 ⇒ `--profile` 升必选 + 出厂轨齐装（**基-23**）。**v0.16 施工顺序约束（块-15）：基-25 必须先于基-23**——n1-7 已把 `hardware/soc/<chip>.toml` 变成装载必需件（`profile.rs:894-901` 读不到即**拒 boot**），而 `rr3-pack/src/main.rs:324-327` 仍只打四册、`distro-smoke.sh:91-100` 六条 `must_file` 不含平台册、buildroot `post-build.sh` 一册都不装（`grep -c contracts` = 0）⇒ **先收旁路会把出厂机与装机轨锁死在 boot 前**；今天 sim 轨传整个 `--contracts <仓根>/contracts` 把这个洞完全遮住（CI 因此全绿）。**2026-10-20 对表（批N5 件三）：本约束 host 半边已兑现**——`rr3-pack` 按 `rrd::profile::rr3_runtime_truth_set` 唯一清单照单扩包（＋平台册＋轴档案目录）、`distro-smoke` 补平台册装机断言、buildroot `post-build.sh` 三目录整目录随装（`280da7b`/`497e1a6`；OTA 消费方判据冻结在 `docs/design/分区布局与OTA槽位.md` 批N5 占位随 M6，espflash 烧录半边等真板）；历史缺口表述为 v0.16 时点取证，按纪律保留／**2026-10-20 对表（批N5 件四，基-23 收官）**：入口条件旁路修法半边已落——`--profile` 升必选（cli parse 双缺即拒，`8b1390c`）＋出厂轨 `S99rrd` 改传 `--socket`/`--contracts`/`--profile` 三参数（与 `rrd.service` ExecStart 逐字同源）＋安装根迁 `/usr/lib/rockrobot3`（`ff2f318`，镜像级断言随装配冒烟 22 项）——"None 臂跳过整张表"自此非 0 退出不可达，31 位入口条件由"装配单在场"升为"装配单必在场"；真跑证据（出厂机启动日志＋坏接线档拒起对照）仍归敞口 20 真板批 | fail-closed——**缺省语义不写清的判据等于没有判据；入口条件能被省略参数绕开的门等于没有门** |
 | **生成物一致性**（v0.11 拟） | 重跑生成器（主题串 / payload 形状 / task 位形 / 表情白名单 → 板侧副本）后 `git diff --quiet`；不等即红并点名漂移行 | 静态断言（**2026-10-16 对表：已建**（n1-8 `bbc853d` 起 `step "⑨-d 生成物一致性…"`＝`rr3-codegen --check` 重跑 diff 为空）） | fail-closed |
 | **行程单真值点**（v0.11 拟，**v0.13 判据补强**） | 机械行程字面量在全仓的**读者数 = 1**（今天三处：servo schema 的线格式域、`rr3-act/config.toml` 的 `angle_limit_deg`、板侧 `Axis::range()` 派生集，且前两处的注释错声称板侧与它们一致）；收敛到执行件档案后由本门守。**v0.13 的关键补强：读者集合必须包含"数据→数据"的引用**——实读 `modules/rr3-act/atoms/servo/assemble.toml:16-17`，两个 `ops[].src_key` 同引 `rr3-act.servo.angle_limit_deg`，纯标识符 grep 看不见这条；不补则档案落地后 config 那份仍被 ops 引 ⇒ **两处真值、门照样绿**。判据改写为"该键在**档案之外**的读者数为 0"，读者集合 = 码内标识符 ∪ `ops[].src_key` ∪ `[pins]`/`domains` 引用位 ∪ 生成器输入 | 静态断言（**2026-10-19 对表：已建**（批N3 件五④，`af61210` 起 `step "⑨-e 行程真值单点…"`——旧行程键名＋板侧三旧手写行程常量名全仓零命中 fail-closed，注释/断言提及字面量名同红；三处互斥已收敛为档案一处（件五②③，`bfe3505`/`ee18519`）；读者集合定义随 act **A-17**① 已定形进门注释与 schema 描述） | fail-closed |
 | **注入路径唯一**（**v0.13 新立**，承全案 §18 F-1 / 索引 L-23） | 同一 `handle(trait, key)` 的取值**只能有一条来源路径**：`[pins]` 派生，或 `[hardware]` 直给，二者并存即拒 boot 并点名两份取值。稳态判据 = **七个**物理键在 `[hardware]` 中**出现即红**（v0.15 订正计数，原写"六个"而枚举七键，裁定源 `RR3_PIN_DERIVED_KEYS: [&str; 7]`（`rrd/src/profile.rs`，取证时点 `e9a764f` :92），全案 §22 实-9；**v0.15 实测：两条稳态判据已落（`profile.rs` 门 n 段，取证时点 `e9a764f` :1089-1100；v0.15 时点记 `:1042-1056`），是当时 20 把待建门里唯一有装载期实体的；反例用例也已有并进 CI（`gate_n_hardware_physical_key_is_fatal` `profile.rs:2347`、`gate_n_coexistence_names_both_values` `:2360`，经步 ①b `cargo test --workspace`），但 `check.sh` 无点名它的 ⑨-n 步 ⇒ 有实现、有反例、**无专属执法步**（实-14）**；扫面不含 `spi_device`，SPI 器件仍走 schema 2 旧路，收口批 N3；**2026-10-19 对表：批N3 件六已收口**——`spi_device` 进派生键集（扫面 7→8 键）、profiles 两份 `[[pin]]` 迁移完毕、装载红例三条进 CI，⑨-n 静态面键集自代码常量导出自动跟随）；迁移期判据 = 两处都有值即红。**这条不是洁癖**：现役路径 `件 handles[].desc_key → [hardware] → descriptor → backend` 一直在生效，`[pins]` 若只是"旁挂第八段"，则装载期说的是 A 份、运行时用的是 B 份，而门只判 A 份 | 装载期**已落**（`profile.rs:1042-1056`）+ 静态拟 ⑨-n **专属步待建**（反例已经步 ①b 进 CI，缺的是点名它的那一步，实-14），随批N1；power **P-13** | fail-closed——**一事实一真值点在这条路上最容易破，因为破它的是"新加的那一层"而不是"抄错的那一次"** |
-| **devices 在册**（**v0.13 新立**，承全案 §18 F-26 / §4.1b） | `contracts/devices.toml` 落地后执法（**v0.15 已落盘**，54 行）：`[pins].bus`/`addr`/`baud`、`wire.mate`、注释里出现的型号词，一律须 ∈ 该表；`addrs`/`baud_ok` 是**取值域**而非示例值（"50k 恒 `ESP_FAIL`"与"两块 SSD1306 只能占 0x3C/0x3D"从此都是可判红的违规取值）。**它是三处的共同前件**：门 ⑨-g 要能机判"什么算器件事实"、L-14 的器件级探测要寄存器 ID、校验⑦ 要地址合法性。**v0.15 实测：三条腿只建成一条**——`mate` 腿经 `devices.rr3_dev_mates()` 进 `wiring.rr3_wiring_check`（⑦-d，`profile.rs:1124-1125`）；`rr3_dev_contains`（型号在册）与 `rr3_dev_peak_ma`（额定加总）**在非 test 代码中 0 调用者** ⇒ 表已落盘、`addrs`/`baud_ok`/`peak_ma` 三列今天**无人读**（⑦-c1 的加总随批N2 立 `[[atom.demand]]` 后才有判据对象，`profile.rs:1120-1122` 已就地写明"本批不预支"）。**2026-10-21 对表（批N5 件五笔3 `b5016eb`）**：⑦-c1 额定加总族已随出厂自检落地——`rr3_dev_peak_by_mate`（同装载表派生非第二真值点）经 `profile.rs` 进自检判据单点 `rr3_assembly_cross_checks` 的 rated 加总腿；"加总随批N2 才有判据对象"句至此为历史时点登记（装载期仍不预支——裕量取值是策略位，⑦-c2 件侧归批N2） | 静态（拟 ⑨-o，**待建**，随批N1；sense **S-13**） | fail-closed——**装载期不认型号，评审期与出厂自检必须认** |
+| **devices 在册**（**v0.13 新立**，承全案 §18 F-26 / §4.1b） | `contracts/capability/devices.toml` 落地后执法（**v0.15 已落盘**，54 行）：`[pins].bus`/`addr`/`baud`、`wire.mate`、注释里出现的型号词，一律须 ∈ 该表；`addrs`/`baud_ok` 是**取值域**而非示例值（"50k 恒 `ESP_FAIL`"与"两块 SSD1306 只能占 0x3C/0x3D"从此都是可判红的违规取值）。**它是三处的共同前件**：门 ⑨-g 要能机判"什么算器件事实"、L-14 的器件级探测要寄存器 ID、校验⑦ 要地址合法性。**v0.15 实测：三条腿只建成一条**——`mate` 腿经 `devices.rr3_dev_mates()` 进 `wiring.rr3_wiring_check`（⑦-d，`profile.rs:1124-1125`）；`rr3_dev_contains`（型号在册）与 `rr3_dev_peak_ma`（额定加总）**在非 test 代码中 0 调用者** ⇒ 表已落盘、`addrs`/`baud_ok`/`peak_ma` 三列今天**无人读**（⑦-c1 的加总随批N2 立 `[[atom.demand]]` 后才有判据对象，`profile.rs:1120-1122` 已就地写明"本批不预支"）。**2026-10-21 对表（批N5 件五笔3 `b5016eb`）**：⑦-c1 额定加总族已随出厂自检落地——`rr3_dev_peak_by_mate`（同装载表派生非第二真值点）经 `profile.rs` 进自检判据单点 `rr3_assembly_cross_checks` 的 rated 加总腿；"加总随批N2 才有判据对象"句至此为历史时点登记（装载期仍不预支——裕量取值是策略位，⑦-c2 件侧归批N2） | 静态（拟 ⑨-o，**待建**，随批N1；sense **S-13**） | fail-closed——**装载期不认型号，评审期与出厂自检必须认** |
 | **读者·申报·留痕三把一致门**（**v0.13 新立**，承全案 §20 Z-1/Z-2/Z-5/Z-6 与 流-1） | 三件事共用"数读者"这一个实现：① **⑨-p 物理键读者集对账**——绑定键在白名单命名空间（`[hardware]`/`[pins]` 段内键位、`handles[].desc_key` 值、`descriptor.rs` 字段名）之外的读者必须逐条在册，且命中文件清单与施工改动面一致（实测清单漏了 `rrd/profile.rs`、`rr-registry/tests/contract.rs`、板侧 4 文件与 11 份 `assemble.toml`）；**同名跨命名空间必须排除**（`i2c_bus` 在板侧是变量名、12 处，会算成假阳性读者）。② **⑨-q 调用通道申报一致**——生产码里有 bus call 的模块，`[depends].required` 必含 `bus.rpc`（现违例：`rr3-interact` 发 4 次 call 未申报，对照 `rr3-brain/module.toml:15` 已申报）。③ **⑨-r 留痕不得进被丢弃的流**——模块生产码 `println!` 计数须为 0（实测 45 处），因为 `rrd/src/supervisor.rs:319` 对子进程是 `stdout(Stdio::null())`：那 45 处"当场可见"的句子按设计**进不了任何去处**，而 brain（Python，有独立 `brain.log`）除外 ⇒ 同一条纪律下六个单元只有一个看得见。**2026-10-19 对表：⑨-r 已建（批N4 件八）**——二选一裁定 per-unit 日志文件（`supervisor.rs` spawn 处 stderr 由 inherit 改接 `<socket>.log/<unit>.log`，append 保留重启历史；stdout null 测试管道纪律不动；打不开回退 inherit 并点名），`07b998d`；执法位 `step "⑨-r"` 六模块生产码 stdout 留痕零命中（五 Rust 模块词边界 grep ＋ brain Python AST 判 stdout print——brain 原不在 45 处实测口径内，件八扩面同批登记全案 §8 门 r 行；sim 夹具双流同文件，brain print 改 stderr 不破 `wait_log_contains` 消费），同批 | 静态（拟 ⑨-p/⑨-q/⑨-r，**⑨-r 已建（批N4 件八）；⑨-p/⑨-q 仍待建随批N1**） | fail-closed——**"申报面 = 实现面"这条纲领在调用与留痕两个维度上从来没有执法对象，本轮第一次给出** |
 | **面板覆盖率**（v0.11 拟，**v0.13 判据定形**） | 面板项集 ⊇ 可配置集，差非空即红，红项逐条登进 status.md 敞口表，**不许靠缩小可配置集让它绿**。**v0.13 把两边都定成可数的**：分母**降到字段级**（`ops[].slot` ∪ `pin_id.field` ∪ `roles.requires` 每项 ∪ `domains` 字段 ∪ 轴档案字段）——按"角色"计是错的，一个角色 6~8 个键只算 1 项，面板显示一个角色名就能刷绿；分子由**每个端点自报** `covers = [可配置集元素]`，未声明的端点**不计入分子**（`RR3_PANEL_ROUTES` 是端点表，**端点数 ≠ 面板项数**，不定义映射就等于把判据交给门实现者，与 L-15 的"两套词表"同型） | 静态脚本（拟 ⑩——**2026-10-19 对表：已建·报告模式**（批N4 件三）`step "⑩ 门 d 面板覆盖率对账·报告模式…"`：分子＝每端点数据化申报 `covers = [<集合>/<字段>]`（词表＝码内 `RR3_PANEL_COVER_SETS` 五名单真值点，词表外/缺斜杠/多段硬红；申报制——未申报不计分子），分母字段级五路并集＝70（ops 27＋pin 11＋role.requires 去重 7＋domain 11＋axis 14，五路自代码/契约常量导出），差集逐条 " D " 行打印（裁定 6.3 差集产出位，红账不进敞口表——status :435 章程），双行基线 `tools/ci/baseline/gate-d-baseline.txt` 70/70＝建即红如实在账（红账上限回涨 FAIL＋分母下限缩分母 FAIL——"不许缩分母"机器化），转绿随批N4 件九三面扩端点；`covers` 申报面 = interact **I-19**；同表第四列 applies 生效路径申报 = interact **I-20**（批N4 件四：词表 `RR3_PANEL_APPLY_MODES` live|reboot|reflash 单真值点，非空须在词表＋写口动 covers 集必填——词表打空/词表外/缺失/行形制坏 fail-closed 硬红不进红账口径）） | fail-closed（建即红——今日面板零配置可见性，这是如实登记不是回退） |
 | **板 crate 进门**（v0.11 拟） | 独立固件 crate（`tools/firmware/esp32-periph-base` 等）不得再被 ④/⑥ 两步排除；xtensa 目标清单与 ⑦-e 三清单同步 | 覆盖面改正（**待建**，随批N1） | fail-closed |
 | **禁词与豁免域单源**（v0.11 同日二轮拟，承索引 §11 L-15；**v0.13 改判**） | "零策略载荷"这**一个判据**今天有两套词表：`rr-registry` 的 `RR3_BOARD_TOKENS`（含 `gpio`/`i2c`/`spi`/`uart`/`pwm`/`bcm`/`/dev/`，管 manifest 面）与 `check.sh` ⑦-a 的源码扫面 grep（**不含**这些词）。**v0.11 提的收敛办法（"词表提出为单一常量，改一处即收敛"）本轮撤回**：两个扫面的语义本就不同——manifest 面禁"策略载荷进件申报"，源码面禁"基座 crate 出现厂商名"，合一后 `rr-hal/src/esp32_uart.rs` 里合法的 esp 字样**即刻红**。改判为：**一套词表 + 两张在册豁免域**（哪张表在哪些路径上允许出现哪些词），词表与两张豁免域都单源；判据 = 两处 grep 必须共引同一份常量文件（**含豁免清单**）。⑦-e 同时从"扫面文件清单一致"扩到"词表 + 豁免域一致" | 静态断言（拟 ⑨-f，**待建**） | fail-closed——判据分裂时"零策略载荷"这句不可回答；**而把两个不同判据强行并成一条，是把红字塞进合法处，同样不可回答** |
-| **注释不得独承载器件事实**（v0.11 拟，**v0.13 补前件**） | ⑦-a 执法前 `sed 's://.*$::'` 剥行注释 ⇒ 器件型号写注释就隐身、写代码就红，**事实被推到最不可检查处**（现例：`rr-hal-api` 里 `Rr3FaceFrame` 的注释"MAX7219 行寄存器直排"，`max7219` 明明在禁词表里）。判据：器件事实须落描述符键值或被"六表一致"覆盖的注记。**v0.13 补上前件**：要机判"注释里那个词是不是器件"，必须有一张型号词表 ⇒ 本门**依赖拟 ⑨-o 的 `contracts/devices.toml`**，没有它本门无判据对象（v0.11 那版只写了"待建随批N3"却没写它等谁） | 静态 + 评审（拟 ⑨-g，**待建**，前件 devices 随批N1，本门随批N3） | fail-closed |
+| **注释不得独承载器件事实**（v0.11 拟，**v0.13 补前件**） | ⑦-a 执法前 `sed 's://.*$::'` 剥行注释 ⇒ 器件型号写注释就隐身、写代码就红，**事实被推到最不可检查处**（现例：`rr-hal-api` 里 `Rr3FaceFrame` 的注释"MAX7219 行寄存器直排"，`max7219` 明明在禁词表里）。判据：器件事实须落描述符键值或被"六表一致"覆盖的注记。**v0.13 补上前件**：要机判"注释里那个词是不是器件"，必须有一张型号词表 ⇒ 本门**依赖拟 ⑨-o 的 `contracts/capability/devices.toml`**，没有它本门无判据对象（v0.11 那版只写了"待建随批N3"却没写它等谁） | 静态 + 评审（拟 ⑨-g，**待建**，前件 devices 随批N1，本门随批N3） | fail-closed |
 | **组合件申报面**（v0.11 拟，**v0.13 收窄**） | ⑧-c 注入面校验只扫 `atoms/*/assemble.toml`，**组合件层无校验位**——于是住组合件的策略制度性无主（现例：`rr3-connect/src/composite.rs` 的 `pass.len() < 8`，wifi `ops` 无 `min_pass_len` 槽）。判据原写"`composite.toml` 的 `[assemble]` 面进同一把门"；**本轮实测六份该段都已存在，但内容只有 `atoms = [...]`，没有 `handles`/`ops`/`no_injection`** ⇒ ⑧-c 套上去**一条都不判，建成即绿**。收窄：本门的前件是**先给组合件定义申报字段**（与件级同形），并定清 schema 位——今天 `composite.toml` 顶层写 `schema_version = 1`、件级 `assemble.toml` 写 `2`，**同名不同域**，门判哪个版本号必须先有答案 | 静态（⑧-c 扩面，拟 ⑨-h，**待建**，随批N1；申报字段形状随批N1 定义，首个真实内容是 connect **N-11** 的 `min_pass_len` 槽） | fail-closed——**门建在没有内容的段上，给出的是绿色的确定性，比松门更糟** |
 | **"同批"句式必须带单号，且集合宣称必须可数**（v0.11 拟，最便宜的一条门；**v0.13 加第二条**） | 文档门 ⑤ 扩一条：md 内出现"同批 / 一并处理 / 随 X 批"而**同一句不含工单号或批次号**即红，点名文件与行。理由：本轮实测这种句式既是无主项的生产方式，其**事实基础本身还会错**（"五册同批"的 `RR3_POLL_WAIT` 在 sense 根本不存在）。它拦的不是代码，是"看起来有归属"。**v0.13 补的第二条**：单号只解决**归属**，不解决**事实**——把那句改成"五册同批（A-15）"照样过门，而集合本身仍是错的。故凡"N 册 / 全部 X / 三处 / 六个"这类**集合宣称**必须带**可数枚举**或引一次实测计数（同 §12.8 那条"十条校验 / 31 个判定位"的写法：条目数与判定位数分开写，否则"十项全过"不可核）。**v0.15 补的两条机判形状**（承全案 §22 实-5 / 实-8，这两条是"纪律立了一轮、违例三处"的直接证据）：① **裸圈号即歧义**——装载期校验号与 `check.sh` 步号共用圈号字形，`⑦-c`/`⑧-b` 字面已双义（`check.sh:196` 的 ⑦-c ＝五件套计数，全案 §5 的 ⑦-c1 ＝接线档额定加总）⇒ md 内出现裸"圈号+子字母"而同一句无"装载期 / check.sh"限定词即红；② **索引不得与在建事实矛盾**——`docs/README.md` 与 `docs/status.md` 写"已立项，未开工 / 本轮零 `.rs`"，而 `git log` 里有 6 格在建提交、`wiring.rs`(500 行) + `devices.rs`(265 行) 新增、schema 2→3 ⇒ 索引行与在建事实不等即红 | 文档门（拟 ⑪，**待建**，随批N1；工单 **基-20**） | fail-closed |
 | **机制核零部署缺省**（v0.12 拟，承 [ADR-0022](../process/adr/ADR-0022-代码事实复盘-机制核纯净度与申报面逃逸与安全语义身体.md) 裁定 1） | 机制核可达面（`rr-mech`/`rr-core`/`rr-ipc::protocol`/`rr-hal-api`）内不得出现：路径型部署缺省（现例 `transport/mod.rs::RR3_UDS_PATH_DEFAULT`、`shm.rs::RR3_SHM_NAME_DEFAULT`，且对 `target_os = "none"` 也无条件再导出）、策略型数值常数（现例 `rr-mech::rr3_reflex_plan` 内的 `250u64` 窗粒度，并被 `assert_eq!` 钉成期望）、具体形态的器件缺省（现例 `RR3_AUDIO_CFG_16K_MONO16` 把 `channels: 1` 写进跨形态契约，而现役板固件跑双麦）、基座 crate `include_str!` 某块板的布局文件（现例 `rr-ota` 两处 `radxa-zero3`） | 静态断言（拟 ⑨-i/⑨-j/⑨-k，**待建**） | fail-closed——**纲领最严的一层破一口，"跨平台"就从证明退化为宣称** |
-| **申报面必须可解析**（v0.12 拟，承 ADR-0022 裁定 2；**v0.13 判据改在"读者集合"上**） | 凡对外可见面（主题 / RPC / 发布订阅）须来自仓内可解析文件；`rr-registry` 查册门扩面到 `tools/**`；`rrd` 装配扫描扩到组合件层。现逃逸例两条：`tools/firmware/espidf-sentinel` 的 `MANIFEST_TEXT` 内联 exposes `rr3-sentinel/diag/parity`（该主题**不在** `contracts/topics.toml`，而 harness 已在消费它），以及 `composite.toml` 在基座内零消费者。**v0.13 的关键改判**：原写"`include_str!("真文件")` 合法、内联字符串常量非法"——把那段文本挪进 `tools/foo/notes.md` 再 `include_str!`，依原文**合法而照样逃逸**（判据的作用域被文件扩展名定义了）。改判为"**合法 = 落在门认识的申报文件上**（`module.toml` / `composite.toml` 的 `[rpc]`/`[assemble]` 面），且判据作用在**主题字面量的读者集合**"——扫的是"谁把这条主题串交给了对外接口"，不是"这段字节住在哪种文件里" | 查册门扩面（拟 ⑨-l，**待建**，随批N1） | fail-closed（建即红：哨兵主题要么入册要么撤申报） |
+| **申报面必须可解析**（v0.12 拟，承 ADR-0022 裁定 2；**v0.13 判据改在"读者集合"上**） | 凡对外可见面（主题 / RPC / 发布订阅）须来自仓内可解析文件；`rr-registry` 查册门扩面到 `tools/**`；`rrd` 装配扫描扩到组合件层。现逃逸例两条：`tools/firmware/espidf-sentinel` 的 `MANIFEST_TEXT` 内联 exposes `rr3-sentinel/diag/parity`（该主题**不在** `contracts/messaging/topics.toml`，而 harness 已在消费它），以及 `composite.toml` 在基座内零消费者。**v0.13 的关键改判**：原写"`include_str!("真文件")` 合法、内联字符串常量非法"——把那段文本挪进 `tools/foo/notes.md` 再 `include_str!`，依原文**合法而照样逃逸**（判据的作用域被文件扩展名定义了）。改判为"**合法 = 落在门认识的申报文件上**（`module.toml` / `composite.toml` 的 `[rpc]`/`[assemble]` 面），且判据作用在**主题字面量的读者集合**"——扫的是"谁把这条主题串交给了对外接口"，不是"这段字节住在哪种文件里" | 查册门扩面（拟 ⑨-l，**待建**，随批N1） | fail-closed（建即红：哨兵主题要么入册要么撤申报） |
 | **保护性语义须有动作读者**（v0.12 拟，承 ADR-0022 裁定 5；**v0.13 去动词表**） | 原判据靠**动词表**（注释 / SURFACE / println 里出现"即停 / 关断 / 兜底 / 保护 / 拒动"⇒ 代码里须有把它用于**动作**的读者 + 一条**执行面用例**）。本轮实测它**换个词就绕开**：`[pins].failsafe` 的语义注写的是"**避免**复位循环里反复堵转"，无一动词命中，却是同一类保护宣称。改判为**读者三态标注**：每个 config / 档案 / 描述符键必须标 `{裁决｜动作｜仅回显}` 之一，门判"**标注与实际读者集合不一致即红**"（与"行程单真值点"同族，共用读者计数实现）；自称"动作"而无执行面用例，仍按原样红。现违例：`rr3-act` 的 `move_timeout_ms` 唯一功能读者是入参裁决 `rr3_servo_timeout`，`reflex.rs` 环体只有 `sleep(period)`，而 config 注与 println 都称"超时即停 / 按时限走反射环闭环" | 静态（读者计数 + 标注对账）+ 用例（拟 ⑨-m，**待建**；停轴的身体随批N3 的 `Rr3Actuator`，标注面随批N1） | fail-closed——**没身体就闭嘴**：补实现或降级文案二选一，不许并存 |
 
 注：**门禁的强度只等于脚本真做的事**——本表"形态"列区分"已接"与"批J/K 新门"，不把待建的门写成
@@ -1722,11 +1722,11 @@ pub trait Rr3ByteStream {
           **v0.11 读法**：F-x 是"承载档 × 链路"的组合名，不是三台机器的身份；三台独立形态见上一行
 供给七位  时基 / 内存 / 事件循环 / 传输 / **时序预算** / **平台看门狗** / **能源域**（第六位 v0.9 补，
           第七位 v0.11 补 ADR-0021 裁定 2；无 WDT 不得归 bare；`armed=false` 的域只观测不拒动）
-格三态    正常 / 占位 / retired 记在 `contracts/slots.toml` 标记位；retired = 号位保留、义务解除（只增不改冻结的是历史，不是义务）
+格三态    正常 / 占位 / retired 记在 `contracts/capability/slots.toml` 标记位；retired = 号位保留、义务解除（只增不改冻结的是历史，不是义务）
 件级判据  两腿：确定性对拍 + 期望值引自契约（schema/golden/裁定语义），只有腿一记未达标；闭包 L0/L1 两级、test 面不扫
 时序口径  逐拍一致 = 数值语义一致；实时性要 `[supplies]` 时序位 + 板上直方图，未测前不声称（§12.5/§12.6 ⑦）
 主线      立格(Slot) → 造件(Atom) → 成面(Facade)；固定的是格，变化的是件
-坐标系    contracts/slots.toml 能力格（真源在文件本身）· 每格一件 · 不留空格 · 双达标（①测试接线 ②件级对拍）
+坐标系    contracts/capability/slots.toml 能力格（真源在文件本身）· 每格一件 · 不留空格 · 双达标（①测试接线 ②件级对拍）
 四层      格 Slot ← 件 Atom ← 组合件 Composite ← 面 Facade（面=组合件的职责视图，无第四份 manifest）
 组合      ⊗ 装配（装配期 · 执行单元内 · 函数调用）· ⊙ 编排（运行期 · 跨单元经字节流窄缝）· F⊗F 非法
 面        固定职责四面 接入/运行/状态/守护；组合件跨四面不可拆；能力域降为组合件分组
@@ -1737,11 +1737,11 @@ pub trait Rr3ByteStream {
 生产口径  每形态一份**可达终点表**（十项：出字/转动/拾音/播放/配网/观测/标定/烧录/升级/回滚 —— 能做到｜不能｜缺什么按两本账登记）。**v0.13 订正**：首版**手写 + 逐格标 `文件:符号` 或敞口号**，"由结构化开放项数据生成"要等那个数据结构落地（批N4，ADR-0022 裁定 6.3）——原写"禁手写、可先行"是自相矛盾的；**2026-10-19 对表：数据结构已落 `docs/openitems.toml`**（批N4 件九首笔：裁定 6.3 五字段结构源，门 d 差集 73 项五组归因在册；生成器本体仍待建，"由数据生成"的宣称不变）；装配单与该形态固件必须自洽（esp32 今天否认自己有屏）；"做到哪"的句子只出现在表与验证窗，不出现在本档
 承载分层  原子件与组合件 = 机制在承载层内的物理组织（不是机制核本体）；主承载层 = rrd 监督 · 全 HAL · brain · 打包 · OTA 写侧
 四处窄缝  §12.8：① 能力面契约（去 async/去 Send+Sync/去 String）② 总线字节流 `Rr3ByteStream`（⊙ 的 no_std 通路）③ 注入面 `handles`/`ops` 被装配段校验 ④ **资源与语义缝**（`[pins]` + 能源域 + `role→具名构造` 表 + 生成物，四者装载期对账；引脚编号在 SDK 侧那次出现是受控例外，不是失败）
-描述符    [os] [platform] [supplies] [slots] [bindings] [enabled_slots] [hardware] [pins]——芯片平台与底板走线分开，**裁剪与接线都只改数据（v0.15 加档位限定：今天只对 host 档成立）**；`[hardware]` 键集由 `contracts/roles.toml` 导出（九键闭集随 C4 作废）。**v0.13 键归属**：**七个**物理绑定键从 `[hardware]` **下移**为 `[pins]` 派生视图（**v0.15 订正计数**：原写"六个"，裁定源 `RR3_PIN_DERIVED_KEYS: [&str; 7]`，全案 §22 实-9），`[hardware]` 只留**三个非引脚键** `alsa_device`/`link_ifname`/`spi_device`（**v0.15 订正**：原写两键，实装与 `roles.toml:23` 都是三键；门 n 扫面 `RR3_PIN_DERIVED_KEYS` 只 7 键 ⇒ `spi_device` 合法直给、SPI 器件仍走 schema 2 旧路，收口终点 = 批N3；**2026-10-19 对表：批N3 件六已收口**——`spi_device` 进派生键集（扫面 8 键）、profiles 两份 `[[pin]]` 迁移完毕，本段只留两非引脚键）；接线档、能源域绑定位、轴档案一律引 **`pin_id`**（`per_instance` 决定是 `role` 还是 `role.instance`），不再各造第二套语法（拟 ⑨-n 注入路径唯一；**⑨-n 已随 n1-11 建成**）。**rtos/bare 档今天为假的四处实测**（全案 §22 实-6）：`profile.rs:1006` 对 `platform_tier != "host"` 直接 `continue`（不派生）· host 词形规则硬编码在 `profile.rs:660` · `contracts/platform` 在 `*.rs` **0 命中** · 板侧 `tools/firmware/esp32-periph-base/src` 对 `RR3_HAL_BINDINGS|profiles/|wiring|roles.toml` **零命中**且 `board.rs:148/150/174`（取证时点 `e9a764f`；v0.15 时点记 `:156/158/182`）硬编码引脚、桥上（`esp32_uart.rs`/`frame.rs`）**无配置命令集** ⇒ 三册板侧数据零消费者，修法 = **基-24** 桥上配置腿 + 词形规则下移平台表 **〔2026-10-19 对表（批N4 件七）：修法三件全落**——词形规则已下移 `contracts/platform` `[controller_wordform]` 段（`0082114`）；桥上 `rr3.set_bindings` 已落（`b9cc482`）；板侧 `board.rs` 三常量已删、引脚真值经注入 fail-closed 消费（boot 解卡点名／运行面 `selfheal_skipped` 计数）；本句"今天为假的四处实测"至此为历史时点登记，行为证据归真板批（status 敞口 21 行）**〕**
+描述符    [os] [platform] [supplies] [slots] [bindings] [enabled_slots] [hardware] [pins]——芯片平台与底板走线分开，**裁剪与接线都只改数据（v0.15 加档位限定：今天只对 host 档成立）**；`[hardware]` 键集由 `contracts/capability/roles.toml` 导出（九键闭集随 C4 作废）。**v0.13 键归属**：**七个**物理绑定键从 `[hardware]` **下移**为 `[pins]` 派生视图（**v0.15 订正计数**：原写"六个"，裁定源 `RR3_PIN_DERIVED_KEYS: [&str; 7]`，全案 §22 实-9），`[hardware]` 只留**三个非引脚键** `alsa_device`/`link_ifname`/`spi_device`（**v0.15 订正**：原写两键，实装与 `roles.toml:23` 都是三键；门 n 扫面 `RR3_PIN_DERIVED_KEYS` 只 7 键 ⇒ `spi_device` 合法直给、SPI 器件仍走 schema 2 旧路，收口终点 = 批N3；**2026-10-19 对表：批N3 件六已收口**——`spi_device` 进派生键集（扫面 8 键）、profiles 两份 `[[pin]]` 迁移完毕，本段只留两非引脚键）；接线档、能源域绑定位、轴档案一律引 **`pin_id`**（`per_instance` 决定是 `role` 还是 `role.instance`），不再各造第二套语法（拟 ⑨-n 注入路径唯一；**⑨-n 已随 n1-11 建成**）。**rtos/bare 档今天为假的四处实测**（全案 §22 实-6）：`profile.rs:1006` 对 `platform_tier != "host"` 直接 `continue`（不派生）· host 词形规则硬编码在 `profile.rs:660` · `contracts/platform` 在 `*.rs` **0 命中** · 板侧 `tools/firmware/esp32-periph-base/src` 对 `RR3_HAL_BINDINGS|profiles/|wiring|roles.toml` **零命中**且 `board.rs:148/150/174`（取证时点 `e9a764f`；v0.15 时点记 `:156/158/182`）硬编码引脚、桥上（`esp32_uart.rs`/`frame.rs`）**无配置命令集** ⇒ 三册板侧数据零消费者，修法 = **基-24** 桥上配置腿 + 词形规则下移平台表 **〔2026-10-19 对表（批N4 件七）：修法三件全落**——词形规则已下移 `contracts/platform` `[controller_wordform]` 段（`0082114`）；桥上 `rr3.set_bindings` 已落（`b9cc482`）；板侧 `board.rs` 三常量已删、引脚真值经注入 fail-closed 消费（boot 解卡点名／运行面 `selfheal_skipped` 计数）；本句"今天为假的四处实测"至此为历史时点登记，行为证据归真板批（status 敞口 21 行）**〕**
 契约面（**v0.16 起不再以数命名**——第九轮 块-1 查出：同一个"六类"在三处指三个**互不包含**的集合，
 本行含 `README.md` 而漏 n1-8 已落盘的 `face-expressions.toml`，全案 §22.6 又把 `hardware/*/wiring.toml`
 （**不在 `contracts/` 下**）算作一类，而 `contracts/README.md` 自己的在册表是 **9 行**。
-**成员判据未立之前只列清单、不宣称数**；判据与最终数由 **基-27** 给）  `contracts/` = `topics.toml` · `slots.toml` · `roles.toml`（**v0.15 已落盘**，`roles.toml:23` 三非引脚键）· `devices.toml`（v0.13 新立，**v0.15 已落盘**，词表装载 `profile.rs:1095`；**2026-10-19 对表：批N3 件八 SHTC3/ICM-42688 演练行进场，现役六条**——charger/env/imu 三计量 pin 的型号在册依据）· **`platform/<平台>.toml`（v0.14 新立＝基-22；**2026-10-16 对表：n1-7 已落三份** `esp32`／`raspberry-pi-4`／`rk3566`，读表器 `rr-registry/src/platform.rs:112` 返回 `Result<_, Vec<String>>`（fail-closed），校验 ⑤-a/⑤-b/⑧-b/③/④-b 已在读它（n1-9）；**但平台词形仍硬编码在 `rrd/src/profile.rs:660`**（词形下移是基-22 的余量，没随 n1-7 落**；2026-10-19 对表：已随批N4 件七(a) 落**——词形规则下移 `contracts/platform/*.toml` `[controller_wordform]` 段，`0082114`**）**⇒ 契约层 **6/6** 齐** · `README.md`；**规划件不进 §3 树**（该树只记已落盘事实，这是全仓唯一目录树事实源）；装载校验 ④⑤⑧ 的前件判等范围**六表**（slots / roles / trait 表 / desc_key 表 / `[pins]` 字段词表 / 平台具名构造表，门 ⑨-a）；待建门 **18 把**（**第十一轮 `14e7dcc` 重取**：`check.sh` step **18 行**、**专属执法位已建 8 把**＝`⑨-a ⑨-c ⑨-d ⑨-e ⑨-n ⑨-r ⑨-w`＋`⑩`，`⑪` 仍零命中；待建＝`⑨-b/f/g/h/i/j/k/l/m/o/p/q` 十二把＋`⑨-s/t/u`＋`⑪`＝16，**本轮再新立 `⑨-y 跨平台可编面`、`⑨-z 真值集清单成员判等` ⇒ 18**；历史时点如下——v0.15 记 20 把 → 2026-10-16 对表 ⑨-d 已建＝19 → **第九轮 +⑨-s 枚举单源对账 / ⑨-t 契约版本位必读 / ⑨-u 运行期绑定键表单源 ⇒ 22**（全案 §23.4）→ **第十轮 +⑨-w 依赖面禁令 ⇒ 23**（全案 §24.5；**第十轮当时实测 5/5 单元直依 `rr-hal`、`modules/**` 内 `use rr_hal_api` 零行——该数已随 ⑨-w 落地而失效，见上段第十一轮对表**）；禁令内容＝单元与板侧的 Cargo 依赖里不得出现实现 crate `rr-hal`/`rr-bus`/`rrd`，实测 5/5 单元今天直依 `rr-hal`（**第十一轮实测 `14e7dcc`：这句已过期——该禁令已建成于 `check.sh:649`，单元 5/5 现列 `rr-hal-api`，`use rr_hal_api` 17 行/11 文件**）。**第 0.5 步落门窄化（2026-10-18，登记 decisions.md 基-35 行）**：装配选择函数住 `rr-hal`、装配位在单元组合件 ⇒ 单元侧禁令先落可施工面（`rr-hal-api` 必依 ＋ use 面白名单四类冻结：backend 装配/sim/provision_store/Rr3PcmStream），Cargo 级拆边待装配上移（敞口）；`rr-bus` 是单元传输机制承载，单元侧分母收窄至 `rr-hal`，其契约面化另立敞口；板侧三件全禁已落）；构成：⑨-a…⑨-r 共 18 把（⑨-d 已建）+ ⑩ 面板覆盖率 + ⑪ 文档门 + 三把第九轮新拟步 + 一把第十轮新拟步（**⑨-w 依赖面禁令**）；第六轮 §20 新增 ⑨-p 物理键读者集对账、⑨-q 调用通道申报一致、⑨-r 留痕不进被丢弃的流），**v0.15 实测（基线 `b11dd2f`）专属执法位建成 0 把**（`check.sh` 只有 ①…⑧ 十行 step，⑨/⑩/⑪ 零命中；
+**成员判据未立之前只列清单、不宣称数**；判据与最终数由 **基-27** 给）  `contracts/` = `topics.toml` · `slots.toml` · `roles.toml`（**v0.15 已落盘**，`roles.toml:23` 三非引脚键）· `devices.toml`（v0.13 新立，**v0.15 已落盘**，词表装载 `profile.rs:1095`；**2026-10-19 对表：批N3 件八 SHTC3/ICM-42688 演练行进场，现役六条**——charger/env/imu 三计量 pin 的型号在册依据）· **`platform/<平台>.toml`（v0.14 新立＝基-22；**2026-10-16 对表：n1-7 已落三份** `esp32`／`raspberry-pi-4`／`rk3566`，读表器 `rr-registry/src/platform.rs:112` 返回 `Result<_, Vec<String>>`（fail-closed），校验 ⑤-a/⑤-b/⑧-b/③/④-b 已在读它（n1-9）；**但平台词形仍硬编码在 `rrd/src/profile.rs:660`**（词形下移是基-22 的余量，没随 n1-7 落**；2026-10-19 对表：已随批N4 件七(a) 落**——词形规则下移 `hardware/soc/*.toml` `[controller_wordform]` 段，`0082114`**）**⇒ 契约层 **6/6** 齐** · `README.md`；**规划件不进 §3 树**（该树只记已落盘事实，这是全仓唯一目录树事实源）；装载校验 ④⑤⑧ 的前件判等范围**六表**（slots / roles / trait 表 / desc_key 表 / `[pins]` 字段词表 / 平台具名构造表，门 ⑨-a）；待建门 **18 把**（**第十一轮 `14e7dcc` 重取**：`check.sh` step **18 行**、**专属执法位已建 8 把**＝`⑨-a ⑨-c ⑨-d ⑨-e ⑨-n ⑨-r ⑨-w`＋`⑩`，`⑪` 仍零命中；待建＝`⑨-b/f/g/h/i/j/k/l/m/o/p/q` 十二把＋`⑨-s/t/u`＋`⑪`＝16，**本轮再新立 `⑨-y 跨平台可编面`、`⑨-z 真值集清单成员判等` ⇒ 18**；历史时点如下——v0.15 记 20 把 → 2026-10-16 对表 ⑨-d 已建＝19 → **第九轮 +⑨-s 枚举单源对账 / ⑨-t 契约版本位必读 / ⑨-u 运行期绑定键表单源 ⇒ 22**（全案 §23.4）→ **第十轮 +⑨-w 依赖面禁令 ⇒ 23**（全案 §24.5；**第十轮当时实测 5/5 单元直依 `rr-hal`、`modules/**` 内 `use rr_hal_api` 零行——该数已随 ⑨-w 落地而失效，见上段第十一轮对表**）；禁令内容＝单元与板侧的 Cargo 依赖里不得出现实现 crate `rr-hal`/`rr-bus`/`rrd`，实测 5/5 单元今天直依 `rr-hal`（**第十一轮实测 `14e7dcc`：这句已过期——该禁令已建成于 `check.sh:649`，单元 5/5 现列 `rr-hal-api`，`use rr_hal_api` 17 行/11 文件**）。**第 0.5 步落门窄化（2026-10-18，登记 decisions.md 基-35 行）**：装配选择函数住 `rr-hal`、装配位在单元组合件 ⇒ 单元侧禁令先落可施工面（`rr-hal-api` 必依 ＋ use 面白名单四类冻结：backend 装配/sim/provision_store/Rr3PcmStream），Cargo 级拆边待装配上移（敞口）；`rr-bus` 是单元传输机制承载，单元侧分母收窄至 `rr-hal`，其契约面化另立敞口；板侧三件全禁已落）；构成：⑨-a…⑨-r 共 18 把（⑨-d 已建）+ ⑩ 面板覆盖率 + ⑪ 文档门 + 三把第九轮新拟步 + 一把第十轮新拟步（**⑨-w 依赖面禁令**）；第六轮 §20 新增 ⑨-p 物理键读者集对账、⑨-q 调用通道申报一致、⑨-r 留痕不进被丢弃的流），**v0.15 实测（基线 `b11dd2f`）专属执法位建成 0 把**（`check.sh` 只有 ①…⑧ 十行 step，⑨/⑩/⑪ 零命中；
 **2026-10-16 对表（基线 `bbc853d`）：脚本多出 `step ⑨-d 生成物一致性`＝门 f（n1-8 的 `rr3-codegen --check`）⇒ 专属执法位建成 1 把、待建门 19 把，`⑩`/`⑪` 仍零命中**；**这不等于"零执法"**——已有装载期实体的门 n 与那 14 位判据的反例用例，经步 ①b `cargo test --workspace` 照进 CI，实-14 三层判据；**2026-10-18 对表（基线 `f0a1c75`）：第 0.5 步建步 ⑨-w（基-35 依赖面禁令）⇒ 可数 step 12 行、专属执法位建成 2 把、待建门 22 把；n1-11 对表：建步 ⑨-n（门 n 注入路径唯一）⇒ 可数 step 13 行、专属执法位建成 3 把、待建门 21 把；批N2 件一对表：建步 ⑨-c（校验⑨ 电流预算装载拒链，门 c——per-instance 扩算 Σ critical ≤ cap ＋ kind=power 覆盖判据 ＋ concurrency_group 组互斥取 max）⇒ 可数 step 14 行、专属执法位建成 4 把、待建门 20 把；批N2 件六对表：建步 ⑨-a（门 a 基-39 角色覆盖六表对账·报告模式——A 未覆盖 normal 格/B roles 悬空/C trait·键差集 对低水位基线文件 tools/ci/baseline/gate-a-baseline.txt，报告走 stdout，转红随基-39 全刀落完）⇒ 可数 step 15 行、专属执法位建成 4 把＋报告位 1 把、待建门 19 把**；**批N3 件五对表：建步 ⑨-e（门 g 行程真值单点，`af61210`）⇒ 可数 step 16 行、专属执法位建成 5 把、待建门 18 把（本计数行当时漏更，批N4 件三补登——conventions §2 对表段与全案 §16.4 两处当时已记）；批N4 件三对表：建步 ⑩（门 d 面板覆盖率对账·报告模式——分子 covers 申报制／分母字段级五路并集 70／差集 " D " 行逐条打印，对双行基线 tools/ci/baseline/gate-d-baseline.txt，建即红如实在账，转绿随批N4 件九三面扩端点）⇒ 可数 step 17 行、专属执法位建成 5 把＋报告位 2 把、待建门 17 把；批N4 件四：⑩ 段扩 applies 生效路径申报校验（interact I-20——词表打空/词表外/写口缺申报/行形制坏 fail-closed，申报面硬红不进红账口径），扩段非建步，计数不变；批N4 件八对表：建步 ⑨-r（门 r 留痕不进被丢弃的流——六模块生产码 stdout 留痕零命中：五 Rust 模块词边界 grep ＋ brain Python AST 判，机制定形 per-unit 日志文件 `07b998d`）⇒ 可数 step 18 行、专属执法位建成 6 把、待建门 16 把**），全部标"待建"——**门禁的强度只等于脚本真做的事**；另 基-25 要求一份唯一"装载消费真值集清单"，否则同一批契约的三处消费方（`rrd` / `rr3-pack` / 板上）各自判等，判不出"同批"
 安全      反射环/控制图不进总线(§7.4)· 纯函数+注入时钟逐拍一致 · 安全核不可被策略改写(§7.3)
 门禁      静态可执法子集见 §13（零策略载荷 / 依赖闭包 / 件级对拍 / 每格一件 / 注入面 / F⊗F / 五件套 / 双达标 / 契约冻结 / 层界单向）

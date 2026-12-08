@@ -27,7 +27,7 @@
 ## 后果
 
 - 正面：独立开发不受制于外部仓库成熟度；运行时对接是低耦合点，切换成本低
-- 负面：消息头兼容需在 contracts/envelope.schema.json 变更时人工核对 AirymaxRT 规约
+- 负面：消息头兼容需在 contracts/wire/envelope.schema.json 变更时人工核对 AirymaxRT 规约
 - 复查节奏记入项目例行事项（每半年，下次 2027-03）
 
 追加复查项（2026-09-29，v0.0.1 契约冻结时发现）：

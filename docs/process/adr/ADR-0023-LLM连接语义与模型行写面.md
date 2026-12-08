@@ -95,6 +95,6 @@ covers 空是**如实申报**：模型行不是 `assemble.toml` 槽表里的键�
 - `modules/rr3-brain/src/config_store.rs`（新）、`cloud.rs`（`rr3_probe`/`rr3_key_set_of`）、
   `boot.rs`（root 归一 + 校验）、`rpc.rs`（CRUD 臂）、`dispatch.rs`（三臂 + exposes 6）、
   `module.toml`、`config.toml`（注释与完整根）；
-- `contracts/topics.toml`（39→42，request 19→22）、`rr-registry` 两处 pin；
+- `contracts/messaging/topics.toml`（39→42，request 19→22）、`rr-registry` 两处 pin；
 - `modules/rr3-interact/src/panel/server.rs`（23→26 + 三门单测）、`www/index.html`；
 - `tools/sim/rr3-sim/src/brain.rs`（演练档同语义）。

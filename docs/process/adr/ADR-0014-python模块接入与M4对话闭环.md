@@ -33,8 +33,8 @@ Python 不能依赖）；云端三家的 key 自 legacy 泄露轮换后本机不
 
 理由：brain 是仓里**唯一**的 Python 模块，`dependencies = []` 是 M2 以来的明文纪律
 （骨架必须零依赖可导入）；HTTP 三家（裁定 2）同样用 stdlib `urllib`，整包零第三方。
-128B 头的偏移/枚举与 `contracts/envelope.schema.json` 对齐，测试用
-`contracts/golden/event-header-128.hex` 逐字节钉住（跨语言对拍不做第二份 golden）。
+128B 头的偏移/枚举与 `contracts/wire/envelope.schema.json` 对齐，测试用
+`contracts/wire/golden/event-header-128.hex` 逐字节钉住（跨语言对拍不做第二份 golden）。
 
 - 否决 **引 httpx / websockets / pydantic**：一个模块拉进一串依赖树，装机（Buildroot
   rootfs）体积与 audit 面都翻倍；`urllib` + `json` 足以覆盖本模块全部线上形状。

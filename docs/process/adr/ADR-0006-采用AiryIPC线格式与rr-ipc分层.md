@@ -12,8 +12,8 @@
 
 1. **线格式：直接采用 Airy IPC 128B 定长消息头（Layout C）**，不再维护自造 32B 头
    - 布局 L1 永久稳定：magic 'ARE1'（**字段值** 0x41524531；消息头所有多字节字段小端序落盘，
-     故 magic 在线上字节为 `31 45 52 41`，与 `contracts/envelope.schema.json`、
-     `contracts/golden/event-header-128.hex` 一致；标准注释按 ASCII 序读会得 `41 52 45 31`，
+     故 magic 在线上字节为 `31 45 52 41`，与 `contracts/wire/envelope.schema.json`、
+     `contracts/wire/golden/event-header-128.hex` 一致；标准注释按 ASCII 序读会得 `41 52 45 31`，
      本项目采规范条目 LE 为准，歧义登记见 ADR-0004 追加复查项与 `contracts/README.md`）、
      opcode、flags、trace_id、timestamp_ns、src_task、dst_task、payload_len、reserved[84]；扩展只允许写 reserved 区
      - **2026-10-30 追加（reserved 受控切分）**：reserved 前 4 字节（offset 44..48）改作

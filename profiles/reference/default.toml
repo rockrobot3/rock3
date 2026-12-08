@@ -2,13 +2,13 @@
 # 纯数据、零逻辑：rrd 启动装配链读它 + 硬件探测做匹配（缺格置 Degraded），
 # 不写启动序（那是 ADR-0009 拓扑仲裁的输出），不写"怎么启动"（那是 rrd 的机制）。
 # 门禁（ADR-0012 裁定 5②）：[bindings]/[enabled_slots]/[slots].present 引用的格位必须命中
-# contracts/slots.toml，绑定的件必须是 modules/ 在册模块——由 rr-registry 契约测试在 CI 全集层判。
+# contracts/capability/slots.toml，绑定的件必须是 modules/ 在册模块——由 rr-registry 契约测试在 CI 全集层判。
 # schema_version = 2（0.0.5 批J，ADR-0018 修订 1 ④ 描述符七段定形）：新增
 # [platform]/[supplies]/[slots] 三必填段，1→2 为破坏性变更。
 # schema_version = 3（0.0.5 增补轮六批N1，§4.2 [pins] 定形）：[[pin]] 物理绑定段进场、
 # 引脚侧键自 [hardware] 下移为 [pins] 派生视图（门 n 注入路径唯一，power P-13）——
 # 批N3 件六起 SPI 词形同轨（spi_device 由 controller+channel 派生），[hardware] 只留
-# 两非引脚键（alsa_device/link_ifname），role 外键查册 contracts/roles.toml，
+# 两非引脚键（alsa_device/link_ifname），role 外键查册 contracts/capability/roles.toml，
 # 2→3 为破坏性变更。
 # schema_version = 4（0.0.5 增补轮六批N2，校验⑩ 定形）：[supplies.budget] 内存预算
 # 子段进场（⑩-a/⑩-b 分母，ADR-0021 修订 3"栈/堆预算不住 platform 表"）——新必填段
@@ -34,7 +34,7 @@ hal_backend = "linux"
 [platform]
 # 平台档位（ADR-0018 修订 1：host / rtos / bare 三档）。参考机跑完整 Linux 底座 = host。
 tier = "host"
-# 平台事实表外键（§4.6，批N1 基-22）：校验③④⑤⑧按它选 contracts/platform/rk3566.toml
+# 平台事实表外键（§4.6，批N1 基-22）：校验③④⑤⑧按它选 hardware/soc/rk3566.toml
 # （演练实例，取值待器件核对——status.md 敞口在案）。
 chip = "rk3566"
 
@@ -134,7 +134,7 @@ link_ifname = "wlan0"
 
 [[pin]]
 # 物理绑定真值点（schema 3，增补轮六 §4.2：引脚侧唯一事实源，role 外键 →
-# contracts/roles.toml）。rrd 装载按 host 档派生器合成 pwm_chip/pwm_channel 等注入键
+# contracts/capability/roles.toml）。rrd 装载按 host 档派生器合成 pwm_chip/pwm_channel 等注入键
 # （取值语义见 roles.toml 注记：pwm<N> 派生 pwm_chip=N）；"合法不适用"显式写 none，
 # 留空即红（§5 缺失语义）。取值 = 现参考机真值（R22 定案档 pwm0=GPIO12、R8 预算表
 # GPIO4/17 软件路行、接线 3 i2c1、BOM #5 INA219@0x40）。

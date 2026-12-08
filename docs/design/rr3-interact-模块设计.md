@@ -10,7 +10,7 @@
 | 项 | 值 | 来源 |
 |---|---|---|
 | 执行单元 | 独立进程（host）；`start_priority = 60`、`mem_limit_mb = 96`、`restart_policy = "always"` | `module.toml` |
-| 格 | `ui.face` · `audio.playback` | `contracts/slots.toml` |
+| 格 | `ui.face` · `audio.playback` | `contracts/capability/slots.toml` |
 | 件 | `face` · `player`；组合件成分：`panel/`（状态面 HTTP）、mpsc 动作通道 | `atoms/`、`src/` |
 | 主题 | RPC `face/expression`、`tts/text`；订阅 `connect/net/link` + `rr3-brain/audio/tts_pcm`（MC-1 下行载荷流，2026-10-13 申报随实现补齐）；发布零（`asr/text`/`dialog/turn` 已 retired、`intent/result` 订阅已撤——I-5/I-7，见 §14） | `module.toml` |
 | 句柄 | `rr3_hal_display()` → `dyn Rr3Display`；`rr3_hal_audio_sink()` → `dyn Rr3AudioSink` | `src/composite.rs` |
@@ -99,7 +99,7 @@ confused/focus/love/dizzy/scared；2026-10-15 板上批随 MAX7219 真件档扩�
 | face talk 挂起 | `set("happy") → begin_talk → set("listen") → end_talk` 序列 | §2 不变式②（**权威序**：挂起期被显式点名则挂起作废、`end_talk` 回默认态；未被打断才回前一态） | 连续两次 begin（幂等）/ 未 begin 就 end / 点名打断 | ✅ **已有四条**：挂起、恢复、嵌套幂等、显式打断（`face/mech.rs` 的 tests 面 `explicit_set_interrupts_talk_suspend` 等）；缺的是 §5 的载荷 schema 腿 |
 | face 帧推进 | `tick × N`（N = 帧表长 × 2） | 帧表事实（`rr3_face_frames` 返回值的长度与位序） | 单帧态游标恒 0、双帧回绕、换态归零 | ✅ **已有三条**（同一 tests 面） |
 | player 时长 | 文本长度 `{1, 100, 10000}` | 裁定语义（60 ms/字符、10 s 封顶） | 封顶边界、空文本 | ✅ 有 |
-| 载荷两腿 | `face_result` / `tts_result` 输出 | **诚实登记：RPC 主题今天没有载荷 schema**——`contracts/events/` 只 4 份 event schema，`topics.toml` 对这两条只登记 owner/kind 与 `note`。期望值只能取**件实现现状 + 面板 HTML 的实际取键**（`panel/www` 读 `expression`/`previous`），并把"补 RPC 载荷 schema"记为契约级前置（C4 同批） | 字段缺失、多余字段 | ⚠️ 无用例；且**期望值来源不足**（腿二无处可引） |
+| 载荷两腿 | `face_result` / `tts_result` 输出 | **诚实登记：RPC 主题今天没有载荷 schema**——`contracts/messaging/events/` 只 4 份 event schema，`topics.toml` 对这两条只登记 owner/kind 与 `note`。期望值只能取**件实现现状 + 面板 HTML 的实际取键**（`panel/www` 读 `expression`/`previous`），并把"补 RPC 载荷 schema"记为契约级前置（C4 同批） | 字段缺失、多余字段 | ⚠️ 无用例；且**期望值来源不足**（腿二无处可引） |
 
 ## §9 不变量与红线断言
 
@@ -114,7 +114,7 @@ confused/focus/love/dizzy/scared；2026-10-15 板上批随 MAX7219 真件档扩�
 | # | 动作 | 归属 | 前置 |
 |---|---|---|---|
 | I-1 | `config.toml` 六参数：**被读或删除**（不允许第三种状态）——**2026-10-12 对表结案**：六键已随批I **全删**（`modules/rr3-interact/config.toml` 现为空壳，文件头逐键写明删除理由：`log_level`/`default_expression` 无读者、`volume_pct`/`prebuffer_ms` 行为未实装不提前占键、`panel.bind`/`port` 与 `RR3_PANEL_ADDR_DEFAULT` 常量是第二真值点）。**余下的不是孤儿参数而是功能缺项**：音量与预缓冲的行为随 MC-1 真 PCM 通路落地时按"进 ops 槽"回归——**2026-10-13 随批M MC-2 兑现**：两键回归 config `[rr3-interact.player]` + `atoms/player/assemble.toml` ops 槽，行为实装（见 §14.1 I-14 行） | **本条已结**；行为实装 → **0.0.5 批M MC-2（已结）** | C5 |
-| I-2 | 显示句柄的 `[hardware]` 键扩位（走契约评审）——**2026-10-12 随 R31 Q2 作废登记**：显示件改由 **ESP32 协处理器以 I2C 承载 SSD1306**，Pi 侧不再新增 SPI 键位，九键闭合表维持原样（**批J C4"不扩键"结案因此不需重开**）；本册保留的是清零判据（见 0.0.5 §18.4 与 MC-3）。**2026-10-14 再改判（本行两处作废）**：① "协处理器"定性随 [ADR-0021](../process/adr/ADR-0021-三独立形态与资源供给面-能力原子化补课.md) 裁定 1 作废——ESP32 是**独立形态**，不是谁的附件；② **C4"不扩键"结案随该 ADR 裁定 4 重开并作废**，显示面键位改由 `contracts/roles.toml` 角色词表导出，本件 `handles` 从此**可填**（新工单 **I-16**，施工 = [增补轮六](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) 批N1）。实况补一句：SSD1306 已由增补轮五批B **真板出字**，"Pi 侧无 SPI 键位"这句在 ESP32 形态上从来不是障碍，障碍是键集闭集本身 | **作废登记**；施工 = 增补轮五批B/批C，判据 = **0.0.5 批M MC-3** | C4 |
+| I-2 | 显示句柄的 `[hardware]` 键扩位（走契约评审）——**2026-10-12 随 R31 Q2 作废登记**：显示件改由 **ESP32 协处理器以 I2C 承载 SSD1306**，Pi 侧不再新增 SPI 键位，九键闭合表维持原样（**批J C4"不扩键"结案因此不需重开**）；本册保留的是清零判据（见 0.0.5 §18.4 与 MC-3）。**2026-10-14 再改判（本行两处作废）**：① "协处理器"定性随 [ADR-0021](../process/adr/ADR-0021-三独立形态与资源供给面-能力原子化补课.md) 裁定 1 作废——ESP32 是**独立形态**，不是谁的附件；② **C4"不扩键"结案随该 ADR 裁定 4 重开并作废**，显示面键位改由 `contracts/capability/roles.toml` 角色词表导出，本件 `handles` 从此**可填**（新工单 **I-16**，施工 = [增补轮六](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) 批N1）。实况补一句：SSD1306 已由增补轮五批B **真板出字**，"Pi 侧无 SPI 键位"这句在 ESP32 形态上从来不是障碍，障碍是键集闭集本身 | **作废登记**；施工 = 增补轮五批B/批C，判据 = **0.0.5 批M MC-3** | C4 |
 | I-3 | 件面句柄换 `rr-hal-api` 同步签名 | 批I | C5 |
 | I-4 | **改立可达的那条**：`spawn` 失败不得用 `?` 退出 accept 循环（单连接起不来只丢该连接并计数，面板必须继续服务）；`live` 计数顺带加 RAII 守卫，防未来新增 panic 点时变成静默泄漏。回归 = 起不来一个连接后面板仍可访问 | 批K | — |
 | I-5 | `asr/text`、`dialog/turn` 处置（retired 首例，与 C14 同批） | **已裁（索引 §9 R-3）待执行**——契约评审（批J 前） | C14 |
@@ -142,7 +142,7 @@ confused/focus/love/dizzy/scared；2026-10-15 板上批随 MAX7219 真件档扩�
 3. 面板鉴权模型 = 单机可信 + 只绑回环；对外暴露的决策随 M5 定，本册不预设。
 4. `live` 计数泄漏的**可达性未证**：今天找不到能让连接线程 panic 的路径，所以"累计到上限 → 永久 503"
    只能作敞口登记（触发条件 = 面板转发链里第一次引入 `unwrap`/`expect`）。别把它写成现状缺陷。
-5. RPC 载荷**没有 schema 真值点**：`contracts/events/` 只覆盖 event 主题，`face/expression` 与 `tts/text`
+5. RPC 载荷**没有 schema 真值点**：`contracts/messaging/events/` 只覆盖 event 主题，`face/expression` 与 `tts/text`
    的应答形状今天由件实现 + 面板取键方式共同"习惯性"锁定。补 RPC 载荷 schema 是契约级动作（与 C4 同批），
    在它落地前 §8 的"腿二"无处引值——这是本册 §8 唯一标"期望值来源不足"的原因。
 
@@ -185,7 +185,7 @@ confused/focus/love/dizzy/scared；2026-10-15 板上批随 MAX7219 真件档扩�
 |---|---|---|
 | §12 player 卡在"每拍 `Vec<i16>` + `std` `sin`"（I-10） | **占位波形整体已随 MC-1② 退役（2026-10-13，`f959e3a`）**：`rr3_tts_play` 透传 `&[i16]` 按 320 样点/20ms 分块写 `Rr3AudioSink`，时长由样点数导出；LUT 查表与估时常量删除 | **I-10 已结**（终态 = MC-1 落地，§14.1 I-10 行同批更新） |
 | §1/§10 载荷上移（I-8） | `rr3_face_result`/`rr3_tts_result`/两个 `*_parse_args` 在 `src/composite.rs`；件面 `json!` 零命中 | **I-8 已结** |
-| §5 "`asr/text`、`dialog/turn` 申报发布却零发布（I-5 待执行）" | `contracts/topics.toml` 两条置 `status="retired"`；`rr3-interact/module.toml` 现 `publishes = []`、`subscribes = ["rr3-connect/net/link"]`（`intent/result` 订阅申报已撤）（注：结案时快照；MC-1 起 `subscribes` 又增 `rr3-brain/audio/tts_pcm`，见 §0/§5） | **I-5、I-7 已结**（R-3 落地） |
+| §5 "`asr/text`、`dialog/turn` 申报发布却零发布（I-5 待执行）" | `contracts/messaging/topics.toml` 两条置 `status="retired"`；`rr3-interact/module.toml` 现 `publishes = []`、`subscribes = ["rr3-connect/net/link"]`（`intent/result` 订阅申报已撤）（注：结案时快照；MC-1 起 `subscribes` 又增 `rr3-brain/audio/tts_pcm`，见 §0/§5） | **I-5、I-7 已结**（R-3 落地） |
 | §13 五个死配置键（I-1） | `config.toml` 头注逐键写明删除理由，`log_level`/`default_expression`/`prebuffer_ms`/`volume_pct`/`bind`/`port` 不再挂"看着生效"的面 | **I-1 已结**；**新查出 5 个同类**（`[rr3-sense.audio].bit_depth`、player 两键、panel `bind`/`port`）已并回 0.0.5 §17 孤儿参数条 |
 | §12 face 三处 std/alloc 形状 | **已结（批N24 件四，2026-10-23，`0272363`）**：join 四处改常量投影 `RR3_FACE_EXPRESSIONS_JOINED`（face.rs 对账单测钉死与 `join("/")` 输出逐字一致）、`rr3_face_set` 改零堆错误枚举 `Rr3FaceSetError`（UnknownExpression 携输入名／NonPointable 携在册名，文案渲染归编排层逐字）、`std::mem::replace` 已是 `core::`（批N24 件二核实）；（另：`mech.rs` 内 f64 仅测试面） | **L-3 已结**（interact 半边） |
 | §3/§12 显示句柄 `[hardware]` 无键（I-2） | **本轮裁定为"不扩键"**：`descriptor.rs` 九键闭合表原样，`rr3_hal_display` 只有 sim/placeholder 两分支（真屏未实装）。扩键评审（C4）以"不扩"结案，真屏到位时再走一次 append | **I-2 关闭**（判定改，不是实现改） |

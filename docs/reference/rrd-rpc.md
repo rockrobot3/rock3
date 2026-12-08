@@ -154,7 +154,7 @@ EOF 同样算干净收尾（`conn.rs` 的 `rr3_serve_request`、`conn.rs` 的 `r
 ## 5 错误码映射（本档的核心表）
 
 判别值取自契约，不自造：`rr-ipc/src/protocol/header.rs` 的 `Rr3StatusCode` 枚举，
-数值与名字见 [`../../contracts/envelope.schema.json`](../../contracts/envelope.schema.json) 的 `error_codes`。
+数值与名字见 [`../../contracts/wire/envelope.schema.json`](../../contracts/wire/envelope.schema.json) 的 `error_codes`。
 
 | 码 | 判别值 | 契约名 | 触发面 | 出处 |
 |---|---|---|---|---|
@@ -185,7 +185,7 @@ EOF 同样算干净收尾（`conn.rs` 的 `rr3_serve_request`、`conn.rs` 的 `r
   任何模块发它都会被 `rr3_reg_pub_check` 的第一道门判成
   `Rr3PublishDeny::ReservedNamespace`；用这个名字注册则直接
   `Rr3RegisterError::ReservedName` → `Permission`。
-- 契约侧的登记（[`../../contracts/topics.toml`](../../contracts/topics.toml)，本档不抄表）：
+- 契约侧的登记（[`../../contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml)，本档不抄表）：
   两条主题 `kind` 都是 `notification`、`owner` 都是 `rr3-runtime`，
   `rr3-runtime/system/heartbeat` 的注记写明 `dst_task=0` 广播。
 

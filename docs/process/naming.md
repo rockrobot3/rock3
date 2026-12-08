@@ -18,7 +18,7 @@
 | Python 包级可见全局函数 | `rr3_<域>_<动作>` | `rr3_brain_submit_text()` |
 | C（未来新增；legacy 已冻结） | `rr3_<域>_<动作>` | `rr3_ota_slot_switch()` |
 | 事件 / RPC 主题 | `rr3-<模块>/<域>/<事件>` | `rr3-sense/audio/vad_start` |
-| 能力格（`contracts/slots.toml`，ADR-0012） | `<域>.<格>` 两段式小写（基础层格名随 `base_capabilities` 原名，同为两段式，如 `bus.publish`）；与主题命名不同轴，互不混写 | `audio.capture`、`bus.publish` |
+| 能力格（`contracts/capability/slots.toml`，ADR-0012） | `<域>.<格>` 两段式小写（基础层格名随 `base_capabilities` 原名，同为两段式，如 `bus.publish`）；与主题命名不同轴，互不混写 | `audio.capture`、`bus.publish` |
 | 配置键 / 环境变量 | `RR3_` 大写前缀 | `RR3_LOG_LEVEL`、`RR3_BUS_PATH` |
 | systemd 单元 | `rr3-<域>.service` | `rr3-sense.service` |
 | D-Bus 总线名 | `cn.rockrobot.rr3.<域>` | `cn.rockrobot.rr3.connect` |
@@ -56,9 +56,9 @@
 
 1. 目录名 == crate 名 == 进程名 == manifest.name
 2. 事件/RPC 主题前缀 == manifest.name（越权发布不予合入）
-3. 发布/订阅的主题必须已在 [`contracts/topics.toml`](../../contracts/topics.toml) 逐条登记
+3. 发布/订阅的主题必须已在 [`contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml) 逐条登记
    （owner 数与 topic 数本文件不抄：条数以 [conventions.md](conventions.md) §2 的注册表形状 pin 为准，
-   主题全集以 [`contracts/topics.toml`](../../contracts/topics.toml) 本身为准）。该注册表反映的是
+   主题全集以 [`contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml) 本身为准）。该注册表反映的是
    **M0 已登记的主题**，不是"全部可能的主题"：
    各模块其余主题随里程碑推进逐条 append（新增主题 = 改契约 = 走 review）
 

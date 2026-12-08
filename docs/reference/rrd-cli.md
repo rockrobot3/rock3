@@ -245,5 +245,5 @@ rrd: 本平台不支持 UDS 总线（需 Unix；Windows 侧只编译协议层与
 
 - 上行 RPC 方法与错误码：[`rrd-rpc.md`](rrd-rpc.md)
 - 在册表阶段机、退避与发布归属：[`rrd-registry.md`](rrd-registry.md)
-- 主题事实源：[`../../contracts/topics.toml`](../../contracts/topics.toml)（本档不抄表）
+- 主题事实源：[`../../contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml)（本档不抄表）
 - 命名规约：[`../process/naming.md`](../process/naming.md)

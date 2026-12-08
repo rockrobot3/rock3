@@ -43,7 +43,7 @@
 | ⑤ | 文档门：已跟踪 md 不得为空、相对链接不得断、README 不得漏进导航、docs/ 外不散落非 README 文档 | 遍历 `git -c core.quotepath=false ls-files '*.md'`（全集进门，无任何排除），逐个判 `[ -s ]`，并取 markdown 链接括号里的相对路径目标判其是否存在；再把 `docs/README.md` 的链接按 `docs/` 归一成仓根路径，逐个已跟踪 README 对号（`docs/README.md` 自身是导航本体，不参与被检），未出现在导航里的打印 `导航漏链  <path>`；第四判据（2026-11-25 批46 裁定）：docs/ 之外每目录至多一份 md 且必须是 `README.md`（`base/os/` Buildroot 外部树与仓根 `README_zh.md` 豁免）；第五判据（2026-11-27 批59）：docs/ 根只允许 `README.md` / `status.md` / `status-history.md`，其余 md 必须在四档子目录里；两类违规都打印 `散落文档  <path>`；违规逐条点名后非 0 退出 |
 | ⑥ | **格格双达标·独立工程测试接线**（architecture §13；0.0.5 批E 起，批E' 扩全量口径） | 逐工程 `cargo test -q --manifest-path <dir>/Cargo.toml`（`modules/` + `tools/` + `base/`，排除 `base/runtime/*` 与 esp 条件工程 `tools/firmware/esp32-uart-echo`/`tools/firmware/espidf-std-hello`/`tools/firmware/espidf-sentinel`/`tools/firmware/esp32-periph-base`）；PASS 计数；`find` 打空即整步 FAIL（"接线了但没测"在此红，不以 SKIP 充数） |
 | ⑦ | **§13 静态断言五件**（全 fail-closed，逐条点名） | ⑦-a 机制核与件面零策略载荷（禁词扫 `rr-mech/src/*.rs`（0.0.5 批M 控制原语叶子件下沉，MC-10 L-4 补）+ `rr-core/src/*.rs` + `rr-hal-api/src/*.rs`（0.0.5 批I C8 起）+ `rr-ipc/src/protocol/*.rs` + `transport/mod.rs`，**0.0.5 批K H2 起再加 `modules/*/atoms/*/*.rs`**——件声明面同样不许带厂商/芯片/器件名，行注释先剥离）· ⑦-b `F⊗F`/装配成员存在性（每份 `composite.toml` 的 `atoms` 行须解析到本模块 `atoms/<名>/atom.toml`）· ⑦-c 五件套计数（件形按 `module.toml` 的 `lang` 数据位选：只认 rust 五件 / 组合件实体同按 lang 推导——零件名零硬编码，批M MC-10 L-2；python 两件式随 ADR-0016 裁定 3 退役，0.0.8 批338）· ⑦-d 入口体量 ≤80 行（入口路径亦按 `lang` 推导）· ⑦-e 门禁清单自指判等（⑦-a 扫面名集 A 逐名须在 §2 本行与 `tools/ci/README.md` 的 ⑦ 行齐 + `tools/ci/platform/rr-core-xtensa-check.sh` 的 `-p` 目标集 ⊆ A；代码为唯一真值、文档向代码看齐；0.0.5 批M MC-10 L-4）。**"每格一件·不留空格"的反向断言不在本步**，在 ② 的 rr-registry 仓扫描测试（`repo_atoms_compliant_and_every_slot_uniquely_covered`） |
-| ⑧ | **件级判据三门**（0.0.5 批K H2 接入；全 fail-closed，上线即全绿） | ⑧-a 两腿对拍计数门：格两轴读 `contracts/slots.toml`——`status` 判分母（C9 门只读这一处）+ `tier_scope` 记档位适用并校验非空/档名在册（批M MC-10 L-2 扩读，收 R-8）——normal 格落点件须 mech.rs + 模块 composite.rs/dispatch.rs/rpc.rs（含其 `tests/` 子目录）两腿各 ≥1（腿一 `fn parity_leg1_*`、腿二 `fn parity_leg2_*`，命名即机器锚），只有腿一记未达标；placeholder 记"不适用"、retired 退出分母；件形按 `module.toml` 的 `lang` 判（只认 rust；python 两件式随 ADR-0016 裁定 3 退役，0.0.8 批338；不再用 `[ ! -f mech.rs ]` 存在性启发式）；C10 stub 反例自证内置（须由**对拍计数**拦下，拦不住空件则门自身 FAIL）· ⑧-b 依赖闭包 grep 门（C7 分级执法）：扫 `modules/*/atoms/*/*.rs` 非 test 面（行注释与 `#[cfg(test)]` 块先剥）——L0 = `std::`（含 `use std::`/`extern crate std`/全限定内联），L1 = L0 + `serde_json` · ⑧-c 注入面校验门：rr-registry contract 的 injection 用例**显式过滤器**，打空即红（run_tests ≥1 断言），封"用例被改名/删除"的 fail-open；形状级含 **L-5 空面规则**（`handles`/`ops` 两数组**均空**须明写 `no_injection = true`，否则与"漏填"不可区分判红——0.0.5 批M MC-10 L-5） |
+| ⑧ | **件级判据三门**（0.0.5 批K H2 接入；全 fail-closed，上线即全绿） | ⑧-a 两腿对拍计数门：格两轴读 `contracts/capability/slots.toml`——`status` 判分母（C9 门只读这一处）+ `tier_scope` 记档位适用并校验非空/档名在册（批M MC-10 L-2 扩读，收 R-8）——normal 格落点件须 mech.rs + 模块 composite.rs/dispatch.rs/rpc.rs（含其 `tests/` 子目录）两腿各 ≥1（腿一 `fn parity_leg1_*`、腿二 `fn parity_leg2_*`，命名即机器锚），只有腿一记未达标；placeholder 记"不适用"、retired 退出分母；件形按 `module.toml` 的 `lang` 判（只认 rust；python 两件式随 ADR-0016 裁定 3 退役，0.0.8 批338；不再用 `[ ! -f mech.rs ]` 存在性启发式）；C10 stub 反例自证内置（须由**对拍计数**拦下，拦不住空件则门自身 FAIL）· ⑧-b 依赖闭包 grep 门（C7 分级执法）：扫 `modules/*/atoms/*/*.rs` 非 test 面（行注释与 `#[cfg(test)]` 块先剥）——L0 = `std::`（含 `use std::`/`extern crate std`/全限定内联），L1 = L0 + `serde_json` · ⑧-c 注入面校验门：rr-registry contract 的 injection 用例**显式过滤器**，打空即红（run_tests ≥1 断言），封"用例被改名/删除"的 fail-open；形状级含 **L-5 空面规则**（`handles`/`ops` 两数组**均空**须明写 `no_injection = true`，否则与"漏填"不可区分判红——0.0.5 批M MC-10 L-5） |
 
 | ⑩ | 面板覆盖率对账（门 d）：分子 = covers 申报 + applies 生效路径，分母 = 字段级五路并集；红账 0、分母下限 83，缩分母即红 | `check.sh` ⑩ 段（读 contracts 快照与分母基线） |
 | ⑫ | 质量度量门：重复率 ≤3%（W=10 有效行）、CC 均值 ≤2.47（批558 跟到实测水位）/ 最大 ≤8、生产函数 >80/>60/>50 行均 =0、生产 panic 落点 0（回涨时点名 file:line）、>20B 生产函数名 0、≥1000ms 长睡 0；基线只降不升 | `python3 tools/ci/audit/metrics.py`（真值 `tools/ci/baseline/metrics-baseline.json`） |
@@ -290,7 +290,7 @@ watchdog 判死但不广播 → 第一/三条红；广播里的相位写错 → 
 `env!("CARGO_BIN_EXE_sim_peer")` 这个**只对同包 bin 生效**的绝对路径（独立 workspace 成员只能靠
 `current_exe()` 往上猜 target 目录，那是一份假路径）；夹具的**数据文件**（两份 `module.toml` 与
 `sim-topics.toml`）仍在 `base/runtime/tests/fixtures/` 下，spec R5 的"不进 modules/、
-不进 contracts/topics.toml"不受影响；落点偏离的文字同步归 Task 13；
+不进 contracts/messaging/topics.toml"不受影响；落点偏离的文字同步归 Task 13；
 `contracts/README.md` 称那批用例是契约的执行入口，若 ① 只是普通 `cargo check`，
 它们连编译都不做，更谈不上执行）；② **24** 条（含 `registry_shape_is_pinned` 的注册表形状
 硬 pin：8 owner / 31 topic / kind 12-11-4-4 / 31 条三元组——0.0.4 批D 随 connect
@@ -627,7 +627,7 @@ legacy 盘点三交付，WBS T1–T5）；[§5](#5-文档纪律) 增补 legacy �
 本表归零）在册。同批：§5 挂真链（替换批A 的占位句）、architecture §8 尾注挂链、
 docs/README.md 两处表挂导航。①b / ② / ②b / ③ / ④ 全不变；⑤ 因新增文档与互链重跑全绿。
 2026-10-05 0.0.3 批C（D3 M5 最后一跳，T3 补裁定随方案 §2 落档）：
-**契约 append 三件**（`contracts/topics.toml` 第 25 条 `rr3-act/relay/state` event L2——
+**契约 append 三件**（`contracts/messaging/topics.toml` 第 25 条 `rr3-act/relay/state` event L2——
 0.0.2 Q1 "留真实需要时再 append" 的真实需要此刻成立：模块 stdout 接 `Stdio::null()`，无状态
 主题则意图执行效果在 e2e 层不可观测；`events/brain-intent-result.schema.json`；
 `events/act-relay_state.schema.json`），形状 pin 三处同批（registry `tests/contract.rs`
@@ -1702,7 +1702,7 @@ ADR-0019 修订 1 ③·修订 2 ②；九步门禁直跑 GATE_EXIT=0，PASS 30 �
 `rr-ipc/src/transport/bytestream.rs` 落 `Rr3ByteStream` 两方法 trait，`Rr3TransportConn` blanket impl
 换底、std 单向 adapter，uds/shm/uart 线上字节零改动（golden + 线级用例为证），transport 层
 `cfg(not(target_os = "none"))` 门解除、no_std 板侧 conn 形状用例随 xtensa 门真绿（C6）；**G3+C17 三段
-schema**：`contracts/slots.toml` schema_version=2 增 `status`（正常/占位/retired 三态唯一真值点）与
+schema**：`contracts/capability/slots.toml` schema_version=2 增 `status`（正常/占位/retired 三态唯一真值点）与
 `tier_scope`（档位适用分族）两字段（C17 裁定 (a)，21 格数据同批），`rr-registry` slots 解析与查册门
 同步、`profiles/*.toml` 扩 `[platform]`/`[supplies]`/`[slots].present` 三段（含 C15 平台看门狗位）、
 G6 档位↔watchdog 一致性校验落描述符装载门（tier=bare 无 watchdog 拒 boot 并点名）；**G4 注入面定形**：
@@ -1923,7 +1923,7 @@ Mac 实时数据演示件（CPU 温度/内存/IP/时间 1Hz 上屏，真板连�
 发正式命令（与批E"复位板子+清输入缓冲"组合时序同源，宿主侧轻量替代）。
 
 2026-10-12 0.0.5 第 IV 轮 MCP-0 契约级评审批（MC-0 合并件，开工门兑现）——**MCP-1**
-`contracts/topics.toml` 29→30：append `rr3-brain/audio/tts_pcm`（stream L2，brain 侧 TTS
+`contracts/messaging/topics.toml` 29→30：append `rr3-brain/audio/tts_pcm`（stream L2，brain 侧 TTS
 PCM 下行流，F-4 真人声通路的契约半边；载荷体**逐字段复用** `rr3-sense/audio/pcm` 已定形状
 `{seq, format, rate, channels, ms, pcm_b64}`，`rr3_pcm_event_body` 为形状事实源；对 TTS
 引擎中立——云 CosyVoice2 / 本地 Piper 同一份通路；上行 audio/pcm 与 audio/vad_start 字节
@@ -1971,7 +1971,7 @@ sentinel 真身在 esp-idf/v5.2.1/ 子目录（传父目录被判 not a git repo
 
 2026-10-12 0.0.5 增补轮五 批M M-α 收官（MC-9 + MC-8②③：台账诚实化 + 回显型参数与自述
 一致）——编码面 `ba90367`（20 files，+132/−43），十步门禁直跑 GATE_EXIT=0（54 PASS）全绿，
-推三远端 ls-remote 四端指针核对一致。三件交付：**MC-9 判 (a)**——`contracts/slots.toml`
+推三远端 ls-remote 四端指针核对一致。三件交付：**MC-9 判 (a)**——`contracts/capability/slots.toml`
 `net.bt` 格 `normal`→`placeholder`（note 写明触发条件 = 配网备选通道立项 / BlueZ 真后端批，
 承诺 ≤ 事实），bt 件 SURFACE 与三处注释同批写明"骨架，不 claim 射频"，`rr-registry` 契约
 测试补 status 数据位断言并钉"其余 18 格 normal"——21 格 = 18 normal + 3 placeholder
@@ -2128,7 +2128,7 @@ coverage，job 总表与归域见 [ci-workflows.md](ci-workflows.md)）；`lint`
 ADR-0006 后果项）**不在十步门内**——它依赖平台条件（Docker / aarch64 交叉目标），
 塞进门禁等于让无容器环境的机器永远红。它做四件事：①宿主跑 `rr-ipc` 的
 `src/bin/ipct003_dump.rs`（golden 头 + 五种 payload 类型各一整帧的 hex，全部编译期字面量），
-header 行对 `contracts/golden/event-header-128.hex`；②已装 `aarch64-unknown-linux-gnu`
+header 行对 `contracts/wire/golden/event-header-128.hex`；②已装 `aarch64-unknown-linux-gnu`
 目标则交叉 `cargo check`，header.rs 的编译期 const 断言（偏移连续 / 头长 128 /
 magic LE 字节 31 45 52 41 / payload 枚举值）随之在该目标求值；③有 Docker 则
 `--platform linux/arm64` 容器真跑并与宿主输出逐行 diff；④已链 esp 工具链（espup
@@ -2156,7 +2156,7 @@ dump == golden）②PASS（`aarch64-unknown-linux-gnu` 目标已装，交叉 che
 格或主题 / 门禁判据）——落点表见 [全案 §1](dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md)。
 本仓口径由此变更四处：① **供给由六位扩七位**（能源域 `[[supplies.domain]]` + 件 `[[atom.demand]]`）；
 ② **描述符由七段扩八段**（`[pins]` 角色→槽位绑定），且 `[hardware]` 九键**闭集改判**为
-"由 `contracts/roles.toml` 角色词表导出、未知键仍拒"（0.0.5 §13.1 的 **C4"不扩键"裁定作废**，
+"由 `contracts/capability/roles.toml` 角色词表导出、未知键仍拒"（0.0.5 §13.1 的 **C4"不扩键"裁定作废**，
 `schema_version` 需 2→3，属破坏性契约变更）；③ **§12.8 三处窄缝之外新立接缝四 资源与语义缝**，
 "部署 = 写两件码 + 交七段描述符 + 填一行矩阵"这句改判为"**三件码 + 八段 + domains + 一行矩阵**"，
 并写明 `esp-idf-hal` 具名引脚类型那处**不可消除**的不对称；④ **三形态独立**：RK3566 / 树莓派 / ESP32
@@ -2227,7 +2227,7 @@ architecture 升 **v0.12**（第四条增长律、`[hardware]` 条件必填、�
 门 ⑩ 分母按角色计 ⇒ 一个端点刷绿一片；"`ps` 看不到环容量常量" ⇒ 编译期常量从不出现在 `ps e`，恒真；
 ADR-0022 裁定 3.1 用 `kind != logic` 判必填而 `logic` 从未进过取值域 ⇒ 不可判定）。
 **六处改判**：`[hardware]` 六物理键**下移**为 `[pins]` 派生视图（新门 ⑨-n 注入路径唯一）·
-`pin_id` 等式定义并让接线档 / 能源域绑定位 / 轴档案一律引它 · 新立契约文件 `contracts/devices.toml`
+`pin_id` 等式定义并让接线档 / 能源域绑定位 / 轴档案一律引它 · 新立契约文件 `contracts/capability/devices.toml`
 （新门 ⑨-o；它是"速率取值域按器件在册"、L-14 器件级探测的寄存器 ID、门 ⑨-g 的型号词表三处的共同前件）·
 §5 校验补缺失语义与后果三态两列并把口径写成"**十条 / 24 个判定位**" · 门 ⑨-a 由四表改判**六表**
 （`roles.toml` 补 `iface`/`requires`，否则"∃trait(role) / ∃key(role)"两条无判据对象；`kind` 补 `logic`；
@@ -2372,7 +2372,7 @@ per_instance=false 同角色双 pin 同名吞红，改循环序号判"同一条"
 `contracts/README.md` 自己在册表 9 行）。门 ⑪ 的"三处计数相等"默认已有唯一数法，**而数法本身没有真值点**
 ⇒ 新机判形状：**凡"N 类 / N 位 / N 表 / N 档"必须同句给成员判据或成员清单**，只给数即红（与"裸圈号即歧义"同族）。
 ② **一事实一方向律**：任何契约值必须写明"源在谁"，且**源侧改动必须让副本侧红**；
-同一对文件出现两个真值方向（codegen 是 contracts→板侧，而 `contracts/platform/esp32.toml:4-6` 自述取值来源是 `board.rs`）
+同一对文件出现两个真值方向（codegen 是 contracts→板侧，而 `hardware/soc/esp32.toml:4-6` 自述取值来源是 `board.rs`）
 即视为第二真值点成立。**方向冲突比复制更隐蔽**：复制能被 grep 数出来，方向冲突两边各自都"有理由"。
 ③ **状态词必须带取证基线号**（第八轮立、本轮第二次兑现）：本轮 `rr-bus` 的 Windows 断点复核时发现
 **还有第二个断点**（`rr-hal/esp32_uart.rs:34`，因 `rr-ipc` 把 uart 三门钉在 `cfg(any(linux,macos))`，与 unix 无关），
@@ -2606,7 +2606,7 @@ P-9 行 X-4 加注（归属搬家落点与执法用例落点）；板侧 power.r
 
 2026-10-18（**批N2 件六：⑨-a 门 a 报告模式 ＋ 基-39 N2 那一刀角色扩表**，decisions.md §2
 施工图§6-④ 裁定）：门 a 首建采报告模式＋三件配套，缺一件即等同永久红灯。①契约扩表：
-`contracts/roles.toml` append 两角色 `power.rail.sense`/`power.current.sense`（slot=power.rail，
+`contracts/capability/roles.toml` append 两角色 `power.rail.sense`/`power.current.sense`（slot=power.rail，
 kind=signal，iface=Rr3Power 设备类面——域级 Rr3Rail 由 rr3-power 组合件经 RailMonitor/RailJudge
 承载（件五），不经 [pins] 句柄，本件不做 trait 扩面；requires=controller+addr，
 derives=i2c_bus+ina219_addr，direction=in，droppable=false 测量面须活着才知欠压，
@@ -2638,7 +2638,7 @@ names_for_slot 断言）。**三事实源同批对表：可数 step 14→15 行�
 7→8（直给与派生并存即红，装载红例落库）＋roles 新角色 `ui.face.spi`（iface=Rr3Display、
 requires=[controller,channel]、derives=[spi_device]）＋profiles 两份 `[hardware].spi_device`
 撤除迁移 `[[pin]]`＋gate-a 基线 23→21 同批下调——**敞口 18 行结项**（decisions §2 行 2 施工
-注记同批）。⑦件七 `4e77e1f`：`contracts/events/connect-net-link.schema.json` 补齐（net/link
+注记同批）。⑦件七 `4e77e1f`：`contracts/messaging/events/connect-net-link.schema.json` 补齐（net/link
 载荷 schema 此前缺位；up 只表链路层已关联不表可出网——D5，出网性由 `net.online` 通道另证、
 `Rr3LinkState` 不加字段；AP 态恒 `up=false`；`up=false ⇒ ssid/rssi_dbm` 必 null 的 §9 红线
 机器化进 allOf）＋`cloud/session` 未就绪文案按配网态分流（AP 态点名 `mode=ap`、不折叠成
@@ -2713,7 +2713,7 @@ docker run --rm -p 8080:8080 -p 18080:18080 \
 不属流水线可自动化面）；`0.0.14` 为多架构清单，`*-amd64` / `*-arm64` 是单架构腿。
 
 **第二发布回执（2026-11-15，冒烟步首考）**：`v0.0.11`（锚提交 `d758532`）两腿冒烟全绿
-——推完即验"镜像能跑"三件（`/usr/bin/rrd`、`contracts/topics.toml`、
+——推完即验"镜像能跑"三件（`/usr/bin/rrd`、`contracts/messaging/topics.toml`、
 `profiles/distro.toml`）＋镜像内 `rrd` 真执行打用法。这一步首考就抓到 **`v0.0.10` 的
 "半绿"**：amd64 腿绿、arm64 腿镜像内 rrd 起不来（构建腿 `ubuntu-24.04-arm` 的 glibc
 高于运行基座 bookworm 的 2.36），基座提到 `debian:13-slim` 后同一条腿转绿。
@@ -2798,11 +2798,11 @@ rc=2、绿头 rc=0。手工四步（runs → jobs → check-runs → annotations
   所称"四件套"指四类结构角色（manifest / 运行参数 / 源码 / 说明），`Cargo.toml` 属于源码那件的
   crate 半边，`src/` 按 [ADR-0034](adr/ADR-0034-目录标准化-叶子仓内部结构与命名.md) 的六段落位。
   十件齐备且 manifest 过契约校验才可合入 `modules/`；校验不过则整体不落盘，不留半成品模块
-- 新增/变更主题必须先改 `contracts/topics.toml`（改契约 = 走 review），再在 manifest 里引用
-- `contracts/` 只增不改；破坏性变更升 `contracts/envelope.schema.json` 的顶层元数据键
+- 新增/变更主题必须先改 `contracts/messaging/topics.toml`（改契约 = 走 review），再在 manifest 里引用
+- `contracts/` 只增不改；破坏性变更升 `contracts/wire/envelope.schema.json` 的顶层元数据键
   `x-schema-version`（Rust 侧同名常量 `RR3_CONTRACT_SCHEMA_VERSION`，由 `cargo test -p rr-ipc
   --test envelope_meta` 逐值钉住）并在 `contracts/README.md` 的"演进登记"留痕；
-  `contracts/topics.toml` 与 `module.schema.toml` 用的是另一个键名 `schema_version`，别混写
+  `contracts/messaging/topics.toml` 与 `module.schema.toml` 用的是另一个键名 `schema_version`，别混写
 - **版本按交付物类型分窗（2026-10-12 立规，[ADR-0020](adr/ADR-0020-版本边界-开发收口与实机验证与验证后整理.md)
   裁定 1/6 = 0.0.5 §2.7 R32/R37）**：一个版本只产**一类**交付物——**开发窗**（0.0.5）产代码 + 用例 +
   契约 + 门，**验证窗**（0.0.6 全承载档 / 0.0.7 轻承载档）产点验矩阵行与板上实录，**整理窗**（0.0.8）
@@ -2818,7 +2818,7 @@ rc=2、绿头 rc=0。手工四步（runs → jobs → check-runs → annotations
   0.0.5 批M MC-8②：原 `SILICONFLOW_API_KEY` 把云供应商焊进代码，供应商由
   brain `config.toml` `[rr3-brain.cloud]` 承载；源起 `legacy/core/README.md`）
 - 反射环（1k–10kHz 闭环）留在模块进程内，永不进总线（ADR-0007 裁定 1）
-- `contracts/slots.toml` 能力格总表（ADR-0012）：与 topics.toml
+- `contracts/capability/slots.toml` 能力格总表（ADR-0012）：与 topics.toml
   同级同纪律——只增不改，破坏性变更升 `schema_version`；manifest 的
   `provides`/`depends` 只许引用表内格位，查册门接入 CI 全集层（与仲裁共用真值）
 - 装配单（ADR-0012）：`profiles/<机型>.toml` 是纯数据（`[os]` / `[bindings]` /
@@ -2895,7 +2895,7 @@ rc=2、绿头 rc=0。手工四步（runs → jobs → check-runs → annotations
 **2026-10-16 对表（基线 `bbc853d`）：`check.sh` 多出一行 `step "⑨-d 生成物一致性…"`（门 f，n1-8 的 `rr3-codegen --check`）⇒ 可数 step **11** 行、专属执法位建成 **1** 把、待建门 **19** 把，`⑩`/`⑪` 仍零命中**；**"执法位"三层判据见本 §2 拟增三步段头（实-14）**——已有装载期实体与反例用例的门，其反例经步 ①b 进 CI，不得报成"零执法" |
 | `基-*` | **基座轨工单（第七轮新立）**：建门本身 + 门禁自指对象的施工件 | 全案 §21.4 + 索引 §14.7 | 基-1…基-39（第八轮 22→25；**第九轮 25→33：+基-27 契约类成员判等 · +基-28 判定位位号锚点集合差 · +基-29 档位 `tier↔[os].kernel` 交叉判据 · +基-30 基座单元体量 · +基-31 代码注释纳入文档门扫面 · +基-32 契约根目录单点（第十轮订正范围：收**未收口的 4 处**非 test 爬路——原写"44 处"实为 Cargo 边数，实测 ≥3 级 54 行、剔 test 后 14 行、其中 5 处已收口常量）· +基-33 Windows 可编面（两枚 cfg 门 + 7 个消费点）**；**第十轮 33→39：+基-34 未决对象唯一登记处（L-33 的收口件）· +基-35 单元与板侧依赖面切 `rr-hal-api`（配 ⑨-w）· +基-36 件 `[[atom.demand]]` 最小集（第七位供给今天 0 份数据 0 个读者）· +基-37 文档锚点符号化（行号换符号名＋基线号，四处漂移实证）· +基-38 装载门同形块计数（替换 基-30 的行数上限）· +基-39 `roles.toml` 覆盖面扩表（4 角色→18 normal 格，门 ⑨-a 那 22 条红的唯一终点）**；**`基-26` 有意空置不给号**——不占号就不是空洞），基-1…基-20 与拟步号一一对应（基-1↔⑨-a … 基-18↔⑨-r，基-19↔⑩，基-20↔⑪）；基-21 门 e、基-22 平台登记表对象件、**基-23 出厂轨装载面齐装、基-24 桥上配置腿、基-25 装载消费真值集清单**（后三件第八轮新立，**均不占拟步号**）。**候选 `G-` 已核为 §15.2 占用，弃用**。**第十一轮（2026-10-21，基线 `14e7dcc`）39→40：+基-40 三处共读真值集清单＋成员集判等**（配新拟步 `⑨-z`，裁-15）。同时按新基线追认状态——**已闭**：基-35（`⑨-w` 已进 `check.sh:649`，单元 5/5 现列 `rr-hal-api`、`use rr_hal_api` 17 行/11 文件）、基-36（申报落 `[assemble].demands`＋判据 `rr3_demand_budget_check`＋boot 致命＋四反例，唯**文档形状名要追认**＝裁-23/基-21）、基-22 词形下移（`[controller_wordform]` 已成段，缺段即红）；**半闭**：基-23（出厂轨参数面已同源并被 `buildroot-assembly-smoke.sh:88-99` 反向断言钉住，但 `--manifest` 调试轨仍可整张绕过装载门＝裁-21）、基-25（清单单点 `rr3_runtime_truth_set` 已立，三处消费方读法不齐＝裁-22）、基-39（`roles.toml` 4→10 角色、门 a 红账 22→21 且已升级为基线钉数只降不升）；**改判**：基-34 由"新建未决对象登记处"改为**扩既有 `docs/openitems.toml`**（补 `kind` 四类、`默认态`、`基线号` 三列并给它一个读者）——另起一张表正是 裁-1 要拦的形状；**范围再缩**：基-32 的未收口爬路由 4 处降为 **2 处**（`tools/cli/rr3-codegen/src/main.rs:31-32`、`tools/cli/rr3-mkmod/src/lib.rs:120-121`；全仓收口常量 5→9 处） |
 | **装载期校验号 `①-a…⑩-b`**（第八轮补登） | 全案 §5 的**十条装载期校验**逐判定位编号，**31 位**（今天实判 14，口径＝全案 §5）；**代码侧锚点双向对账＝全案 §23.6**（有锚 **16** ／ 缺锚 **15** ／ 代码反向多出 **5**，其中 `⑧-c` 是三处文档在当校验位引用而 §5 行 ⑧ 未列的位号 ⇒ **分母与实际引用集不闭合**，清点归 **基-28**，补位属分母变更、本轮不自改） | 全案 §5（分母表）+ **全案 §23.6**（锚点对账）+ architecture §13/§14 | **与 `check.sh` 步号共用圈号字形 ⇒ 已实际双义**：`check.sh:196` 的步 ⑦ 是"§13 静态断言五件"，全案 §5 的校验 ⑦ 是"接线闭合与额定加总"，两者毫无关系。纪律：**引用一律写全名**——"装载期 ⑦-c1" 或 "`check.sh` 步 ⑦"，裸写 `⑦-c` 视为不合规（门 ⑪ 的机判形状之一） |
-| **批内件号 `n1-*`**（第八轮补登） | 批N1 内部的**施工件号**，号段 `n1-1…n1-10`，只活在提交信息、契约头注与施工图任务清单里 | 施工图任务表（真值点，[批N1 收口与装载门建成](dev/0.0.5/增补轮六/0.0.5增补轮六——批N1收口与装载门建成施工图.md)）；契约侧唯一出现处＝`contracts/roles.toml:20` 头注（"随 n1-10 文档回写"）；施工图 **D-3 行**已把"批内件号没有登记处"记为分叉，本行是它的收口位 | **实测号段有空洞**：全仓 docs 只出现 **6** 个号（`n1-1`/`n1-4`/`n1-5`/`n1-6a`/`n1-6b`/`n1-7`），`n1-2`/`n1-3`/`n1-8`/`n1-9` **零命中**，`n1-10` 只在契约头注里出现一次 ⇒ 它是施工期临时编号，不是可追溯的工单序列。纪律：**批内件号不得充当归属**——归属只写单元工单或 `基-n`，件号只回答"这件事在批内的第几刀"；与 `基-*` 同族病（L-29 的镜像：那处是"建门没有单号"，这处是"有单号没有登记处"） |
+| **批内件号 `n1-*`**（第八轮补登） | 批N1 内部的**施工件号**，号段 `n1-1…n1-10`，只活在提交信息、契约头注与施工图任务清单里 | 施工图任务表（真值点，[批N1 收口与装载门建成](dev/0.0.5/增补轮六/0.0.5增补轮六——批N1收口与装载门建成施工图.md)）；契约侧唯一出现处＝`contracts/capability/roles.toml:20` 头注（"随 n1-10 文档回写"）；施工图 **D-3 行**已把"批内件号没有登记处"记为分叉，本行是它的收口位 | **实测号段有空洞**：全仓 docs 只出现 **6** 个号（`n1-1`/`n1-4`/`n1-5`/`n1-6a`/`n1-6b`/`n1-7`），`n1-2`/`n1-3`/`n1-8`/`n1-9` **零命中**，`n1-10` 只在契约头注里出现一次 ⇒ 它是施工期临时编号，不是可追溯的工单序列。纪律：**批内件号不得充当归属**——归属只写单元工单或 `基-n`，件号只回答"这件事在批内的第几刀"；与 `基-*` 同族病（L-29 的镜像：那处是"建门没有单号"，这处是"有单号没有登记处"） |
 | **证据号 `<形态>/<编号>`**（如 `对拍/0001`，批N4 件一补登） | 真板对拍/实测证据文件的编号（D11 `armed=true` 界面门与 `severe_mv`/`current_ceil_ma` 安全写引用的真值点容器，brain B-15） | `docs/evidence/`（容器，自带 [README 模板](../evidence/README.md)）；规则唯一落点＝本节 §6.1 | 0.0.5 内**零证据文件**（结构面已立：规则＋容器＋校验器 `rr-ipc::evidence`；证据随 0.0.6/0.0.7 验证窗产出） |
 
 **三条用法纪律**：

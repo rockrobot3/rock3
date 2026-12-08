@@ -4,7 +4,7 @@
   新建 ESP32 笔记"欠账的载体落地（status.md 2026-10-11 结项注记）。
 - **平台册范围（2026-12-01 批496 补记）**：本笔记**只覆盖 ESP32 classic**——S3 与
   classic 是两个独立芯片平台，ABI/引脚/内存都不同，不共用本册。S3 的**数据面**
-  已齐：芯片事实住 [contracts/platform/esp32s3.toml](../../contracts/platform/esp32s3.toml)
+  已齐：芯片事实住 [hardware/soc/esp32s3.toml](../../hardware/soc/esp32s3.toml)
   （N16R8、GPIO26–37 被 Flash+PSRAM 占用、不可用脚清单）、装配单
   [profiles/products/esp32s3-mini.toml](../../profiles/products/esp32s3-mini.toml)、接线档
   `hardware/esp32s3-mini/`、固件门 `platforms` 的 `esp32-gates / ESP32-S3` 腿；

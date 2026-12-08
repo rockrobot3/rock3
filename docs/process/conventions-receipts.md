@@ -233,7 +233,7 @@ boot（default_expression/face_expect 过 `RR3_FACE_EXPRESSIONS` 对账）、类
 `{legs:[{leg, pass, reason?}], verdict}` 上线（pass 词表 pass|fail|n-a，恒败腿如实
 fail 不折算通过＝D15），前端逐腿渲染同步。
 **2026-10-19 对表（批N4 件七，实-6 修法三件——rtos 档"只改数据"补课）**：三笔分立提交，
-每笔独立自洽——(a) host 词形规则下移平台事实表（`0082114`：三份 `contracts/platform/*.toml`
+每笔独立自洽——(a) host 词形规则下移平台事实表（`0082114`：三份 `hardware/soc/*.toml`
 加 `[controller_wordform]` 段、`rr-registry` 扩段解析＋键域封闭、rrd 派生器改读表＋①-f 遍历；
 词形规则从 rrd 机制侧撤出，⑦-a 禁词扫面逃逸随之闭合）；(b) 桥上配置腿（`b9cc482`：rr-ipc 新增
 bindings 模块＝绑定真值单点（no_std 零依赖 serde-free，method 常量＋三键域＋快照结构＋u8 裁决
@@ -285,7 +285,7 @@ counters 同表可见）。超时数据化（B-13①，D7 解耦裁定）：`[rr
 收敛三例（brain 单测归 CI brain-unittest job，本机 check.sh 不覆盖）。
 
 **2026-10-19 对表（批N4 件六第二笔，B-12——brain ops 槽对门 d 转绿首刀＋值零回显）**：
-新 RPC 主题 `rr3-brain/ops/list` 契约注册（contracts/topics.toml，request/**L2**——
+新 RPC 主题 `rr3-brain/ops/list` 契约注册（contracts/messaging/topics.toml，request/**L2**——
 件九配置面扩写口时随面演进，MCP-1「先 append 契约再落码」先例），主题计数 pin
 七处断言同批续登 31→32（rr-registry topics.rs 三处含 merge 前后、contract.rs 计数
 ＋kind 分布 request 12→13、rrd topics_load.rs 三处含 overlay 合并）；brain 侧
@@ -482,7 +482,7 @@ rrd-rpc.md ctl 表（补 wiring 行——件九笔4 漏登，本批同批补齐�
   行程单真值点 e（**读者集合含 `ops[].src_key` 等数据→数据引用**）/
   **禁词与豁免域单源 f**——`RR3_BOARD_TOKENS` 与 `check.sh` ⑦-a 词表同源，且**两张在册豁免域也同源**
   （2026-10-15 改判：合一词表会红在 `esp32_uart.rs` 这类合法处）/
-  **注释不得独承载器件事实 g**（前件 = `contracts/devices.toml`）/ **组合件申报面进 ⑧-c h**
+  **注释不得独承载器件事实 g**（前件 = `contracts/capability/devices.toml`）/ **组合件申报面进 ⑧-c h**
   （前件 = 先给组合件定义 `handles`/`ops`/`no_injection`；六份 `composite.toml` 的 `[assemble]` 段已在但只有 `atoms`））；
 **同日三轮（2026-10-15 全代码复盘）再扩五把**：
 **i 机制核零部署缺省**（路径型缺省 / 策略型数值窗 / 器件声道缺省 / 基座 crate `include_str!` 某板布局）·
@@ -506,7 +506,7 @@ stdout 接成了 `Stdio::null()`，实测 45 处留痕按设计不可达；**202
 **n 注入路径唯一**（同一 `handle(trait, key)` 只能有一条来源：`[pins]` 派生或 `[hardware]` 直给，
   并存即拒 boot；**七个**物理键迁移完成后在 `[hardware]` 出现即红（第八轮订正计数：原写"六个"而枚举七键，
   裁定源 `RR3_PIN_DERIVED_KEYS: [&str; 7]`（`rrd/src/profile.rs`，取证时点 `e9a764f` :92；实-9 时点记 `:88-99`），全案 §22 实-9）——本轮最重的一处改判，见全案 §18 F-1）·
-**o devices 在册**（`[pins].bus`/`addr`/`baud`、`wire.mate`、注释里的型号词须 ∈ `contracts/devices.toml`；
+**o devices 在册**（`[pins].bus`/`addr`/`baud`、`wire.mate`、注释里的型号词须 ∈ `contracts/capability/devices.toml`；
   `addrs`/`baud_ok` 是取值域不是示例值——**装载期不认型号，评审期与出厂自检必须认**）；
 ⑩ **面板覆盖率门**（分母**字段级**：`ops[].slot` ∪ `pin_id.field` ∪ `roles.requires` ∪ `domains` 字段 ∪ 档案字段；
 分子由**每个端点自报** `covers = [...]`，未声明的端点不计入——端点数 ≠ 面板项数，不定义映射就是让门自己裁）；
@@ -1349,7 +1349,7 @@ GPIO41/42 @1.5M）；`dc7a40c` 在重锚后不可解析；四份文件行数 75/
 1122 → 1467；transport trait 2 → 3（shm 已摘面）；轮次"十一轮"与 §18–§25 只有 8 节不符；
 对拍路数增了 riscv64 第五路。处置——逐条按仓内真值订正；会随基线漂移的测试计数改
 "产出者 + 基线号 + 当时值"写法；失效哈希改"基线号随 `status.md` 归档"。判据——每条
-订正带可复跑命令：`grep -c '^\[\[topic\]\]' contracts/topics.toml`=44、`grep -c '^step '
+订正带可复跑命令：`grep -c '^\[\[topic\]\]' contracts/messaging/topics.toml`=44、`grep -c '^step '
 tools/ci/check.sh`=25、六 workflow 的 `jobs:` 二级键=29、`grep -rn '#\[test\]'
 --include='*.rs' | wc -l`=1467、两份 baseline 尾行=0/83；⑤ 门绿。
 
@@ -1544,7 +1544,7 @@ integration 7 / platforms 6（实例 9）/ publish 3 / buildroot 3 / coverage 1"
 "条数不在这里抄，真源指过去"，并把这次实测值作为反面教材写进同一段；表格 platforms
 修正为 7。判据——⑤ 文档门绿；`workflows_audit.py` 七项全过。
 
-**2026-11-27 批83 平台表五段与段序对齐**：事实——四份 `contracts/platform/*.toml` 段集合
+**2026-11-27 批83 平台表五段与段序对齐**：事实——四份 `hardware/soc/*.toml` 段集合
 其实齐全（esp32/S3 的 `[controller_wordform]` 是**空表显式声明**，不是缺段），但发现两处
 形状漂移：① 树莓派表把 `[construction]` 排在 `[capabilities]` 之前（另三份都在其后）；
 ② `contracts/README.md` 仍写"每平台一份**四段**"，漏了 `[controller_wordform]`。
@@ -1667,7 +1667,7 @@ actionlint 也在同 job。处置——零改动，结论入册（避免下轮�
 处置——零改动，结论入册。
 
 **2026-11-27 批101 RK3566 派生链对拍（无改动）**：事实——用脚本把
-`profiles/default.toml` 的 6 条 `[[pin]]` 与 `contracts/platform/rk3566.toml` 对拍：
+`profiles/default.toml` 的 6 条 `[[pin]]` 与 `hardware/soc/rk3566.toml` 对拍：
 控制器引用（`pwm0`/`gpiochip0`/`i2c1`/`spidev0`）**全部在册**，零缺失；四条 `[controller_wordform]`
 前缀与各自控制器名逐一对齐（`pwm`/`gpiochip`/`i2c`/`spidev`）。处置——零改动，结论入册。
 
@@ -1715,7 +1715,7 @@ oras 推 `rockrobot3-ota` / `rockrobot3-buildroot`——与 `ci-workflows.md` �
 逐字对上。
 
 **2026-11-27 批108 主题契约静态对账（无改动）**：事实——把六模块 `module.toml` 的
-`[events].publishes/subscribes` 与 `contracts/topics.toml` 做全表交叉（一次性脚本，
+`[events].publishes/subscribes` 与 `contracts/messaging/topics.toml` 做全表交叉（一次性脚本，
 不新增门禁）：**零缺失**——没有任何模块申报了契约里没登记的主题。处置——零改动，
 结论入册（运行期越权发布本来就由归属门拒并计数，静态面这次先查过一遍）。
 
@@ -1937,7 +1937,7 @@ release meta 生成。下次发布不会重演首发无 `v` 前缀的疏漏。�
 复核结论。判据——三处 tag 生成式逐行对上 `VERSION` 与 semver 正则。
 
 **2026-11-27 批140 S3 真值集消费验证（无改动）**：事实——`rr3_truth_names` 按
-`profiles/<stem>.toml` + 契约四册 + `contracts/platform/<chip>.toml` +
+`profiles/<stem>.toml` + 契约四册 + `hardware/soc/<chip>.toml` +
 `hardware/<stem>/wiring.toml` 生成成员，`dirs` 为 `hardware/<stem>/axis`；对
 `esp32s3-mini` 逐个实测八名成员全在树（批117 补的 wiring 与双轴档正是被它消费）；
 `rr3-pack` 的 profile 测试（esp32-mini 夹具：files 直落 + dirs 整目录随装 + 缺册拒包）
@@ -2050,7 +2050,7 @@ rr3-pack `s3_truth_members_exist` 钉**真仓 S3 成员存在**（八文件 + ax
 
 **2026-11-27 批157 漂移门补契约册（真缺口修复）**：事实——交叉核对"工具扫描面 vs
 rr3-pack 随装面"：扫描面仍少 `contracts/{topics,slots,roles,devices}.toml` 与
-`contracts/platform/<chip>.toml`，而这五册装机后 rrd 装载直接读，漂了即拒 boot。
+`hardware/soc/<chip>.toml`，而这五册装机后 rrd 装载直接读，漂了即拒 boot。
 处置——新增 `rr3_manifest_contracts`（四册恒比；平台册按 `--profile` 的
 `[platform].chip` 选一，legacy 模式不猜芯片只比四册）；自检加"契约册漂移红"一例；
 结论行补「契约册」。判据——自检 10 例全过；真仓 S3 干跑 **18 件 0 漂移**（原 13 件 +
@@ -6034,7 +6034,7 @@ integration 注解 / buildroot 注解 / br-full-required / release-anon / sim-ch
 进迭时空（SpacemiT K1/K3）在流水线里已有三段代码面——`platforms` 的
 `cross-artifacts` riscv64 腿（`riscv64gc-unknown-linux-gnu`，gnu、`assert=any`、
 `with-brain`）、`riscv-image` 镜像构建门（stage + QEMU 两段冒烟）、publish 的
-`build-riscv64`（同一脚本 `--push`）——但 `contracts/platform/` 四册里**没有它**、
+`build-riscv64`（同一脚本 `--push`）——但 `hardware/soc/` 四册里**没有它**、
 `profiles/` 与 `hardware/` 也没有对应档：**装载门在该平台无表可读**，"独立开发板"
 的数据面要件不成立。处置——新增
 [spacemit-k1-k3.md](../../base/os/distro/boards/spacemit-k1-k3.md)（68 行，与
@@ -6047,7 +6047,7 @@ x86_64/arm64 有真装回执"。同批在 `base/os/README.md`（快路轨行）�
 `base/os/distro/README.md`（boards 段）两处登记，不留孤文档。判据——`check.sh`
 全 PASS（文档门链接零断：新册的 6 条相对链接与计划册的 5 级相对链接均实解析）；
 文档未宣称任何真板结论，缺件全部标"缺/待取证"。边界——本批只做"把缺口写清"，
-不臆造平台表取值（`contracts/platform/<平台>.toml` 需按控制器词表/ADC 脚集实核后
+不臆造平台表取值（`hardware/soc/<平台>.toml` 需按控制器词表/ADC 脚集实核后
 再建）；进迭时空仍归"欠硬件载体"档，与敞口 6/7 同口径。
 **下轮任务拟定**：① 批478 日志留存 B+C 落地（待拍板）；② 批483 的 C 方案待真板
 取证后落批；③ 批345 下次 `v*` 发布后按批460 清单扩面（发布触发需用户拍板）；
@@ -6057,7 +6057,7 @@ x86_64/arm64 有真装回执"。同批在 `base/os/README.md`（快路轨行）�
 **没有分工声明**：`base/os/distro/boards/`（发行版轨三册：树莓派 / RK3566 /
 进迭时空）与 `docs/reference/esp32板卡笔记.md`（微型形态实操台账，94 行）；读者
 在两个目录之间无从判断"某芯片该看哪册"。更实的缺口——**esp32 笔记零处提 S3**
-（`grep S3` 零命中），而 S3 是独立芯片平台：数据面已齐（`contracts/platform/
+（`grep S3` 零命中），而 S3 是独立芯片平台：数据面已齐（`hardware/soc/
 esp32s3.toml` 写明 N16R8、GPIO26–37 被 16MB Flash + 8MB Octal PSRAM 占用、
 不可用脚清单；`profiles/esp32s3-mini.toml`、`hardware/esp32s3-mini/`、
 `platforms` 的 `esp32-gates / ESP32-S3` 腿），但**串口/烧录/接线实操笔记不存在**。
@@ -6066,7 +6066,7 @@ esp32s3.toml` 写明 N16R8、GPIO26–37 被 16MB Flash + 8MB Octal PSRAM 占用
 平台册的分工"（Linux 发行版轨住 `base/os/distro/boards/`，微型形态住
 `docs/reference/`）；③ `base/os/distro/README.md` 的 boards 段补同类指针与 S3
 现状。判据——`check.sh` 全 PASS（文档门：新增 3 条相对链接实解析——esp32 笔记
-→`contracts/platform/esp32s3.toml` 与 `profiles/esp32s3-mini.toml`，
+→`hardware/soc/esp32s3.toml` 与 `profiles/esp32s3-mini.toml`，
 distro/README→esp32 笔记）；未新建空册、未宣称任何 S3 真板结论。边界——S3 实操
 笔记的建立条件是真板到手（串口参数与烧录步骤必须实测填写，不得照抄 classic 册
 的取值）；本批只做"在册声明"，把"读者以为有"变成"明确知道没有"。
@@ -6077,7 +6077,7 @@ distro/README→esp32 笔记）；未新建空册、未宣称任何 S3 真板结
 **2026-12-01 批497 五平台接入成熟度对表**：目的——把"跨芯片平台快速部署、每个
 芯片平台都是独立开发板"从口号变成可判事实。做法——新建
 [平台接入成熟度](../design/平台接入成熟度.md)（`docs/design/`），六列全部取自
-仓内实文件：平台表（`contracts/platform/*.toml` 四册）、装配单（`profiles/*.toml`
+仓内实文件：平台表（`hardware/soc/*.toml` 四册）、装配单（`profiles/*.toml`
 九档的 `chip` 字段）、接线档（`hardware/*/`）、平台册（`base/os/distro/boards/`
 三册 ＋ `docs/reference/esp32板卡笔记.md`）、流水线腿（`platforms` 矩阵与
 `buildroot`/`publish` 腿）、真板证据（`docs/evidence/实测/`）。结论——
@@ -6129,7 +6129,7 @@ S3 都是"文件在树、名册没写"：① `hardware/README.md` 名册列 8 �
 esp32、rk3566 与 raspberry-pi-4"，实际四册（漏 `esp32s3.toml`，而该表头注自称
 "消费者 ③-b/④-b/⑤-a/⑤-b/⑧-a/⑧-b"，名册漏一册会让读者以为 S3 无平台表）。
 处置——两处按实数补记并注明"此前漏列/补记批次"，**不改任何数据文件**。
-判据——`ls hardware/*/` 与 `ls contracts/platform/` 实数逐项对表（9 目录 / 4 册）；
+判据——`ls hardware/*/` 与 `ls hardware/soc/` 实数逐项对表（9 目录 / 4 册）；
 `check.sh` 全 PASS（文档门链接零断）。边界——本批只修"名册与实数不符"；
 S3 的实操笔记缺口已在批496 入册（notes 与名册是两件事）；平台表内容仍是
 "演练实例"的取值状态不因本批改变。
@@ -6139,7 +6139,7 @@ S3 的实操笔记缺口已在批496 入册（notes 与名册是两件事）；�
 
 **2026-12-01 批500 名册与实数全面对表（质量例行）**：方法——对八处"名册类
 README"做机器比对：目录 glob（`base/runtime/rr-*`、`modules/rr3-*`、`tools/rr3-*`、
-`hardware/*/`、`contracts/platform/*.toml`、`profiles/*.toml`、`base/os/distro/boards/*`、
+`hardware/*/`、`hardware/soc/*.toml`、`profiles/*.toml`、`base/os/distro/boards/*`、
 `tools/ci/audit/*.py`）逐名在对应 README 文本里 grep，零命中即漏列。结果——两处
 真实漏列：① `base/runtime/README.md` 的 crate 职责表只列 **10** 个（实 **14**），
 漏 `rr-hal-api`（能力面契约，门 ⑨-w 的必依对象）、`rr-mech`（机制核切片）、
@@ -6218,7 +6218,7 @@ rr-hal-api/src/*.rs` = 12，与两处文本一致；`check.sh` 全 PASS（descri
 .github/workflows/*.yml`、`workflows_audit.py --self-test | grep -c PASS`、
 `ci-status.sh --self-test | grep -c PASS`、`release_sets.py --self-test`、
 `GATE_STEPS['scripts']` 长度、`git ls-files tools/ci tools/deploy`、
-`tomllib` 读 `contracts/slots.toml`、`ls profiles/*.toml`、`grep -rn 'use rr_hal_api'
+`tomllib` 读 `contracts/capability/slots.toml`、`ls profiles/*.toml`、`grep -rn 'use rr_hal_api'
 modules`），不一致 12 处。处置——① `tools/ci/README.md` 八处：workflow 名单"四条"
 改指目录本身（实七条）、"三十七条断言"与"共 25 例"改"条数以 `--self-test` 输出
 为准"（实 44 / 29）、`scripts→四个审计` 改"逐件自检（`GATE_STEPS` 表）"（实 19 条
@@ -7391,7 +7391,7 @@ HEAD 的代码/脚本入口（抽查关键 10 行），修正失去依据的表�
 **2026-12-02 批578 `status` 能力表抽查（`fd57efee`）**：事实——"已实装"行对照当前
 HEAD 抽查关键 10 行，计数与符号抽查全部命中（events schema 8 份、`rr3.ctl.*` 九方法、
 14 个点名符号）；查出并修正两类过期表述：① 能力格坐标系行仍写"21 格 = base 5 +
-body 12 + cognition 4 / bindings 16 / faces 6 模块"，实况 `contracts/slots.toml` 为
+body 12 + cognition 4 / bindings 16 / faces 6 模块"，实况 `contracts/capability/slots.toml` 为
 **23 格 = base 7 + body 12 + cognition 4**（ADR-0021 裁定 2 append `power.rail`/
 `power.budget`；契约测试 `slots_shape_pinned` 按 7/12/4 钉死），两份装配单各 **13 条
 bindings**（body normal 9 + cognition 4；`net.bt`/`sensor.env`/`sensor.imu` 为
@@ -9650,8 +9650,8 @@ metrics 2.47/8、重复率 0.45%；三远端同哈希 `1293436a`；CI 四腿 suc
 能力表 40 行与里程碑 M0–M6 逐行按代码复核，锚点 `e22f20a`（2026-11-10）退役、
 重锚 `937f7205`。取证两层：① 数量型判据机械取数逐项对上（`RR3_IPC_HDR_SIZE=128` /
 `RR3_RESTART_FAILURE_CAP=5` / `RR3_CTL_METHODS` 9 项即模块四+ctl 九 / `rr3-ctl`
-`COMMANDS` 8 / `rr3-ota-ctl` 九子命令 / `contracts/events/*.schema.json` 8 份 /
-`contracts/slots.toml` 23 格 / `Rr3Phase` 四态 / `transport/` 无 `shm.rs` / 六模块
+`COMMANDS` 8 / `rr3-ota-ctl` 九子命令 / `contracts/messaging/events/*.schema.json` 8 份 /
+`contracts/capability/slots.toml` 23 格 / `Rr3Phase` 四态 / `transport/` 无 `shm.rs` / 六模块
 `boot.rs`+`dispatch.rs` 齐 / `rr3mod` 四件）；② 逐行查路径与符号是否仍在，抓出 5 处
 漂移且形态同一（代码随拆分/迁移改名、表文未跟）：主题注册表"25→28 条"是 0.0.4 批D
 增量记录而非当前条数（实测 44）、`rr3_spawn_watchdog` 分片后住 `daemon/tick.rs`、

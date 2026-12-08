@@ -31,7 +31,7 @@ hal_backend = "linux"
 [platform]
 # 完整 Linux 底座 + 六模块全跑在 Pi 上 = host 档（ADR-0018 修订 1）。
 tier = "host"
-# 平台事实表外键（§4.6）：contracts/platform/raspberry-pi-4.toml。
+# 平台事实表外键（§4.6）：hardware/soc/raspberry-pi-4.toml。
 chip = "raspberry-pi-4"
 
 [supplies]
@@ -113,7 +113,7 @@ mux_group = []
 
 [[pin]]
 # SSD1306 OLED：i2c1（GPIO2/3）7-bit 从地址 0x3C，派生 i2c_bus=1 + oled_addr=0x3c
-# （W5-3 显示面换装；型号词外键 → contracts/devices.toml 的 SSD1306 行）。
+# （W5-3 显示面换装；型号词外键 → contracts/capability/devices.toml 的 SSD1306 行）。
 role = "ui.face.i2c"
 controller = "i2c1"
 addr = "0x3c"

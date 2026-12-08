@@ -402,5 +402,5 @@ doc 注与这里同口径（登记期身份 + `src_task` 强校验）；`rr3_reg
 - 上行 RPC 的方法、参数与错误码：[`rrd-rpc.md`](rrd-rpc.md)
 - 启动参数（`--restart-base-ms` 的上下界就钉在这里）：[`rrd-cli.md`](rrd-cli.md)
 - 生命周期设计语义：[`../architecture/architecture.md`](../architecture/architecture.md) §4.2
-- 主题事实源：[`../../contracts/topics.toml`](../../contracts/topics.toml)（本档不抄表）
+- 主题事实源：[`../../contracts/messaging/topics.toml`](../../contracts/messaging/topics.toml)（本档不抄表）
 - 实况与在制品：[`../status.md`](../status.md)

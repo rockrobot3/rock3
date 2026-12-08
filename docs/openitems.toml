@@ -42,7 +42,7 @@ kind = "无载体"
 fields = [
 ]
 owner = "批N4 件九二（已收口）：五模块 ops/list RPC＋面板 /api/{act,connect,interact,power,sense}/ops 五 GET 端点＋covers 申报 30 槽"
-evidence = "tools/ci/check.sh step ⑩；tools/ci/baseline/gate-d-baseline.txt 行 1（0）；contracts/topics.toml 五 ops/list 主题"
+evidence = "tools/ci/check.sh step ⑩；tools/ci/baseline/gate-d-baseline.txt 行 1（0）；contracts/messaging/topics.toml 五 ops/list 主题"
 status = "done"
 
 [[gap]]
