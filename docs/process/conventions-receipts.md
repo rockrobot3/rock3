@@ -10947,3 +10947,20 @@ esp32 对齐，300ms 留待板上重标。mech 补 `last_rms`/`in_speech` 访问
 后续任何调小 `silence_tail_ms` 的改动都会先撞到这条用例。判据——mech 59
 用例、`check.sh` rc=0（426 PASS）、metrics 0.74%/2.48/8；CI 四腿 `8e025d6`
 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批841 brain 应答逐句合成/下发与首片起播（`f30116cb`）**：整轮只做
+一次"整段合成 → 整段下发 → 整段播放"，长应答（实测 8–13s）的首音被压到整段
+合成完成之后，与语音验收表格"TTS 断句/首音"两条相悖。处置：原子件 tts 增
+断句机制 `rr3_split_sentences`（句末终止符 `split_inclusive`、保留标点、丢
+空片；不做长短片合并——播放面对完整流的起播水位恒放行
+`buffered >= min(prebuffer,total)`，碎片不会被拒播）；播报流水线拆件
+`dispatch/say.rs`（单元/逐片合成下发/点名播放与轮内计账，turn.rs 521→346 行
+过 ⑯ 线）；首片合成完即广播意图并起播，后续片依次点名。失败两档：首片合成
+失败 = 整轮弃（旧语义），后续片失败 = 播报截断（已播照账）。`rounds_audible`
+改按轮一次（不随片数放大），判据改为播放回执合计。intent `tts_ms` 语义订正
+为"已下发首片时长"（形状不变，schema 描述同步；整轮总时长进日志
+`tts_pcm_ms`）。唤醒固定应答不切句（整段一片直用启动预合成 PCM）。补
+`per_sentence_pipeline`（两句两片、intent 只发一次且先于首次播放、两本账各
+一次、发布字节=申报字节）、`ack_not_split`、`split_sentences_keeps_punct`。
+判据——brain 116 用例、`check.sh` rc=0（426 PASS）、metrics 0.74%/2.48/8；
+CI 四腿 `f30116c` 全绿、五芯片 5/5；三远端同哈希。
