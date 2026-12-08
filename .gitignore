@@ -47,12 +47,12 @@
 !docs/process/dev/
 !docs/process/dev/**
 # ---- 源码树 ----
+# contracts/ 已是独立叶子仓的挂载点（rock3-contracts），revision 由 rock3.lock
+# 钉住，伞仓不再追踪其内容。
 !base/
 !base/**
 !modules/
 !modules/**
-!contracts/
-!contracts/**
 !profiles/
 !profiles/**
 !hardware/

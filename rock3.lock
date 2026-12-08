@@ -4,7 +4,7 @@ schema = 1
 
 [[pin]]
 name = "contracts"
-rev = "in-tree"
+rev = "af7178eff5c9399c7bcc0e36db05189b4df6f032"
 
 [[pin]]
 name = "base"
