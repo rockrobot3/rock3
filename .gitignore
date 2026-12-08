@@ -31,18 +31,11 @@
 !docs/docs-closed/
 !docs/docs-closed/**
 # ---- 源码树 ----
-# contracts/ 已是独立叶子仓的挂载点（rock3-contracts），revision 由 rock3.lock
-# 钉住，伞仓不再追踪其内容。
-!base/
-!base/**
+# 已拆出（独立叶子仓的挂载点，revision 由 rock3.lock 钉住，伞仓不再追踪其内容）：
+#   contracts、base、hardware、profiles、tools。
+# 待拆：modules（P5）暂随伞仓提交；拆出后本段收敛为挂载点。
 !modules/
 !modules/**
-!profiles/
-!profiles/**
-!hardware/
-!hardware/**
-!tools/
-!tools/**
 
 # ---- 产物与再生件 ----
 **/target/

@@ -8,19 +8,19 @@ rev = "3239ba380d6fbe0d9e17539877dc2741ad935d48"
 
 [[pin]]
 name = "base"
-rev = "in-tree"
+rev = "3e70182d6bdcd3745ca26fec54dfc5ec2e09ca1a"
 
 [[pin]]
 name = "hardware"
-rev = "in-tree"
+rev = "e9b469bfdd9bb5821a6b6adf6f4eaeb2d43ec570"
 
 [[pin]]
 name = "profiles"
-rev = "in-tree"
+rev = "ec5751b67dc202322cb4f47b25cfd7661446fcad"
 
 [[pin]]
 name = "tools"
-rev = "in-tree"
+rev = "8bebd4859810474623113b94b25defe00a00d69c"
 
 [[pin]]
 name = "modules"
