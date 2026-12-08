@@ -1,5 +1,0 @@
-# 公开面泄漏扫描豁免表（ADR-0034 裁定 6）
-# 每行：<相对公开叶根的路径>\t<规则 id>\t<理由>
-# 只允许逐条豁免；不接受目录或通配。
-process/conventions.md	abs-path	规则反例原文（与 ⑬ path_scan 同口径豁免）
-process/conventions-receipts.md	abs-path	规则反例原文（与 ⑬ path_scan 同口径豁免）
