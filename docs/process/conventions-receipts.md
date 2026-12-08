@@ -10928,3 +10928,14 @@ ASR→LLM→TTS→下发 PCM→interact 同步播放整段→intent 广播，"�
 跨动作序时间线，补 `intent_before_play` 钉"intent 早于 tts 点名"。判据——
 brain 113 用例、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `320d223`
 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批839 自适应 VAD 阈值接线（`ea073fac`）**：`rr-audio-mech` 的
+底噪估计/整定机制此前零生产消费者（有机制无身体），sense 的 VAD 阈值恒为
+静态值——嘈杂现场靠手改 config。处置：空闲帧入 128 帧底噪环，窗满后每 128
+空闲帧按中位整定起音/收尾阈值（语音帧不入环，防阈值自激攀升；`tune=false`
+直返零成本）；`[rr3-sense.vad]` 增 tune 五键（Q8 倍率 + 上下界），单表循环
+解析带范围判据，上下界倒序由 `rr3_vad_tune` 归一（不 panic）；esp32 档
+1.11×/1.0×（底噪 585→650）、pi4b 档 1.5×/1.25×；pi4b 判停 700→400ms 与
+esp32 对齐，300ms 留待板上重标。mech 补 `last_rms`/`in_speech` 访问器。
+判据——mech 58 用例、sense 28 用例、`check.sh` rc=0（426 PASS）、metrics
+0.74%/2.48/8；CI 四腿 `ea073fa` 全绿、五芯片 5/5；三远端同哈希。
