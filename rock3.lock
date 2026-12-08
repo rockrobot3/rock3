@@ -1,0 +1,31 @@
+# 由 ./x pin 维护；勿手改。
+# rev = "in-tree" 表示该仓尚未拆出，仍随伞仓提交。
+schema = 1
+
+[[pin]]
+name = "contracts"
+rev = "in-tree"
+
+[[pin]]
+name = "base"
+rev = "in-tree"
+
+[[pin]]
+name = "hardware"
+rev = "in-tree"
+
+[[pin]]
+name = "profiles"
+rev = "in-tree"
+
+[[pin]]
+name = "tools"
+rev = "in-tree"
+
+[[pin]]
+name = "modules"
+rev = "in-tree"
+
+[[pin]]
+name = "docs"
+rev = "in-tree"
