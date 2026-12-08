@@ -1,3 +1,6 @@
+kind = "product"
+mode = "host"
+
 # RockRobot3 装机接线档：pi4b-solo 机型（W5-1：Pi 4B 单板全链）。
 # 装载期按 profiles/<形态> 推导本档定位；九字段语义、校验⑦ 判据见
 # hardware/default/wiring.toml 头注。

@@ -1,3 +1,6 @@
+kind = "product"
+mode = "rtos"
+
 # RockRobot3 装机接线档：esp32s3-mini 机型（ESP32-S3 N16R8 微型形态，W1/T2）。
 # 与 profiles/esp32s3-mini.toml（rtos 档，rail5v 单域、pan/tilt 双轴）配套的最小
 # 接线面：电源入一条 + 舵机两条。九字段语义、校验⑦ 判据、演练实例取值说明见

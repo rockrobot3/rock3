@@ -1,3 +1,6 @@
+kind = "rig"
+mode = "rtos"
+
 # RockRobot3 装机接线档：pi4b-board 机型（W4/P0-C：Mac 宿主 × Pi 4B 当板）。
 # 装载期按 profiles/<形态> 推导本档定位（与 default/distro 同一条布局纪律）；
 # 九字段语义、校验⑦ 判据见 hardware/default/wiring.toml 头注。

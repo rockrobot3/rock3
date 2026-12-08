@@ -1,3 +1,6 @@
+kind = "reference"
+mode = "host"
+
 # RockRobot3 装机接线档：default 机型（RK3566 参考机，增补轮六 §4.3 新立）。
 # 机器可查、人照它插线：面板出图、出厂自检逐条点名、rated_a 与件 demands.peak_ma
 # 互校的载体。它拦不住人插错线——诚实边界，但每条线组从此有判据可点。

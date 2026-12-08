@@ -1,3 +1,6 @@
+kind = "rig"
+mode = "host"
+
 # RockRobot3 装机接线档：pi4b-host-esp32s3 机型（W2/T2，2026-10-31 S3 实装）。
 # 与 profiles/pi4b-host-esp32s3.toml（host 档，[[pin]] 留空、板侧真值走 [hardware]
 # 十一键）配套的最小接线面：Pi 本体电源入一条。九字段语义、校验⑦ 判据、

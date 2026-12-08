@@ -1,3 +1,6 @@
+kind = "product"
+mode = "host"
+
 # RockRobot3 装机接线档：distro 机型（与 default 同板同接线，增补轮六 §4.3）。
 # 与 hardware/default/wiring.toml 内容镜像——双轨形态（ADR-0013）各自必有一份
 # 装机档（装载期按 profiles/<形态> 推导 hardware/<形态>/wiring.toml 定位），
