@@ -10774,3 +10774,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 门内，此前是 Windows 编面死代码，本次 ⑨-y 首红即由此暴露）。补四条超界负例，
 均钉"拒写不动原档"。判据——定向用例通过、`check.sh` rc=0、metrics
 0.74%/2.48/8；CI 四腿 `11c118e` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批819 装配扫描读面带上界（`c4727967`）**：boot 装配扫描（G4）
+对每件 `assemble.toml` 与模块 `config.toml` 整读无上界，且任何读失败都被
+说成"缺 assemble.toml"（坏档与缺件混同）。处置：两处走 `crate::read`
+带帽入口（1 MiB），`rr3_atom_unread`/`rr3_cfg_unread` 分流缺件与坏档；
+件目录名集抽 `rr3_atom_names`（scan 收窄）。补 `assemble_scan_oversize`。
+判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
+`c472796` 全绿、五芯片 5/5；三远端同哈希。
