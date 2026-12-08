@@ -10723,3 +10723,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 带帽读尽；读失败文案逐字保留，超界按坏档点名路径与上限；补 `boot_file_cap`
 两负例。判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `3a05ada` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批813 rrd 整读点收口（`8fb2da17`）**：计数档启动加载
+`read_to_string` 无上界（`/data` 持久文件，坏档/误指会把文件体量带进 boot
+内存）；探针 `rr3_file_nonempty` 为判"非空"整读文件。处置：
+`RR3_CTR_FILE_MAX`（256 KiB）带帽读尽，超界按坏档起空账并点名；探针改读
+1 字节判非空；`load_miss_files` 补超界负例。判据——定向用例通过、
+`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `8fb2da1` 全绿、五芯片 5/5；
+三远端同哈希。
