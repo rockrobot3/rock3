@@ -10807,3 +10807,12 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 无上界。处置：`rr-registry` 新增 `read.rs` 带帽入口（1 MiB），四处接入；
 补压线与超界用例。判据——定向用例通过、`check.sh` rc=0、metrics
 0.74%/2.48/8；CI 四腿 `c1fdb34` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批823 生产面整读点门 ⑨-aa（`792edfd8`）**：前几批逐点收口读面
+但无机制防回退。处置：新增 `audit/read_face.py`（check.sh 第 36 步）——
+运行时/模块生产面 `fs::read_to_string` 零命中，测试面同度量口径裁除，
+注释/字符串先剥；自检三例。首跑抓到 rr-hal sysfs 读数整读并同批收口
+（64 B 上界 + 错误构造单点），`sim_peer` 改走 `rrd::read`。真仓负例：
+axis.rs 生产段注入 → `axis.rs:41` 点名、rc=1；撤除后 329 份源零命中。
+判据——`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `792edfd` 全绿、
+五芯片 5/5；三远端同哈希。
