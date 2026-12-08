@@ -10816,3 +10816,10 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 axis.rs 生产段注入 → `axis.rs:41` 点名、rc=1；撤除后 329 份源零命中。
 判据——`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `792edfd` 全绿、
 五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批824 整文件读面收口（`1c9bd02d`）**：⑨-aa 扩到 `fs::read`
+后首跑点名 5 处：rrd 契约四册/真值集记账重读、rr-ota 引导配置回读、brain
+宿主合成 WAV 读回。处置：rrd 新增 `rr3_bytes_read` 带帽字节读（四册/真值集
+接入、缺件与坏档分流）；bootconf 回读按 `want.len()+1` 截断；WAV 读回
+64 MiB 上界；补两条超界用例。判据——`check.sh` rc=0、metrics
+0.74%/2.48/8；CI 四腿 `1c9bd02` 全绿、五芯片 5/5；三远端同哈希。
