@@ -56,7 +56,7 @@ rev = "6d983c8550b8ff44744619cd8a3890ece06a2e2c"
 
 [[pin]]
 name = "docs-rock"
-rev = "6ab4d3d4ded39e3ccc3194ea730fb7b41afe3ff7"
+rev = "3310e064c58f9c34f715f9d7131691fc914f39cf"
 
 [[pin]]
 name = "docs-closed"
