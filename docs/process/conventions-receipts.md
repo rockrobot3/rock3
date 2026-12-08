@@ -10877,3 +10877,11 @@ rr3-ota-ctl 删 `read.rs`、64 KiB 上界随消费者落 `bootconf_cmd`，rr-reg
 副本头注写明保留原因。度量 n 4319→4317、sum 10731→10725、均值 2.4844；
 重复率 0.74% 不变；⑨-aa 361 份生产源零整读。判据——`check.sh` rc=0
 （rr-ipc 114 用例）；CI 四腿 `4baa4c4` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批833 rrd 日志回填尾块按块封顶（`b9a52e8b`）**：`rr3_backfill_tail`
+算出 64KB 起点后仍 `read_to_end`，读取期间别处继续 append 时读取量由文件增长
+决定——"有界 64KB"只在注释里、不在代码里。处置：抽 `rr3_tail_read`
+（`take(RR3_LOG_BACKFILL_TAIL_BYTES)`）封顶读取量，块常量提到模块级供用例
+引用；补 `backfill_tail_read_capped`（源端 4 块只读一块、不足一块读尽）。
+判据——log 面 17 用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
+`b9a52e8` 全绿、五芯片 5/5；三远端同哈希。
