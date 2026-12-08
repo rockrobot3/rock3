@@ -10849,3 +10849,9 @@ fw_env.config 仍整读，而签名/密钥读早已带帽。处置：crate 级 `
 单点；⑨-aa 扩到 `tools/rrctl`（342 份源零命中）；补 `tail_block_capped`。
 判据——rrctl 38 用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `1619b8b` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批829 板侧 sysfs 读数带上界（`35ffe525`）**：Pi 板侧
+`pi-periph-base` pwm 读数整读 sysfs。处置：64 B 上界 + `rr3_read_text` 分流，
+超界按不可读；⑨-aa 扩到板侧工具（355 份源零命中）；补 `read_cap_oversize`。
+判据——pi-periph-base 31 用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；
+CI 四腿 `35ffe52` 全绿、五芯片 5/5；三远端同哈希。
