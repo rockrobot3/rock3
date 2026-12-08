@@ -10766,3 +10766,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 {path}"，超界附"过大"拒因；补装配单/接线档/平台表三条超界负例。判据——
 定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `c39bf23`
 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批818 RPC 写面档案/装配单重读上界（`11c118e5`）**：`domain_write`
+（daemon 写口）与 `axis_write`（产线工具）写前用 `read_to_string` 重读装配单/
+候选档案/轴档，无上界——运行期外部换大文件时面板线程整读。处置：五处统一走
+`crate::read` 带帽入口（1 MiB）；`rr3_axis_old` 归位 unix 门（唯一调用方在
+门内，此前是 Windows 编面死代码，本次 ⑨-y 首红即由此暴露）。补四条超界负例，
+均钉"拒写不动原档"。判据——定向用例通过、`check.sh` rc=0、metrics
+0.74%/2.48/8；CI 四腿 `11c118e` 全绿、五芯片 5/5；三远端同哈希。
