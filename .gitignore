@@ -21,31 +21,15 @@
 !ci/
 !ci/**
 # ---- 文档 ----
+# 两叶拓扑（ADR-0034 裁定 6）：公开面 docs-rock/、闭源面 docs-closed/。
+# P6 拆为独立叶子仓后本节收敛为挂载点，不再逐路径放行。
 !docs/
 !docs/README.md
-!docs/status.md
-!docs/status-history.md
-!docs/openitems.toml
-!docs/architecture/
-!docs/architecture/**
-!docs/design/
-!docs/design/**
-!docs/reference/
-!docs/reference/**
-!docs/evidence/
-!docs/evidence/**
-!docs/process/
-!docs/process/ci-workflows.md
-!docs/process/conventions.md
-!docs/process/conventions-receipts.md
-!docs/process/decisions.md
-!docs/process/legacy-digest.md
-!docs/process/naming.md
-!docs/process/adr/
-!docs/process/adr/**
-!docs/process/repo-map.toml
-!docs/process/dev/
-!docs/process/dev/**
+!docs/docs.toml
+!docs/docs-rock/
+!docs/docs-rock/**
+!docs/docs-closed/
+!docs/docs-closed/**
 # ---- 源码树 ----
 # contracts/ 已是独立叶子仓的挂载点（rock3-contracts），revision 由 rock3.lock
 # 钉住，伞仓不再追踪其内容。

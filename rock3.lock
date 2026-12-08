@@ -4,7 +4,7 @@ schema = 1
 
 [[pin]]
 name = "contracts"
-rev = "784af0bb3d54c87917b3418bc6e26cfc32b51d98"
+rev = "3239ba380d6fbe0d9e17539877dc2741ad935d48"
 
 [[pin]]
 name = "base"
