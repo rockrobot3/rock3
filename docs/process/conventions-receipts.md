@@ -10782,3 +10782,22 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 件目录名集抽 `rr3_atom_names`（scan 收窄）。补 `assemble_scan_oversize`。
 判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `c472796` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批820 证据校验只读 frontmatter 头块（`47ec26f3`）**：
+`rr3_evidence_verify`（boot ⑥-e 与面板写口共用）整读证据 md 无上界，而校验
+只要 frontmatter 六键、正文不参与。处置：`rr-ipc` 新增
+`RR3_EVIDENCE_HEAD_MAX`（8 KiB）带帽读头块，按行边界截断；frontmatter 未在
+头块内收界按"缺收界"拒；补长正文直过与超长头块两条用例。判据——定向用例
+通过、`check.sh` rc=0、metrics 0.74%/2.48/8。
+
+**2026-12-08 远端漂红审计（批820 `47ec26f3` gate `release` 红）**：事实——
+`sink::rrd_run_lines_disk` 在 `await_rejoin` 写帧处 EPIPE；本机 release
+重复 11/11 绿。根因——`await_rejoin` 首答未含目标行时复用同一条 ctl 连接
+再发 `rr3.ctl.logs`，而 ctl.* 协议一问一答即断，慢 runner 才进第二轮。
+处置（批821）——每轮轮询新开 ctl 连接，`second_life` 不再预建连接；超时
+文案"10s"纠正为实际 30s。验证——本机 release `sink::` 重复 5/5；
+`check.sh` rc=0；远端 `48c662e` 四腿全绿、五芯片 5/5。
+
+**2026-12-08 批821 e2e ctl.logs 轮询重连（`48c662ec`）**：按上条审计根因
+落地，改动只在 rrd 测试夹具（生产码零改）。判据——本机 release `sink::`
+重复 5/5、`check.sh` rc=0；CI 四腿 `48c662e` 全绿、五芯片 5/5；三远端同哈希。
