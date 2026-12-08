@@ -10801,3 +10801,9 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 **2026-12-08 批821 e2e ctl.logs 轮询重连（`48c662ec`）**：按上条审计根因
 落地，改动只在 rrd 测试夹具（生产码零改）。判据——本机 release `sink::`
 重复 5/5、`check.sh` rc=0；CI 四腿 `48c662e` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批822 契约文本读取上界（`c1fdb342`）**：`rr3_atom_gate`
+（mkmodule 回灌/CI）与 manifest 校验器的 manifest/格位/主题契约读取仍整读
+无上界。处置：`rr-registry` 新增 `read.rs` 带帽入口（1 MiB），四处接入；
+补压线与超界用例。判据——定向用例通过、`check.sh` rc=0、metrics
+0.74%/2.48/8；CI 四腿 `c1fdb34` 全绿、五芯片 5/5；三远端同哈希。
