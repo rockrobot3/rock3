@@ -10758,3 +10758,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 首次门禁 CC 均值 2.49 触红，按"读面拆件 + `io::Error` 承载"回到 2.48。
 判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `b0f7995` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批817 装配链文本读取上界（`c39bf239`）**：`rr3_load_profile`
+（装配单）、`rr3_load_platform`（平台事实表）与 `rr3_boot_text`（格位/角色/
+器件/接线四册共用）仍是 `read_to_string` 无上界——误指大文件时 boot 整读。
+处置：三处统一走 `crate::read` 带帽入口（1 MiB），文案保持"读不到{件}
+{path}"，超界附"过大"拒因；补装配单/接线档/平台表三条超界负例。判据——
+定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `c39bf23`
+全绿、五芯片 5/5；三远端同哈希。
