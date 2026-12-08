@@ -10939,3 +10939,11 @@ brain 113 用例、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `320d223`
 esp32 对齐，300ms 留待板上重标。mech 补 `last_rms`/`in_speech` 访问器。
 判据——mech 58 用例、sense 28 用例、`check.sh` rc=0（426 PASS）、metrics
 0.74%/2.48/8；CI 四腿 `ea073fa` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批840 句中 200ms 停顿 VAD 回归（`8e025d66`）**：语音验收表格
+"VAD 误判/句中临时停顿 200ms"没有机制回归；判停窗短于句内换气会把整句切成
+两段、ASR 只拿前半句。处置：补 `vad_keeps_mid_pause`（300ms 语音 → 200ms
+静音 → 300ms 语音只发一个 Onset，静音累计满 400ms 判停窗才发 Offset），
+后续任何调小 `silence_tail_ms` 的改动都会先撞到这条用例。判据——mech 59
+用例、`check.sh` rc=0（426 PASS）、metrics 0.74%/2.48/8；CI 四腿 `8e025d6`
+全绿、五芯片 5/5；三远端同哈希。
