@@ -10885,3 +10885,13 @@ rr3-ota-ctl 删 `read.rs`、64 KiB 上界随消费者落 `bootconf_cmd`，rr-reg
 引用；补 `backfill_tail_read_capped`（源端 4 块只读一块、不足一块读尽）。
 判据——log 面 17 用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `b9a52e8` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批834 非 wifi 在链不再上报 SSID（`432a97c7`）**：`rr3_link_ssid`
+只判 up，有线在链时 `GENERAL.CONNECTION`（如 "Wired connection 1"）被当广播名
+上报，与同文件"非 wifi 设备无 SSID/RSSI 词汇"的注释相反。处置：TYPE 非 wifi
+即 None；补 `wired_no_ssid`（ethernet 在链 → ssid/rssi 双 None，且 wifi list
+不被调用——误调会给出 `*:Home:80` 让断言失败）；头注"管道读同套 deadline"
+订正为"各挂一档 timeout"（与 conventions 既定判据一致），conventions/status
+同步加订正注。判据——本机 rr-hal 75 用例、linux 面用例由 gate 腿跑过、
+`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `432a97c` 全绿、五芯片 5/5；
+三远端同哈希。
