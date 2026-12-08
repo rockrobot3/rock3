@@ -2,10 +2,10 @@
 """rock3 伞仓同步入口（ADR-0032）。
 
 子命令：
-  list             列出清单中的仓
+  list             列出清单中的仓（含管理仓展开的叶子）
   status           对比清单、锁与工作树 HEAD
   sync             按 rock3.lock 检出各仓
-  verify           清单自检（路径唯一、依赖闭包、AtomGit SSH-only）
+  verify           清单自检（路径唯一、依赖闭包、AtomGit SSH-only、管理仓清单）
   pin <repo> <rev> 更新一个仓的锁 revision
 """
 
@@ -45,6 +45,39 @@ def repos() -> list[dict]:
     return load(MANIFEST).get("repo", [])
 
 
+def manager_leaves(r: dict) -> list[dict]:
+    """管理仓清单展开为叶子仓条目；清单缺位时返回空（由 verify 报错）。"""
+    if r.get("kind") != "manager" or not r.get("manifest"):
+        return []
+    path = ROOT / r["path"] / r["manifest"]
+    if not path.is_file():
+        return []
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    base = r["path"].rstrip("/")
+    leaves = []
+    for key, leaf in (data.get("leaf") or {}).items():
+        rel = str(leaf.get("path", "")).strip("/")
+        leaves.append(
+            {
+                "name": leaf.get("name", key),
+                "kind": "leaf",
+                "path": f"{base}/{rel}" if rel else base,
+                "url": leaf.get("url", ""),
+                "depends": list(leaf.get("depends", [])),
+                "parent": r["name"],
+            }
+        )
+    return leaves
+
+
+def all_repos() -> list[dict]:
+    out: list[dict] = []
+    for r in repos():
+        out.append(r)
+        out.extend(manager_leaves(r))
+    return out
+
+
 def pins() -> dict[str, str]:
     return {p["name"]: p.get("rev", "") for p in load(LOCK).get("pin", [])}
 
@@ -57,16 +90,16 @@ def git(path: Path, *args: str) -> str:
 
 
 def cmd_list() -> int:
-    for r in repos():
+    for r in all_repos():
         print(f"{r['name']:<16} {r['kind']:<8} {r['path']}")
     return 0
 
 
 def cmd_status() -> int:
     locked = pins()
-    print(f"{'repo':<16} {'kind':<8} {'path':<14} {'HEAD':<10} {'lock':<12} state")
+    print(f"{'repo':<16} {'kind':<8} {'path':<24} {'HEAD':<10} {'lock':<12} state")
     bad = False
-    for r in repos():
+    for r in all_repos():
         path = ROOT / r["path"]
         head = git(path, "rev-parse", "--short", "HEAD") if (path / ".git").exists() else "-"
         rev = locked.get(r["name"], "MISSING")
@@ -82,14 +115,14 @@ def cmd_status() -> int:
             mark = "DRIFT"
         if mark != "ok":
             bad = True
-        print(f"{r['name']:<16} {r['kind']:<8} {r['path']:<14} {head:<10} {rev:<12} {mark}")
+        print(f"{r['name']:<16} {r['kind']:<8} {r['path']:<24} {head:<10} {rev:<12} {mark}")
     return 1 if bad else 0
 
 
 def cmd_sync() -> int:
     locked = pins()
     rc = 0
-    for r in repos():
+    for r in all_repos():
         name, path, url = r["name"], ROOT / r["path"], r["url"]
         rev = locked.get(name)
         if rev is None:
@@ -127,15 +160,58 @@ def cmd_sync() -> int:
     return rc
 
 
+def _check_leaf(manager: dict, key: str, leaf: dict, errs: list[str]) -> None:
+    name = leaf.get("name", key)
+    for field in ("name", "path", "url"):
+        if not leaf.get(field):
+            errs.append(f"{manager['name']}/{key}: 叶子缺 {field}")
+    url = leaf.get("url", "")
+    if url and not url.startswith("git@"):
+        errs.append(f"{name}: AtomGit 地址必须是 SSH（git@…），实际 {url}")
+    rel = str(leaf.get("path", ""))
+    if rel.startswith("/") or ".." in Path(rel).parts:
+        errs.append(f"{name}: 叶子路径必须是管理仓内的相对路径，实际 {rel!r}")
+
+
 def cmd_verify() -> int:
     rs = repos()
     errs: list[str] = []
-    names: set[str] = set()
-    paths: set[str] = set()
+    all_rs: list[dict] = []
     for r in rs:
         for key in ("name", "path", "kind", "url"):
             if not r.get(key):
                 errs.append(f"{r.get('name', '?')}: 缺少 {key}")
+        if r.get("kind") not in ("leaf", "manager"):
+            errs.append(f"{r.get('name', '?')}: kind 只能是 leaf|manager")
+        if r.get("kind") == "manager" and not r.get("manifest"):
+            errs.append(f"{r.get('name', '?')}: manager 缺少 manifest")
+        all_rs.append(r)
+        if r.get("kind") == "manager" and r.get("manifest"):
+            path = ROOT / r["path"] / r["manifest"]
+            if not path.is_file():
+                errs.append(f"{r['name']}: 管理仓清单不存在 {r['path']}/{r['manifest']}")
+                continue
+            try:
+                data = tomllib.loads(path.read_text(encoding="utf-8"))
+            except Exception as exc:  # noqa: BLE001
+                errs.append(f"{r['name']}: 管理仓清单解析失败 {exc}")
+                continue
+            declared = data.get("leaf") or {}
+            if not declared:
+                errs.append(f"{r['name']}: 管理仓清单无 [leaf.*] 条目")
+            for key, leaf in declared.items():
+                _check_leaf(r, key, leaf, errs)
+                rel = str(leaf.get("path", "")).strip("/")
+                all_rs.append(
+                    {
+                        "name": leaf.get("name", key),
+                        "path": f"{r['path'].rstrip('/')}/{rel}" if rel else r["path"],
+                    }
+                )
+
+    names: set[str] = set()
+    paths: set[str] = set()
+    for r in all_rs:
         name = r.get("name", "?")
         if name in names:
             errs.append(f"重复仓名 {name}")
@@ -146,16 +222,13 @@ def cmd_verify() -> int:
         url = r.get("url", "")
         if url and not url.startswith("git@"):
             errs.append(f"{name}: AtomGit 地址必须是 SSH（git@…），实际 {url}")
-        if r.get("kind") not in ("leaf", "manager"):
-            errs.append(f"{name}: kind 只能是 leaf|manager")
-        if r.get("kind") == "manager" and not r.get("manifest"):
-            errs.append(f"{name}: manager 缺少 manifest")
-    for r in rs:
-        for dep in r.get("depends", []):
-            if dep not in names:
-                errs.append(f"{r['name']}: 依赖未在册 {dep}")
 
-    graph = {r["name"]: r.get("depends", []) for r in rs}
+    graph = {r["name"]: r.get("depends", []) for r in all_rs}
+    for name, deps in graph.items():
+        for dep in deps:
+            if dep not in graph:
+                errs.append(f"{name}: 依赖未在册 {dep}")
+
     state: dict[str, int] = {}
 
     def visit(node: str, stack: list[str]) -> None:
@@ -176,7 +249,7 @@ def cmd_verify() -> int:
         for err in errs:
             print(f"FAIL {err}")
         return 1
-    print(f"PASS: {len(rs)} 个仓，路径唯一，依赖闭包成立，AtomGit 地址均为 SSH")
+    print(f"PASS: {len(all_rs)} 个仓（含管理仓叶子），路径唯一，依赖闭包成立，AtomGit 地址均为 SSH")
     return 0
 
 
@@ -185,7 +258,7 @@ def cmd_pin(argv: list[str]) -> int:
         print(USAGE)
         return 2
     name, rev = argv
-    if name not in {r["name"] for r in repos()}:
+    if name not in {r["name"] for r in all_repos()}:
         sys.exit(f"ERROR: 未在册仓 {name}")
     if not SAFE.match(rev):
         sys.exit(f"ERROR: 非法 revision {rev}")

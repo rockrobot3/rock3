@@ -33,9 +33,7 @@
 # ---- 源码树 ----
 # 已拆出（独立叶子仓的挂载点，revision 由 rock3.lock 钉住，伞仓不再追踪其内容）：
 #   contracts、base、hardware、profiles、tools。
-# 待拆：modules（P5）暂随伞仓提交；拆出后本段收敛为挂载点。
-!modules/
-!modules/**
+#   modules（P5）是管理仓挂载点：六叶由 modules/modules.toml + rock3.lock 钉住。
 
 # ---- 产物与再生件 ----
 **/target/
