@@ -10731,3 +10731,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 1 字节判非空；`load_miss_files` 补超界负例。判据——定向用例通过、
 `check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `8fb2da1` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-08 批814 模型行写面 config 重读上界（`713992b9`）**：
+`rr3_model_commit` 落盘前重读 config 无上界——boot 已按 1 MiB 读过同一文件，
+运行期外部换大后面板线程会整读。处置：`rr3_cfg_read_capped` 沿用
+`rr3mod::RR3_BOOT_FILE_MAX` 带帽读尽，超界按坏档拒且不改写原文件；
+`model_cfg_oversize_rej` 钉拒因与原文件逐字不动。判据——定向用例通过、
+`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `713992b` 全绿、五芯片 5/5；
+三远端同哈希。
