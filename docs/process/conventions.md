@@ -1289,7 +1289,8 @@ check 全绿；板上补跑同①口径欠账；真件档验收（i2cget 对拍 
 命令，std Command 零新依赖不破 musl 静态纪律（D-Bus 需 zbus 级大库且 async
 耦合）；轮询节拍由 connect `link_report_period_ms` 控制，HAL 每次 state()
 现读现报，不持 fd 无 ensure（进程面不是设备面）。一轮两调用：`dev show`
-（STATE==100 即在链 + CONNECTION 回落 + TYPE 区分 wifi/有线）→ up 且 wifi
+（STATE==100 即在链 + CONNECTION 回落（仅 wifi；非 wifi 不上报 ssid，2026-12-08
+批834 订正）+ TYPE 区分 wifi/有线）→ up 且 wifi
 再 `dev wifi list --rescan no`（只读缓存不触发秒级扫描；取 IN-USE `*` 行
 真广播名 + 信号质量）。**SIGNAL 是 0–100 质量百分比不是 dBm**，经验线性
 dBm ≈ q/2 − 100 折算注释钉死，q=0 → None 不报假 −100；terse 模式值转义
