@@ -10829,3 +10829,9 @@ axis.rs 生产段注入 → `axis.rs:41` 点名、rc=1；撤除后 329 份源零
 `crate::read::rr3_text_read`，文案形状保持；`rr3_job_read_err` 作分流单点；
 删重复的 `Read` 导入与手写段。判据——定向用例通过、`check.sh` rc=0、
 metrics 0.74%/2.48/8；CI 四腿 `6001b6b` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批826 长跑不增长复扫（`6f0ec2a5`）**：复核日志环/计数键/越权
+节流表/`jobs`·`children`·`due`/brain 历史/面板 HTTP 与各读面，全部有界，
+未发现新增无界增长点。补欠：`counters_rej_new_old` 标题承诺"只点名一次"
+但未断言，补 `ctr_cap_noted` 两断言。判据——`check.sh` rc=0、metrics
+0.74%/2.48/8；CI 四腿 `6f0ec2a` 全绿、五芯片 5/5；三远端同哈希。
