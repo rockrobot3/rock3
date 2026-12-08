@@ -18,6 +18,7 @@
 # 分家，不进 [hardware]/[[pin]] 注入面（不上桥）；装载期缺即红，4→5 为破坏性变更。
 
 schema_version = 5
+machine = "default"
 
 [os]
 route = "distro" # distro | buildroot（双轨见 ADR-0013）

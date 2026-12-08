@@ -32,6 +32,7 @@
 # 双真值点随之消解）。
 
 schema_version = 5
+machine = "esp32-mini"
 
 # [os] 段缺省：route 轴（distro | buildroot）是 Linux 底座镜像路线，rtos 档不适用
 # （rrd 装载对 [os] 只收不读，architecture.md §4.3 注记）。

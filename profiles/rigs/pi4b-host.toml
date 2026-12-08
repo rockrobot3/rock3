@@ -14,6 +14,7 @@
 # schema_version = 5（与 default/distro 同版：[runtime] 段必填，缺即红）。
 
 schema_version = 5
+machine = "pi4b-host"
 
 [os]
 route = "distro" # Pi 4B 跑 Raspberry Pi OS（Debian 13 trixie 真机），发行版快路轨

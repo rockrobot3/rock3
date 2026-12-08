@@ -268,7 +268,7 @@ jobs:
           # 模块名单单点（批356）：从装配单读 enabled_slots——注入循环与镜像断言吃
           # 同一份清单，CI 不再手抄六件。清单空/读不到直接红：空清单会让镜像零模块
           # 装配，而后续步骤仍可能绿。
-          "$pack" --print-slots --repo "$PWD" --profile distro > /tmp/rr3-slots.txt
+          "$pack" --print-slots --repo "$PWD" --profile profiles/variants/distro.toml > /tmp/rr3-slots.txt
           if [ ! -s /tmp/rr3-slots.txt ]; then
             echo "::error title=br-slots::装配单槽位清单为空（模块名单无真值）"
             exit 1
@@ -461,14 +461,14 @@ jobs:
           tmp=/tmp/rr3-bad-root
           rm -rf "$tmp"
           cp -a "$root/usr/lib/rockrobot3" "$tmp"
-          sed -i 's/^chip = "rk3566"/chip = "rk9999"/' "$tmp/profiles/distro.toml"
-          grep -q '^chip = "rk9999"' "$tmp/profiles/distro.toml" || {
+          sed -i 's/^chip = "rk3566"/chip = "rk9999"/' "$tmp/profiles/variants/distro.toml"
+          grep -q '^chip = "rk9999"' "$tmp/profiles/variants/distro.toml" || {
             echo "::error title=br-load-gate::坏档构造失败（chip 行未命中）"; exit 1; }
           rc=0
           qemu-aarch64-static -L "$root" "$bin" \
             --socket /tmp/rr3-bad.sock \
             --contracts "$tmp/contracts" \
-            --profile "$tmp/profiles/distro.toml" > /tmp/rrd-bad.log 2>&1 || rc=$?
+            --profile "$tmp/profiles/variants/distro.toml" > /tmp/rrd-bad.log 2>&1 || rc=$?
           cat /tmp/rrd-bad.log
           [ "$rc" -ne 0 ] || {
             echo "::error title=br-load-gate::坏平台档未被拒（rrd 退出 0）"; exit 1; }

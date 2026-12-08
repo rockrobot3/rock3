@@ -7,19 +7,33 @@
 
 ## 名册
 
-| 文件 | 形态 | 说明 |
+`index.toml`（`schema = 1`）是装配单目录索引：每份装配单一条 `[[profile]]`，字段
+`name` / `kind` / `mode` / `machine` / `file`，`file` 为仓根相对路径。四类落位：
+
+| 目录 | kind | 说明 |
 |---|---|---|
-| `default.toml` | RK3566 参考机 | 16 条绑定（body 12 + cognition 4）+ faces 6 模块，全绑定基线 |
-| `distro.toml` | 发行版快路 | 只绑 body 12；cognition 4 格缺位恰等于 brain provides 全集 |
-| `pi4b-host.toml` | Pi 宿主 | 本机回放 + 显示 + WiFi + 认知；无 capture/vad/servo |
-| `pi4b-solo.toml` | **Pi 4B 单板全链** | 本机麦、本机声卡、本机 pan 舵机、本机 OLED；独立整机 |
-| `pi4b-board.toml` | Pi 当板端点 | rtos 双轴档，经桥与宿主配合（双板台架形态） |
-| `pi4b-host-esp32-classic.toml` | 双板台架 | Pi 宿主 + classic 末梢，测试台架，不是目标形态 |
-| `pi4b-host-esp32s3.toml` | 双板台架 | 同上，S3 末梢 |
-| `esp32-mini.toml` | 桥接微型 | 三格（capture/vad/servo），链路与认知都在宿主 |
-| `esp32s3-mini.toml` | S3 末梢/自治档 | 板载双麦与双轴舵机；单板全链档的基座 |
+| `reference/` | `reference` | 参考机基线 |
+| `products/` | `product` | 整机产品档（单板全链 / 末梢自治） |
+| `rigs/` | `rig` | 台架编排档（宿主 + 板端点 + 双板） |
+| `variants/` | `variant` | 发行版快路与裁剪变体 |
+
+| 文件 | 形态 | mode | 说明 |
+|---|---|---|---|
+| `reference/default.toml` | RK3566 参考机 | host | 16 条绑定（body 12 + cognition 4）+ faces 6 模块，全绑定基线 |
+| `variants/distro.toml` | 发行版快路 | host | 只绑 body 12；cognition 4 格缺位恰等于 brain provides 全集 |
+| `rigs/pi4b-host.toml` | Pi 宿主 | host | 本机回放 + 显示 + WiFi + 认知；无 capture/vad/servo |
+| `products/pi4b-solo.toml` | **Pi 4B 单板全链** | host | 本机麦、本机声卡、本机 pan 舵机、本机 OLED；独立整机 |
+| `rigs/pi4b-board.toml` | Pi 当板端点 | rtos | rtos 双轴档，经桥与宿主配合（双板台架形态） |
+| `rigs/pi4b-host-esp32-classic.toml` | 双板台架 | host | Pi 宿主 + classic 末梢，测试台架，不是目标形态 |
+| `rigs/pi4b-host-esp32s3.toml` | 双板台架 | host | 同上，S3 末梢 |
+| `variants/esp32-mini.toml` | 桥接微型 | rtos | 三格（capture/vad/servo），链路与认知都在宿主 |
+| `products/esp32s3-mini.toml` | S3 末梢/自治档 | rtos | 板载双麦与双轴舵机；单板全链档的基座 |
 
 ## 规则
+
+- 每份装配单顶层带 `machine = "<机型名>"`：rrd 据此定位
+  `hardware/machines/<机型名>.toml` 与 `hardware/machines/axis/`，缺键即拒；命令行
+  `--machine <名>` 可覆盖（物理机器 ≠ 装配档名时用）。
 
 - `schema_version = 5`，`[runtime]` 段必填（缺即红）；字段字典唯一真源是
   [`../base/runtime/rr-registry/src/module.schema.toml`](../base/runtime/rr-registry/src/module.schema.toml)。

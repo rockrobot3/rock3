@@ -6,7 +6,7 @@
   classic 是两个独立芯片平台，ABI/引脚/内存都不同，不共用本册。S3 的**数据面**
   已齐：芯片事实住 [contracts/platform/esp32s3.toml](../../contracts/platform/esp32s3.toml)
   （N16R8、GPIO26–37 被 Flash+PSRAM 占用、不可用脚清单）、装配单
-  [profiles/esp32s3-mini.toml](../../profiles/esp32s3-mini.toml)、接线档
+  [profiles/products/esp32s3-mini.toml](../../profiles/products/esp32s3-mini.toml)、接线档
   `hardware/esp32s3-mini/`、固件门 `platforms` 的 `esp32-gates / ESP32-S3` 腿；
   **但 S3 的实操笔记（串口参数/烧录步骤/接线实物）尚未建立**——需真板到手后按本册
   同形状补 `esp32s3板卡笔记.md`，在此之前不得引用本册充当 S3 的回执。

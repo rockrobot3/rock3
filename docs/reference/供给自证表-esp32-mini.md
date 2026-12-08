@@ -3,7 +3,7 @@
 > 批G ③ 列（点验矩阵轻承载档首行）的填实行。定性沿用
 > [模板](供给自证表模板.md)：**装载门，非行为证据**——只证"描述符没撒谎"
 > （声明值 × 载体事实逐键一致），不证 port 正确；运行期实测归 ⑦ 列 / E4 真板。
-> 声明值唯一数据事实源 = [`profiles/esp32-mini.toml`](../../profiles/esp32-mini.toml)
+> 声明值唯一数据事实源 = [`profiles/variants/esp32-mini.toml`](../../profiles/variants/esp32-mini.toml)
 > （照抄，不手填第二份）；核对门 = rrd 装载链 `rr3_profile_boot_inputs`
 > （matrix.sh ③ 列 24 条 + ④ 列 contract 38 条，含 G6 档位↔watchdog 一致性与
 > L-10 tier↔tier_scope）。

@@ -16,6 +16,7 @@
 # 运行参数段进场（log_ring_cap 与 default 同值）——装载期缺即红，4→5 为破坏性变更。
 
 schema_version = 5
+machine = "distro"
 
 [os]
 route = "distro" # distro | buildroot（双轨见 ADR-0013）

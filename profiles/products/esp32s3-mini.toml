@@ -20,6 +20,7 @@
 # profiles/esp32s3-solo.toml——两个名字会在装载面变成第二真值。
 
 schema_version = 5
+machine = "esp32s3-mini"
 
 [runtime]
 log_ring_cap = 512
