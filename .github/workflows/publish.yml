@@ -75,9 +75,9 @@ jobs:
           for m in act brain connect interact sense power; do
             cargo build -q --locked --release --manifest-path "modules/rr3-$m/Cargo.toml"
           done
-          cargo build -q --locked --release --manifest-path tools/rrctl/Cargo.toml
+          cargo build -q --locked --release --manifest-path tools/cli/rr3-ctl/Cargo.toml
           cargo build -q --locked --release --manifest-path base/ota/rr3-ota-ctl/Cargo.toml
-          cargo build -q --locked --release --manifest-path tools/rr3-pack/Cargo.toml
+          cargo build -q --locked --release --manifest-path tools/cli/rr3-pack/Cargo.toml
 
       - name: 铺镜像根（rr3-pack stage 树）
         env:
@@ -313,7 +313,7 @@ jobs:
           export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.org/simple}"
           export PIP_DEFAULT_TIMEOUT=60
           . "$GITHUB_WORKSPACE/tools/ci/lib/cargo-artifact.sh"
-          cd "$GITHUB_WORKSPACE/tools/esp32-periph-base"
+          cd "$GITHUB_WORKSPACE/tools/firmware/esp32-periph-base"
           fw_args=(
             --release
             --config 'source.crates-io.replace-with="rsproxy-sparse"'

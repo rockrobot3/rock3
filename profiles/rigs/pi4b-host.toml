@@ -9,7 +9,7 @@
 #   - 本地显示面 = MAX7219 双位级联点阵（SPI0 CE0，与 profiles/distro.toml 同格同值）；
 #   - 本地回放面 = USB 声卡（C-Media "Device"，按 CARD 名不钉卡号）；
 #   - 本机没有麦克风/舵机/OLED 的宿主角色：OLED 与双轴舵机是 pi4b-board
-#     （板端点）+ tools/pi-periph-base 的末梢面（W4/W6），不进本档；
+#     （板端点）+ tools/firmware/pi-periph-base 的末梢面（W4/W6），不进本档；
 #     audio.capture/vad 与 act.servo 如实不启用，不用虚构配置讨好装载门。
 # schema_version = 5（与 default/distro 同版：[runtime] 段必填，缺即红）。
 

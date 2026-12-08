@@ -75,7 +75,7 @@ brain 与 CI bash 胶水是仅存的两块非 Rust 面。立规晚于 ADR-0013/0
 - `module.toml` 的 `lang` 字段改 `rust`；"Python 语法检查属人工检查点"随
   conventions §3 的预告收敛为 cargo 检查。
 - `tomllib` 带来的 **≥3.11 运行时门槛自然消失**（Rust 侧 toml 解析已有）。
-- `tools/sim` 的 `which_python3` 能力验证面随最后一件迁移退役；ADR-0014 裁定 4
+- `tools/sim/rr3-sim` 的 `which_python3` 能力验证面随最后一件迁移退役；ADR-0014 裁定 4
   的 brain shim 脚本（`exec python3 -m rr3_brain` + `PYTHONPATH`）同步退役，
   e2e 装配单里 brain 与 sense/interact 同构（entry 指真二进制）。
 - **ADR-0013 裁定 4 维持不动**：OCI 分发格式与"容器不是编排层"不受本裁定影响；

@@ -88,7 +88,7 @@ runs:
         TARGETS: ${{ inputs.targets }}
       run: |
         set -o pipefail
-        # 工具链与 IDF 版本钉死（tools/espidf-std-hello/README.md 登记表同源）。
+        # 工具链与 IDF 版本钉死（tools/firmware/espidf-std-hello/README.md 登记表同源）。
         idf="$HOME/.espressif/frameworks/esp-idf-v5.2.2"
         # Python 版本护栏（批573）：IDF v5.2.2 的 Python 依赖只支持 ≤3.12。镜像
         # 漂到 3.14 时 install.sh 仍会造出 python_env，失败点却落在 esp-idf-sys 的

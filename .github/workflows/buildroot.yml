@@ -262,7 +262,7 @@ jobs:
           # post-build.sh 只调 rr3-pack 做模块/真值集装配：打包器必须是宿主原生
           # （aarch64 产物跑不了），单独 target-dir 不与交叉树混。
           CARGO_TARGET_DIR=/tmp/rr3-build-pack \
-            cargo build -q --locked --release --manifest-path tools/rr3-pack/Cargo.toml
+            cargo build -q --locked --release --manifest-path tools/cli/rr3-pack/Cargo.toml
           pack=/tmp/rr3-build-pack/release/rr3-pack
           install -m 0755 "$pack" /tmp/br-out/images/rr3-pack
           # 模块名单单点（批356）：从装配单读 enabled_slots——注入循环与镜像断言吃

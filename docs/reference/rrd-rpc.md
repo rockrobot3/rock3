@@ -87,7 +87,7 @@
 | `rr3.ctl.domain.set` | `CtlDomainSet` | `target`（`"domain"` / `"axis"`）、`name`（域名或轴 instance）、`key`（白名单：domain → `armed` / `severe_mv`；axis → `current_ceil_ma`）、`value`（布尔或正整数，0 拒）、`evidence`（armed=true / severe_mv / current_ceil_ma 必填，armed=false 可省）、`confirm`（必须 true，二次确认门） | `{"ok":true,"target","name","key","old","new","evidence","effective":"boot",…}`——装配侧策略量写口（批N22 件一，白名单八→九 ctl）：门序=confirm 门→证据四道核→键白名单→文本手术→装载链全量预核→原子落盘→契约记账重记，运行态不动、下次 rrd boot 生效；domain 目标回 `contracts_relogged`，axis 目标回 `echo`（轴档产线写入面回执）；`--manifest` 调试路径无装配单记账，恒拒 `Permission` | `conn/ctl.rs` 的 `rr3_serve_ctl`、`domain_write.rs` 的 `rr3_domain_write_run` |
 
 **CLI 入口覆盖（2026-11-27 批116 对表）**：九方法的客户端入口逐条列此——CLI 白名单在
-`tools/rrctl/src/commands/mod.rs` 的 `COMMANDS`（8 条，由 `command_whitelist` 单测 pin），
+`tools/cli/rr3-ctl/src/commands/mod.rs` 的 `COMMANDS`（8 条，由 `command_whitelist` 单测 pin），
 rrd 方法集在 `rpc.rs` 的 `RR3_RPC_NAMES`（9 条，由长度与 `CtlDomainSet` 下标 pin）；
 两张表**不机械互比**，交叉点就是本表：
 

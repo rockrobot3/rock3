@@ -411,8 +411,8 @@ jobs:
         run: |
           t=$(du -sh /tmp/rr3-build 2>/dev/null | cut -f1)
           eb=""
-          for d in tools/esp32-periph-base tools/espidf-sentinel tools/espidf-std-hello \
-                   tools/esp32-uart-echo modules/rr3-act modules/rr3-sense; do
+          for d in tools/firmware/esp32-periph-base tools/firmware/espidf-sentinel tools/firmware/espidf-std-hello \
+                   tools/firmware/esp32-uart-echo modules/rr3-act modules/rr3-sense; do
             s=$(du -sh "$d/.embuild" 2>/dev/null | cut -f1)
             if [ -n "$s" ]; then eb="${eb}${d##*/}=${s} "; fi
           done

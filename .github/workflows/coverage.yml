@@ -83,11 +83,11 @@ jobs:
           - name: power
             manifest: modules/rr3-power/Cargo.toml
           - name: rrctl
-            manifest: tools/rrctl/Cargo.toml
+            manifest: tools/cli/rr3-ctl/Cargo.toml
           - name: ota-ctl
             manifest: base/ota/rr3-ota-ctl/Cargo.toml
           - name: pack
-            manifest: tools/rr3-pack/Cargo.toml
+            manifest: tools/cli/rr3-pack/Cargo.toml
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

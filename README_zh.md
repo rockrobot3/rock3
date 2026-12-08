@@ -70,8 +70,8 @@ bash tools/ci/check.sh
 
 `check.sh` 运行仓库的完整检查，与 CI 执行的内容一致，需要 Bash 环境。
 
-- 生成新模块骨架：`tools/mkmodule`
-- 无硬件仿真：`tools/sim`
+- 生成新模块骨架：`tools/cli/rr3-mkmod`
+- 无硬件仿真：`tools/sim/rr3-sim`
 - 运行期接口说明（启动参数、RPC、注册规则）：[docs/reference/](docs/reference/)
 
 ## 参与

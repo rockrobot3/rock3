@@ -126,14 +126,14 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | [`../tools/README.md`](../tools/README.md) | 主机侧工具名册：目录 × bin × 用途 |
 | [`../tools/ci/README.md`](../tools/ci/README.md) | `check.sh` 每步跑什么、为什么这么跑 |
 | [`../tools/deploy/README.md`](../tools/deploy/README.md) | 板侧固件烧录：发布制品资产清单、校验后烧录（`flash-artifact.sh`）与裸 espflash 用法 |
-| [`../tools/mkmodule/README.md`](../tools/mkmodule/README.md) | 用 `rr3-mkmod` 生成模块骨架时 |
-| [`../tools/espidf-std-hello/README.md`](../tools/espidf-std-hello/README.md) | espidf std 构建链冒烟件（批W1）：版本钉死登记对表（ESP-IDF/esp-idf-sys/esp-clang/ldproxy）与三坑复现必读 |
-| [`../tools/espidf-sentinel/README.md`](../tools/espidf-sentinel/README.md) | 层③ 哨兵（0.0.7 批D1）：内跑 `rr-core::runtime` 的真板消费者，板上 runbook（双证/三点堆采样/批D2 触发判据） |
-| [`../tools/esp32-periph-base/README.md`](../tools/esp32-periph-base/README.md) | 批B 外设底座档（0.0.5 增补轮五）：OLED+舵机独立固件接线表、烧录 runbook、验收判据四件套 |
-| [`../tools/pi-periph-base/README.md`](../tools/pi-periph-base/README.md) | 树莓派档板侧五端口后端：两个控制面、端口参数与策略面单点、接线表、未收口（与 esp32 档同构） |
-| [`../tools/sim/README.md`](../tools/sim/README.md) | 没有板子要跑全链路时（`rr3-sim`） |
-| [`../tools/pi-periph-probe/README.md`](../tools/pi-periph-probe/README.md) | 板上线取证工具集（15 支探针用法表＋三支判据对表速查） |
-| [`../tools/rrctl/README.md`](../tools/rrctl/README.md) | 总线侧运维 CLI 的命令面（`rr3-ctl`） |
+| [`../tools/cli/rr3-mkmod/README.md`](../tools/cli/rr3-mkmod/README.md) | 用 `rr3-mkmod` 生成模块骨架时 |
+| [`../tools/firmware/espidf-std-hello/README.md`](../tools/firmware/espidf-std-hello/README.md) | espidf std 构建链冒烟件（批W1）：版本钉死登记对表（ESP-IDF/esp-idf-sys/esp-clang/ldproxy）与三坑复现必读 |
+| [`../tools/firmware/espidf-sentinel/README.md`](../tools/firmware/espidf-sentinel/README.md) | 层③ 哨兵（0.0.7 批D1）：内跑 `rr-core::runtime` 的真板消费者，板上 runbook（双证/三点堆采样/批D2 触发判据） |
+| [`../tools/firmware/esp32-periph-base/README.md`](../tools/firmware/esp32-periph-base/README.md) | 批B 外设底座档（0.0.5 增补轮五）：OLED+舵机独立固件接线表、烧录 runbook、验收判据四件套 |
+| [`../tools/firmware/pi-periph-base/README.md`](../tools/firmware/pi-periph-base/README.md) | 树莓派档板侧五端口后端：两个控制面、端口参数与策略面单点、接线表、未收口（与 esp32 档同构） |
+| [`../tools/sim/rr3-sim/README.md`](../tools/sim/rr3-sim/README.md) | 没有板子要跑全链路时（`rr3-sim`） |
+| [`../tools/probes/pi-periph-probe/README.md`](../tools/probes/pi-periph-probe/README.md) | 板上线取证工具集（15 支探针用法表＋三支判据对表速查） |
+| [`../tools/cli/rr3-ctl/README.md`](../tools/cli/rr3-ctl/README.md) | 总线侧运维 CLI 的命令面（`rr3-ctl`） |
 | [`process/ci-workflows.md`](process/ci-workflows.md) | GitHub 侧工作流声明与它的实际地位 |
 
 ## 我该读哪篇（按动作）
@@ -141,7 +141,7 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | 我要…… | 读这里 |
 |---|---|
 | 建立整体图（新人） | [`architecture/architecture.md`](architecture/architecture.md) §1–§3 → 下文"阅读顺序" |
-| 加一个模块 | [`../modules/README.md`](../modules/README.md)（五件）+ [`../tools/mkmodule/README.md`](../tools/mkmodule/README.md) + [`process/naming.md`](process/naming.md) |
+| 加一个模块 | [`../modules/README.md`](../modules/README.md)（五件）+ [`../tools/cli/rr3-mkmod/README.md`](../tools/cli/rr3-mkmod/README.md) + [`process/naming.md`](process/naming.md) |
 | 登记或改一个主题 | [`../contracts/README.md`](../contracts/README.md) 的 topics.toml 裁定，主题表本身在 [`../contracts/topics.toml`](../contracts/topics.toml) |
 | 定义一个事件负载 | [`../contracts/events/README.md`](../contracts/events/README.md) |
 | 查 128B 头 / payload 枚举的字节布局 | [`../contracts/envelope.schema.json`](../contracts/envelope.schema.json) + [`../contracts/golden/README.md`](../contracts/golden/README.md) |
@@ -161,7 +161,7 @@ README、什么时候该点开它"；小节名以文档自身为准，本表只�
 | **今天一共有几个决定悬着 / 这条"待裁"到底裁了没有 / 我该拍哪一刀 / 单元到底依赖实现 crate 还是能力面 crate** | [`process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md`](process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) **§24**（第十轮，决策闭合，`裁-1…裁-14`；登记处四问：**唯一登记处／今天能不能判／不裁的缺省态／裁完落点在哪**；§24.4 十六项**代理推荐**各写足六段，**2026-10-17 全部拍板**——裁定记录唯一落点 = [decisions.md](process/decisions.md)（基-34 收口件））＋ 新类 **L-33**（索引 §11）与收口件 **基-34**（未决对象唯一登记处）＋ **⑨-w 依赖面禁令** | 实测：`待裁` 散在 **18 文件 / 70 处**而无处能答总数，且**已裁的没人撤**（施工图 §6 第三问四轮前就落定了）⇒ 问"该拍什么"之前先问"这条还活着吗"；**依赖面看 Cargo.toml 不看注释**（5/5 单元直依 `rr-hal`，`use rr_hal_api` 零行） |
 | **接一块新板 / 加一类外设 / 引脚与接线冲突 / 电机标定与复位 / 面板该看到什么** | [`process/adr/ADR-0021`](process/adr/ADR-0021-三独立形态与资源供给面-能力原子化补课.md)（裁定：能源是第七位供给、`[pins]` 角色绑定三层对象、九键闭集改判、执行件档案、面板覆盖率门；**修订 2** 六处数据结构改判：`[hardware]` 六物理键下移（**第八轮 实-9 订正计数：实为七个派生键**，裁定源 `RR3_PIN_DERIVED_KEYS: [&str; 7]`）、`pin_id` 等式、`devices.toml` 新立、门 a 六表、校验缺失语义与后果三态、撤名 `Rr3PowerDomain`）+ [`process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md`](process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md)（逐部件十一问盘点、装载期十条校验、批N1…批N7）；裁定记录 D10–D15 与结论行在 [`design/模块设计索引.md`](design/模块设计索引.md) §8、细则在全案 §12；**各平台各缺哪一列**见 [`design/平台接入成熟度.md`](design/平台接入成熟度.md)（六列对表：平台表/装配单/接线档/平台册/流水线腿/真板证据） |
 | 动 OTA 槽位与双轨 | [`../base/ota/README.md`](../base/ota/README.md) + [`../base/runtime/rr-ota/README.md`](../base/runtime/rr-ota/README.md) |
-| 无硬件跑通整条链路 | [`../tools/sim/README.md`](../tools/sim/README.md) |
+| 无硬件跑通整条链路 | [`../tools/sim/rr3-sim/README.md`](../tools/sim/rr3-sim/README.md) |
 | 器件到货做验收 / 装配 / 标定 | [`process/dev/0.0.8/0.0.8版本真件装配与标定手册.md`](process/dev/0.0.8/0.0.8版本真件装配与标定手册.md)（接线对照 [`process/dev/0.0.6/0.0.6版本洛克三号树莓派验证方案.md`](process/dev/0.0.6/0.0.6版本洛克三号树莓派验证方案.md) §5.5.2） |
 | 对照 legacy ESP32 固件 | [`process/legacy-digest.md`](process/legacy-digest.md)（归档台账）+ [`architecture/architecture.md`](architecture/architecture.md) §8（`legacy/` 整树已随 0.0.4 退役批删除，源码在 git 历史） |
 

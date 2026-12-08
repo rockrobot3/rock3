@@ -7,7 +7,7 @@
 
 ## 回执
 
-**2026-11-02 批N43 对表**：新增独立 std 工程 `tools/pi-periph-base`（W4/P0-C Pi 板侧
+**2026-11-02 批N43 对表**：新增独立 std 工程 `tools/firmware/pi-periph-base`（W4/P0-C Pi 板侧
 五端口后端）**进 ④/⑥ 扫面**（非 esp 条件工程，不 SKIP；⑥ 跑 24 测）；前置条件 =
 `rg esp_idf` 本 crate 零命中、`cargo tree` 无 esp-*。同批 `profiles/` 机型集新增
 `pi4b-board.toml`（板端点 rtos 档；host 单轴描述符不能容纳双轴，审查裁定记
@@ -544,7 +544,7 @@ stdout 接成了 `Stdio::null()`，实测 45 处留痕按设计不可达；**202
 判据、红例与逐批转绿面见
 [0.0.5增补轮六全案](dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md) §5/§8/§15 与
 [architecture](../architecture/architecture.md) §13 的"待建"门行；
-同批还须把 `tools/esp32-periph-base` 这类独立固件 crate 从 ④/⑥ 的排除表里放进来（否则"格格双达标"
+同批还须把 `tools/firmware/esp32-periph-base` 这类独立固件 crate 从 ④/⑥ 的排除表里放进来（否则"格格双达标"
 对板侧永远是空话）。本仓规矩不变：**门禁的强度只等于脚本真做的事**。
 
 **2026-11-13 CI 覆盖面重构（"本地只写代码，构建与测试在远端"）**：本地资源有限且
@@ -1027,8 +1027,8 @@ image job 的 `if` 纳入 tag 且对 `head_commit` 做空值兜底；新增 `rel
 为 `null`，不拿 0 冒充）；`rr3-sim --chain` 报告输出"启动基线"行（排除观察者
 rr3-obs，模块注册耗时全列可见），CI sim-chain job 每拍打印同一行。测试面净增
 **4** 条：`registry::tests` +1（health 的 boot_ms 偏移 / 未定格 / 倒退夹 0）、
-`tools/sim` 的 `chain::tests` +3（解析顺序、断供与坏值负例、跳过观察者）。
-验证——`cargo test -p rrd --lib` 309 条全绿、`e2e_ctl` 10 条全绿、`tools/sim` 30 条
+`tools/sim/rr3-sim` 的 `chain::tests` +3（解析顺序、断供与坏值负例、跳过观察者）。
+验证——`cargo test -p rrd --lib` 309 条全绿、`e2e_ctl` 10 条全绿、`tools/sim/rr3-sim` 30 条
 全绿；本机冷/热两档基线已入 status"运行流畅度基线"段，CI 数值待 sim-chain 回执补。
 
 **2026-11-17 失败日志归因单点与 action 运行时（续轮二）**：事实——buildroot 轨五处
@@ -1081,7 +1081,7 @@ gate `scripts` job 先 `--self-test`（好例 + 缺并发/缺超时/版本漂移
 各产品模块 `since_beat_ms` 峰值与末拍相位，判据＝四模块末拍 `running` 且峰值不触各自
 看门狗（观察者不计）；CI `sim-chain` 缺省 hold 60s（`RR3_SIM_HOLD_MS` 覆写）。日志判据
 改为**只认以换行收尾的完整行**（`rr3_log_find`），半行不再提前返回。本机回执：60s /
-117 拍，峰值 201–206ms（看门狗 1000ms）；`tools/sim` 35 测试全绿。
+117 拍，峰值 201–206ms（看门狗 1000ms）；`tools/sim/rr3-sim` 35 测试全绿。
 
 **2026-11-17 rr3-ctl 健康表 BOOT_MS（续轮七）**：事实——`ctl.health` RPC 自 `38089c1`
 起回 `boot_ms`，但 CLI 健康表只有六列，冷启动列在实际运维面不可见（RPC 有、CLI 无）。
@@ -1156,8 +1156,8 @@ clippy 干净；文档门抓出 `0.0.5 方案` 指向旧 `commands.rs` 的断链
 
 **2026-11-18 Windows 独立工程门补腿（续轮十六）**：事实——`host-windows` 只跑
 workspace，独立工程（`modules/*`、`tools/*`、`base/ota/*`）在 Windows 面零覆盖
-（覆盖矩阵缺口④）。处置——先收平台中性子集编译步（`tools/mkmodule` /
-`tools/rr3-codegen`）；**首跑红**：`rr3-sentinel-harness` 依赖
+（覆盖矩阵缺口④）。处置——先收平台中性子集编译步（`tools/cli/rr3-mkmod` /
+`tools/cli/rr3-codegen`）；**首跑红**：`rr3-sentinel-harness` 依赖
 `rr_ipc::transport::uart`（模块按 `linux/macos` 门控，raw termios），Windows 无
 该模块——子集移除并在矩阵登记理由，workflow 注释记根因。判据——host-windows
 新步 success；矩阵缺口④由"未覆盖"改"部分收口（2 个中性工程）"。
@@ -1272,7 +1272,7 @@ scripts job。判据——`commit_msg_audit.py` 自检与主体通过（2 条豁
 必须按各自契约取值，只读退出码会把 ⑯ 的判红误读成绿。
 
 **2026-11-26 批53 烧录面收口（静态一致性）**：事实——`flash-esp32.sh` 直接
-`espflash flash "$ELF"`，分区表靠 cwd 猜；从仓根跑猜不到 `tools/esp32-periph-base/
+`espflash flash "$ELF"`，分区表靠 cwd 猜；从仓根跑猜不到 `tools/firmware/esp32-periph-base/
 partitions.csv`，内置缺省表没有 `spool`，语音段会静默降级；`image-esp32.sh`
 未给 `--partitions` 时同样吃内置表。处置：两条路径都把分区表钉到工程真值并在烧录/
 装配前 `fail-closed` 校验 `spool` 条目；`flash-artifact.sh` 只改示例路径（`~/Downloads`
@@ -1382,7 +1382,7 @@ fanout 丢帧读不到"的前提不成立：`rr3.ctl.status` 早带 `denied_publ
 `watchdog_overruns`，`rr3-ctl status|health` 两侧渲染面也都在（`format_status`/
 `format_health`）。处置——不新增字段、不加第二个读面（同一真值立第二供给路径即债）。
 判据——`grep -n` 对齐三段实现（`rrd/src/conn/ctl.rs` 状态应答、`rrd/src/conn/ctl.rs`
-健康应答、`tools/rrctl/src/commands/mod.rs` 两渲染函数）；本批零代码改动，宁缺勿滥。
+健康应答、`tools/cli/rr3-ctl/src/commands/mod.rs` 两渲染函数）；本批零代码改动，宁缺勿滥。
 
 **2026-11-27 批66 ESP 腿快照补缓存命中信号**：事实——两腿时长差（classic 五门 vs S3 两门，
 8.3 / 15.0 min 量级）缺少"是门数还是缓存未命中"的可读归因；快照注解只有 target 与
@@ -1393,9 +1393,9 @@ fanout 丢帧读不到"的前提不成立：`rr3.ctl.status` 早带 `denied_publ
 不进入任何 `if:` 判据，不改变门数与覆盖面。
 
 **2026-11-27 批63 收尾 推送后漂红审计与根因修复**：事实——收敛后首推 gate 红，注解定位到
-`cargo clippy -D warnings`（workspace 与 `tools/sim` 两处），根因是**头注释内的 markdown
+`cargo clippy -D warnings`（workspace 与 `tools/sim/rr3-sim` 两处），根因是**头注释内的 markdown
 列表后直接接段落**：`rr-registry/src/assemble.rs` 两条 `- ` 项后紧接 `demands` 段落、
-`tools/sim/src/main.rs` 编号列表第 5 项后紧接"另有三个互斥模式"段——两者都触发文档续行
+`tools/sim/rr3-sim/src/main.rs` 编号列表第 5 项后紧接"另有三个互斥模式"段——两者都触发文档续行
 类告警，注释内容本身没错、错在分隔。处置——恢复列表后空行；`assemble.rs` 的 `demands` 段
 压到三行、`main.rs` 尾两段合并，两件仍 ≤15 行。判据——全仓扫描器（列表项后紧接不缩进
 文本行）命中数 0；远端 gate / integration / platforms 三条流水线在 `258778d` 全绿；
@@ -1415,7 +1415,7 @@ fanout 丢帧读不到"的前提不成立：`rr3.ctl.status` 早带 `denied_publ
 `README.md` + `src/`/`atoms/`）齐、可选件（`build.rs`+`sdkconfig.defaults`、`config-<板>.toml`）
 已在 `modules/README.md` 登记，无缺口；tools 侧唯一缺口是**承载平台底座** `pi-periph-base`
 没有根 README（`esp32-periph-base` 有），属平台间结构不对称。处置——补
-`tools/pi-periph-base/README.md`（端口表、两个控制面、策略面单点、接线表、未收口五项，数值
+`tools/firmware/pi-periph-base/README.md`（端口表、两个控制面、策略面单点、接线表、未收口五项，数值
 逐条按 `board.rs` 常数与 `dispatch`/`info_of` 源码核对）；`tools/README.md` 落"板侧后端目录
 同形"裁定（四件事：端口表/策略面/接线/未收口，其余小工具一支一行不另立 README）；
 `docs/README.md` 补导航一行。判据——⑤ 文档门绿（新 README 在导航内、链接可达）、⑬ 仓面
@@ -1725,7 +1725,7 @@ oras 推 `rockrobot3-ota` / `rockrobot3-buildroot`——与 `ci-workflows.md` �
 运行态"（与 `rr3.ctl.ota` 恒拒的实况一致）。判据——⑤ 文档门绿；`ls base/ota/rr3-ota-ctl`
 可见。
 
-**2026-11-27 批110 探针集清点（无改动）**：事实——`tools/pi-periph-probe` 17 支 `.py`，
+**2026-11-27 批110 探针集清点（无改动）**：事实——`tools/probes/pi-periph-probe` 17 支 `.py`，
 README 逐个点名 17 支；`grep -rln 'TODO|deprecated|legacy|旧路径'` 零命中。处置——零改动
 （没有证据支持"某支已退役"就不删，删了等于毁证据链）。判据——README 与文件名逐一对上。
 
@@ -1797,7 +1797,7 @@ selftest/reboot/domain 七路。处置——[rrd-rpc §3](../reference/rrd-rpc.m
 过期：五端口 trait 已迁 `rr-periph-proto::ports`（`pub`，P0-A1）、本地 `ports.rs` 已删；
 S3 已装配并出全链证据；Pi 宿主与 Pi 当板均已兑现。处置——逐条加"2026-11-27 订正"注，
 原计划行保留；§8.2 A1 标"已完成"。判据——⑤ 绿；`base/runtime/rr-periph-proto/src/ports.rs`
-五 trait 均 `pub`，`tools/esp32-periph-base/src/ports.rs` 零命中。
+五 trait 均 `pub`，`tools/firmware/esp32-periph-base/src/ports.rs` 零命中。
 
 **2026-11-27 批120 分压比打印口径根修**：事实——`board.rs` 的
 `ADC_RAIL_DIVIDER_NUM/DEN` 已是 2:1，而 `boot.rs` 启动横幅写死"占位分压 1:1"、
@@ -1962,7 +1962,7 @@ build-riscv64 / merge / firmware）；`workflows_audit` PASS。发布面真跑�
 
 **2026-11-27 批143 S3 真值集成员机械钉**：事实——批140 只做了静态对表（成员名单由
 `rr3_truth_names` 生成、八名文件在树），没有用例保证"真仓 S3 档打包时这些成员不会
-缺"。处置——`tools/rr3-pack/src/tests/profile.rs` 新增 `s3_truth_members_exist`：
+缺"。处置——`tools/cli/rr3-pack/src/tests/profile.rs` 新增 `s3_truth_members_exist`：
 读真仓 `profiles/esp32s3-mini.toml` → `rrd::profile::rr3_profile_parse` →
 `rr3_truth_set` → 逐成员断言 `is_file` / `is_dir`（不引第二份清单）。判据——本地
 `cargo test -p rr3-pack profile` 4 条全绿；gate ④ 同测试集在 CI 真跑。
@@ -4217,7 +4217,7 @@ check-runs success；`rustfmt --check` 通过。边界——注释订正，无�
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
 
-**2026-11-30 批382 rrctl 命令渲染面拆分**：事实——`tools/rrctl/src/commands/mod.rs`
+**2026-11-30 批382 rrctl 命令渲染面拆分**：事实——`tools/cli/rr3-ctl/src/commands/mod.rs`
 465 行，命令流（白名单/信封分流/错误判据）、UDS 传输（连接/帧/回应）与约 270 行
 人读渲染（等宽表/附加行/五命令格式化）挤在一处；渲染是纯函数面，与连接机制
 无关，改表格不动命令流这条边界读不出来。处置——`render_table` 到 `format_reboot`
@@ -4231,7 +4231,7 @@ check-runs success；`rustfmt --check` 通过。边界——注释订正，无�
 下次 `v*` 发布后 OTA/buildroot/distro 入匿名回读；③ 批362 镜像内 brain 系统级
 运行证据（硬件）；④ 每轮例行：漂红核对、`check.sh` + 度量、信息打印与冗余清理。
 
-**2026-11-30 批383 tools/sim 默认演练判据面拆分**：事实——`tools/sim/src/run.rs`
+**2026-11-30 批383 tools/sim/rr3-sim 默认演练判据面拆分**：事实——`tools/sim/rr3-sim/src/run.rs`
 448 行，编排（夹具/起 rrd/发布者轮询/收尾）与判据（rr3-ctl 的 status/状态表/
 health/logs/ota 巡检、sim 源不变量）挤在一处；判据面只读，改巡检不动进程编排
 这条边界从文件里读不出来。处置——判据九函数迁 `run/audit.rs`（114 行），
@@ -4435,7 +4435,7 @@ rustfmt 后 `9a98cd15` gate/integration success（①b 在 Linux 宿主真跑 rr
 **下轮任务拟定**：① 批344 release-anon 首跑归因（03:00 UTC 后读 annotations，按
 tag/类别/签名三面记账，成功回填 status 敞口第 30 行）；② 批345 下次 `v*` 发布后
 OTA/buildroot/distro 入匿名回读（含 distro 首发回执）；③ 批402 结构拆分：
-`tools/rr3-sentinel-harness/src/probe.rs`（462 行）按"上游帧形状门"与"rt/parity
+`tools/harness/rr3-sentinel-harness/src/probe.rs`（462 行）按"上游帧形状门"与"rt/parity
 探测循环"分两件，恢复 500 行硬线余量；④ 批403 扩面前判据基线：本机 oras 对
 `v0.0.8` 跑 `--classes ota,buildroot`，确认两个无 `v` 前缀的包按"缺件"（退出 1）
 而非"取数失败"（退出 2）报，为批345 的扩面留对照；⑤ 每轮例行：两级巡检漂红、
@@ -4712,14 +4712,14 @@ esp32 腿真跑）；`rustfmt --check` 两文件零 diff；metrics 0.41% / CC 2.
 硬件窗口；⑤ 每轮例行：两级巡检、`check.sh` + 度量、信息打印与冗余清理。
 
 **2026-11-30 批420 sim brain 进程/日志原语拆分（416→304+121）**：事实——
-`tools/sim/src/brain/state.rs` 416 行里 113 行是两份演练（`--brain`/`--chain`）共用
+`tools/sim/rr3-sim/src/brain/state.rs` 416 行里 113 行是两份演练（`--brain`/`--chain`）共用
 的进程与日志原语（带日志起子进程、收尾杀进程、套接字/日志有界等待、整行查找与
 超时尾部），其余是 `--brain` 演练策略面（起什么进程、等哪一句、报告怎么拼）；
 机制与策略同文件，`--chain` 的消费点只能隔着演练策略找原语。处置——原语整段原样
 迁 `brain/state/procs.rs`（父文件 `mod procs;` + `pub(crate) use procs::*;`，
 `brain.rs` 的 `pub(crate) use state::*;` 再导出链不变，`crate::brain::*` 五个消费
 点零改动）；`Instant` 导入随原语迁出，父文件收窄为 `Duration`。判据——迁移块
-113 行与原文逐字节相等；head `23d9cf74` gate/integration success（`tools/sim` 单测
+113 行与原文逐字节相等；head `23d9cf74` gate/integration success（`tools/sim/rr3-sim` 单测
 与 sim-chain/sim-assemble 真跑），platforms 由 `0d76242a` 同树补覆盖；
 `rustfmt --check` 两文件零 diff；metrics 0.41% / CC 2.47 / 长函数三档 0 / panic 2 /
 长名 0 / 长睡 0 与基线一致。边界——纯移位 + 再导出，原语行为/文案/超时值零改动。
@@ -4744,11 +4744,11 @@ gate/integration success（scripts 步真跑 `--self-test`），platforms 复跑
 边界——只改巡检工具与该入口文档，不碰源码与流水线定义；额外请求 2–4 次/拍。
 **下轮任务拟定**：① 批344 release-anon 首跑归因（08:58 UTC runs 仍 0，周程活性
 已在巡检显形为"入册 N 天"）；② 批345 下次 `v*` 发布后扩面；③ 批422 拆点台账
-余项复核（重扫 ≥400 行，候选 `tools/sim/src/drill.rs` 403 / `brain/dispatch/turn.rs`
+余项复核（重扫 ≥400 行，候选 `tools/sim/rr3-sim/src/drill.rs` 403 / `brain/dispatch/turn.rs`
 404，均宿主面、gate 快反馈覆盖）；④ 批362 硬件窗口；⑤ 每轮例行。
 
 **2026-11-30 批422 sim drill 参数裁决面拆分（403→228+183）**：事实——
-`tools/sim/src/drill.rs` 403 行里 177 行是旗标组合与取值域裁决（三演练模式互斥、
+`tools/sim/rr3-sim/src/drill.rs` 403 行里 177 行是旗标组合与取值域裁决（三演练模式互斥、
 `--hold-ms` 范围、音频双后端白名单与板面约束、云模式/端点形状），与参数解析编排
 （默认值/逐参步进/赋值表）同文件；判据面零 IO、零进程，是可独立成篇的纯函数族，
 混排后"解析改一行要跨过整段判据"。处置——判据面整段原样迁 `drill/check.rs`
@@ -4964,7 +4964,7 @@ esp 腿窗口——`esp32-periph-base/dialog.rs`（49 行内联测试体）与 `
 与生产面同文件；台账里它们是 esp 面最后两处真实内联测试体。处置——测试体原样迁
 `dialog/tests.rs`、`playout/tests.rs`（父文件只留 `#[cfg(test)] mod tests;`），
 去一层缩进后与原文逐字相等；生产面逐字节未动。交叉核对：两文件只在
-`tools/esp32-periph-base/src/main.rs` 以 `mod dialog; mod playout;` 声明，无跨 crate
+`tools/firmware/esp32-periph-base/src/main.rs` 以 `mod dialog; mod playout;` 声明，无跨 crate
 的 `#[path]` 复用。判据——head `183233e2` gate/integration success；编译验证走
 esp32 腿（`esp32-periph-base-check.sh` 的 `cargo +esp test --no-run`
 features spk-tone,autonomy 会编译 `cfg(test)` 模块），platforms 同头复跑；
@@ -5010,7 +5010,7 @@ state、runtime、boot、mic 六件，按"请求面/状态面/引导面"分界�
 
 **2026-11-30 批435 ⑨-w 依赖键补 TOML 形态核（判据被段形式绕过）+ esp ≥400 面维持现状裁定**：
 事实——⑨-w 的板侧禁令与承载面判据用 `名 =` 行形状匹配，只认内联键；负例实测：
-给 `tools/esp32-periph-base/Cargo.toml` 追加合法的 `[dependencies.rr-hal]` 段后，
+给 `tools/firmware/esp32-periph-base/Cargo.toml` 追加合法的 `[dependencies.rr-hal]` 段后，
 `rr3_step_9w` 仍判 `fail=0`——段形式、`dependencies.rr-hal = …` 点键、
 `[target.'cfg(...)'.dependencies.rr-hal]` 专属表全都旁路，"板侧零实现 crate 依赖"
 的纪律可被无声绕过。处置——新增 `tools/ci/audit/cargo_deps.py`：tomllib 收集
@@ -6457,7 +6457,7 @@ ready 用例里观察者尚未注册，所以该形态此前没被抓到；`sim-
 **0.40%**（163/40324）、CC 均值 **2.47** / 最大 8、>80/>60/>50 行生产函数均 **0**、
 生产 panic **0**、超长函数名 **0**、长睡 **0**；② ≥400 行共 **20 件**，其中
 **8 件是测试文件**（`*/tests.rs`），生产面 **12 件**，最高
-`tools/esp32-uart-echo/src/main.rs` **459 行**（dump/echo 两职责已按函数分层，未越
+`tools/firmware/esp32-uart-echo/src/main.rs` **459 行**（dump/echo 两职责已按函数分层，未越
 硬线）；③ dead_code 豁免 **17 处**：门禁消费常量（`RR3_PANEL_COVER_SETS` 等，
 check.sh ⑩ awk 取词表）、状态机待事件面接线的 API（bt 相位转移、dialog turn 读面）、
 target 条件面（`cfg_attr(not(unix), allow)`）与测试支撑件——**逐处理由近旁在位，
@@ -7500,7 +7500,7 @@ platforms/integration/hosts 在代码头 `03fac17` success、五芯片 5/5）。
 `check.sh` 全 PASS（含 ①b 测试真跑）；三远端同哈希 `793e4cce`；收口巡检
 **rc=0**（gate 在本地头 success，hosts/integration/platforms 在代码头
 `0b5353e` success、五芯片 5/5）。
-**下轮任务拟定**：① 批586 候选：`tools/esp32-uart-echo/src/main.rs`（459 行，
+**下轮任务拟定**：① 批586 候选：`tools/firmware/esp32-uart-echo/src/main.rs`（459 行，
 xtensa 裸金属 echo 夹具）按"控制台输出 / 帧编解码 / 接收状态机"拆模块，
 验收 = CI `esp-uart-echo-check.sh` 编译通过、线上字节序列不变；② 批478 日志
 留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；④ 批345 下次 `v*`
@@ -7581,7 +7581,7 @@ bootconf/rollback 与 sign/install 混居）。处置——根 `tests.rs` 171 �
 验收——15 个函数逐一在位、13 条 `#[test]` 不变、`rustfmt --check` 两文件通过；
 `check.sh` 全 PASS；三远端同哈希 `1c2d3f7b`；收口巡检 **rc=0**（gate 在本地头
 success，hosts/integration/platforms 在代码头 `6811760` success、五芯片 5/5）。
-**下轮任务拟定**：① 批591 候选：`tools/esp32-periph-base/src/playout.rs`（444 行，
+**下轮任务拟定**：① 批591 候选：`tools/firmware/esp32-periph-base/src/playout.rs`（444 行，
 ESP32 音频播放生产面）按职责拆模块，验收 = xtensa 专用门与 `check.sh` 全绿、
 线上字节/时序语义不变；若拆面不清晰则改拆 `rr-bus-api/src/client/tests.rs`
 （461 行）；② 批478 日志留存 B+C（待拍板）；③ 批483 的 C 方案待真板取证后落批；
@@ -8235,7 +8235,7 @@ rc=0、metrics 全 PASS（重复率 0.34%、CC 均值 2.47/最大 8、>50 行生
 `RR3_START_ZERO_BAIL`（25×200ms=5s）封口起流窗，`rr3_read_zero` 在
 `seen=false` 按此阈值点名"起流静默"后重连（重握手会重发 `AUDIO ON`）；
 `seen=true` 仍走 `RESYNC_ZERO_BAIL`（1.6s 断流）。两条阈值同走既有零读计数，
-不新增检查层。**连带修一处批620 接线缺口**：`tools/rr3-audio-rec` 的读循环
+不新增检查层。**连带修一处批620 接线缺口**：`tools/probes/rr3-audio-rec` 的读循环
 用 `_` 兜住 `Err`，把新造的 `BrokenPipe` 挂断吞进"无数据"分支
 （`seen=false` 时不计数），重连被拖到看门狗死线且错误文本丢失；拆出 `Err`
 分支，点名后立即按第 ③ 级重连并复位本段计数。文档对表——`READ_TIMEOUT_MS`
@@ -8934,7 +8934,7 @@ rr-hal lib 74 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC �
 2.47/最大 8、panic 0、>50 行 0、长名 0，有效行 40897）；三远端同哈希
 `92115f24`；CI 四腿 success（gate/hosts/integration/platforms；platforms 10/10、
 五芯片 5/5）——hosts 由红转绿，同时补上批652 遗留的 host-macos 取消覆盖。
-**下轮任务拟定**：① 批654 候选：`tools/rr3-bridge/src/link/conn.rs` 链路写面
+**下轮任务拟定**：① 批654 候选：`tools/services/rr3-bridge/src/link/conn.rs` 链路写面
 审计（上行/下行转发线程写循环在板死+发送队列满时的阻塞面；写预算按路径裁定，
 适用处定档、不适用处写清理由）；存量未定档所有者：`rr3-bridge`、
 `rr3-audio-rec`（reader/session）、`rr3-sentinel-harness`、
@@ -8942,7 +8942,7 @@ rr-hal lib 74 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC �
 （待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
 
 **2026-12-04 批654 桥链路写面审计与停读显形（`7660e04d` / `794c5142`）**：
-事实——审计 `tools/rr3-bridge/src/link/{conn,route,uds}.rs`：UDS 写侧已有 5s
+事实——审计 `tools/services/rr3-bridge/src/link/{conn,route,uds}.rs`：UDS 写侧已有 5s
 `SO_SNDTIMEO`（对端停读显形），而 UART 下行写是缺省阻塞——板停读+内核发送
 队列满时下行线程永久挂死，`UartDead` 报不出去，桥成僵尸只能人工重启。**根因
 耦合**：不能只加写预算——旧上行线程阻塞在 `read(2)` 上，写侧断链唤醒不了它；
@@ -8960,14 +8960,14 @@ rr-hal lib 74 测、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC �
 （+2）、`check.sh` rc=0、metrics 全 PASS（重复率 0.33%、CC 均值 2.47/最大 8、
 panic 0、>50 行 0、长名 0，有效行 40916→40919）；三远端同哈希 `794c5142`；
 CI 四腿 success（gate/hosts/integration/platforms；platforms 10/10、五芯片
-5/5）。**下轮任务拟定**：① 批655 候选：`tools/rr3-audio-rec/src/{reader,session}.rs`
+5/5）。**下轮任务拟定**：① 批655 候选：`tools/probes/rr3-audio-rec/src/{reader,session}.rs`
 写面审计（会话握手行与录音链路的写阻塞面按同一判据裁定）；存量未定档所有者
 剩 `rr3-audio-rec`、`rr3-sentinel-harness`、`pi-periph-base/src/ports.rs`；
 ② 批478 日志留存 B+C（待拍板）；③ 批483 C 方案待真板；④ 批345 待 `v*`
 发布窗；⑤ 每轮例行。
 
 **2026-12-04 批655 audio-rec 开口统一写预算（`576a8bc7`）**：事实——审计
-`tools/rr3-audio-rec/src/{session,reader}.rs` 写面：三处写（首连握手 OFF/ON、
+`tools/probes/rr3-audio-rec/src/{session,reader}.rs` 写面：三处写（首连握手 OFF/ON、
 收兵 AUDIO OFF、重连失败补发 OFF）都走缺省阻塞写。板停读+发送队列满时：首连
 握手期看门狗尚未武装；收兵期 `finish_threads` 的 `rr3_join_reader` 无上界；
 重连失败路径在看门狗解武装状态下阻塞——三种形状都会让进程只能被外部杀掉。
@@ -8981,13 +8981,13 @@ metrics 全 PASS（重复率 0.33%、CC 均值 2.47/最大 8、panic 0、>50 行
 25min 后 success，属 apt 镜像慢，不是代码红）。本件为开口单点接线，机制面由
 rr-ipc `write_timeout_*` 用例覆盖，接线由编译与既有套件/门禁验证（本 crate
 无 pty 夹具，不新造注入面）。**下轮任务拟定**：① 批656 候选：
-`tools/rr3-sentinel-harness/src/run.rs` 写面（哨兵对板写命令的阻塞面按同一
+`tools/harness/rr3-sentinel-harness/src/run.rs` 写面（哨兵对板写命令的阻塞面按同一
 判据裁定）；存量未定档所有者剩 `rr3-sentinel-harness`、
 `pi-periph-base/src/ports.rs`；② 批478 日志留存 B+C（待拍板）；③ 批483 C
 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
 
 **2026-12-04 批656 哨兵看门狗令牌约束（`9fdd1711`）**：事实——审计
-`tools/rr3-sentinel-harness/src/{run,main,probe}.rs`：写（注册/心跳应答）与读
+`tools/harness/rr3-sentinel-harness/src/{run,main,probe}.rs`：写（注册/心跳应答）与读
 （收帧）都可无界阻塞；**裁定不设 per-write 预算**——一次性对拍器的策略是全程
 看门狗（`WATCHDOG_BASE_SECS` + 每拍）先于 open 启动，阻塞到点显形为环境性
 失败 exit 2，而不是被判据面误记成 FAIL=1（破坏 0/1/2 退出码语义）。机制化：
@@ -8999,13 +8999,13 @@ rc=0、metrics 全 PASS（重复率 0.33%、CC 均值 2.47/最大 8、panic 0、
 gate/integration/platforms success（platforms 10/10、五芯片 5/5）；**hosts
 结论 failure 但非代码红**——host-windows success，host-macos 被取消（runner
 未获取，排队约 20min），按既有纪律由下一代码推送补覆盖（批657），不冒领。
-**下轮任务拟定**：① 批657 候选：`tools/pi-periph-base/src/ports.rs`（Pi 板侧
+**下轮任务拟定**：① 批657 候选：`tools/firmware/pi-periph-base/src/ports.rs`（Pi 板侧
 UART 后端）写面——按本组同一判据裁定写预算适用性；同拍补 hosts 覆盖；至此
 "存量未定档所有者"清单清空；② 批478 日志留存 B+C（待拍板）；③ 批483 C
 方案待真板；④ 批345 待 `v*` 发布窗；⑤ 每轮例行。
 
 **2026-12-04 批657 Pi 板侧回包写预算（`3ddfddf6`）**：事实——审计
-`tools/pi-periph-base/src/{ports,uart,app}.rs`：读侧已有字节超时+无进展预算
+`tools/firmware/pi-periph-base/src/{ports,uart,app}.rs`：读侧已有字节超时+无进展预算
 （`LINE_BYTE_TIMEOUT_MS`/`FRAME_GAP_BUDGET`），写侧（`reply` 行应答、
 `frame_send_response` 帧回包）是缺省阻塞写；本件单线程控制面且**无全程
 看门狗**，宿主停读+发送队列满会永久冻住舵机/面板。处置：开口单点
@@ -9787,7 +9787,7 @@ PASS。判据——`metrics --self-test` 全 PASS（新增 Python 档一例：1+
 均值回落到 **4.72** 并把基线跟到 4.72。判据——`check.sh` rc=0（含 ⑪ 步 PASS）；
 `dead_code` 自检五例全 PASS；`metrics` Python 档 4.72/33（403 函数）；文档门 rc=0；
 三远端同哈希 `98509b80`。**下轮任务拟定**：① 批700：`too_many_arguments` 余量两处
-结构体化（`tools/sim/src/drill/repo.rs`、`base/runtime/rrd/tests/support/inst.rs`，
+结构体化（`tools/sim/rr3-sim/src/drill/repo.rs`、`base/runtime/rrd/tests/support/inst.rs`，
 沿用批686/687 的上下文结构体法，测试支撑件先判是否值得拆）；② 批701：OTA `bootenv`
 回滚链机制审计（沿用 677/679 的时序缝/绕过面方法）；③ 批478/483/批345 外部待办；
 ④ 每轮例行。
@@ -10846,7 +10846,7 @@ fw_env.config 仍整读，而签名/密钥读早已带帽。处置：crate 级 `
 **2026-12-08 批828 rrctl 日志尾读按尾块取（`1619b8b0`）**：`logs --unit|--file`
 为取末 50 行整读日志；per-unit 日志跨重启存活、可达 MB 级。处置：定位
 64 KiB 尾块（起点 >0 丢残行）后取末 50 行，错误文案保持并抽 `rr3_tail_err`
-单点；⑨-aa 扩到 `tools/rrctl`（342 份源零命中）；补 `tail_block_capped`。
+单点；⑨-aa 扩到 `tools/cli/rr3-ctl`（342 份源零命中）；补 `tail_block_capped`。
 判据——rrctl 38 用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `1619b8b` 全绿、五芯片 5/5；三远端同哈希。
 
@@ -10863,7 +10863,7 @@ metrics 0.74%/2.48/8；CI 四腿 `0aa9368` 全绿、五芯片 5/5；三远端同
 
 **2026-12-08 批831 打包器读面并入带帽入口（`481c8580`）**：`rr3-pack` 三处
 装配单/manifest 读取仍整读，而同包已依赖 rrd 的带帽入口。处置：三处改走
-`rrd::read::rr3_text_read`（1 MiB），文案保持；⑨-aa 扩到 `tools/rr3-pack`
+`rrd::read::rr3_text_read`（1 MiB），文案保持；⑨-aa 扩到 `tools/cli/rr3-pack`
 （361 份源零命中）。判据——`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `481c858` 全绿、五芯片 5/5；三远端同哈希。
 

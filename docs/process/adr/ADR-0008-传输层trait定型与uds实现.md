@@ -8,7 +8,7 @@
 
 `rr-ipc/src/transport/mod.rs` 的头注曾把 `trait Transport` 的签名推给 M2"一并定"，理由是
 "以免现在造一个 ADR-0007 §裁定 3 要推翻的接口"。M2 收口（rrd supervisor 已进树）时该定型
-不再可拖：M3 起的模块（sense/interact/brain）、`tools/sim` 的假设备、M5 的 shm 全都以
+不再可拖：M3 起的模块（sense/interact/brain）、`tools/sim/rr3-sim` 的假设备、M5 的 shm 全都以
 "UDS 客户端"为先验，若不先定接缝，各端会各自手搓 socket 代码。
 
 ## 决策

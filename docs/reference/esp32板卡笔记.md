@@ -16,7 +16,7 @@
 - **权威落点声明**（只引不抄）：串口排障四实锤唯一落点 =
   [0.0.7 方案 §9.4 ⑥](../process/dev/0.0.7/0.0.7版本洛克三号ESP32系统级验证方案.md)；
   esp-idf 版本组合唯一落点 = 0.0.7 方案批W1 登记；板上 runbook 唯一落点 =
-  0.0.7 方案 §9 / [tools/espidf-sentinel/README.md](../../tools/espidf-sentinel/README.md)。
+  0.0.7 方案 §9 / [tools/firmware/espidf-sentinel/README.md](../../tools/firmware/espidf-sentinel/README.md)。
   本笔记只做实操聚合与证据台账。
 
 ## 1 硬件与接线
@@ -77,7 +77,7 @@
 
 HARNESS_EXIT=0（14 PASS：注册 / 8 拍心跳 195–204ms / round-trip id=9001 回显）
 + 三点 RAM（boot 295672B → roundtrip min_free 250620B ≈ 启动堆 85%）。权威
-落点 [tools/espidf-sentinel/README.md](../../tools/espidf-sentinel/README.md)
+落点 [tools/firmware/espidf-sentinel/README.md](../../tools/firmware/espidf-sentinel/README.md)
 （实测报告回填件），本笔记不重复。
 
 ### 3.3 批E 层④ 桥 e2e（2026-10-11，`870cfe6`+`567c832`）

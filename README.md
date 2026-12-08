@@ -69,8 +69,8 @@ bash tools/ci/check.sh
 
 `check.sh` runs the repository's full checks, matching what CI runs; a Bash environment is required.
 
-- Generate a new module skeleton: `tools/mkmodule`
-- Hardware-free simulation: `tools/sim`
+- Generate a new module skeleton: `tools/cli/rr3-mkmod`
+- Hardware-free simulation: `tools/sim/rr3-sim`
 - Runtime interface reference (startup arguments, RPC, registration rules): [docs/reference/](docs/reference/)
 
 ## Contributing

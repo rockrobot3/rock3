@@ -93,7 +93,7 @@ brain 订阅（经 rrd 广播全收）`rr3-sense/audio/pcm`（stream，`pcm_b64`
   `rr3-interact/tts/text` 是 registered request 主题），经 `rr3.call` 走事务面，
   与 ADR-0007 决策一的分层一致。
 
-### 裁定 4：四真进程 e2e 落在 `tools/sim`（`--brain` 演练），编排与既有演练同构
+### 裁定 4：四真进程 e2e 落在 `tools/sim/rr3-sim`（`--brain` 演练），编排与既有演练同构
 
 `rr3-sim --brain`：夹具（临时目录 + 套接字 + 三份 wire manifest：sense 的 entry 指向
 `modules/rr3-sense/target/debug/rr3-sense`，interact 同理，brain 指向演练现场生成的
@@ -128,5 +128,5 @@ stdout 出现"对话轮完成"证据 → `rr3-ctl status` 断言三模块 runnin
   e2e 真总线回路（两端谁漂移谁红）；mock/real 双路意味着"云客户端已验证"必须区分
   路径陈述（mock 全绿 ≠ 真云可用）。
 - 校验项：brain 单测 stdlib `unittest`（独立工程本地实跑，条数登记 conventions §2，
-  类比 tools/rrctl 的登记方式）；`tools/sim` 新增用例随 ④ 步编译面进七步门之外的
+  类比 tools/cli/rr3-ctl 的登记方式）；`tools/sim/rr3-sim` 新增用例随 ④ 步编译面进七步门之外的
   本地测试；check.sh 七步既有判据一条不改。

@@ -97,4 +97,4 @@ covers 空是**如实申报**：模型行不是 `assemble.toml` 槽表里的键�
   `module.toml`、`config.toml`（注释与完整根）；
 - `contracts/topics.toml`（39→42，request 19→22）、`rr-registry` 两处 pin；
 - `modules/rr3-interact/src/panel/server.rs`（23→26 + 三门单测）、`www/index.html`；
-- `tools/sim/src/brain.rs`（演练档同语义）。
+- `tools/sim/rr3-sim/src/brain.rs`（演练档同语义）。

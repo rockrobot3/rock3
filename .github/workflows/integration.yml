@@ -127,7 +127,7 @@ jobs:
         uses: ./.github/actions/guarded-run
         with:
           title: pack-build
-          command: CARGO_TARGET_DIR=/tmp/rr3-build cargo build -q --locked --release --manifest-path tools/rr3-pack/Cargo.toml
+          command: CARGO_TARGET_DIR=/tmp/rr3-build cargo build -q --locked --release --manifest-path tools/cli/rr3-pack/Cargo.toml
       - name: 保底轨装配冒烟（post-build.sh → rr3-pack）
         uses: ./.github/actions/guarded-run
         with:

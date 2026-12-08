@@ -72,7 +72,7 @@ classic W7 真板实测（2026-11-21）暴露两个不同性质的问题：
 
 ## 施工与验收
 
-- `tools/esp32-periph-base/Cargo.toml` 增 `no-http = []`。
+- `tools/firmware/esp32-periph-base/Cargo.toml` 增 `no-http = []`。
 - `start_httpd` 在 `wifi_bringup` + net 心跳之后按 `cfg(feature = "no-http")`
   提前返回；默认档不变。
 - CI 增 classic `autonomy,tts,no-http` 构建腿（不新增工作流）。

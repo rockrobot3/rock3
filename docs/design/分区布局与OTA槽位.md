@@ -205,7 +205,7 @@ CLI 的成功行因此带有序后续步骤（`先 arm 后 switch`）——工�
 
 ## 0.0.5 增补轮六 批N18 件二：ESP32 形态（rtos 档）升级语义定案
 
-范围＝微型形态（ESP32，`tools/esp32-periph-base`，4MB flash）；上文 A/B 槽布局是
+范围＝微型形态（ESP32，`tools/firmware/esp32-periph-base`，4MB flash）；上文 A/B 槽布局是
 RK3566/树莓派 host 档的，本段是 rtos 档自己的明文结论（[全案 §17 批N5](../process/dev/0.0.5/增补轮六/0.0.5增补轮六——底座资源模型与能力面抽象补课全案.md)
 「升级与回滚」行判据：表内"不能"一格必须带触发条件；"不可回滚"也是一句合格答案，
 但必须写进表）。真值单点维持：`rr-ota` 常量与 `cargo test -p rr-ota` 只管 host 档

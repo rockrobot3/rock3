@@ -49,12 +49,12 @@
   矛盾消解三处：M3 行（真麦回放）／M4 行与能力表 brain 行（云凭据联调）各附订正注记；契约面补核三项（CRC32 golden 对拍 PASS／src_task 宿主行为面／interact 路由计数 pin）结论落计划册 §3。U/V 轮散段（下文"生产栈实机勘查"起）保留为历史注记。
 - **批N37（T1 余敞口五件现场验证，2026-11-01 立册）**：本机半边＝五件现状精查＋`ping_probe.py` 补缺＋现场 runbook（计划册＝[批N37开发计划与T1余敞口五件验证](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N37开发计划与T1余敞口五件验证.md)）；**已收口**：条目 4/5/6/9 PASS；条目 7 DoA 由批N39 收口（分侧 3×10 PASS，[实测/0003](evidence/实测/0003.md)）。
 - **批N38（部署面收敛，2026-11-02 立册）**：件一 ALSA 电平持久化（`rrd.service` `ExecStartPre`＋出厂轨 `S99rrd` 同语义）／件二 配置漂移门 `tools/deploy/verify-board-config.sh`＋门禁 ⑥b 自检／件三 探针用法表收编——计划册＝[批N38开发计划与部署面收敛](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N38开发计划与部署面收敛.md)。上游＝批N37 暴露的两类静默失效（ALSA 易失＋配置未铺板）。
-- **批N40（P0-A 端口 trait 共享化，2026-11-02 立册）**：S3 骨架轨与 T3 的共同前置（三平台计划 §8/W3）——A1 五端口 trait 迁入 `rr-periph-proto::ports`／A2 机制核 `tools/periph-mech`／A3 esp32 适配层收薄／A4 ADR-0024 边界节——计划册＝[批N40开发计划与P0A端口共享化](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N40开发计划与P0A端口共享化.md)。**码面已收口（2026-11-02，A1–A5）**：A1 `241fd5d`／A2 `f749fd7`（17 测）／A3 `6d357ef`（适配层 −386/+145）／A4 `c22de51`／A5 本笔——零 `esp_idf` 命中、依赖树无 esp-idf、甲面构建+单测编译 PASS、check.sh 全绿、三远端判等；**U3 现场 canonical digest 已由批N39 收口**：旧 `b15b496` 与新 P0-A 同脚本抓 10 条命令 **10/10 digest 逐条相等**（[对拍/0001](evidence/对拍/0001.md)）。
+- **批N40（P0-A 端口 trait 共享化，2026-11-02 立册）**：S3 骨架轨与 T3 的共同前置（三平台计划 §8/W3）——A1 五端口 trait 迁入 `rr-periph-proto::ports`／A2 机制核 `tools/libs/periph-mech`／A3 esp32 适配层收薄／A4 ADR-0024 边界节——计划册＝[批N40开发计划与P0A端口共享化](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N40开发计划与P0A端口共享化.md)。**码面已收口（2026-11-02，A1–A5）**：A1 `241fd5d`／A2 `f749fd7`（17 测）／A3 `6d357ef`（适配层 −386/+145）／A4 `c22de51`／A5 本笔——零 `esp_idf` 命中、依赖树无 esp-idf、甲面构建+单测编译 PASS、check.sh 全绿、三远端判等；**U3 现场 canonical digest 已由批N39 收口**：旧 `b15b496` 与新 P0-A 同脚本抓 10 条命令 **10/10 digest 逐条相等**（[对拍/0001](evidence/对拍/0001.md)）。
 - **批N39（DoA 现场收口，2026-11-02 现场会话）**：计划册＝[批N39开发计划与DoA现场收口](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N39开发计划与DoA现场收口.md)。现场板型校正：实板为 **ESP32 classic 4MB**；Pi 装机 drop-in 已由批N42 从 S3 切到 classic（S3 档保留给 S3 独立平台，矩阵见批N42）。实况：U3 抓取口径修正后新固件两次自等 **10/10**（SCAN 7 行）；AB 锚点 L=-1.25/R=+2.18 → **镜像映射**；**DoA 分侧 3×10 通过**：左首轮 6/10（7 有效）未过、**重测 8/10（8 有效全对）**；中 **10/10**（原始 1/10，固定通道偏置 -1.115 校正后 10/10）；右 **10/10**——证据 [实测/0003](evidence/实测/0003.md)（中段同时作零位标定，左右为 held-out）；OLED 黑屏根因＝充电宝供电质量（换 Mac USB 后 boot `I2C [3C]`＋`OLED init 一次过`），无绑定注入时运行面自愈恒跳过（`selfheal_skip` 293176）为“不恢复”半边——**已由批N41 收口**（board 回退＋写失败 force；运行面每拍退役）；**P0-A U3 旧/新固件对拍 10/10 收口**（[对拍/0001](evidence/对拍/0001.md)）。
 - **批N39 现场三线环回自检（2026-11-02）**：Pi pin8(GPIO14/TX)↔pin10(GPIO15/RX) 短接，5 组 ASCII/二进制模式逐字节回显 **5/5 PASS**；恢复三线后 `rr3-sense` 板面流就绪（16000Hz/2ch/s16le）、五模块 running——证据 [实测/0005](evidence/实测/0005.md)。
 - **批N41（OLED 无绑定自愈回退与自愈护栏，2026-11-02）**：计划册＝[批N41-OLED无绑定自愈回退与自愈护栏](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N41-OLED无绑定自愈回退与自愈护栏.md)。**已收口**：件一 注入优先、缺席回编译期装配锚（boot 解卡＋写失败 force）；件二 9 时钟后 SDA 仍低不硬打 STOP；**运行面每拍 bit-bang 自愈退役**（首版每拍 force 致 SCAN 第 3 点复位，修订后 SCAN 恢复 7 行）；真板冷启动 `I2C boot 解卡✓`＋`[3C]`＋`OLED init✓`、屏亮；U3 10/10 与基线相等、`selfheal_skip=0`、无复位——证据 [实测/0004](evidence/实测/0004.md)。
 - **批N42（部署档 profile 选择订正与平台矩阵，2026-11-02）**：计划册＝[批N42-部署档profile选择订正与平台矩阵](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N42-部署档profile选择订正与平台矩阵.md)。**已收口**：Pi 装机 `rrd.service.d/profile.conf` 从 S3 档切 `pi4b-host-esp32-classic.toml`（备份 `.bak-n42`）；五模块 running、sense 板面流就绪；S3 档保留给 S3 独立平台；矩阵＝classic 快速部署／**Pi4 独立已立 `pi4b-host.toml`（N44；2026-11-06 起 Pi 装机默认已切此档，`profile.conf.bak-n44` 备份）**／`pi4b-host-esp32s3.toml` Pi+S3／`esp32s3-mini.toml` S3 单板／RK3566 用现成 `default.toml`/`distro.toml`（chip=rk3566）——证据 [实测/0006](evidence/实测/0006.md)。
-- **批N43（W4/P0-C Pi 板侧五端口后端，2026-11-02 立册，N43-1/N43-2/N43-3/N43-5 已收口；N43-4 部分通过，U3 三端相等；仅 rail 挂起）**：计划册＝[批N43-W4-P0C-Pi板侧五端口后端](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N43-W4-P0C-Pi板侧五端口后端.md)。件表 N43-1 装配面（`profiles/pi4b-board.toml`＋`hardware/pi4b-board/wiring.toml`＋Pi 平台表构造回填；**审查裁定：板端点取 rtos 档、distro tilt 撤登**——host 单轴描述符不能容纳双轴，详见计划册 §1.1）／N43-2 `tools/pi-periph-base` 五端口（UART=`Rr3UartConn`、I2C=`I2C_RDWR`、PWM=sysfs、ADC=ADS1115 A0、Clock=`CLOCK_MONOTONIC`；零 `esp_idf`，macOS 24 测通过，aarch64 check 通过，详见 §1.2）／N43-3 Pi aarch64 release 构建与 `nm`/`strings`/`cargo tree` 零 `esp_idf`（[实测/0007](evidence/实测/0007.md)）／N43-4 W5/T3 验收**部分通过**：UART 1.5M/OLED 0x3C/servo 全行程/set_bindings；U3 classic/Pi/S3 三端逐字相等 `5432ac1f…`（classic 修复行面 FACE 记账；S3 烧录后两轮 10/10）、U5 共享 digest；S3 OLED 冷启动 0x3C/init ✓、S3 双轴全行程与 S3 30min 长跑通过（1800s/0 错/0 复位）、Pi 30min 长跑通过（1800s/0 错/0 复位、throttled=0x0）、rail 挂起（实物 ADS 不跟随，未装配时 Err 契约在案）；[实测/0009](evidence/实测/0009.md)（预检 [0008] 为历史）／N43-5 收口（check.sh 全绿、三端判等、conventions/status/计划册同步）。W4 只把 **Pi 当板**；classic 仍是快速部署验证，S3/Pi4/RK3566 为独立平台。
+- **批N43（W4/P0-C Pi 板侧五端口后端，2026-11-02 立册，N43-1/N43-2/N43-3/N43-5 已收口；N43-4 部分通过，U3 三端相等；仅 rail 挂起）**：计划册＝[批N43-W4-P0C-Pi板侧五端口后端](process/dev/0.0.8/整理窗后/0.0.8版本整理窗后——批N43-W4-P0C-Pi板侧五端口后端.md)。件表 N43-1 装配面（`profiles/pi4b-board.toml`＋`hardware/pi4b-board/wiring.toml`＋Pi 平台表构造回填；**审查裁定：板端点取 rtos 档、distro tilt 撤登**——host 单轴描述符不能容纳双轴，详见计划册 §1.1）／N43-2 `tools/firmware/pi-periph-base` 五端口（UART=`Rr3UartConn`、I2C=`I2C_RDWR`、PWM=sysfs、ADC=ADS1115 A0、Clock=`CLOCK_MONOTONIC`；零 `esp_idf`，macOS 24 测通过，aarch64 check 通过，详见 §1.2）／N43-3 Pi aarch64 release 构建与 `nm`/`strings`/`cargo tree` 零 `esp_idf`（[实测/0007](evidence/实测/0007.md)）／N43-4 W5/T3 验收**部分通过**：UART 1.5M/OLED 0x3C/servo 全行程/set_bindings；U3 classic/Pi/S3 三端逐字相等 `5432ac1f…`（classic 修复行面 FACE 记账；S3 烧录后两轮 10/10）、U5 共享 digest；S3 OLED 冷启动 0x3C/init ✓、S3 双轴全行程与 S3 30min 长跑通过（1800s/0 错/0 复位）、Pi 30min 长跑通过（1800s/0 错/0 复位、throttled=0x0）、rail 挂起（实物 ADS 不跟随，未装配时 Err 契约在案）；[实测/0009](evidence/实测/0009.md)（预检 [0008] 为历史）／N43-5 收口（check.sh 全绿、三端判等、conventions/status/计划册同步）。W4 只把 **Pi 当板**；classic 仍是快速部署验证，S3/Pi4/RK3566 为独立平台。
 - **静态生产审计（2026-11-07）**：全仓 [P0/P1/P2 报告](process/dev/0.0.8/静态生产审计/0.0.8版本静态生产审计-全仓.md)。**P0-1 已修**：esp 构建档 `.cargo/config.toml` 移除本机绝对 `IDF_PATH`，改由 `tools/ci` 的 `$HOME` 版本钉克隆/显式 env；**P0-2** `net.bt` placeholder 被 5 份装配单当 present/bound、**P0-3** 无 ALSA feature 时 HAL 静默落 sim、**P0-4** `pi4b-host-esp32s3`/classic 组合档缺宿主 UART/音频后端声明且单 UART 归属未定、**P0-5** 源码区 `target/` 未清——按审计 §5 顺序处理；**P1** fmt 61/166、clippy 75、CC 605/1699、fn 名 332、重复 270、cognition 未验、OTA 签名待验；W6 rail 仍待硬件（GPIO1 约 10k 上拉/分压比 1.80）。
 - **W6（Pi 宿主 × S3 板冒烟，2026-11-07）**：Pi `/dev/ttyAMA0` 1.5M 三线直连 S3 UART2 41/42；`frame_probe.py`（`RR3_PROBE_BOARD=s3`）从 Pi 跑 **10/10**，`U3_FRAME_DIGEST=5432ac1f…` 与 classic/Pi/S3 逐字相等；`set_bindings` S3 `mismatch=0`、`selfheal_skip=0`；`PAN 60/120`、`TILT 80/100`、`SERVO 90 90`、`OLED S3 W6 PI HOST` 均 OK；物理 OLED/双轴现场确认正常；rail 分压已接、S3 固件饱和保护已烧：`RAIL rail=5574mV raw=3455` 有效读数（旧 6256mV/4095/ok 假 OK 消失），DMM 对拍待做；Pi 默认仍 N44，全 rrd 五模块组合档未跑——证据 [0011](evidence/实测/0011.md)。
 - **N44（Pi4 独立 host-only 装配档，2026-11-06）**：新增 `profiles/pi4b-host.toml`＋`hardware/pi4b-host/wiring.toml`；host 档、本机末梢仅 MAX7219（`ui.face.spi` spidev0.0）与 USB 声卡回放，act/sense 不启用（八格三模块 connect/interact/brain）；机型集 pin＋形状 pin（`pi4b_host_profile_shape_n44_harness`）＋rrd boot drill（`pi4b_host_profile_boot_inputs_drill`）全绿；Pi 实机验收通过（三模块 running、WiFi `linux` 链路 `WXYYBG`、显示/播放面就绪、`/api/face` 与 `/api/beep` 成功、USB 声卡现场确认有声、selftest face/speaker pass；[实测/0010](evidence/实测/0010.md)）；**systemd 默认已切 `pi4b-host.toml`（备份 `.bak-n44`，`RR3_HAL_BACKEND=linux`，rrd active/enabled）**；MAX7219 已接线并现场确认 happy 表情（8×16 两片各一张脸）；voiceHAT 采集实测 3s 16k 立体声 RMS=0/peak=0、无采集控件，**不纳入 host-only**（N44 仍 MAX7219+USB 回放）；**N44 host 30min 长跑通过**（1800s/178 tick/59 face/29 beep/fails=0、三模块全程 running、throttled=0x0）；selftest `relay` 腿已按能力面 `n-a`，N44 `verdict=pass`（新模块 `.bak-n44selftest` 备份）。rail 仍挂起；N43-4 仅余 rail 实测。
@@ -65,7 +65,7 @@
   `b11dd2f` rr3-pack 真值集 / `9b7d4f7` n1-7 `contracts/platform/` 三份 + 读表器 + 组合件申报面 /
   `0abd5a3` n1-8 表情真值点 + `rr3-codegen` + 门 f 接线 / `0e7bc6d` n1-9 校验 ⑤-a/⑤-b/⑧-b/③ 三空间/④-b /
   `bbc853d` n1-10 L-14 器件级探测 + 收口文档回写）：连带进树的 `.rs` 有 `rrd/src/profile.rs`·`wiring.rs`(新 500 行)·`daemon.rs`、
-  `rr-registry/src/roles.rs`·`devices.rs`(新 265 行)·`lib.rs`、`tools/rr3-pack/src/main.rs`、`tools/sim/src/assemble.rs` 与 4 份 e2e。
+  `rr-registry/src/roles.rs`·`devices.rs`(新 265 行)·`lib.rs`、`tools/cli/rr3-pack/src/main.rs`、`tools/sim/rr3-sim/src/assemble.rs` 与 4 份 e2e。
   **台账说谎的机制**：本行是"立项那一轮"的在制品记录，而开工事实进了下面各批的条目、没有回改这一行
   ⇒ 一个只读本行的读者会得出"契约层一行没写"的结论。修法已立为纪律（conventions §2 同日八轮）：**在制品行的状态词随开工批同批改写**。
   下面这段是**立项那轮的原文**（按 X-4 保留，只加本指针不改写）：
@@ -109,7 +109,7 @@
   `RR3_COMPOSITE_SCHEMA_VERSION = 1` 与件级 `RR3_ASSEMBLE_SCHEMA_VERSION = 2` 同名不同域，
   本轮增三键属首次定形只增不 bump）/ n1-8 生成物真值点定形（§4.5）：白名单唯一来源落
   `contracts/face-expressions.toml`（43 态全集 + board_subset 七态；宿主投影 face.rs
-  include_str! 逐名对账）+ 生成器 `tools/rr3-codegen`（板侧 `topics_gen.rs` 生成副本，
+  include_str! 逐名对账）+ 生成器 `tools/cli/rr3-codegen`（板侧 `topics_gen.rs` 生成副本，
   board.rs 四手写常量退役改 include）+ 门 f 接线（check.sh 拟 ⑨-d 重跑 diff 为空）+
   descriptor 键集改判收口（rr-registry contract.rs 机判 `Rr3HalBindings` 十键与
   `RR3_ASSEMBLE_DESC_KEYS` 两处同批，C4 撤销后 spi_device 进场的对账钉死）/ n1-9 装载校验接平台表
@@ -256,7 +256,7 @@
    （`/usr/lib/rockrobot3` vs `/usr/lib/rr3`）——**一句已经为假的注释比没有注释更危险**。
    ② **实-6（抽象只做一档）"裁剪与接线都只改数据"今天只对 host 档成立**——host 侧那条链是真的
    （`profiles/*.toml` → `[pins]` 派生 → `RR3_HAL_BINDINGS` → `descriptor.rs`）；rtos 侧四项零命中：
-   板侧引脚**硬编码**（`tools/esp32-periph-base/src/board.rs`，取证时点 `e9a764f` :148/150/174；原记 `:156/158/182` 系 `b11dd2f` 时点，漂移即基-37 活体）、桥上**无配置命令集**、
+   板侧引脚**硬编码**（`tools/firmware/esp32-periph-base/src/board.rs`，取证时点 `e9a764f` :148/150/174；原记 `:156/158/182` 系 `b11dd2f` 时点，漂移即基-37 活体）、桥上**无配置命令集**、
    平台词形硬编码在 `profile.rs:660`、`:1006` 的档位守卫拿字面量 `"host"` 比 ⇒ **三册对 rtos 是零消费者的装饰数据**。
    这一条正打在**跨芯片跨平台快部署**这个核心价值主张上。修法 = 新立 **基-24 桥上配置腿**（归属 connect 册，不另起 N 号），
    验收是**行为判据**："改 `profiles/esp32-mini.toml` 的 `physical` 值后板行为发生变化" + 读不到注入值即 fail-closed 拒起。
@@ -319,7 +319,7 @@
    敞口第 17 行收窄为"host 两份仍是演练实例、`esp32.toml` 已是真形态"（该表把施工图示例 `channels = 8` 按 ESP32 TRM 改判 **16**，差异登记在 commit body——**这是执行侧回表核过的好例**）。
    **继续成立五格**：`RR3_PIN_DERIVED_KEYS` 仍 **7** 键（`spi_device` 不在门 n 扫面）· `roles.toml` 仍 **4** 角色（②-a0 建即红 14 条）·
    **`daemon.rs:209` 的 `None` 臂 + `S99rrd` 只传 `--socket`/`--manifest` ⇒ L-31 出厂轨旁路一格没收，基-23 仍欠**·
-   `tools/esp32-periph-base` 对 `profiles/`｜`roles.toml`｜`wiring` 仍零命中 ⇒ 基-24 未落、rtos 档仍是零消费者装饰 ·
+   `tools/firmware/esp32-periph-base` 对 `profiles/`｜`roles.toml`｜`wiring` 仍零命中 ⇒ 基-24 未落、rtos 档仍是零消费者装饰 ·
    devices 表三条腿仍只建成一条（`contains`/`peak_ma` 的调用点全在 `#[cfg(test)]` 内）。
    **新增发现号 `实-16`**：施工图 Task 9 Step 2 预写的那行敞口**已被逐字抄进本表第 18 行并被下游消费**（`git show b11dd2f:施工图` 的 `:509` 与之比对），
    而那两句断言都是假的 ⇒ 实-15 由预言变事实，判据补上执行侧那一半：**抄进台账/契约/代码表的每一行，落笔时由执行者再跑一次该行点名的命令，写侧 + 抄侧两次回执缺一不可**。
@@ -470,7 +470,7 @@
   拒链（坏形件不进加总——可见面 = assemble_broken 点名，同 ⑨ 诚实注记）；红文案点名 ⑩-a/⑩-b 与
   F-13（渲染缓冲/队列/板侧配置全是堆账）。④数据：default/distro（host）显式 `not_applicable = true`；
   esp32-mini（rtos）声明预算位 65536/327680/16384（board.rs 任务栈同源 + S3 内部 SRAM 推算 +
-  `UART2_TX_RING` 首位落账，对账归 0.0.7 真板）；四份 e2e 夹具 + tools/sim + wiring 路径推导夹具
+  `UART2_TX_RING` 首位落账，对账归 0.0.7 真板）；四份 e2e 夹具 + tools/sim/rr3-sim + wiring 路径推导夹具
   同批 schema 4。⑤测试：rrd 六条新用例（实体绿/红含等号边界、分档自洽七红、两超限拒 boot、
   只超堆断言不含 ⑩-a、边界和过 boot、双件直加）＋ rr-registry 两新＋ contract.rs 三处形状 pin
   同批 3→4；⑩ 经步①b cargo test --workspace 进 CI，**不建 check.sh 新步**（计数均不变）。
@@ -729,7 +729,7 @@ L-6 归 H2（不再与卡批I 的 C8 互指）、L-8 分层（串值单点批I /
 **两处谎勾订正**：`esp32-mini` 的 DoD 拆成"数据与装配段成立 [x]"与"板侧真跑 [ ]（无载体）"；
 功能守恒红线的"申报面零改动"与 R-3 自相矛盾，**改述为"机制面与字节面零改动 + 申报面变更须经裁定在册"**
 后如实勾上。另查出 **6 个新孤儿配置项**并回 §17 该条（保持未勾）。**还欠的东西没变**：
-E4 真板运行半边（`tools/espidf-sentinel/README.md` 实测报告表仍全 `—`）、板侧低电兜底动作（L-8）、
+E4 真板运行半边（`tools/firmware/espidf-sentinel/README.md` 实测报告表仍全 `—`）、板侧低电兜底动作（L-8）、
 0.0.6 BOM 的六件外设。本轮仍零 `.rs`；⑤ 文档门复跑 0 空文档 / 0 断链 / 0 导航漏链。本轮仍零 `.rs`；⑤ 文档门复跑 0 空文档 /
 0 断链 / 0 导航漏链。
 **批I 能力面契约下沉已落库**（2026-10-10，方案 §14 批I 行 + C7/C8/C16 结清，ADR-0018 修订 1 /
@@ -822,7 +822,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   ②8 拍心跳 195–204ms 无停摆 ③round-trip id=9001 回显 echo 逐字对拍）；三点 RAM：
   boot free=295672B / registered min_free=269476B / roundtrip min_free=250620B ≈
   启动堆 85% >> 20% 阈值——**D1→D2 不触发，层③ 必达全绿**（实测报告回填
-  [tools/espidf-sentinel/README.md](../tools/espidf-sentinel/README.md)）；附实证
+  [tools/firmware/espidf-sentinel/README.md](../tools/firmware/espidf-sentinel/README.md)）；附实证
   harness 退场后心跳 5s 超时 → mark_down → esp_restart → 重注册，Down 转移路径
   真板跑通。敞口一笔：UART 持续流开口帧同步（CP2102 驱动输入缓冲残留上轮帧字节 +
   `Rr3UartConn::open` 不 tcflush → harness 开口 BadMagic，复跑需复位+清缓冲组合
@@ -962,12 +962,12 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
 - **0.0.5 增补轮五 批B 增量批——OLED 4 行扩行 + Mac 实时数据演示（2026-10-12，提交 `81b30f1`）**：
   用户裁定"固件扩 4 行"路 B：`OLED_ROWS` 2→4（文本 3 行 ≤63 字符 21 列硬切 + 角度行移
   row3，`OLED <text>` 命令形状不变向后兼容，可见 ASCII 过滤前置防 char boundary 劈裂）；
-  boot 画面 4 行全出真板目视确认；配套演示件 [scripts/mac_monitor.py](../tools/esp32-periph-base/scripts/mac_monitor.py)
+  boot 画面 4 行全出真板目视确认；配套演示件 [scripts/mac_monitor.py](../tools/firmware/esp32-periph-base/scripts/mac_monitor.py)
   （Mac CPU 温度/内存/IP/时间 1Hz 上屏，真板连发全 OK 回执 + 目视确认实时跳动）；
   开口帧同步教训登记 [conventions §2](process/conventions.md)（UART2 open 后首行指令被
   boot RX 毛刺残行污染，宿主脚本空行冲行规避）；
 - **0.0.5 增补轮五 批D 采集冒烟已过（2026-10-13，真板）**：INMP441 ×2 双麦 @ I2S0
-  （BCLK=25/WS=26/SD=27，L/R 时隙复用——甲 GND 乙 3V3）接入 [src/mic.rs](../tools/esp32-periph-base/src/mic.rs)
+  （BCLK=25/WS=26/SD=27，L/R 时隙复用——甲 GND 乙 3V3）接入 [src/mic.rs](../tools/firmware/esp32-periph-base/src/mic.rs)
   冒烟面（philips 16kHz 32bit stereo，16KB 线程纪律）。真板实录：实测 ~16.6kHz（I2S
   时钟分频精度面，wav 头按实测写）；静音 rms 本底 ~34k/24bit，拍手+说话 A/B 分段
   rms 抬至 45–68k、peak 冲 123k——幅度响应实锤；L==R ≤1%（双通道独立）。两处排障
@@ -975,7 +975,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   不自动 enable，缺它 read() 永挂无 Err 无统计行）；外设 token/引脚 cross-thread move
   需显式 `+ Send` bound（编译器实爆驱动补，非 unsafe impl）。余口：peak 低位 0x…0FF
   结构化触顶疑 1bit 时隙错位（留 wav 真录音判据核）；921600 参数化 + 音频主题上行 +
-  宿主 wav 落盘 + DoA 出角 = 批D 后续小步。接线表落 [README 批D 节](../tools/esp32-periph-base/README.md)。
+  宿主 wav 落盘 + DoA 出角 = 批D 后续小步。接线表落 [README 批D 节](../tools/firmware/esp32-periph-base/README.md)。
 - **0.0.5 增补轮五 批D②/D③ 音频主题上行收官——判据① 过 + 双根因排障（2026-10-13，提交
   `f947ddb` + `c5d318c` + 修复批 `dd1e55a`）**：D② 921600 参数化（宿主 transport/桥构造面
   `_with_baud` + `RR3_HAL_PERIPH_BAUD` env，缺省仍 115200 向后兼容；Q1=(a) 带宽账：7.8 片/s
@@ -983,7 +983,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   `AUDIO ON` 起 mic 线每 2048 帧（128ms @16k）逐通道减本片 DC → 24bit 截 16bit s16le →
   b64 → JSON 体（`rr3-sense/audio/pcm` 在册主题，形状对齐 rr3-sense `rr3_pcm_event_body`）
   → Event 帧整帧入有界 audio_q（4 深，满丢**最旧**计 `audio_dropped`）→ 控制面 drain 整帧
-  写 UART2；宿主工具 [rr3-audio-rec](../tools/rr3-audio-rec)（单测 4/4）收流解码落 wav
+  写 UART2；宿主工具 [rr3-audio-rec](../tools/probes/rr3-audio-rec)（单测 4/4）收流解码落 wav
   （**wav 头按实测率写**——I2S 实际率与标称差，按实测写回放音高才对）。**判据① 真板实录过**：
   15s 收流 117 片 seq 连续 gaps=0 err=0（实测 16138Hz / 14.85s / 958KB），wav 双通道 16bit
   L==R 仅 1.65%（非单声道假象）零饱和，板面 `drop=0 q=0` 对账一致。排障双根因实录：
@@ -994,7 +994,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   数量级；此前"b64/JSON ms 级"的排除按 -O3 直觉估算全不成立），[mic] 16.5kHz→2.8kHz 崩塌
   与"128ms 音频 + 680ms 组帧 = 2.5kHz"精确自洽。修复：Cargo.toml dev profile 提
   **opt-level=2**（门禁构建=烧录产物同位形，根治"-O0 不代表真板性能"失真）+
-  `UART2_TX_RING=16KB` TX 环（[board.rs](../tools/esp32-periph-base/src/board.rs) 策略面；
+  `UART2_TX_RING=16KB` TX 环（[board.rs](../tools/firmware/esp32-periph-base/src/board.rs) 策略面；
   缺省 256B 下整帧写 11.4KB 同步等线速排空 ~120ms/帧，≥ 单帧后 write 降 memcpy 入环异步
   排水），实测组帧 **680→11.7ms（58×）**、AUDIO ON 期间 [mic] 稳定 16.2kHz；[mic] 统计窗
   加 `build=` 组帧耗时面（批D④ 稳态观测沿用）。rail_tier=severe 系 GPIO34 浮空伪读数
@@ -1025,7 +1025,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   长零串/'A'/递增/0xFF，64B 交叉写读防 RX FIFO 溢出）逐字节全对上——芯片内排除；② mic.rs 改**自定位图案探针**（L=seq 帧恒定
   / R=帧内样本序号，任何损坏字节自带坐标）后 CAP_3 拉满抓流 27 完整帧**位级全对**（payload 整体逐字节 + PCM 图案逐样本
   L==seq/R==0..2047 核验，seq 连续无断）；③ 边沿密集内容（'A' 段/递增段）全程完好。修复 = `gpio_set_drive_capability(GPIO18,
-  CAP_3)`（≈40mA）一行转正（[main.rs](../tools/esp32-periph-base/src/main.rs) 定案注释在位），与 I2C 被迫 50k 同族（长跳线
+  CAP_3)`（≈40mA）一行转正（[main.rs](../tools/firmware/esp32-periph-base/src/main.rs) 定案注释在位），与 I2C 被迫 50k 同族（长跳线
   电气边际）但驱动档即治；临时面（环回探针/460800 对照/图案探针）定案即撤。宿主证据面复测过：图案流 wav（chunks=78 gaps=0
   err=0 实测 16010Hz / 9.98s）+ 真声流 wav（chunks=94 gaps=0 err=0 resyncs=0 **实测 15995Hz / 12.04s / 770KB**，双通道
   RMS≈74 峰值 369 = 安静室底噪；`rr3-audio-real-mic.wav` / `rr3-audio-pattern-probe.wav` 随收流落盘不入库）。过程实录一段
@@ -1051,10 +1051,10 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   与判据③（DoA 拍手）仍待跑；功能开发（brain 语音交流 / DoA 听声识位）按"可用但有损"口径可并行开工，
   不以判据② pass 为前置。
 - **0.0.5 增补轮六 批N10 件二——"事件门拒收：事件体非 JSON"病灶定案（本批零代码，修不修归 0.0.7 另裁）（2026-10-22）**：
-  打印点 [rr3-audio-rec :219](../tools/rr3-audio-rec/src/main.rs)（事件体 `serde_json::from_slice` 失败）←
-  :746；排查面＝板侧事件帧组装发送（[mic.rs](../tools/esp32-periph-base/src/mic.rs) 组帧/audio_q →
-  [state.rs](../tools/esp32-periph-base/src/state.rs) drain_audio 整帧写、写不全不计 sent →
-  [link.rs](../tools/esp32-periph-base/src/link.rs) :85-100 写侧 Err/Ok(0) 即 break）vs 宿主
+  打印点 [rr3-audio-rec :219](../tools/probes/rr3-audio-rec/src/main.rs)（事件体 `serde_json::from_slice` 失败）←
+  :746；排查面＝板侧事件帧组装发送（[mic.rs](../tools/firmware/esp32-periph-base/src/mic.rs) 组帧/audio_q →
+  [state.rs](../tools/firmware/esp32-periph-base/src/state.rs) drain_audio 整帧写、写不全不计 sent →
+  [link.rs](../tools/firmware/esp32-periph-base/src/link.rs) :85-100 写侧 Err/Ok(0) 即 break）vs 宿主
   [FrameAssembler](../base/runtime/rr-ipc/src/framing.rs) 读面；run6 同跑取证＋本机代码面，六条证据闭环：
   ①板面 INFO 对账 `seq=4688 sent=4688 drop=0 q=0`——板侧零丢弃全量发出（背压/组帧面洗清）；②宿主终账
   chunks=4486＋err=100，4688−4486=202≈gaps 200（1 拒收≈2 缺失）；③拒收错误全型 `trailing characters`
@@ -1065,7 +1065,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   **批N9 件四副证原判修正**：原记"板侧事件帧尾部截断"改判"JSON 值完整、帧内尾随残渣"。收口裁定：字节级
   机制取证归 0.0.7（原始流 tee 双录板面/宿主读面）；帧级 CRC 承载面增强候选随取证另裁；本批不修。
 - **0.0.5 增补轮六 批N10 件一——判据② run6 600s 复测仍未过（如实敞口；三态判读＝恶化）（2026-10-22）**：
-  命令形态补录（批N9 会话实录命令行未落档，本批以 [rr3-audio-rec main.rs](../tools/rr3-audio-rec/src/main.rs)
+  命令形态补录（批N9 会话实录命令行未落档，本批以 [rr3-audio-rec main.rs](../tools/probes/rr3-audio-rec/src/main.rs)
   :42/:584 为准）：`rr3-audio-rec /dev/cu.usbserial-A98KN77U --secs 600 --out rr3-audio-600s-run6.wav`
   （baud 缺省 921600）。实测 chunks=4486 **gaps=200** err=100 restarts=0 resyncs=0 reconnects=0，wav 落盘
   36.7MB 实测 16008Hz dur≈573.9s——600−573.9=26.1s ≈ 200×128ms=25.6s（口径自洽 ✓）。**口径 gaps=0 未过，
@@ -1110,11 +1110,11 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   全语音自由对话（acc④，运维动作不属本轮代码）。
 - **板固件小批——板麦数字增益 ×8 落板生效 + 波特率提档实测否决回守 921600 + VAD 阈值重标定
   800 + 全链冒烟(三)过（2026-10-20，本提交）**：两常量级改动 + 一档重标定，真板验证全过。
-  ①**增益 ×8**（[mic.rs](../tools/esp32-periph-base/src/mic.rs) `MIC_GAIN` 纯函数 + 热路径）：
+  ①**增益 ×8**（[mic.rs](../tools/firmware/esp32-periph-base/src/mic.rs) `MIC_GAIN` 纯函数 + 热路径）：
   冒烟(一)标定板麦信噪余量 1.36 倍太薄，×8 后真板 wav RMS p50=**588 ≈ 73×8=584 期望值**
   （增益铁证）、说话 ~1304；饱和钳位不翻卷（翻卷产生假静音假爆音比削顶伤）；增益仅作用
   16bit 上行面，DoA 相关计算走 24bit 原始域线性增益不影响相关峰位置（B 批铺垫不受影响）。
-  ②**波特率提档实测否决回守 921600**（[board.rs](../tools/esp32-periph-base/src/board.rs)
+  ②**波特率提档实测否决回守 921600**（[board.rs](../tools/firmware/esp32-periph-base/src/board.rs)
   注释全账落档）：2M 字节滑移稳定乱码（"ERR unknown cmd"）/ 1.5M 首包干净续包间歇乱码，
   双发方向同现——真凶**不是 FT232R 分频精度**（1.5M=n=2 精确档）而是**杜邦线信号完整性**，
   921600 是当前接线的物理可靠上限；回推：换短屏蔽线/PCB 走线后另批重评（1.5M 仍为首选）。
@@ -1289,9 +1289,9 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   `RR3_SECRETS_FILE` 与 brain 侧同名同义双端单一契约），坏文件回错**不静默覆盖**（防一把抹掉
   用户其他 key）；brain 每轮现读 secrets，面板保存后下一轮对话即生效；页签"模型密钥"卡片
   （textContent 防 XSS，保存后清空密码框）；端点总表 12→14，漂移门同批 pin；③**演练 real 档**
-  （tools/sim brain.rs）真云 config 镜像补连接行（`--brain-base-url` 旗标→行 base_url，密钥
+  （tools/sim/rr3-sim brain.rs）真云 config 镜像补连接行（`--brain-base-url` 旗标→行 base_url，密钥
   引用 `env:RR3_CLOUD_API_KEY` 沿用演练面旧契约）。rr3-brain 59 tests OK（skipped=3）、
-  rr3-interact 47 tests OK、tools/sim 25 tests OK；开源自查 `git grep "sk-"` 命中均为测试
+  rr3-interact 47 tests OK、tools/sim/rr3-sim 25 tests OK；开源自查 `git grep "sk-"` 命中均为测试
   假值（sk-test-value 等 fixture）与 "task-4" 子串误中，无真实密钥入库。
 - **0.0.6 模型连接抽象批验收补记——面板密钥面真连过 + 演练面板地址透传（2026-10-14，提交
   `eed8d61`+`efb8ad6`+`90b19a9`）**：①用户裁定 key 供给方 = DeepSeek 官方（仅 LLM 腿，
@@ -1309,7 +1309,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   Stop(true)→Dispose(true)→回收 Shared；选择面 `RR3_HAL_BACKEND=mac` **显式启用**（缺省仍
   sim，CI/e2e 零改动）；② mac 宿主档显示面落 sim 同款虚拟点阵（宿主无 LED 矩阵是平台事实
   非能力缺失，R11③ 的探活回错退出保留给 linux 真件档——首跑 interact 显示面探活判死即修，
-  [backend.rs](../base/runtime/rr-hal/src/backend.rs) `rr3_hal_display` mac 臂）；③ tools/sim
+  [backend.rs](../base/runtime/rr-hal/src/backend.rs) `rr3_hal_display` mac 臂）；③ tools/sim/rr3-sim
   `--brain` 三旗标 `--audio-backend / --brain-cloud / --brain-base-url`（取值白名单 +
   real 缺端点 fail-closed 拒起）；④ 真云 base_url 修正（云客户端自拼 `/v1/<路径>`，契约 =
   主机根；config.toml 与 sim 演练镜像值去 `/v1` 尾缀，防 `/v1/v1/...` 404）+
@@ -1354,14 +1354,14 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   有界轮询点验）+ I-4 面板 spawn 失败改弃连点账继续服务（`Rr3ConnSlot` RAII 守卫防 panic 泄漏，
   必败注入 `stack_size(usize::MAX)`——macOS 对 `stack_size(1)` 静默 clamp 使 spawn 成功）；
   四件全按"先跑红再接门"纪律闭环；十步门禁直跑 GATE_EXIT=0（54 PASS）全绿，推三远端四端核对一致；
-  A-7 守恒核清：`tools/sim/chain.rs` 与 legacy 面板均不按帧数 relay/state，零改落档注记。
+  A-7 守恒核清：`tools/sim/rr3-sim/chain.rs` 与 legacy 面板均不按帧数 relay/state，零改落档注记。
   **M-γ（MC-6 配网凭据持久化 + MC-4 探测真值接线）**：MC-6 配网凭据改由**后端承载持久化**
   （`rr-hal` 新增 `nmcli_support` 公共机制层 + `provision_store`（`Rr3WifiStore` 三后端 + 选择
   函数 `rr3_hal_wifi_store`）；`rr3-connect` connect/forget 先过 store 再转状态机（fail-closed）、
   `Rr3Provision` 只管态不管存、新增 `rr3_provision_restored` 重启恢复 station——件内不写文件）；
   MC-4 `Rr3LinuxProbe` 五面在位性实装 + `RR3_PROBE`（sim/linux/absent）显式选择口（**sim 探针
   不再当缺省构造**，台-1 清零）+ `profile.rs` 注入缝与 2 条"缺格 → 点名件与键"门禁用例；e2e 与
-  `tools/sim` 装配演练显式 `RR3_PROBE=sim`（真 rrd 子进程走非 test 编译面，不赌平台默认）；
+  `tools/sim/rr3-sim` 装配演练显式 `RR3_PROBE=sim`（真 rrd 子进程走非 test 编译面，不赌平台默认）；
   十步门禁直跑 GATE_EXIT=0（54 PASS）全绿，推三远端四端核对一致。
   [索引 §13.4](design/模块设计索引.md)/设计册判定列对账同批落档；教训登记 [conventions §2](process/conventions.md)。
   余批：M-ζ（MC-5 + MC-8① + MC-10）最后；
@@ -1381,7 +1381,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   **批M 余数如实登记（批次未收口）**：**MC-1 已结（2026-10-13，四提交 `eefc0de`/`ed8fb2f`/`f959e3a`/`70e8fb6`）**——brain 分帧发布 `rr3-brain/audio/tts_pcm` + interact 收流对账排空播放 + `contracts/golden/tts-pcm-frames.json` 两腿对拍，占位正弦与 `RR3_TTS_MS_PER_CHAR` 退役（**台-2 已清零**）；
   MC-2 已结（2026-10-13，`1930956`）——`volume_pct`/`prebuffer_ms` 经 config `[rr3-interact.player]` + ops 槽实装（`rr3_tts_apply_gain` i64 整型饱和、`rr3_prebuffer_ready` 起播水位 legacy 0cf029e min 语义，interact 42 用例全绿）；
   MC-3 复核（2026-10-13）——判据三条全兑现（`RR3_BACKEND_ESP32` 桥后端支 fail-closed + 开机自述真后端名 + 格位三源一致），**台-3 清零、F-2 改「可达」**；余数 = 帧表 R-12 迁移（`RR3_FRAMES_*` 件内唯一真值、板侧 `expr_eye_base` 已落而生产链未切 `expression` 变体），MC-3 不勾整单、归属待裁；
-  MC-7 复核（2026-10-13）——**不勾，缺什么已写**：装配演练面在位（esp32-mini.toml + contract.rs pin + rr3-pack 正例），件承载三缺（件模块未进 xtensa 门 / 板侧仍专用固件 crate / `[hardware]` 进位未补），F-8 维持不可达。**批N9 件五（2026-10-22）：三缺之缺③ `[hardware]` 进位收**——`[hardware]` 三键→十键（uart2/ledc/i2s 七键进场）＋宿主 rr-ipc/rr-hal/rr-registry 三 crate 扩位＋板侧十键装配对账锚＋**真板三连实证**（正向注入✓对账✓五轮稳定／失配 ledc_pan=30 对账✗ fail-visible 点名／抽注入零注入态＋boot 解卡拒 fail-closed——实录见 [批N9 计划册件五行](process/dev/0.0.5/增补轮六/0.0.5增补轮六——批N9开发计划与真板收尾.md)）；缺①xtensa 门已随批N8 件三收，缺②固件 crate 收编归 0.0.7 余量，**MC-7 维持不勾整单**；**批N23（2026-10-23，四提交 `75532f1`/`9ef77d1`/`9158612`/`233707d`＋收口本提交）：三缺之缺② 板侧固件 crate 收编收码面半边**——`tools/esp32-periph-base` 立 `atoms/{servo,face,capture}/mech.rs` 三原子件目录形态（文件级机制/策略分离：机制纯函数＋行程生成物 `include!` 在件内，策略量 DUTY_MIN/MAX·BOOT_*·AXIS_SETTLE_MS·MIC_SR_HZ·MIC_GAIN·AUDIO_* 留 board.rs 按参传入，策略→机制单向依赖反向禁）；格位对齐头注申报 servo↔act.servo / face↔ui.face / capture↔audio.capture、不立 atom.toml 不冒领格主（计划册 §2 三不三立：不冒领格主／不扩契约词域／不 fork 校验器＋立件目录形态／立策略集中点显式化／立格位申报）；板侧纯函数单测 13 条宿主实跑（servo 4＋face 4＋capture 5）、xtensa 门两步绿×3、check.sh 87 PASS×3。**真跑半边不冒领**：件与装配单真跑未发生，0.0.7 余量如实归真板窗，**MC-7 维持不勾整单**；
+  MC-7 复核（2026-10-13）——**不勾，缺什么已写**：装配演练面在位（esp32-mini.toml + contract.rs pin + rr3-pack 正例），件承载三缺（件模块未进 xtensa 门 / 板侧仍专用固件 crate / `[hardware]` 进位未补），F-8 维持不可达。**批N9 件五（2026-10-22）：三缺之缺③ `[hardware]` 进位收**——`[hardware]` 三键→十键（uart2/ledc/i2s 七键进场）＋宿主 rr-ipc/rr-hal/rr-registry 三 crate 扩位＋板侧十键装配对账锚＋**真板三连实证**（正向注入✓对账✓五轮稳定／失配 ledc_pan=30 对账✗ fail-visible 点名／抽注入零注入态＋boot 解卡拒 fail-closed——实录见 [批N9 计划册件五行](process/dev/0.0.5/增补轮六/0.0.5增补轮六——批N9开发计划与真板收尾.md)）；缺①xtensa 门已随批N8 件三收，缺②固件 crate 收编归 0.0.7 余量，**MC-7 维持不勾整单**；**批N23（2026-10-23，四提交 `75532f1`/`9ef77d1`/`9158612`/`233707d`＋收口本提交）：三缺之缺② 板侧固件 crate 收编收码面半边**——`tools/firmware/esp32-periph-base` 立 `atoms/{servo,face,capture}/mech.rs` 三原子件目录形态（文件级机制/策略分离：机制纯函数＋行程生成物 `include!` 在件内，策略量 DUTY_MIN/MAX·BOOT_*·AXIS_SETTLE_MS·MIC_SR_HZ·MIC_GAIN·AUDIO_* 留 board.rs 按参传入，策略→机制单向依赖反向禁）；格位对齐头注申报 servo↔act.servo / face↔ui.face / capture↔audio.capture、不立 atom.toml 不冒领格主（计划册 §2 三不三立：不冒领格主／不扩契约词域／不 fork 校验器＋立件目录形态／立策略集中点显式化／立格位申报）；板侧纯函数单测 13 条宿主实跑（servo 4＋face 4＋capture 5）、xtensa 门两步绿×3、check.sh 87 PASS×3。**真跑半边不冒领**：件与装配单真跑未发生，0.0.7 余量如实归真板窗，**MC-7 维持不勾整单**；
   §22 DoD 相应条目：站替台账五条全部清零（**已勾**）；F 组条目仅剩 F-8 不勾，缺项与触发条件见
   [方案 §22](process/dev/0.0.5/0.0.5版本洛克三号对齐与裁定方案.md)。
 - **0.0.5 增补轮五 现场处置续批（二）——OLED 表情不出的根因修复（2026-10-12，本提交）**：
@@ -1401,7 +1401,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   摩擦，长时间可能下沉；WANDER 退化为碎步）、板载 5V 直供下 BOD 偶发未闭、UART2 指令面
   现场仍不可测（CP2102 回环，待用户核查接线）、Q1/Q2 维持未施工。全文见
   [方案A §11](process/dev/0.0.8/0.0.8版本方案A——整板电压监测与分轴限幅立项评审.md)、runbook 见
-  [esp32-periph-base README](../tools/esp32-periph-base/README.md)。
+  [esp32-periph-base README](../tools/firmware/esp32-periph-base/README.md)。
 - **0.0.5 现场处置 方案C——真板云台故障的软件面收口（2026-10-12，提交 `f6e92d6` / `8f750b2`，
   计划外修正非批M 工单）**：真板实测云台舵机卡死不动 + 发烫（SG90 堵转 ~700mA/只持续流动），
   5V 取自板载 USB/5V 排针经拓展坞直供 → 5V 轨跌落 → **BOD 复位循环**（`Brownout detector
@@ -1436,7 +1436,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   [方案A §8/§9](process/dev/0.0.8/0.0.8版本方案A——整板电压监测与分轴限幅立项评审.md)。
 - **0.0.5 现场处置续批——控制面/运行面分离 + 舵机串行降级（2026-10-12，提交 `03824f6`）**：用户现场
   裁定"舵机与 OLED 的控制面/运行面都分离……舵机先左右再俯仰、最大化利用电源而不卡顿，这是降级策略"
-  → 落 `tools/esp32-periph-base/src/main.rs`：①**双平面拆分**——控制面线程独占 UART2（解析/校验/
+  → 落 `tools/firmware/esp32-periph-base/src/main.rs`：①**双平面拆分**——控制面线程独占 UART2（解析/校验/
   改状态/推作业/回包，不碰慢外设）、运行面线程独占 I2C0+LEDC（执行硬件作业 + 自主节拍），经
   `Arc<Mutex<Bus>>` 通信、锁不跨 I2C 持锁（消"卡顿"）；②**舵机串行降级**（即[方案A §8 Q3](process/dev/0.0.8/0.0.8版本方案A——整板电压监测与分轴限幅立项评审.md)
   (a) 板侧为主）——复合动作先 pan 到位 → 整定 200ms → 再 tilt，SCAN 逐点串行、WANDER 同拍单轴；
@@ -1510,7 +1510,7 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
   2M 不取（误码率不随档位下降，余量收益换不回物理层风险）。classic 固件已重烧
   1.5M（App 1,150,784/4,128,768 = 27.87%）；S3 构建过门。`board::UART2_BAUD_HZ`
   落 1,500,000，全宿主缺省档/注释口径同步；rr3-audio-rec 缺省 `--baud 1500000`。
-  同批把六支探针收进 `tools/pi-periph-probe/`（缺省 1.5M，`RR3_PROBE_TTY`/
+  同批把六支探针收进 `tools/probes/pi-periph-probe/`（缺省 1.5M，`RR3_PROBE_TTY`/
   `RR3_PROBE_BAUD` 可换口换档），首跑还修了探针自身在流尾截断片上 b64 padding
   的崩溃缺陷。**真实链路验收（同日补）**：Pi 上以 `rr3-audio-rec /dev/ttyUSB0 --secs 60`
   （缺省 1.5M）落 wav——程序自述 `chunks=468 gaps=0 restarts=0 err=0 resyncs=0

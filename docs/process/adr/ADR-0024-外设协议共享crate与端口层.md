@@ -82,7 +82,7 @@
 
 ### 裁定 5：机制核与适配层边界（P0-A A2/A3 落地）
 
-新增 `tools/periph-mech/`（独立 workspace，lib `periph_mech`）：四模块收"换平台不换"的
+新增 `tools/libs/periph-mech/`（独立 workspace，lib `periph_mech`）：四模块收"换平台不换"的
 外设机制。依赖仅 `rr-ipc` + `rr-periph-proto` + `rr-mech` + `serde_json`，**零 esp-idf**、
 **不读墙上时钟、不睡眠、不持线程**、零策略量（阈值/行程/亮度阶梯/步进/行列数一律按参传入）。
 
@@ -104,7 +104,7 @@
 - 板策略面：`board.rs` 常量、`atoms/*/mech.rs` 的本板行程生成表；
 - 等待/睡眠：机制只产步进序列与判定，时序由适配层执行。
 
-**判据**：`rg "esp_idf" tools/periph-mech` 为 0、`cargo tree -p periph-mech` 无 esp-idf、
+**判据**：`rg "esp_idf" tools/libs/periph-mech` 为 0、`cargo tree -p periph-mech` 无 esp-idf、
 机制核自带单测；适配层 xtensa 构建与单测编译 PASS。行为等价以线上 canonical digest
 （U3）对拍为准，不以"编译过"为准。
 
@@ -134,8 +134,8 @@
 - `base/runtime/rr-periph-proto/`（新 crate：`consts/request/response/host_call/cmd/ports`）+
   `base/runtime/Cargo.toml` members；
 - `base/runtime/rr-hal`：`Cargo.toml`、`src/esp32_uart.rs`、`src/esp32audio.rs`（改 `pub use`）；
-- `tools/esp32-periph-base`：`Cargo.toml`、`src/board.rs`、`src/frame.rs`、`src/ports_impl.rs`
+- `tools/firmware/esp32-periph-base`：`Cargo.toml`、`src/board.rs`、`src/frame.rs`、`src/ports_impl.rs`
   （原 `src/ports.rs` 随 A1 迁入协议 crate，本档只留实现）、`src/periph.rs`、`src/oled.rs`、
   `src/power.rs`、`src/runtime.rs`、`src/state.rs`、`src/commands.rs`、`src/main.rs`、
   `atoms/servo/mech.rs`；
-- `tools/periph-mech/`（新 crate：`frame/oled_codec/periph_core/rail_judge`，独立 workspace）。
+- `tools/libs/periph-mech/`（新 crate：`frame/oled_codec/periph_core/rail_judge`，独立 workspace）。
