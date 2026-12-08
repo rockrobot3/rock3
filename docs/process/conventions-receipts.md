@@ -10904,3 +10904,12 @@ rr3-ota-ctl 删 `read.rs`、64 KiB 上界随消费者落 `bootconf_cmd`，rr-reg
 补 `head_read_keeps_extra`（多 1 字节照读）。判据——rr-ipc 115 用例、
 `check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `1a6b68b` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-08 批836 OTA 安装临时件改走 persist 流式独占建（`698175a2`）**：
+`rr3_install_file` 用 `fs::copy` 覆盖 pid 命名的临时件——不独占建、跟随预置
+符号链接，与 persist"第二条写路径即红"的纪律相悖（同机可写目录里可把 root
+安装变成任意文件写穿）。处置：persist 增 `rr3_stage_stream`（独占建 + 逐块写
++ fsync，大件不整读进内存），安装改走该单点；摘要复核与严格目录 fsync 策略
+不变。补 `stage_stream_excl`（预置链接不写穿、回调失败清 tmp）。判据——
+rr-ipc 116 用例、rr3-ota-ctl 17 用例、`check.sh` rc=0、metrics 0.74%/2.48/8；
+CI 四腿 `698175a` 全绿、五芯片 5/5；三远端同哈希。
