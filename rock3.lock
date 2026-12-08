@@ -20,11 +20,11 @@ rev = "ec5751b67dc202322cb4f47b25cfd7661446fcad"
 
 [[pin]]
 name = "tools"
-rev = "8bebd4859810474623113b94b25defe00a00d69c"
+rev = "7dd28444e8b208aafd23d7cec37e122658e7df7f"
 
 [[pin]]
 name = "modules"
-rev = "45db001ea3514f1093d504a36b64fd2554536b4a"
+rev = "6791d03df4a6fb5fedbced333e364b6c683ae17e"
 
 [[pin]]
 name = "docs"
@@ -61,3 +61,7 @@ rev = "6ab4d3d4ded39e3ccc3194ea730fb7b41afe3ff7"
 [[pin]]
 name = "docs-closed"
 rev = "ead8f7c0a55523c328da99a7d307e70b4d854b14"
+
+[[pin]]
+name = "rr3-sdk"
+rev = "c82d6d6c49d5ab9913492ddb33a221b9716e577c"
