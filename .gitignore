@@ -21,19 +21,13 @@
 !ci/
 !ci/**
 # ---- 文档 ----
-# 两叶拓扑（ADR-0034 裁定 6）：公开面 docs-rock/、闭源面 docs-closed/。
-# P6 拆为独立叶子仓后本节收敛为挂载点，不再逐路径放行。
-!docs/
-!docs/README.md
-!docs/docs.toml
-!docs/docs-rock/
-!docs/docs-rock/**
-!docs/docs-closed/
-!docs/docs-closed/**
+# docs（P6）是管理仓挂载点：公开叶 docs-rock、闭源叶 docs-closed 由
+# docs/docs.toml + rock3.lock 钉住，伞仓不再追踪其内容。
 # ---- 源码树 ----
 # 已拆出（独立叶子仓的挂载点，revision 由 rock3.lock 钉住，伞仓不再追踪其内容）：
 #   contracts、base、hardware、profiles、tools。
 #   modules（P5）是管理仓挂载点：六叶由 modules/modules.toml + rock3.lock 钉住。
+#   docs（P6）是管理仓挂载点：两叶由 docs/docs.toml + rock3.lock 钉住。
 
 # ---- 产物与再生件 ----
 **/target/

@@ -9,7 +9,7 @@ fail=0
 
 # 已拆出的叶子仓（按 rock3.toml 顺序；未拆出的仓无独立门禁，跳过）。
 # tools 的 ci/check.sh 是伞仓判据，叶子自检另件 ci/leaf-check.sh。
-for leaf in contracts base hardware profiles tools modules; do
+for leaf in contracts base hardware profiles tools modules docs; do
   case "$leaf" in
     tools) leaf_gate="$root/$leaf/ci/leaf-check.sh" ;;
     *)     leaf_gate="$root/$leaf/ci/check.sh" ;;

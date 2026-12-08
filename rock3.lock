@@ -28,7 +28,7 @@ rev = "45db001ea3514f1093d504a36b64fd2554536b4a"
 
 [[pin]]
 name = "docs"
-rev = "in-tree"
+rev = "386fc5abb4c1375d2c734439aabbdda03da392b8"
 
 [[pin]]
 name = "rr3-act"
@@ -56,8 +56,8 @@ rev = "6d983c8550b8ff44744619cd8a3890ece06a2e2c"
 
 [[pin]]
 name = "docs-rock"
-rev = "in-tree"
+rev = "6ab4d3d4ded39e3ccc3194ea730fb7b41afe3ff7"
 
 [[pin]]
 name = "docs-closed"
-rev = "in-tree"
+rev = "ead8f7c0a55523c328da99a7d307e70b4d854b14"
