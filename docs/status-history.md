@@ -1277,13 +1277,13 @@ e2e 两处夹具随新口径对齐（audio_chain 的 sense config env 指仓内�
 - **0.0.6 模型连接抽象批——AgentRT v3 式连接行 + 密钥双源 + 面板密钥面（2026-10-14，提交
   `d69e918`+`89eb71e`+本批记）**：用户需求"抽象化 API 客户端连云端/本地模型；操作面板填 key，
   代码无明文密钥"（立项计划属本地工作区文档，不入库）
-  → ①**云适配层**（继任 = [src/cloud.rs](../modules/rr3-brain/src/cloud.rs)）——
+  → ①**云适配层**（继任 = [src/cloud.rs](../modules/rr3-brain/src/adapters/cloud.rs)）——
   `config.toml` 新增 `[[rr3-brain.model]]` 连接行（name/mode(api|local)/api_format(本批仅
   openai，anthropic 预留)/base_url/model_id/api_key_ref/active，恰一 active 由解析器强制，
   白名单外 fail-closed，无表回退旧 `[rr3-brain.cloud]` 通用键不破）；`Rr3LlmClient` 加
   key_ref/mode，密钥双源解析：`env:VAR` 前缀走环境变量（缺省 None = 旧 `RR3_CLOUD_API_KEY`
   不破）、裸名走仓外 secrets 文件；`mode="local"` 免鉴权（请求不带 Authorization 头）；
-  ②**面板密钥面**（[panel/secrets.rs](../modules/rr3-interact/src/panel/secrets.rs) 新建）——
+  ②**面板密钥面**（[panel/secrets.rs](../modules/rr3-interact/src/adapters/panel/secrets.rs) 新建）——
   端点 `GET /api/model/keys`（清单只回 ref 名永不回值）+ `POST /api/model/key`（upsert，
   value 空=删，应答只回 ref）；落仓外 `~/.rr3/secrets.json`（0600，父目录 0700，
   `RR3_SECRETS_FILE` 与 brain 侧同名同义双端单一契约），坏文件回错**不静默覆盖**（防一把抹掉

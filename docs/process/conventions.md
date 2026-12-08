@@ -2792,11 +2792,12 @@ rc=2、绿头 rc=0。手工四步（runs → jobs → check-runs → annotations
   （生成器产出、契约校验、十步门禁一样不少），`module.toml` 的 `lang` 字段随迁移改为
   `rust`，原"Python 语法检查属人工检查点"的面随之收敛为 cargo 检查
 - 新模块一律由生成器产出：`cargo run --manifest-path tools/cli/rr3-mkmod/Cargo.toml --bin rr3-mkmod -- rr3-<名>`
-  （模块名形如 `rr3-arm`，第二参数是输出根，默认 `./modules`）。生成器落盘**五个文件**：
-  `module.toml`、`config.toml`、`Cargo.toml`、`src/main.rs`、`README.md`——[naming.md](naming.md) §4
+  （模块名形如 `rr3-arm`，第二参数是输出根，默认 `./modules`）。生成器落盘**十个文件**：
+  `module.toml`、`config.toml`、`Cargo.toml`、`src/main.rs`、`src/{app,domain,ports,adapters,rpc}/mod.rs`、
+  `README.md`——[naming.md](naming.md) §4
   所称"四件套"指四类结构角色（manifest / 运行参数 / 源码 / 说明），`Cargo.toml` 属于源码那件的
-  crate 半边。五件齐备且 manifest 过契约校验才可合入 `modules/`；校验不过则整体不落盘，
-  不留半成品模块
+  crate 半边，`src/` 按 [ADR-0034](adr/ADR-0034-目录标准化-叶子仓内部结构与命名.md) 的六段落位。
+  十件齐备且 manifest 过契约校验才可合入 `modules/`；校验不过则整体不落盘，不留半成品模块
 - 新增/变更主题必须先改 `contracts/topics.toml`（改契约 = 走 review），再在 manifest 里引用
 - `contracts/` 只增不改；破坏性变更升 `contracts/envelope.schema.json` 的顶层元数据键
   `x-schema-version`（Rust 侧同名常量 `RR3_CONTRACT_SCHEMA_VERSION`，由 `cargo test -p rr-ipc
