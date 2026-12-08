@@ -8,8 +8,12 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fail=0
 
 # 已拆出的叶子仓（按 rock3.toml 顺序；未拆出的仓无独立门禁，跳过）。
-for leaf in contracts; do
-  leaf_gate="$root/$leaf/ci/check.sh"
+# tools 的 ci/check.sh 是伞仓判据，叶子自检另件 ci/leaf-check.sh。
+for leaf in contracts base hardware profiles tools; do
+  case "$leaf" in
+    tools) leaf_gate="$root/$leaf/ci/leaf-check.sh" ;;
+    *)     leaf_gate="$root/$leaf/ci/check.sh" ;;
+  esac
   if [ -f "$leaf_gate" ]; then
     echo "=== 叶子仓门禁：$leaf ==="
     if ! bash "$leaf_gate"; then
@@ -24,7 +28,8 @@ if [ ! -f "$gate" ]; then
   exit 1
 fi
 echo "=== 伞仓判据：tools/ci/check.sh ==="
-if ! bash "$gate" "$@"; then
+# 显式传伞仓根：tools 拆为独立仓后脚本内不能再靠 git 猜。
+if ! ROCK3_ROOT="$root" bash "$gate" "$@"; then
   fail=1
 fi
 exit "$fail"
