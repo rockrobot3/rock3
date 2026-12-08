@@ -10842,3 +10842,10 @@ fw_env.config 仍整读，而签名/密钥读早已带帽。处置：crate 级 `
 ⑨-aa 扩到 `base/ota`（335 份源零命中）；补 `switch_rej_oversize`。
 判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
 `81f07e5` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批828 rrctl 日志尾读按尾块取（`1619b8b0`）**：`logs --unit|--file`
+为取末 50 行整读日志；per-unit 日志跨重启存活、可达 MB 级。处置：定位
+64 KiB 尾块（起点 >0 丢残行）后取末 50 行，错误文案保持并抽 `rr3_tail_err`
+单点；⑨-aa 扩到 `tools/rrctl`（342 份源零命中）；补 `tail_block_capped`。
+判据——rrctl 38 用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
+`1619b8b` 全绿、五芯片 5/5；三远端同哈希。
