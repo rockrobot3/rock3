@@ -10913,3 +10913,18 @@ rr3-ota-ctl 删 `read.rs`、64 KiB 上界随消费者落 `bootconf_cmd`，rr-reg
 不变。补 `stage_stream_excl`（预置链接不写穿、回调失败清 tmp）。判据——
 rr-ipc 116 用例、rr3-ota-ctl 17 用例、`check.sh` rc=0、metrics 0.74%/2.48/8；
 CI 四腿 `698175a` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批837 读面门补导入形态（`e0b3b0fb`）**：⑨-aa 只认 `fs::read*(`
+调用形态，`use std::fs::read_to_string;` 后裸名调用、组导入与 `use std::fs as
+f;` 别名都能整读而门禁失明。处置：判据扩为调用 + 导入两族（`use std::fs;`
+本身放行），自检 4→8 例；全仓 361 份生产源零命中。判据——自检 8/8、
+`check.sh` rc=0（426 PASS）、metrics 0.74%/2.48/8；代码包含在 `320d223` 四腿
+全绿覆盖内；三远端同哈希。
+
+**2026-12-08 批838 意图广播先于整段播放（`320d2230`）**：原序
+ASR→LLM→TTS→下发 PCM→interact 同步播放整段→intent 广播，"你好"触发的点头
+要等整句播完才发生。处置：应答定型（TTS 完成、tts_ms 已定）即广播，播放仍在
+其后同步点名（played_ms 回执与 hear 账不变），载荷形状不变；FakeTurnBus 增
+跨动作序时间线，补 `intent_before_play` 钉"intent 早于 tts 点名"。判据——
+brain 113 用例、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `320d223`
+全绿、五芯片 5/5；三远端同哈希。
