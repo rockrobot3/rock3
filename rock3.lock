@@ -24,7 +24,7 @@ rev = "8bebd4859810474623113b94b25defe00a00d69c"
 
 [[pin]]
 name = "modules"
-rev = "in-tree"
+rev = "45db001ea3514f1093d504a36b64fd2554536b4a"
 
 [[pin]]
 name = "docs"
