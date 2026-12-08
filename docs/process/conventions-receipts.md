@@ -10978,3 +10978,12 @@ CI 四腿 `f30116c` 全绿、五芯片 5/5；三远端同哈希。
 判据——brain 117 用例、`check.sh` rc=0（426 PASS）、metrics 0.74%/2.48/8；
 CI gate/integration/platforms `62013ca` 全绿、五芯片 5/5（hosts 的 host-macos
 作业被取消＝覆盖未发生，非代码红，归下一拍非文档推送补覆盖）；三远端同哈希。
+
+**2026-12-08 批843 契约直依声明消 unused-dependency 告警（`6829f692`）**：
+⑨-w 判据 1 要求单元直依 `rr-hal-api`（契约符号的 Cargo 依赖面可证），而 brain
+无 HAL 代码面（播放面归 interact），cargo 因此长期报 `unused dependency`——
+每条 clippy 刷一条噪声，也容易被后来者当"该删的依赖"删掉而直接踩红 ⑨-w。
+处置：`main.rs` 增 `use rr_hal_api as _;` 并注明设计依据，依赖对编译器可见而
+不引名字；告警归零、依赖面不动。判据——clippy `-D warnings` rc=0、告警计数 0；
+`check.sh` rc=0（426 PASS）；CI 四腿 `6829f69` 全绿（含 hosts：批842 被取消的
+host-macos 作业由本次非文档推送补覆盖）、五芯片 5/5；三远端同哈希。
