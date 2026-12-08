@@ -10739,3 +10739,11 @@ power 电池两阈与 rail `up`/`domain`、interact `non_pointable`、brain 模�
 `model_cfg_oversize_rej` 钉拒因与原文件逐字不动。判据——定向用例通过、
 `check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `713992b` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-08 批815 rrd 模块 manifest 重读上界（`3465acd8`）**：supervisor
+每次 spawn 前 `read_to_string` 重读 manifest 无上界——路径指错大文件时监督线程
+整读。处置：`RR3_JOB_MANIFEST_MAX`（1 MiB，与 `rr3mod::RR3_BOOT_FILE_MAX` 同
+口径），`rr3_job_read` 带帽读尽（三段点名），`rr3_job_text` 只做日志折叠；
+`job_manifest_cap` 钉超界拒。首次门禁 CC 均值升 2.49 触红，按读取面拆件回到
+2.48。判据——定向用例通过、`check.sh` rc=0；CI 四腿 `3465acd` 全绿、五芯片
+5/5；三远端同哈希。
