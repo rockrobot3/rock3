@@ -1,0 +1,23 @@
+# 公开面泄漏扫描规则（ADR-0034 裁定 6）
+# 规则与豁免表住闭源叶；公开叶只持"构建失败即泄漏"的判据，不持规则本身。
+schema = 1
+
+[[rule]]
+id = "abs-path"
+reason = "本机绝对路径（/Users/<名>/、C:\\Users\\、本机 /home/spharx/）"
+pattern = '''(?:^|[^A-Za-z0-9_])/Users/[A-Za-z0-9._-]+/|C:\\Users\\|/home/spharx/'''
+
+[[rule]]
+id = "private-key"
+reason = "私钥块"
+pattern = '''-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----'''
+
+[[rule]]
+id = "credential-assign"
+reason = "疑似写死的凭据赋值"
+pattern = '''(?i)\b(api[_-]?key|access[_-]?token|client[_-]?secret)\b\s*[:=]\s*["'][A-Za-z0-9/+_-]{16,}["']'''
+
+[[rule]]
+id = "internal-host"
+reason = "内部主机名后缀（.internal / .corp / .lan）"
+pattern = '''\b[a-z0-9-]+\.(?:internal|corp|lan)\b'''
