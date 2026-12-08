@@ -10835,3 +10835,10 @@ metrics 0.74%/2.48/8；CI 四腿 `6001b6b` 全绿、五芯片 5/5；三远端同
 未发现新增无界增长点。补欠：`counters_rej_new_old` 标题承诺"只点名一次"
 但未断言，补 `ctr_cap_noted` 两断言。判据——`check.sh` rc=0、metrics
 0.74%/2.48/8；CI 四腿 `6f0ec2a` 全绿、五芯片 5/5；三远端同哈希。
+
+**2026-12-08 批827 rr3-ota-ctl 读面带上界（`81f07e5c`）**：引导配置与
+fw_env.config 仍整读，而签名/密钥读早已带帽。处置：crate 级 `read.rs`
+（64 KiB + 字节/文本入口），签名面读助手改薄包装，bootconf/env 接入；
+⑨-aa 扩到 `base/ota`（335 份源零命中）；补 `switch_rej_oversize`。
+判据——定向用例通过、`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿
+`81f07e5` 全绿、五芯片 5/5；三远端同哈希。
