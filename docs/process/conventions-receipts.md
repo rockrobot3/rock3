@@ -10895,3 +10895,12 @@ rr3-ota-ctl 删 `read.rs`、64 KiB 上界随消费者落 `bootconf_cmd`，rr-reg
 同步加订正注。判据——本机 rr-hal 75 用例、linux 面用例由 gate 腿跑过、
 `check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `432a97c` 全绿、五芯片 5/5；
 三远端同哈希。
+
+**2026-12-08 批835 证据头块读并入 `rr3_head_read` 基元（`1a6b68b0`）**：
+`evidence` 自持一段 `open/take(max+1)/read_to_end`，与 `read::rr3_bytes_read`
+同形不同策（判截断 vs 判超界），"多读 1 字节"语义散在两处。处置：抽
+`rr3_head_read`（只封顶、不判超界、不折错误），`rr3_bytes_read` 与证据头块
+各自在其上落策略；evidence 错误文案逐字不变，并去掉本文件仅存的 `use std::fs`。
+补 `head_read_keeps_extra`（多 1 字节照读）。判据——rr-ipc 115 用例、
+`check.sh` rc=0、metrics 0.74%/2.48/8；CI 四腿 `1a6b68b` 全绿、五芯片 5/5；
+三远端同哈希。
