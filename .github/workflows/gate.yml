@@ -81,6 +81,14 @@ jobs:
             # 只留下命令本身，公开注解里没有 lint 名，根因不可读）。
             bash ci/lib/log-digest.sh --title check.sh --log /tmp/gate.log \
               --sig '^FAIL|^ERROR|^test .* FAILED|panicked at|error(\[|:)' --tail 30
+            # 末段回显（2026-12-09 补）：信号面空时归因只能靠末段——摘要的无命中
+            # 分支只带 3 行，真因在更上面；这里再压 60 行（单行、900 字符上限）。
+            printf '::error title=check.sh-tail::%s\n' \
+              "$(tail -60 /tmp/gate.log | tr '\n' ' ' | tr -s ' ' | cut -c1-900)"
+            # 空段检测：只有 `=== 名 ===` 而整段没有任何 PASS/SKIP/FAIL 行 = 静默
+            # 置红的第一现场（脚本失败输出无 FAIL 前缀时，信号面抓不到任何东西）。
+            printf '::error title=check.sh-silent::%s\n' \
+              "$(awk '/^=== / { if (h != "" && n == 0 && h !~ /汇总/) print h; h = $0; n = 0; next } /^(PASS|SKIP|FAIL)/ { n++ } END { if (h != "" && n == 0 && h !~ /汇总/) print h }' /tmp/gate.log | tr '\n' ' ' | cut -c1-900)"
             exit 1
           fi
 
