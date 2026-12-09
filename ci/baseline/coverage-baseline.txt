@@ -1,0 +1,6 @@
+# 覆盖率基线门（check.sh 外，coverage 工作流的 workspace 腿执行）
+# 语义：workspace 行覆盖率的**下限**。低于本值即红；高于本值不自动上调。
+# 起步：先钉"现状−1pp"（允许一次性小回退），之后每版按实测上调收紧（只升不降）。
+# 数值来源：`cargo llvm-cov --summary-only` 的 TOTAL 行（Lines / Missed Lines 两列）。
+# 调整纪律：上调须同批给出实测回执（coverage 工作流 notice 行）；下调须评审并写明理由。
+line_pct = 0.00

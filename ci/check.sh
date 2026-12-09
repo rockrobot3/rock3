@@ -447,6 +447,9 @@ if command -v python3 >/dev/null 2>&1; then
   # esp 逐档耗时读口自检（批739）：注解筛选错了会把"没有耗时"报成漂移，
   # 读口自身先钉住（真跑由人工/巡检按 run id 触发，不进退出码）。
   run_audit "⑲ esp 耗时读口自检" python3 ci/audit/esp_times.py --self-test
+  # 覆盖率基线门自检（2026-12-10）：周程 workspace 腿的下限门；llvm-cov 表格
+  # 列序随版本变，解析面必须离线可验，坏档 fail-closed。
+  run_audit "⑲ 覆盖率基线门自检" python3 ci/audit/coverage_gate.py --self-test
   # 门禁步骤清单（批700 并门）：check.sh 的 `=== … ===` 步骤行必须与
   # baseline/gate_steps.txt 逐字同序。它原先只在 CI gate 跑——本轮加 ⑪ 步就是
   # "本地全绿、推送后红"的实证（同一类缺口，⑲ 批646 立的初衷）。判据与 CI 同源。
