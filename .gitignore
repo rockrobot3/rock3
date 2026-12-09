@@ -1,51 +1,58 @@
-# 追踪策略：默认忽略全部，白名单逐项放行；新增顶层路径必须先在此登记。
+# 伞仓追踪策略（ADR-0032）
+#
+# 伞仓只持“清单 / 锁 / 入口 / 编排”：仓库清单 rock3.toml、钉版 rock3.lock、
+# 统一入口 x、产品组合版本 VERSION、CI 定义，以及仓库级说明与许可。
+# 其余内容属于叶子仓或管理仓，挂在固定路径上，由 rock3.lock 钉住 revision。
+#
+# 规则：先默认拒绝全部（*），再按白名单逐项放行。新增伞仓自有文件时，
+# 必须同时在本文件的白名单中登记；未登记即视为挂载内容，不进伞仓。
+
+# ---- 默认拒绝 ----
 *
-# ---- 仓级说明与许可 ----
+
+# ---- 白名单：伞仓自有面 ----
+# 仓库级说明与许可
 !.gitignore
 !.gitattributes
 !README.md
 !README_zh.md
 !LICENSE
-# 产品版本唯一真源
+# 产品组合版本（唯一真源）
 !VERSION
-# ---- 构建与供应链配置 ----
+# 构建与供应链配置（整目录归伞仓所有）
 !.cargo/
 !.cargo/**
-# ---- CI ----
+# CI：工作流、复合动作、门禁编排（整目录归伞仓所有）
 !.github/
 !.github/**
-# ---- 伞仓清单与入口（ADR-0032） ----
+!ci/
+!ci/**
+# 多仓清单与统一入口
 !rock3.toml
 !rock3.lock
 !x
-!ci/
-!ci/**
-# ---- 文档 ----
-# docs（P6）是管理仓挂载点：公开叶 docs-rock、闭源叶 docs-closed 由
-# docs/docs.toml + rock3.lock 钉住，伞仓不再追踪其内容。
-# ---- 源码树 ----
-# 已拆出（独立叶子仓的挂载点，revision 由 rock3.lock 钉住，伞仓不再追踪其内容）：
-#   contracts、base、hardware、profiles、tools。
-#   modules（P5）是管理仓挂载点：六叶由 modules/modules.toml + rock3.lock 钉住。
-#   docs（P6）是管理仓挂载点：两叶由 docs/docs.toml + rock3.lock 钉住。
 
-# ---- 产物与再生件 ----
+# ---- 挂载点：固定路径，伞仓不追踪 ----
+# 每条都是独立仓的检出位置（管理仓或叶子仓）；内容由 rock3.toml 声明、
+# rock3.lock 钉住。本段是自证清单：新增挂载点先在此登记，且不得加入上面的白名单。
+/contracts/
+/base/
+/hardware/
+/profiles/
+/tools/
+/modules/
+/docs/
+
+# ---- 白名单目录内的异常产物（防御：防止白名单目录内误入再生件或凭据） ----
 **/target/
-**/build/
-**/.embuild/
-**/sdkconfig
-**/sdkconfig.old
 **/__pycache__/
 **/*.py[cod]
-*.wav
 *.log
 *.tmp
 *.bak
 *.swp
 *.orig
 *.rej
-
-# ---- 编辑器与 Agent 会话目录 ----
 **/.trae/
 **/.idea/
 **/.vscode/
@@ -53,8 +60,6 @@
 **/.cursor/
 **/.copilot/
 **/.aider*
-
-# ---- 凭据、调试符号与系统元数据 ----
 .env
 .env.*
 *.pem
