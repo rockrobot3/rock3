@@ -5,7 +5,7 @@
 <h1 align="center">Rockrobot 3 洛克三号</h1>
 
 <p align="center">
-  <a href="https://atomgit.com/rockrobot/rockrobot3"><img src="https://atomgit.com/rockrobot/rockrobot3/star/badge.svg" alt="AtomGit"></a>
+  <a href="https://atomgit.com/rockrobot3/rock3"><img src="https://atomgit.com/rockrobot3/rock3/star/badge.svg" alt="AtomGit"></a>
   <a href="https://github.com/rockrobot3/rockrobot3"><img src="https://img.shields.io/github/stars/rockrobot3/rockrobot3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
   <a href="https://github.com/rockrobot3/rockrobot3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rockrobot3?label=version&color=5a6b7e" alt="version"></a>
   <img src="https://img.shields.io/badge/Rust-1.100.0-DEA584?logo=rust&logoColor=white" alt="Rust 1.100.0">
@@ -24,7 +24,7 @@ Swapping the chip on the same robot body enables cross-chip-platform deployment 
 Rockrobot 3 also includes the robot body built on this base. The base provides process management, inter-process communication, hardware abstraction, and a module framework, written in Rust; on top of it, the body implements voice sensing, motion execution, expressive interaction, power management, network connectivity, and dialog orchestration, with dialogs driven by cloud-based speech recognition, large language models, and text-to-speech services. The same codebase supports two categories of target platforms in architecture: Linux single-board computers (Raspberry Pi, RK3566, etc.) and ESP32 microcontrollers. Switching platforms requires no software rewrite.
 
 - **Cross-platform**: The program is divided into two layers according to whether it depends on the operating system. Message formats and control logic are OS-independent; threads, networking, and drivers are platform-specific. When moving to a new platform, the former remains unchanged, while the latter is re-implemented behind a uniform interface, along with a configuration profile for that model.
-- **Modular**: Functions are divided into six modules. Modules never call each other directly; all communication goes through a message bus. Which messages each module may publish and subscribe to is defined by the contract files (`contracts/`); contracts only accept additions and never modify existing definitions, keeping old and new versions compatible.
+- **Modular**: Functions are divided into six modules plus a shared SDK facade (`rr3-sdk`). Modules never call each other directly; all communication goes through a message bus. Which messages each module may publish and subscribe to is defined by the contract files (`contracts/`); contracts only accept additions and never modify existing definitions, keeping old and new versions compatible.
 - **Configuration separate from code**: Chip model, pin assignment, enabled modules, and other hardware details live in configuration files (`profiles/`, `hardware/`). Changing hardware or model is done by editing configuration, with no changes to program code.
 - **Validation before startup**: At startup, the system checks contracts, model configuration, and wiring item by item; if any item is not satisfied, startup is rejected (fail-closed) — the system never runs on incomplete configuration.
 
@@ -41,37 +41,44 @@ The body consists of the following six modules:
 | rr3-connect | Wi-Fi and network connectivity |
 | rr3-brain | Dialog flow orchestration, chaining speech recognition, large language models, and text-to-speech (cloud services) |
 
+`rr3-sdk` is a shared library leaf, not a deployable module: it runs no process of its own and only re-exports the base capability surface (`rr3mod` and `rr-hal-api`).
+
 ## Repository Layout
 
+This repository is the umbrella. It tracks only the repository manifest (`rock3.toml`), the pinned revisions (`rock3.lock`), the `./x` entry point, CI, and repository-level files. Each component lives in its own repository, mounted at a fixed path:
+
 ```
-rockrobot3/
-├── contracts/    # Shared contracts: message formats, topic registry, capability definitions; append-only, for version compatibility
+rockrobot3/                   # umbrella: manifest, lock, entry point, CI
+├── contracts/                # leaf: message formats, topic registry, capability definitions; append-only
 ├── base/
-│   ├── runtime/  # Base runtime: message bus, core state machine, daemons, etc.
-│   ├── os/       # System image build (deb packages and Buildroot images)
-│   └── ota/      # Over-the-air updates
-├── modules/      # Robot functional modules (see the table above)
-├── profiles/     # Model configuration: chip, peripherals, pins, enabled modules
-├── hardware/     # Wiring configuration: device-to-pin mapping
-├── tools/        # Check scripts, module generator, simulation tools (see tools/README.md)
-└── docs/         # Architecture, development, and status documentation
+│   ├── runtime/              # leaf: message bus, core state machine, daemons, SDK
+│   ├── os/                   #       system image build (deb packages and Buildroot images)
+│   └── ota/                  #       over-the-air updates
+├── hardware/                 # leaf: hardware facts in six domains (soc, boards, components, ...)
+├── profiles/                 # leaf: model configuration: chip, peripherals, pins, enabled modules
+├── tools/                    # leaf: CLI, CI steps, simulation, deploy, probes, firmware
+├── modules/                  # manager repo: six functional leaves plus rr3-sdk
+│   ├── rr3-sense/ ... rr3-brain/
+│   └── rr3-sdk/              # shared library facade: re-exports rr3mod and rr-hal-api
+└── docs/                     # manager repo: docs-rock (public) and docs-closed (closed)
 ```
 
-How the two layers map to directories: the base lives in `base/`, body features in `modules/`, shared contracts in `contracts/`, and model and hardware information in `profiles/` and `hardware/`. Bringing up a new model touches only `profiles/`, `hardware/`, and the platform interface adaptation.
+Mounted trees are not tracked here; their revisions are pinned in `rock3.lock`. How the two layers map to directories: the base lives in `base/`, body features in `modules/`, shared contracts in `contracts/`, and model and hardware information in `profiles/` and `hardware/`. Bringing up a new model touches only `profiles/`, `hardware/`, and the platform interface adaptation.
 
 ## Getting Started
 
 ```bash
 git clone https://github.com/rockrobot3/rockrobot3.git
 cd rockrobot3
+./x sync        # check out every repository at the revision pinned in rock3.lock
 bash tools/ci/check.sh
 ```
 
-`check.sh` runs the repository's full checks, matching what CI runs; a Bash environment is required.
+`./x sync` clones the child repositories from their declared URLs (AtomGit over SSH). `check.sh` runs the repository's full checks, matching what CI runs; a Bash environment is required.
 
-- Generate a new module skeleton: `tools/mkmodule`
-- Hardware-free simulation: `tools/sim`
-- Runtime interface reference (startup arguments, RPC, registration rules): [docs/reference/](docs/reference/)
+- Generate a new module skeleton: `tools/cli/rr3-mkmod`
+- Hardware-free simulation: `tools/sim/rr3-sim`
+- Runtime interface reference (startup arguments, RPC, registration rules): [docs/reference/](docs/docs-rock/reference/)
 
 ## Contributing
 

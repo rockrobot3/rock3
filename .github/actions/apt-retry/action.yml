@@ -1,0 +1,83 @@
+# apt-retry —— apt 安装的有界重试（镜像归档偶发单包 404 / 索引滞后）。
+#
+# 机制单点：每轮先刷新索引再装，三次仍失败才红；末次日志经 log-digest 压成一条
+# 可归因注解。调用方只给包名、标题与日志名（策略面），不复制重试骨架。
+#
+# 下载缓存（批670）：`cache: "true"` 时把 apt 索引与 deb 归档跨 run 复用——实测
+# arm64-deb 的 apt 步骤曾独占 22.5min 而 build 仅 2min，慢在镜像下载。缓存是
+# **加速面不是判据面**：目录移交/恢复/保存任一步失败都退回现状（fail-open），
+# 重试与判红骨架零改动。
+name: apt-retry
+description: apt-get update + install，三次有界重试；末次失败压注解并判红；可选 deb 缓存
+inputs:
+  packages:
+    description: 空格分隔的包名列表
+    required: true
+  title:
+    description: 注解标题（失败归因锚，如 apt-riscv）
+    required: true
+  log:
+    description: 日志文件名（落 RUNNER_TEMP）
+    required: false
+    default: apt
+  cache:
+    description: "\"true\" = 缓存 apt 索引与 deb 归档（跨 run 复用，失败退回现状）"
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # 缓存目录属主移交：/var 下目录默认 root，actions/cache 以 runner 身份解包。
+    # 移交失败只留警告（fail-open）——最多缓存不可用，安装照旧走网络。
+    - name: ${{ inputs.title }} 缓存目录准备
+      if: inputs.cache == 'true'
+      shell: bash
+      continue-on-error: true
+      run: |
+        sudo mkdir -p /var/cache/apt/archives /var/lib/apt/lists
+        sudo chown -R "$(id -u):$(id -g)" /var/cache/apt/archives /var/lib/apt/lists
+    # 键按调用方 log 区分（同仓多份 apt 面互不串）；前缀 v1 供手动换键。
+    - name: ${{ inputs.title }} 缓存恢复
+      if: inputs.cache == 'true'
+      uses: actions/cache@v5
+      continue-on-error: true
+      with:
+        path: |
+          /var/cache/apt/archives
+          /var/lib/apt/lists
+        key: apt-v1-${{ runner.os }}-${{ inputs.log }}
+    - name: ${{ inputs.title }}
+      shell: bash
+      env:
+        APT_PACKAGES: ${{ inputs.packages }}
+        APT_TITLE: ${{ inputs.title }}
+        APT_LOG: ${{ inputs.log }}
+      run: |
+        set -o pipefail
+        log="${RUNNER_TEMP:-/tmp}/${APT_LOG}.log"
+        ok=0
+        for i in 1 2 3; do
+          sudo apt-get update -qq 2>&1 | tail -3 || \
+            echo "::warning title=${APT_TITLE}::apt-get update 失败（第 ${i} 次），继续尝试安装"
+          # shellcheck disable=SC2086
+          if sudo apt-get install -y -qq ${APT_PACKAGES} 2>&1 | tee "${log}"; then
+            ok=1
+            break
+          fi
+          echo "::warning title=${APT_TITLE}::安装失败（第 ${i} 次），10s 后重试"
+          sleep 10
+        done
+        if [ "${ok}" -ne 1 ]; then
+          bash tools/ci/lib/log-digest.sh --title "${APT_TITLE}" --log "${log}" \
+            --sig 'unable to locate|has no installation candidate|depends|conflicts|error|404' --tail 3
+          exit 1
+        fi
+    # 保存前把目录交还 runner：apt 以 root 运行会重建 root-only 的 partial/ 等
+    # 子目录，缓存后置步骤以 runner 打包会 EACCES（批670 实证：注解 "Failed to
+    # save: tar failed with exit code 2"，缓存未落盘）。always() 保证失败路径也归还。
+    - name: ${{ inputs.title }} 缓存目录归还
+      if: always() && inputs.cache == 'true'
+      shell: bash
+      continue-on-error: true
+      run: |
+        sudo chown -R "$(id -u):$(id -g)" /var/cache/apt/archives /var/lib/apt/lists

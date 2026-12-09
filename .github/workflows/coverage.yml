@@ -1,0 +1,121 @@
+# 覆盖率周程报表（非阻断）：先积累数据，再决定是否 ratchet 成门。
+# 不进 PR 门禁——周程 + 手动触发，红不影响合入，只作为质量趋势的观测面。
+name: coverage
+on:
+  schedule:
+    # UTC 周日 19:15 = 北京周一 03:15，错开 gate（18:30）与 platforms（18:00）。
+    - cron: "15 19 * * 0"
+  workflow_dispatch:
+  # 定义自验证（批755）：本文件变更即跑一次——周程失败面此前只能靠管理员日志，
+  # 匿名回读看不到；改定义时同拍验证新注解面，红也有据可查。
+  push:
+    branches: [main, "dev/**"]
+    paths:
+      - ".github/workflows/coverage.yml"
+permissions:
+  contents: read
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: base/runtime
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: workspace 行覆盖率（summary-only）
+        run: |
+          set -o pipefail
+          # 坏档容忍（批756）：e2e 用例故意 SIGKILL 子进程（崩溃语义），连续模式
+          # profraw 会留下截断档；merge 默认 failure-mode=any 会因此整拍判红。
+          # `all` = 只有全部档都不可合并才失败——有效档照常合并，坏档跳过。
+          if ! cargo llvm-cov --locked --workspace \
+               --manifest-path base/runtime/Cargo.toml \
+               --summary-only --failure-mode all 2>&1 | tee /tmp/coverage.txt; then
+            # 失败归因进注解（批755）：作业日志要管理员权限，匿名巡检读不到；
+            # log-digest 把信号行压成单行 ::error，红拍当天就能定位。
+            bash tools/ci/lib/log-digest.sh \
+              --title "coverage/workspace" --log /tmp/coverage.txt --tail 12 --ctx 2 || true
+            echo "::warning title=coverage::覆盖率报表失败（周程非阻断，先看日志）"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-summary
+          path: /tmp/coverage.txt
+          if-no-files-found: warn
+
+  # 独立工程覆盖率（六模块 + 三件发布工具）：此前只测 base/runtime workspace，
+  # modules/ 与 tools/ 的行覆盖完全看不见。矩阵腿各自出 summary，单件失败不拖
+  # 其余腿；仍是周程观测面，非阻断。
+  independent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: act
+            manifest: modules/rr3-act/Cargo.toml
+          - name: brain
+            manifest: modules/rr3-brain/Cargo.toml
+          - name: connect
+            manifest: modules/rr3-connect/Cargo.toml
+          - name: interact
+            manifest: modules/rr3-interact/Cargo.toml
+          - name: sense
+            manifest: modules/rr3-sense/Cargo.toml
+          - name: power
+            manifest: modules/rr3-power/Cargo.toml
+          - name: rrctl
+            manifest: tools/cli/rr3-ctl/Cargo.toml
+          - name: ota-ctl
+            manifest: base/ota/rr3-ota-ctl/Cargo.toml
+          - name: pack
+            manifest: tools/cli/rr3-pack/Cargo.toml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # 各独立工程共写仓根 target-dir（.cargo/config.toml），全量缓存共享依赖。
+          workspaces: base/runtime
+          cache-all-crates: "true"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: 独立工程行覆盖率（${{ matrix.name }}，summary-only）
+        run: |
+          set -o pipefail
+          out="/tmp/coverage-${{ matrix.name }}.txt"
+          if ! cargo llvm-cov --locked --manifest-path "${{ matrix.manifest }}" \
+               --summary-only --failure-mode all 2>&1 | tee "$out"; then
+            bash tools/ci/lib/log-digest.sh \
+              --title "coverage/${{ matrix.name }}" --log "$out" --tail 12 --ctx 2 || true
+            echo "::warning title=coverage(${{ matrix.name }})::覆盖率报表失败（周程非阻断，先看日志）"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-${{ matrix.name }}
+          path: /tmp/coverage-${{ matrix.name }}.txt
+          if-no-files-found: warn

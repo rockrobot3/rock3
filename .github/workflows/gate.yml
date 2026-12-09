@@ -26,7 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # 全历史检出：⑬ 的提交面判据要扫全部提交（浅克隆只看到 1 条，
+      # 豁免表会整体判失效而误红）。其余作业保持缺省深度以省时间。
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       # 工具链显式钉版 1.100.0（编译器基线，不依赖 runner 镜像预装版本）；
       # components 显式声明，不依赖 runner 镜像预装的 clippy/rustfmt。
       - uses: dtolnay/rust-toolchain@stable
@@ -55,71 +59,50 @@ jobs:
           exit 1
       - name: 规约门禁检查（check.sh 全步，含 ⑫ 质量度量）
         run: |
-          # 失败归因走 tools/ci/log-digest.sh 单点（信号提取/噪音过滤/单行注解/
+          # 失败归因走 tools/ci/lib/log-digest.sh 单点（信号提取/噪音过滤/单行注解/
           # 末段回显）；本步只给策略——标题、信号面与回显行数。
           # 匿名日志接口 403 时 check-run annotations 是唯一公开可读通道，
           # 注解必须单行（多行会被拆条并只留前 10 条，真因被挤掉）。
           set -o pipefail
           if ! bash tools/ci/check.sh 2>&1 | tee /tmp/gate.log; then
-            bash tools/ci/log-digest.sh --title check.sh --log /tmp/gate.log \
-              --sig '^FAIL|^ERROR' --tail 20
+            # 失败测试名与 panic 行同样进注解：日志匿名不可读，只有注解是公开取数面；
+            # 只抓 FAIL/ERROR 会把「哪个测试挂了」挤掉（实测 brain 用例失败不可归因）。
+            # clippy/rustc 的 `error:` 行也必须进信号面（2026-11-28 实测：clippy 红
+            # 只留下命令本身，公开注解里没有 lint 名，根因不可读）。
+            bash tools/ci/lib/log-digest.sh --title check.sh --log /tmp/gate.log \
+              --sig '^FAIL|^ERROR|^test .* FAILED|panicked at|error(\[|:)' --tail 30
             exit 1
           fi
 
-  lint:
+  # release 档测试：debug 测试覆盖不到溢出/优化相关行为；生产清单的
+  # [profile.release] 已开 overflow-checks，这一腿让"溢出即 panic"在 CI 可见。
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
-          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
-          # 与 conventions 同口径：clippy 面覆盖全部独立工程（共享 /tmp/rr3-build）。
           workspaces: base/runtime
-          cache-all-crates: "true"
-      - name: rustfmt --check（base/runtime + 全部独立工程）
-        run: |
-          cargo fmt --manifest-path base/runtime/Cargo.toml --all -- --check
-          while IFS= read -r -d '' m; do
-            if ! cargo fmt --manifest-path "$m" -- --check; then
-              echo "::error title=fmt($m)::rustfmt --check 有差异（本地跑 cargo fmt --manifest-path $m）"
-              exit 1
-            fi
-          done < <(find modules tools base/ota -name Cargo.toml \
-                     -not -path "*/target/*" -not -path "base/runtime/*" -print0 | sort -z)
-      - name: clippy -D warnings（base/runtime + 全部独立工程）
+      - name: workspace release 测试（overflow-checks）
         run: |
           set -o pipefail
-          if ! cargo clippy --all-targets --manifest-path base/runtime/Cargo.toml --workspace -- -D warnings 2>&1 | tee /tmp/clippy.log; then
-            bash tools/ci/log-digest.sh --title clippy --log /tmp/clippy.log \
-              --sig 'error(\[|:)|warning: unused' --tail 12
+          if ! cargo test --locked --release --workspace \
+               --manifest-path base/runtime/Cargo.toml 2>&1 | tee /tmp/release-test.log; then
+            bash tools/ci/lib/log-digest.sh --title release-test --log /tmp/release-test.log \
+              --sig 'FAILED|panicked at|error(\[|:)' --tail 12
             exit 1
           fi
-          while IFS= read -r -d '' m; do
-            # 独立工程逐个编译：失败按同一口径压成单行注解（cargo 失败退出码是 101，
-            # 不带本注解时 GitHub 只报"exit code 101"，根因不可见）。
-            if ! cargo clippy -q --all-targets --manifest-path "$m" -- -D warnings 2>&1 | tee /tmp/clippy_one.log; then
-              bash tools/ci/log-digest.sh --title "clippy($m)" --log /tmp/clippy_one.log \
-                --sig 'error(\[|:)|warning: unused' --tail 12
-              exit 1
-            fi
-          done < <(find modules tools base/ota -name Cargo.toml \
-                     -not -path "*/target/*" -not -path "base/runtime/*" \
-                     -not -path "tools/esp32-uart-echo/*" -not -path "tools/espidf-std-hello/*" \
-                     -not -path "tools/espidf-sentinel/*" -not -path "tools/esp32-periph-base/*" \
-                     -print0 | sort -z)
-        # esp 工程的排除与门禁 ④ 同口径：xtensa/espidf 专用工具链工程，宿主 stable
-        # clippy 必红，编译执法在专用门（esp-uart-echo-check.sh / espidf-std-check.sh /
-        # espidf-sentinel-check.sh / esp32-periph-base-check.sh / rr3-act-sense-espidf-check.sh，
-        # SKIP 纪律）；fmt 步不编译，对它们照跑。modules/rr3-act、rr3-sense 是双档
-        # 工程（批N8 件三）：宿主 linux 档照常进本 lint 步与门禁 ④/⑥（不整目录排除），
-        # espidf 档归专用门。
+
+  # 风格与 lint（rustfmt / clippy）不单列 job：判据体已在 check.sh 的
+  # ①c/①d/④b（本地与 CI 同一入口），此前的 lint job 把同一批 find/clippy
+  # 形状抄了第二份——重复面退役，失败仍由 conventions 的 check.sh 显形。
 
   # 供应链门（cargo-deny）：许可证 / RustSec 公告 / 来源白名单 / 通配依赖。
-  # 策略唯一真源 = .cargo/deny.toml，工程根枚举与汇总在 tools/ci/supply-audit.sh；
+  # 策略唯一真源 = .cargo/deny.toml，工程根枚举与汇总在 tools/ci/platform/supply-audit.sh；
   # 本 job 只负责装工具（预编译，不占 runner 编译时间）与把失败压成注解。
   supply:
     runs-on: ubuntu-latest
@@ -135,11 +118,11 @@ jobs:
           tool: cargo-deny
       - name: 供应链审计（全部工程根，--strict）
         run: |
-          # 失败归因单点见 tools/ci/log-digest.sh：诊断行优先，缺诊断时退
+          # 失败归因单点见 tools/ci/lib/log-digest.sh：诊断行优先，缺诊断时退
           # FAIL 行与末段（命令级错误不带 error[...] 形态，不能被挤掉）。
           set -o pipefail
-          if ! bash tools/ci/supply-audit.sh --strict 2>&1 | tee /tmp/supply.log; then
-            bash tools/ci/log-digest.sh --title supply --log /tmp/supply.log \
+          if ! bash tools/ci/platform/supply-audit.sh --strict 2>&1 | tee /tmp/supply.log; then
+            bash tools/ci/lib/log-digest.sh --title supply --log /tmp/supply.log \
               --sig '^error(\[|:)|^FAIL' --head --tail 12
             exit 1
           fi
@@ -160,29 +143,24 @@ jobs:
         with:
           workspaces: base/runtime
       - name: 安装 ALSA 开发头
-        run: |
-          set -o pipefail
-          if ! sudo apt-get update -qq 2>&1 | tail -2; then
-            echo "::warning title=apt::apt-get update 失败，继续尝试安装"
-          fi
-          if ! sudo apt-get install -y -qq libasound2-dev pkg-config 2>&1 | tee /tmp/apt-alsa.log; then
-            bash tools/ci/log-digest.sh --title apt-alsa --log /tmp/apt-alsa.log \
-              --sig 'unable to locate|has no installation candidate|depends|error' --tail 3
-            exit 1
-          fi
+        uses: ./.github/actions/apt-retry
+        with:
+          packages: libasound2-dev pkg-config
+          title: apt-alsa
+          log: apt-alsa
       - name: rr-hal alsa 特性全目标编译 + 单测
         run: |
           set -o pipefail
-          if ! cargo check --all-targets --manifest-path base/runtime/Cargo.toml \
+          if ! cargo check --locked --all-targets --manifest-path base/runtime/Cargo.toml \
                -p rr-hal --features alsa 2>&1 | tee /tmp/alsa.log; then
-            bash tools/ci/log-digest.sh --title alsa --log /tmp/alsa.log \
+            bash tools/ci/lib/log-digest.sh --title alsa --log /tmp/alsa.log \
               --sig 'error(\[|:)' --tail 12
             exit 1
           fi
           # 单测不打开音频设备（选择器只在 open 时真连 PCM），CI 无设备也可跑。
-          if ! cargo test -q --manifest-path base/runtime/Cargo.toml \
+          if ! cargo test --locked -q --manifest-path base/runtime/Cargo.toml \
                -p rr-hal --features alsa --lib 2>&1 | tee /tmp/alsa-test.log; then
-            bash tools/ci/log-digest.sh --title alsa-test --log /tmp/alsa-test.log \
+            bash tools/ci/lib/log-digest.sh --title alsa-test --log /tmp/alsa-test.log \
               --sig 'error(\[|:)|FAILED|panicked at' --tail 12
             exit 1
           fi
@@ -207,7 +185,7 @@ jobs:
           set -o pipefail
           if ! cargo build -q --locked --release \
                --manifest-path base/ota/rr3-ota-ctl/Cargo.toml 2>&1 | tee /tmp/ota-build.log; then
-            bash tools/ci/log-digest.sh --title ota-build --log /tmp/ota-build.log \
+            bash tools/ci/lib/log-digest.sh --title ota-build --log /tmp/ota-build.log \
               --sig 'error(\[|:)' --tail 12
             exit 1
           fi
@@ -257,6 +235,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          # 基线审计要读 base ref 的同名文件；浅克隆会让 git show 失败。
+          fetch-depth: 0
+      # PR 的 base ref 默认不在 checkout 的 refs 里；显式取一次，供审计比对。
+      - name: 取 base ref（基线审计比对点）
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
       - name: bash 语法检查（全部追踪 .sh）
         run: |
           fail=0
@@ -264,20 +249,178 @@ jobs:
             bash -n "$f" || { echo "SYNTAX FAIL $f"; fail=1; }
           done < <(git -c core.quotepath=false ls-files '*.sh')
           [ "$fail" -eq 0 ] && echo "全部脚本语法通过"
+      # 出厂轨守护壳自检（批475）：重启/退出/日志/控制台都是行为面，宿主可跑。
+      # 放快反馈面：判据漂移不必等小时级镜像才显形（批474 首次红即此例漏在镜像侧）。
+      # 外层时限（批669）：自检起子进程，真挂死时曾把整个 scripts 作业拖到 10min
+      # 超时、整条 gate 记为 cancelled（无结论，须补覆盖）；有界后 124 走括号内
+      # 既有注解面点名，作业按红收口而不是把判据吞掉。
+      - name: 出厂轨守护壳自检（重启/退出/日志/控制台，条数以输出为准）
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          rc=0
+          out=$(timeout 240 sh base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test 2>&1) || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            if [ "$rc" -eq 124 ]; then
+              printf '::error title=rrd-supervise-timeout::自检 240s 未收口（子进程挂死面）\n'
+            fi
+            # 注解上限 10 条/check-run，且只留最早的一批：诊断探针先发（批475）。
+            probe=$(mktemp -d)
+            printf '#!/bin/sh\nd=$(dirname "$0")\necho probe-ok >"$d/probe"\n' >"$probe/s"
+            chmod 0755 "$probe/s"
+            "$probe/s"
+            prc=$?
+            {
+              echo "probe-rc=$prc tmp=$probe"
+              ls -l "$probe" 2>&1 | head -4
+              cat "$probe/probe" 2>/dev/null || echo "probe-missing"
+            } | while IFS= read -r line; do
+              printf '::error title=rrd-supervise-probe::%s\n' "${line:0:900}"
+            done
+            # 失败逐行压注解：作业日志要鉴权，注解是唯一匿名归因面。
+            printf '%s\n' "$out" | head -8 | while IFS= read -r line; do
+              printf '::error title=rrd-supervise-selftest::%s\n' "${line:0:900}"
+            done
+            exit 1
+          fi
+          printf '%s\n' "$out"
       # 归因脚本自身的判据也要有回执：噪音过滤/信号提取写成"看起来跑过了"
       # 时，构建失败会更难读；自检用 --plain 不产生假注解。
       - name: log-digest 自检（正例 + 四条负例）
-        run: bash tools/ci/log-digest.sh --self-test
+        run: bash tools/ci/lib/log-digest.sh --self-test
       # unsafe/FFI 审计（基线只降不升）：生产面 122 处已全部带前言，基线 0；
       # 自检先钉扫描面（生产/测试/extern 三类），再执法——新增未注释项即红。
       - name: unsafe 审计自检（夹具三条判定）
-        run: python3 tools/ci/unsafe_audit.py --self-test
+        run: python3 tools/ci/audit/unsafe_audit.py --self-test
       - name: unsafe 注释审计（基线只降不升）
-        run: python3 tools/ci/unsafe_audit.py
+        run: python3 tools/ci/audit/unsafe_audit.py
+      # 基线只降不升：所有 *-baseline.* 与 base ref 同名文件逐键比对；
+      # 上调即红，新键/缺键告警，未登记基线文件即红。
+      - name: 基线只降不升自检（上调/下调/新键/未登记四例）
+        run: python3 tools/ci/audit/baselines_audit.py --self-test
+      - name: 基线只降不升（对比 base ref）
+        run: python3 tools/ci/audit/baselines_audit.py
+      # 提交面不在 git grep 的扫面内（追踪文件 vs 提交对象）：提交信息与身份
+      # 含本机标识只能由提交对象自身判定；豁免表只减不增，新增命中即红。
+      - name: 提交面卫生自检（干净/泄漏/豁免内/豁免失效/本机域五例）
+        run: python3 tools/ci/audit/commit_msg_audit.py --self-test
+      # SKIP 纪律单点：本地缺工具链退 0，CI 内缺工具链退 1（覆盖缺口不得冒充绿）。
+      - name: SKIP 纪律自检（本地 SKIP / CI 即红）
+        run: bash tools/ci/lib/skip.sh --self-test
+      # 版本纪律的执法件：tag 与 VERSION 同源 + 指向 release 提交，六例正负对照。
+      - name: 发布点执法自检（同源/不同源/rc/手输/分支/非 release 提交六例）
+        run: bash tools/ci/lib/release-tag.sh --self-test
+      # 发布面齐套巡检器的判据自检（批178）：假 oras + manifest 夹具，只验判据不触网。
+      # 实跑要 ghcr 凭据，归 tag 回执窗口（runbook B）；这里防"判据腐化而没人知道"。
+      - name: 发布面齐套巡检自检（全齐/缺层/缺架构/缺引导/证明面不足/非 semver 六例）
+        run: bash tools/ci/lib/release-verify.sh --self-test
+      # 镜像面准入判据自检（批557 从 buildroot 触发面移出）：准入只决定"是否跑镜像"、
+      # 不改镜像字节；它的正确性由本条每次验证，改它不再烧小时级镜像。
+      - name: 镜像面准入判据自检（七例，含漏标记必红/判据自身免触发）
+        run: bash tools/ci/platform/buildroot-scope.sh --self-test
+      # 漂红巡检的判据自检（批404，批440 扩作业级点名）：判据族不触网——
+      # 三类退出码 + 合并判红 + 清单集合 + 红 run/红作业点名（条数以自检输出为准）。
+      # 该工具是"推后查漂红"唯一入口，此前自检只在人工本地跑——工具腐化没有回执。
+      - name: 漂红巡检自检（判据族，条数以输出为准，不触网）
+        run: bash tools/ci/ci-status.sh --self-test
+      # 步骤清单是 check.sh 的显式契约：删/改/换序一个 step、或一号两门，都会被这条抓住。
+      - name: 门禁步骤清单自检（一致/删除/新增/改名/换序/门号重复/子号放行/打空八例）
+        run: python3 tools/ci/audit/gate_steps_audit.py --self-test
+      - name: 门禁步骤清单（check.sh 与 gate_steps.txt 逐字同序）
+        run: python3 tools/ci/audit/gate_steps_audit.py
+      # 规则正文/回执的路径窄扫（批447）：剥代码块与行内代码后仍命中的才点名——
+      # 剥除语义由夹具钉住（围栏/行内/跨行/未配对反引号四例），防解析漂移。
+      - name: 规则正文/回执路径窄扫自检（剥除语义四例）
+        run: python3 tools/ci/audit/path_scan.py --self-test
       # 流水线自身的结构面也要有门：并发组 / job 超时 / action 版本矩阵。
       # 版本升级 = 显式改 ACTION_MATRIX，防同一工作流里两版 action 并存。
       - name: 流水线审计自检（好例 + 缺并发/缺超时/版本漂移三负例）
-        run: python3 tools/ci/workflows_audit.py --self-test
-      - name: 流水线结构审计（并发组 / job 超时 / action 版本矩阵）
-        run: python3 tools/ci/workflows_audit.py
+        run: python3 tools/ci/audit/workflows_audit.py --self-test
+      - name: 流水线结构审计（并发组 / job 超时 / action 版本矩阵 / 五芯片覆盖）
+        run: python3 tools/ci/audit/workflows_audit.py
+      # YAML/表达式语法面（2026-11-24 补盲）：workflows_audit 是文本扫描器，workflow
+      # 若被改坏缩进/表达式类型，GitHub 直接不跑或整个文件失败，而文本门仍全绿——
+      # 覆盖会静默消失。actionlint 用官方 schema 解析触发面/上下文/表达式；
+      # shellcheck/pyflakes 关掉，只保留语法与上下文判据，不吃风格噪音。
+      # 安装走官方 release 并校验 sha256：taiki-e/install-action 的工具表不含
+      # actionlint（2026-11-24 实跑 exit 76 实证），不能靠猜工具名。
+      # 总时限（批669）：此前只有连接超时与重试——连接建立后停滞的传输没有上界，
+      # 曾把 scripts 作业拖到 10min 超时、整条 gate 记为 cancelled（无结论）。
+      # `--max-time` 界单单次传输、`--retry-max-time` 界总重试窗，步骤级
+      # `timeout-minutes` 再兜一层；超时走既有 die 注解面点名。
+      - name: 安装 actionlint（官方 release，仓内钉 sha256）
+        timeout-minutes: 5
+        env:
+          ACTIONLINT_VER: "1.7.7"
+          # 仓内钉死 tarball sha256（2026-12-01 批472）：此前每次再取 checksums.txt，
+          # 多一次 GitHub release 网络面——run 46516772958 就是它 5xx/超时判红
+          # （注解 "下载 checksums 失败"），代码本身无过。哈希本地复核过（tar 实测）。
+          ACTIONLINT_SHA256: "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757"
+        run: |
+          set -o pipefail
+          die() { printf '::error title=actionlint-install::%s\n' "$1"; exit 1; }
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VER}"
+          tarball="/tmp/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz"
+          # --retry-all-errors：curl 缺省只重试连接层错误，release CDN 的 5xx/半包
+          # 不重试（实测红过）；下载是唯一网络面，已钉哈希，重试不吃完整性。
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+            --retry-max-time 180 --connect-timeout 20 --max-time 60 \
+            -o "$tarball" \
+            "${base}/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz" \
+            || die "下载 tar 失败或超时（${base}）"
+          chk="$( cd /tmp && echo "${ACTIONLINT_SHA256}  $(basename "$tarball")" \
+              | sha256sum -c - 2>&1 )" \
+            || die "sha256 校验失败: ${chk:-（无输出）}"
+          printf '%s\n' "$chk"
+          # 装到用户目录并写入 GITHUB_PATH：/usr/local/bin 在 runner 上属 root，
+          # 无 sudo 的 tar 会在此失败（2026-11-24 实跑实证）。
+          mkdir -p "$HOME/.local/bin" || die "创建用户 bin 目录失败"
+          tar -xzf "$tarball" -C "$HOME/.local/bin" actionlint \
+            || die "解包 actionlint 失败"
+          "$HOME/.local/bin/actionlint" --version || die "actionlint 无法执行"
+          printf '%s\n' "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: 流水线语法与表达式校验（actionlint）
+        run: |
+          set -o pipefail
+          if out="$(actionlint -shellcheck= -pyflakes= .github/workflows/*.yml 2>&1)"; then
+            printf '%s\n' "$out"
+            exit 0
+          fi
+          # 失败必须自带定位行：日志读面要鉴权，逐条压成注解才可归因。
+          printf '%s\n' "$out" | head -10 | while IFS= read -r line; do
+            printf '::error title=actionlint::%s\n' "${line}"
+          done
+          exit 1
+      # 度量核自检（2026-11-24）：门 ⑫ 此前只有执法（check.sh ⑫ 调 metrics.py）、
+      # 无自检回执——扫描面（生产/测试剔除、重复窗口、函数行数、超长名、长睡、
+      # panic 落点）一旦腐化会静默少计/多计。夹具判据族先钉，再落执法（条数以自检输出为准）。
+      - name: 质量度量自检（判据族，条数以输出为准）
+        run: python3 tools/ci/audit/metrics.py --self-test
+      # 文档门自检（2026-11-24，批445 扩代码引用例）：⑤ 的 fail-closed 路径
+      # （空文档/断链/导航漏链）与"代码块/行内代码里的字面链接不算断链"由夹具钉住；
+      # 判据腐化时先在这里红，而不是真仓静默放行。
+      - name: 文档门自检（全判据夹具，条数以输出为准）
+        run: bash tools/ci/platform/docs_gate_selftest.sh
+      # 锁内 I/O 机器判据（续轮二十二）：人工巡检三轮归零后改为门——三类已实证
+      # 回潮形态（lock·log 同行 / 条件位临时 guard / 直调 reg 日志方法）。
+      - name: 锁内 I/O 审计自检（好例 + 三类负例）
+        run: python3 tools/ci/audit/lockio_audit.py --self-test
+      - name: 锁内 I/O 审计（lock·log 同行 / 条件位 guard / 直调 reg 日志方法）
+        run: python3 tools/ci/audit/lockio_audit.py
+      # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
+      # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
+      # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。
+      - name: 发布面清单对拍自检（正例 + 负例族）
+        run: python3 tools/ci/audit/release_sets.py --self-test
+      - name: 发布面清单对拍（真值 / 发布策略 / 镜像 / 板侧派生）
+        run: python3 tools/ci/audit/release_sets.py
+      # 判据件自检补欠（批464）：三件判据此前只有实现与执法点，没有流水线自检回执——
+      # 判据一旦腐化（解析口径、契约项、架构集合），执法仍会以 0 退出而静默放行。
+      # 三件都只读夹具、不编译、不触网，几秒级。
+      - name: 依赖键形态核自检（内联/段形式/target 专属/干净，条数以输出为准）
+        run: python3 tools/ci/audit/cargo_deps.py --self-test
+      - name: 部署包契约自检（合规/缺件/非 ELF/commit/any，条数以输出为准）
+        run: bash tools/ci/platform/bundle-contract.sh --self-test
+      - name: 多架构清单判据自检（架构集/attestation/非 index，条数以输出为准）
+        run: python3 tools/ci/platform/manifest-platforms.py --self-test
 

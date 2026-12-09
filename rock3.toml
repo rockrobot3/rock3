@@ -1,0 +1,59 @@
+# rock3 伞仓清单（ADR-0032）
+# 本文件只声明"编排哪些仓、落在哪、依赖谁"；具体 revision 由 rock3.lock 持有。
+# AtomGit 地址只允许 SSH（git@atomgit.com:...）。
+schema = 1
+
+[workspace]
+name = "rock3"
+version_file = "VERSION"
+
+[[repo]]
+name = "contracts"
+path = "contracts"
+kind = "leaf"
+url = "git@atomgit.com:rockrobot3/rock3-contracts.git"
+depends = []
+
+[[repo]]
+name = "base"
+path = "base"
+kind = "leaf"
+url = "git@atomgit.com:rockrobot3/rock3-base.git"
+depends = ["contracts"]
+
+[[repo]]
+name = "hardware"
+path = "hardware"
+kind = "leaf"
+url = "git@atomgit.com:rockrobot3/rock3-hardware.git"
+depends = ["contracts"]
+
+[[repo]]
+name = "profiles"
+path = "profiles"
+kind = "leaf"
+url = "git@atomgit.com:rockrobot3/rock3-profiles.git"
+depends = ["contracts", "hardware"]
+
+[[repo]]
+name = "tools"
+path = "tools"
+kind = "leaf"
+url = "git@atomgit.com:rockrobot3/rock3-tools.git"
+depends = ["contracts", "base"]
+
+[[repo]]
+name = "modules"
+path = "modules"
+kind = "manager"
+url = "git@atomgit.com:rockrobot3/rock3-modules.git"
+manifest = "modules.toml"
+depends = ["contracts", "base"]
+
+[[repo]]
+name = "docs"
+path = "docs"
+kind = "manager"
+url = "git@atomgit.com:rockrobot3/rock3-docs.git"
+manifest = "docs.toml"
+depends = []

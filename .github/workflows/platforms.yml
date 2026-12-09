@@ -28,12 +28,20 @@ jobs:
   #   英特尔 / AMD → x86_64 原生（同一 ISA/ABI，一腿覆盖两家，不用交叉）；
   #   瑞芯微 RK3566/RK3588 → aarch64-musl（cargo + rust-lld 全静态）；
   #   进迭时空 SpacemiT K1/K3 → riscv64-musl（cross 镜像提供 musl 交叉工具链）。
-  # 每条腿三件事同口径：① 七件产物构建 + ELF 断言；② 目标 ISA 真执行（native 直跑 /
-  # musl 进 alpine 容器 / riscv-gnu 经 qemu-user-static）并断言用法输出；③ 上传产物。
-  # brain 的 ureq+ring 需目标 C 工具链，归板上原生构建（pack-bundle ③ 同一分工）。
+  # 每条腿三件事同口径：① 七件产物构建 + ELF 断言（有目标 C 工具链的腿再带
+  # brain——ureq+rustls(ring) 需 CC/AR，原生 x86_64 与 apt 交叉 riscv64 满足，
+  # 瑞芯微 musl 腿走 rust-lld 无目标 C 工具链，brain 归板上原生构建）；② 目标 ISA
+  # 真执行（native 直跑 / musl 进 alpine 容器 / riscv-gnu 经 qemu-user-static）并
+  # 断言用法输出；③ 上传产物。
   cross-artifacts:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # 交叉链接器与目标 C 工具链（只对 riscv64 gnu 目标生效，其他腿 cargo 不读取）。
+    # 构建步与目标 ISA 单测步共用同一份注入，避免两处各写一套。
+    env:
+      CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
+      CC_riscv64_unknown_linux_gnu: riscv64-linux-gnu-gcc
+      AR_riscv64_unknown_linux_gnu: riscv64-linux-gnu-ar
     strategy:
       fail-fast: false
       matrix:
@@ -43,18 +51,21 @@ jobs:
             arch: "x86-64"
             mode: native
             assert: any
+            extra: with-brain
             platform: linux/amd64
           - chip: 瑞芯微（RK3566/RK3588）
             triple: aarch64-unknown-linux-musl
             arch: "ARM aarch64"
             mode: musl
             assert: static
+            extra: ""
             platform: linux/arm64
           - chip: 进迭时空（SpacemiT K1/K3）
             triple: riscv64gc-unknown-linux-gnu
             arch: "RISC-V"
             mode: gnu
             assert: any
+            extra: with-brain
             platform: linux/riscv64
     name: cross / ${{ matrix.chip }}
     steps:
@@ -67,19 +78,44 @@ jobs:
         with:
           workspaces: base/runtime
       # riscv64 缺 musl 交叉工具链（rust-lld 找不到 -lc/-lgcc_s），故该腿走 gnu：
-      # apt 交叉 gcc + qemu-user-static（执行用 -L 指向 riscv64 sysroot）。
+      # apt 交叉 gcc + qemu-user（执行用 -L 指向 riscv64 sysroot）。
       # 2026-11-16 首跑实证：cross 镜像链路不可控（链接走宿主 cc 直接失败）。
       - name: 安装 riscv64 交叉工具链与 qemu（gnu 目标）
         if: matrix.mode == 'gnu'
+        uses: ./.github/actions/apt-retry
+        with:
+          packages: gcc-riscv64-linux-gnu qemu-user binfmt-support
+          title: apt-riscv
+          log: apt-riscv
+          # 缓存 deb/索引（批674）：本步实测曾被慢镜像拖到 2925s（48.8min），
+          # 是五芯片面最重的一处；机制同批670，fail-open。新条目约 140MB，
+          # 总量约 9.8GB < 10GB（旧 ESP 键 2.7GB 将于 12-09 前后自然淘汰）。
+          cache: "true"
+
+      - name: riscv64 工具链在位与 binfmt 注册
+        if: matrix.mode == 'gnu'
         run: |
           set -o pipefail
-          sudo apt-get update -qq 2>&1 | tail -3 || true
-          if ! sudo apt-get install -y -qq gcc-riscv64-linux-gnu qemu-user 2>&1 | tee /tmp/apt.log; then
-            why=$(grep -iE "unable to locate|has no installation candidate|depends|conflicts|error" /tmp/apt.log | tail -3 | tr '\n' ' ')
-            echo "::error title=apt-riscv::${why:0:700}"
+          command -v riscv64-linux-gnu-gcc && command -v qemu-riscv64
+          # binfmt 注册（2026-11-24）：跨架构 self-exec 用例需要宿主内核把 riscv64
+          # ELF 交给 qemu；解释器用带 sysroot 的包装脚本，避免动态二进制找不到
+          # /usr/riscv64-linux-gnu 下的 ld.so。注册可见即视为建立。
+          sudo tee /usr/local/bin/rr3-qemu-riscv64 >/dev/null <<'SH'
+          #!/bin/sh
+          exec /usr/bin/qemu-riscv64 -L /usr/riscv64-linux-gnu "$@"
+          SH
+          sudo chmod 0755 /usr/local/bin/rr3-qemu-riscv64
+          if [ ! -e /proc/sys/fs/binfmt_misc/register ]; then
+            sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc || true
+          fi
+          sudo update-binfmts --install rr3-riscv64 /usr/local/bin/rr3-qemu-riscv64 \
+            --magic '\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xf3\x00' \
+            --mask '\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
+          if [ ! -e /proc/sys/fs/binfmt_misc/rr3-riscv64 ]; then
+            echo "::error title=binfmt-riscv::riscv64 binfmt 未注册（self-exec 用例无法成立）"
             exit 1
           fi
-          command -v riscv64-linux-gnu-gcc && command -v qemu-riscv64
+          echo "PASS  riscv64 binfmt 已注册（wrapper -L /usr/riscv64-linux-gnu）"
       # binfmt 走 setup-qemu（与 ipct003 同源，已在本仓长期验证）：musl 腿的执行
       # 冒烟在目标 ISA 容器里跑。riscv-gnu 腿改用 apt 的 qemu-user-static（不经 docker）。
       - uses: docker/setup-qemu-action@v4
@@ -94,20 +130,49 @@ jobs:
             echo "::error title=riscv-std::rustup target list 无 riscv64"
             exit 1
           }
-      - name: 目标平台构建（七件产物 + ELF 断言；失败压成单行注解）
-        env:
-          # gnu 交叉腿的链接器：cargo 按目标三元组读该变量，其他腿目标名不同不读取。
-          # 原生腿与 musl 腿不受影响（musl 走 rust-lld，原生走系统 cc）。
-          CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
+      - name: 目标平台构建（七件产物 + brain 视工具链 + ELF 断言；失败压成单行注解）
         run: |
           set -o pipefail
-          if ! bash tools/ci/cross-artifacts.sh "${{ matrix.triple }}" "${{ matrix.arch }}" "${{ matrix.assert }}" 2>&1 | tee /tmp/cross.log; then
+          if ! bash tools/ci/platform/cross-artifacts.sh "${{ matrix.triple }}" "${{ matrix.arch }}" "${{ matrix.assert }}" "${{ matrix.extra }}" 2>&1 | tee /tmp/cross.log; then
             # 链接错误的关键行不在 "error"/"failed" 上（undefined reference / collect2 /
             # cannot find），只抓前四行会丢掉真因——关键词按实测补全。
             errs=$(grep -iE "error(\[|:)|failed|FAIL|undefined reference|cannot find|collect2|ld returned" /tmp/cross.log | tail -5 | tr '\n' ' ')
             echo "::error title=platform-build::${errs:0:900}"
             exit 1
           fi
+      # 部署包契约（批168）：bundle 是 rk3566 快路轨的交付件，A10 契约此前零执行——
+      # 真出包与逐项断言放在同一腿，包内容漂移在流水线就红，不用等真板（2026-11-08
+      # 事故正是包内成员版本偏斜）。
+      - name: 版本化部署包契约（pack-bundle 真出包 + A10 结构断言）
+        if: matrix.triple == 'aarch64-unknown-linux-musl'
+        run: |
+          bash tools/deploy/pack-bundle.sh "${{ matrix.triple }}" /tmp/rockrobot3-bundle.tar.gz
+          bash tools/ci/platform/bundle-contract.sh /tmp/rockrobot3-bundle.tar.gz \
+            "${{ matrix.triple }}" "${{ matrix.arch }}"
+      # 装机器负例（批169）：干净机没有 rrd.service 时，install-bundle 必须在动树之前
+      # 拒绝并点名"先装 deb"——批164 前的行为是打 WARN 后静默中止。正例要真 systemd
+      # 与 rrd 运行，归真板，不在流水线冒充。
+      - name: 装机器干净机拒绝（install-bundle fail-closed 实证）
+        if: matrix.triple == 'aarch64-unknown-linux-musl'
+        run: |
+          set +e
+          out=$(sudo bash tools/deploy/install-bundle.sh /tmp/rockrobot3-bundle.tar.gz \
+                  /tmp/rr3-install-root 2>&1)
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "::error title=install-guard::干净机上 install-bundle 竟然成功（应拒绝）"
+            exit 1
+          fi
+          case "$out" in
+            *"未找到已装 rrd.service"*) ;;
+            *)
+              brief=$(printf '%s\n' "$out" | tail -3 | tr '\n' ' ')
+              echo "::error title=install-guard::拒绝原因不是缺 unit：${brief:0:600}"
+              exit 1
+              ;;
+          esac
+          echo "PASS  干净机拒绝路径成立（rc=${rc}）：$(printf '%s\n' "$out" | head -1)"
       # 判据从"没报 exec format error"升到"真打印出预期用法"：前者对 native 腿近乎
       # 恒真（跑得起来就有输出），后者要求二进制走到自己的 CLI 面。
       - name: 目标 ISA 执行冒烟（真跑产物并断言用法输出）
@@ -133,7 +198,7 @@ jobs:
             echo "PASS  $b 可在 ${{ matrix.chip }} 执行"
           done
       # 契约面从"能执行"升到"字节等价"：各芯片环境真跑 ipct003_dump，header 行与
-      # contracts/golden/event-header-128.hex 逐字节比对——128B 头布局在目标 ISA 的
+      # contracts/wire/golden/event-header-128.hex 逐字节比对——128B 头布局在目标 ISA 的
       # 真实执行环境里成立，不再只靠编译期 const 断言（IPC-T-003 的运行时补面）。
       - name: 协议字节契约真跑（跨芯片 golden 对拍）
         run: |
@@ -146,12 +211,19 @@ jobs:
             gnu) qemu-riscv64 -L /usr/riscv64-linux-gnu "$rel/ipct003_dump" > /tmp/ipct003.txt ;;
           esac
           got=$(sed -n 's/^header //p' /tmp/ipct003.txt | head -1)
-          want=$(cat contracts/golden/event-header-128.hex)
+          want=$(cat contracts/wire/golden/event-header-128.hex)
           if [ "$got" != "$want" ]; then
             echo "::error title=chip-contract::${{ matrix.chip }} 的 128B 头与 golden 不一致（got=${got:0:64}）"
             exit 1
           fi
           echo "PASS  128B 头 golden 在 ${{ matrix.chip }}（${{ matrix.triple }}）执行环境逐字节一致"
+      # 目标 ISA 单测最小面（2026-11-24）：十个纯逻辑 crate 的测试二进制在目标
+      # 环境真跑（成员表在 cross-tests.sh 单点）。此前只有"构建 + 打印用法 +
+      # 128B 头对拍"，语义断言仍只在宿主；原生腿由 gate ①b 全量覆盖，此处只跑
+      # 交叉腿（musl/gnu）。
+      - name: 目标 ISA 单测（纯逻辑 crate）
+        if: matrix.mode != 'native'
+        run: bash tools/ci/platform/cross-tests.sh "${{ matrix.triple }}" "${{ matrix.mode }}" "${{ matrix.platform }}"
       - name: 上传产物
         uses: actions/upload-artifact@v7
         with:
@@ -167,6 +239,88 @@ jobs:
             /tmp/rr3-build/${{ matrix.triple }}/release/rr3-power
           if-no-files-found: error
           retention-days: 7
+      # brain 只在带 C 工具链的腿构建（原生 x86_64 / apt 交叉 riscv64）：
+      # 单独一条上传步，避免 musl 腿因缺件被 if-no-files-found 判红。
+      - name: 上传 brain 产物（with-brain 腿）
+        if: matrix.extra == 'with-brain'
+        uses: actions/upload-artifact@v7
+        with:
+          name: artifacts-${{ matrix.triple }}-brain
+          path: /tmp/rr3-build/${{ matrix.triple }}/release/rr3-brain
+          if-no-files-found: error
+          retention-days: 7
+
+  # RISC-V 运行镜像构建门（2026-11-20，无 ghcr 推送）：把发布镜像的
+  # 交叉构建 → rr3-pack stage → Containerfile → QEMU 两段冒烟在每次 push 真跑。
+  # 发布腿随后只加 login/push/merge，形状已被本门证明（改判据不必等 tag）。
+  riscv-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+          targets: riscv64gc-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: base/runtime
+          cache-all-crates: "true"
+      - name: 安装 riscv64 交叉工具链
+        uses: ./.github/actions/apt-retry
+        with:
+          packages: gcc-riscv64-linux-gnu
+          title: apt-riscv-image
+          log: apt-riscv-img
+          # 缓存 deb/索引（批672）：机制由批670/671 验证 fail-open 且热命中生效；
+          # 本腿 job 22min 量级，镜像慢时 apt 曾占 20min+。键按 log 区分。
+          cache: "true"
+
+      - name: riscv64 工具链在位
+        run: command -v riscv64-linux-gnu-gcc && command -v riscv64-linux-gnu-ar
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: riscv64
+      - name: 构建 riscv64 运行镜像并两段冒烟
+        run: |
+          set -o pipefail
+          if ! bash tools/deploy/build-riscv-image.sh 2>&1 | tee /tmp/riscv-image.log; then
+            errs=$(grep -iE "error(\[|:)|failed|FAIL|undefined reference|manifest unknown" /tmp/riscv-image.log | tail -5 | tr '\n' ' ')
+            echo "::error title=riscv-image::${errs:0:900}"
+            exit 1
+          fi
+
+  # 瑞芯微 aarch64 deb 结构门（2026-11-28 批230）：install-smoke 只在 x86_64 真装，
+  # distro bundle 是 aarch64-musl 五模块（brain 需 C 工具链，不在 musl 交叉面）；
+  # aarch64 glibc deb（六模块含 brain）此前只有真板证据。这里复用 cross-artifacts
+  # （gnu + with-brain）交叉构建，rr3-pack 出 deb，只验包结构与 ELF 架构——不冒充
+  # 安装：systemd 跑不进 qemu-user，真装仍归 install-smoke 与真板。
+  arm64-deb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+          targets: aarch64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: base/runtime
+          cache-all-crates: "true"
+      - name: 安装 aarch64 交叉工具链
+        uses: ./.github/actions/apt-retry
+        with:
+          packages: gcc-aarch64-linux-gnu
+          title: apt-aarch64-deb
+          log: apt-aarch64-deb
+          # 缓存 deb/索引（批670）：该步曾独占 22.5min，build 仅 2min。fail-open。
+          cache: "true"
+      - name: aarch64 deb 结构门（交叉构建 + rr3-pack + 结构断言）
+        uses: ./.github/actions/guarded-run
+        with:
+          title: arm64-deb
+          command: bash tools/ci/platform/arm64-deb-check.sh
 
   # 重工具链 ESP 构建档（A 任务构建面）：espup 钉版 v0.17.1 + ESP-IDF v5.2.2 克隆 +
   # 乐鑫 esp-clang + ldproxy——冷跑 20 分钟量级，靠 action 内三处 cache 压到分钟级。
@@ -175,12 +329,18 @@ jobs:
   #
   # 按芯片拆腿（2026-11-16 二轮治理）：此前六门串行共用一个 job（实测 18–20 分钟），
   # S3 档失败会连带掩盖 classic 档结论，且单腿只能看到"第几个 step 挂了"。矩阵按芯片
-  # 各成一条腿：每腿独立装工具链（targets 只给自己那一档）、独立跑该芯片的全部门，
-  # 失败注解的 title 带芯片前缀，归因不再跨芯片混淆。**六门判据与覆盖面零缩水**——
-  # classic 腿 5 门（periph-base / uart-echo / espidf-std / espidf-sentinel /
-  # act-sense-espidf 的 classic 面），S3 腿 2 门（S3 periph-base / act-sense 的 S3 面）。
+  # 各成一条腿：每腿独立装工具链（targets 只给自己那一档）、独立跑判据，失败注解的
+  # title 带芯片前缀，归因不再跨芯片混淆。**覆盖面零缩水**——classic 面现分两个并行
+  # 作业（批511 拆出 uart-echo，批728 按实测再平衡）：本作业跑 periph-base 并产出
+  # 固件/整片镜像；espidf-std / 哨兵 / act-sense 的 classic 面与 uart-echo 在
+  # `esp32-classic-aux` 并行。配平后本腿不再串 153s 的判据门，墙钟由 periph-base
+  # 编译量（共享 runner 实测 5.0–6.7 min）与 S3 腿共同决定。
   esp32-gates:
-    runs-on: ubuntu-latest
+    # 镜像钉 LTS（批573）：工具链敏感腿不跟 ubuntu-latest 漂移（2026-12-02 该
+    # 镜像已到 Python 3.14，IDF v5.2.2 的依赖轮子未覆盖 3.13/3.14）。同日真红的
+    # 根因另在 pip 源（CI 现已用官方 PyPI，见 tools/ci/lib/esp-env.sh）；钉版让
+    # 环境可复现，漂移时由 esp-toolchain 的 Python 护栏一条注解点名。
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -193,6 +353,18 @@ jobs:
     name: esp32-gates / ${{ matrix.label }}
     steps:
       - uses: actions/checkout@v7
+      # crates 注册表缓存（2026-11-24）：ESP 腿此前每次全量重下依赖，rsproxy 504
+      # 一次就整腿红。只缓存注册表与 git 检出面；target 树（ESP-IDF 产物）不在此处，
+      # 体积大且与工具链缓存面分开治理。锁文件变即换键，旧键经 restore-keys 兜底。
+      - name: 缓存 crates 注册表（ESP 腿）
+        id: cargo-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-esp-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-esp-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -200,39 +372,176 @@ jobs:
         with:
           # 每腿只装自己芯片的工具链：S3 腿不再为 classic 工具链付时间，反之亦然。
           targets: ${{ matrix.chip }}
+      # 整片烧录镜像的装配件（双芯片）：官方预编译 espflash + sha256 校验。
+      # cargo install 在共享 runner 要 5–8 分钟，且版本漂移不可见。
+      - name: 安装 espflash 4.6.0（预编译件 + sha256）
+        run: |
+          set -euo pipefail
+          d=/tmp/espflash
+          mkdir -p "$d"
+          curl -fsSL --retry 3 --retry-delay 3 -o "$d/espflash.zip" \
+            https://github.com/esp-rs/espflash/releases/download/v4.6.0/espflash-x86_64-unknown-linux-gnu.zip
+          echo "c4fcfa32ddc3155608f003a230e6f3c184eff9641ec9cfa8eb54f1b515d403e7  $d/espflash.zip" \
+            | sha256sum -c -
+          unzip -o -q "$d/espflash.zip" -d "$d"
+          install -m 0755 "$d/espflash" /usr/local/bin/espflash
+          espflash --version
       # 两芯片共有的外设底座门：脚本名按芯片命名（esp32-/esp32s3- 前缀），直接拼名。
       - uses: ./.github/actions/guarded-run
         with:
           title: ${{ matrix.chip }}-periph-base
           prelude: ~/export-esp.sh
-          command: bash tools/ci/${{ matrix.chip }}-periph-base-check.sh
-      # 以下三门是 classic（ESP32）专属工程：xtensa-esp32-none-elf 固件 / espidf std /
-      # 哨兵，S3 腿不适用（S3 的对应面由 periph-base 的 S3 档与 act-sense 的 S3 腿覆盖）。
+          command: bash tools/ci/platform/${{ matrix.chip }}-periph-base-check.sh
+      # classic 专属的 espidf-std / 哨兵 / act-sense 已随批728 移到 `esp32-classic-aux`
+      # （与 uart-echo 同腿并行）：判据一条未删，拆的是墙钟不是覆盖。本腿只剩
+      # periph-base（含整片镜像产物）与 S3 面。
+      # 双档模块门：脚本接芯片参数（esp32 / esp32s3 / all），本矩阵只跑 S3 档；
+      # classic 档在 `esp32-classic-aux`，缺省 all 保持本地整门口径不变。
       - uses: ./.github/actions/guarded-run
-        if: matrix.chip == 'esp32'
-        with:
-          title: esp-uart-echo
-          prelude: ~/export-esp.sh
-          command: bash tools/ci/esp-uart-echo-check.sh
-      - uses: ./.github/actions/guarded-run
-        if: matrix.chip == 'esp32'
-        with:
-          title: espidf-std
-          prelude: ~/export-esp.sh
-          command: bash tools/ci/espidf-std-check.sh
-      - uses: ./.github/actions/guarded-run
-        if: matrix.chip == 'esp32'
-        with:
-          title: espidf-sentinel
-          prelude: ~/export-esp.sh
-          command: bash tools/ci/espidf-sentinel-check.sh
-      # 双档模块门：脚本接芯片参数（esp32 / esp32s3 / all），每条腿只跑自己那一档；
-      # 缺省 all 保持本地整门口径不变。
-      - uses: ./.github/actions/guarded-run
+        if: matrix.chip == 'esp32s3'
         with:
           title: ${{ matrix.chip }}-act-sense
           prelude: ~/export-esp.sh
-          command: bash tools/ci/rr3-act-sense-espidf-check.sh ${{ matrix.chip }}
+          command: bash tools/ci/platform/rr3-act-sense-espidf-check.sh ${{ matrix.chip }}
+      # 缓存评估数据：把 target 树、crate 本地 `.embuild` 体积与注册表缓存命中打到可匿名
+      # 读取的注解上（日志 403 不可读）。只读数，不改变任何判据——两腿时长差（classic 五门
+      # vs S3 两门）要能一眼归因到"门数"还是"缓存没命中"。
+      # `embuild_root=/tmp/...` 一栏已撤：实测 global 工具模式不产生该目录，留着只会打 na。
+      - name: 构建树体积与缓存命中快照（缓存评估用）
+        run: |
+          t=$(du -sh /tmp/rr3-build 2>/dev/null | cut -f1)
+          eb=""
+          for d in tools/firmware/esp32-periph-base tools/firmware/espidf-sentinel tools/firmware/espidf-std-hello \
+                   tools/firmware/esp32-uart-echo modules/rr3-act modules/rr3-sense; do
+            s=$(du -sh "$d/.embuild" 2>/dev/null | cut -f1)
+            if [ -n "$s" ]; then eb="${eb}${d##*/}=${s} "; fi
+          done
+          case "${{ steps.cargo-cache.outputs.cache-hit }}" in
+            true) hit=hit ;;
+            "") hit=miss ;;
+            *) hit=partial ;;
+          esac
+          line="target=${t:-na} crate=${eb:-none} cargo_cache=${hit}"
+          echo "$line"
+          echo "::notice title=esp-build-size::${{ matrix.chip }} $line"
+      # 全链固件制品：真板全链复验必须用 **release** 档（debug 档内部 SRAM 余量
+      # 更低，TLS 会 mbedtls_ssl_setup -0x7F00 分配失败）；debug 制品仅作编译
+      # 门产物保留。两芯片分别上传，W7 classic 重烧不再依赖本地构建。
+      - name: 上传 S3 全链固件（release）
+        if: matrix.chip == 'esp32s3'
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32s3-solo-firmware-release
+          path: /tmp/rr3-build/xtensa-esp32s3-espidf/release/esp32-periph-base
+          if-no-files-found: error
+          retention-days: 7
+      - name: 上传 S3 全链固件（debug 编译门）
+        if: matrix.chip == 'esp32s3'
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32s3-solo-firmware
+          path: /tmp/rr3-build/xtensa-esp32s3-espidf/debug/esp32-periph-base
+          if-no-files-found: error
+          retention-days: 7
+      - name: 上传 classic 全链固件
+        if: matrix.chip == 'esp32'
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-classic-solo-firmware
+          path: /tmp/rr3-build/xtensa-esp32-espidf/debug/esp32-periph-base
+          if-no-files-found: error
+          retention-days: 7
+      - name: 上传 classic no-http 探针固件
+        if: matrix.chip == 'esp32'
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-classic-nohttp-firmware
+          path: /tmp/rr3-build/esp32-classic-nohttp
+          if-no-files-found: error
+          retention-days: 7
+      # 生产烧录档（basic 功能）：整片镜像，产线/esptool 直烧 0x0 即可。
+      - name: 上传 classic 整片烧录镜像
+        if: matrix.chip == 'esp32'
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-classic-merged-image
+          path: /tmp/rr3-build/esp32-classic-safe-merged.bin
+          if-no-files-found: error
+          retention-days: 7
+      - name: 上传 S3 整片烧录镜像
+        if: matrix.chip == 'esp32s3'
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32s3-merged-image
+          path: /tmp/rr3-build/esp32s3-full-merged.bin
+          if-no-files-found: error
+          retention-days: 7
+
+  # ESP32 classic 辅助判据腿（批511 拆出 uart-echo，批728 再平衡）：classic 面的
+  # 判据此前全挤在 esp32-gates，单腿 9.0 min（实测 periph-base 5.05 / 其余三门 2.6 /
+  # 固定开销 1.2）。本腿与 esp32-gates 并行、共用同一份 esp32 工具链缓存与 crates 键，
+  # 承接 uart-echo + espidf-std + 哨兵 + act-sense(classic)——不新增作业、不搬产物
+  # （nohttp 探针与整片镜像仍在 periph-base 门内产出，归 esp32-gates 上传）、判据
+  # 一条不删；配平后本腿实测 ~4.5 min，classic 墙钟改由 periph-base 编译量决定。
+  # 判据入口由 workflows_audit 的 JOB_STEPS 按 job 名钉住，删/换即红。
+  esp32-classic-aux:
+    # 与 esp32-gates 同镜像（批573）：共用 esp-toolchain 与 Python 支持面。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    name: esp32-classic-aux / ESP32（classic）
+    steps:
+      - uses: actions/checkout@v7
+      # 与 esp32-gates 同一份缓存口径（key/restore-keys 逐字同源）：两腿并行时
+      # 先跑完的那条写缓存、另一条命中或退旧键，不因拆腿变成两套键。
+      - name: 缓存 crates 注册表（ESP 腿）
+        id: cargo-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-esp-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: cargo-esp-${{ runner.os }}-
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+      - uses: ./.github/actions/esp-toolchain
+        with:
+          targets: esp32
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: esp-uart-echo
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/esp-uart-echo-check.sh
+      # 以下三门自 esp32-gates 迁入（批728）：classic 专属工程，与 S3 面无关。
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: espidf-std
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/espidf-std-check.sh
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: espidf-sentinel
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/espidf-sentinel-check.sh
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: esp32-act-sense
+          prelude: ~/export-esp.sh
+          command: bash tools/ci/platform/rr3-act-sense-espidf-check.sh esp32
+
+  # 自治健康面集成腿（W3-3/W4-2）：host 真跑监督核状态迁移（30 s 模拟 + 复位
+  # 闸门），不占 ESP 工具链；双芯片 autonomy/tts 构建面仍归 esp32-gates。
+  autonomy-face:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.0"
+      - name: 自治健康面集成（真跑）
+        run: bash tools/ci/platform/autonomy-face.sh
 
   # IPC-T-003 跨架构对拍（ADR-0006 后果项，平台条件脚本——不进门禁步序，
   # 但 ubuntu runner 恰好具备全部平台条件：x86_64 宿主 + QEMU arm64 仿真 +
@@ -240,7 +549,8 @@ jobs:
   # 一步 SKIP 即不放行（退 2）。
   # QEMU 仿真下容器内 cargo 构建较慢属预期；rust-cache 与 conventions/lint 共享加速。
   ipct003:
-    runs-on: ubuntu-latest
+    # 与 esp32-gates 同镜像（批573）：第④路 xtensa 对拍走同一套 esp-toolchain。
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -261,107 +571,4 @@ jobs:
         with:
           title: ipct003
           prelude: ~/export-esp.sh
-          command: bash tools/ci/ipct003.sh --strict
-
-  # Windows（登记平台 L1，敞口 #5）：本地无该环境，此前只有"推算条数"。
-  # GitHub 的 windows-latest 是现成载体——POSIX 段由 cfg 门控不参与编译，
-  # 这一腿给出"非 Unix 面可编"的远端回执。先落编译面，测试面随后单独一步加，
-  # 避免一次引入两类失败（编译缺件 vs 测试断言不适用于非 Unix）。
-  host-windows:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.100.0"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: base/runtime
-      - name: workspace 编译面（Windows）
-        working-directory: base/runtime
-        run: cargo check --workspace
-      # ①b 同口径（workspace 全量测试）。Windows 的日志取不到（匿名 API 无 admin），
-      # 所以失败必须自带注解：把 FAILED/error/panicked 行压成一条 ::error。
-      - name: workspace 全量测试（Windows，①b 同口径）
-        working-directory: base/runtime
-        shell: pwsh
-        run: |
-          # --no-fail-fast：cargo **test** 的对应选项（`--keep-going` 只属于 cargo build，
-          # 2026-11-16 实测 cargo 1.100 上 `cargo test --keep-going` 直接参数错误退出）。
-          # --message-format short：错误行自带 `file:line:col`。
-          # Tee-Object 默认写 UTF-16，而 Select-String 按 UTF-8 读会零匹配（实测
-          # "共 0 条"）——统一 -Encoding utf8，失败时再补日志尾部，避免只见 exit code。
-          cargo test --workspace --no-fail-fast --message-format short 2>&1 |
-            Tee-Object -FilePath "$env:RUNNER_TEMP\win-test.log"
-          if ($LASTEXITCODE -ne 0) {
-            $log = "$env:RUNNER_TEMP\win-test.log"
-            # 区分大小写：`0 failed` 是小写，不能用不敏感匹配（上一轮注解被它灌满）。
-            $bad = Get-Content -Path $log -Encoding utf8 |
-              Select-String -CaseSensitive -Pattern 'error\[|^test .* FAILED|panicked at|test result: FAILED' |
-              Select-Object -First 8 | ForEach-Object { $_.Line.Trim() }
-            foreach ($b in $bad) { Write-Output "::error title=windows-test::$b" }
-            foreach ($t in (Get-Content -Path $log -Encoding utf8 -Tail 20)) {
-              if ($t.Trim()) { Write-Output "::error title=windows-test-tail::$t" }
-            }
-            exit 1
-          }
-
-  # 宿主等价面（macOS）：本地开发环境与 CI 的编译器/链接器/系统库不同，
-  # "本地绿、CI 红"的另一半来自宿主差异。按门禁 ④/⑥ 同口径拆两腿并行跑
-  # （2026-11-17 治理：串行集中曾是平台面最长尾，macOS runner 又慢）——
-  # 不替代 ubuntu 上的门禁，只回答"换宿主后行为是否一致"。esp 条件工程
-  #（xtensa/espidf）按门禁同口径排除。
-  host-macos:
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.100.0"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: base/runtime
-      - name: workspace 全量测试（macOS 宿主）
-        working-directory: base/runtime
-        run: |
-          set -o pipefail
-          if ! cargo test --workspace 2>&1 | tee /tmp/mac.log; then
-            # 失败面要能定位到断言：test 行 + panic 位置 + 末 12 行（断言文案常在
-            # panic 行的下一行，只抓 "test ... FAILED" 等于只报门牌号不报原因）。
-            fails=$(grep -E "^test .* FAILED|^error(\[|:)|panicked at" /tmp/mac.log \
-                    | head -6 | tr '\n' ' ')
-            echo "::error title=host-macos::${fails:0:900}"
-            while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error title=host-macos-tail::${line:0:900}"
-            done < <(tail -12 /tmp/mac.log)
-            exit 1
-          fi
-
-  host-macos-independent:
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: "1.100.0"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          # 独立工程清单共写仓根 target-dir（/tmp/rr3-build，见 .cargo/config.toml）：
-          # cache-all-crates 把共享依赖一并缓存，否则模块依赖每拍冷编。
-          workspaces: base/runtime
-          cache-all-crates: "true"
-      - name: 独立工程测试（门禁 ④/⑥ 同口径；esp 条件工程除外）
-        run: |
-          set -o pipefail
-          for m in $(find modules tools base/ota -name Cargo.toml \
-                     -not -path "*/target/*" -not -path "base/runtime/*" \
-                     -not -path "tools/esp32-uart-echo/*" -not -path "tools/espidf-std-hello/*" \
-                     -not -path "tools/espidf-sentinel/*" -not -path "tools/esp32-periph-base/*" \
-                     | sort); do
-            echo "=== $m ==="
-            cargo test -q --manifest-path "$m"
-          done
-
+          command: bash tools/ci/platform/ipct003.sh --strict

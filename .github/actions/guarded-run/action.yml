@@ -4,7 +4,7 @@
 # 改六处，漏改就让失败退化成 GitHub 上只有一句 "exit code 1"（根因不可见）。
 # 本 action 是判据单点；调用方只给 title / prelude / command（策略面）。
 name: guarded-run
-description: 执行一条命令，失败时把日志里的错误行压成一条可归因的 GitHub 注解
+description: 执行一条命令，失败时把日志里的错误行压成一条可归因的 GitHub 注解；仅网络镜像失败（502/504/下载失败）时按 15/30/60s 退避重试三次，代码/构建错误不重试
 inputs:
   title:
     description: 注解标题（失败归因的锚，如 esp32-periph-base）
@@ -34,8 +34,39 @@ runs:
           # shellcheck disable=SC1090
           . "${pre}"
         fi
-        if ! bash -c "${GUARDED_CMD}" 2>&1 | tee "${log}"; then
-          errs="$(grep -iE 'error(\[|:)|failed|错误|FAIL' "${log}" | tail -4 | tr '\n' ' ')"
-          echo "::error title=${GUARDED_TITLE}::${errs:0:900}"
+        run_guarded() {
+          bash -c "${GUARDED_CMD}" 2>&1 | tee "${log}"
+        }
+        if ! run_guarded; then
+          # 网络镜像抖动（rsproxy 502/504）与代码错误分开处置：仅当日志命中网络
+          # 标记时按 15/30/60s 退避重试三次（2026-11-28：15s×2 仍撞上 504 连续失败，
+          # 镜像恢复通常在一分钟内）；代码/构建错误照旧当场红，不掩盖根因。
+          if grep -qiE 'spurious network error|Gateway Time-out|Bad Gateway|failed to download' "${log}"; then
+            for attempt in 1 2 3; do
+              case $attempt in 1) delay=15 ;; 2) delay=30 ;; *) delay=60 ;; esac
+              echo "::warning title=${GUARDED_TITLE}::网络镜像失败，第 ${attempt}/3 次重试（${delay}s 退避）"
+              sleep "$delay"
+              if run_guarded; then
+                exit 0
+              fi
+              if ! grep -qiE 'spurious network error|Gateway Time-out|Bad Gateway|failed to download' "${log}"; then
+                break
+              fi
+            done
+          fi
+          # 归因单点 = tools/ci/lib/log-digest.sh（与 buildroot/gate 同一实现）：
+          # 信号提取/噪音过滤/单行注解/900 字符上限只有一份；本 action 只保留
+          # 本腿的信号词形与"错误行 + 3 行上下文"（rustc 的 `-->` 与 expected/
+          # found 靠上下文保留，2026-11-19 实测）。--sig 为调用方给定 → 大小写
+          # 敏感（-i 会把 "0 failed" 当成失败行）。大写错误单列（批573）：
+          # anyhow 的 build script 错误是 "Error: ..."、pip 是 "ERROR: ..."，
+          # 旧词形只认 lowercase error，2026-12-02 的真红因此只剩一条远离根因的
+          # warning；补后同一次失败直接点名 install-python-env 退出码。
+          bash "${GITHUB_WORKSPACE}/tools/ci/lib/log-digest.sh" \
+            --title "${GUARDED_TITLE}" \
+            --log "${log}" \
+            --sig 'error(\[|:)|^Error:|^ERROR|^FAIL|错误|failed' \
+            --ctx 3 \
+            --tail 0
           exit 1
         fi
