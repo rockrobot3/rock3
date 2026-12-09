@@ -34,6 +34,7 @@ from pathlib import Path
 # 已登记基线文件：新增基线必须同批加入本表；未登记文件由审计判红。
 BASELINES = (
     "ci/baseline/gate-a-baseline.txt",
+    "ci/baseline/coverage-baseline.txt",
     "ci/baseline/gate-d-baseline.txt",
     "ci/baseline/gate-lines-baseline.txt",
     "ci/baseline/gate-size-baseline.txt",
@@ -42,7 +43,13 @@ BASELINES = (
     "ci/baseline/metrics-baseline.json",
     "ci/baseline/unsafe-baseline.txt",
 )
-KEY_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+)$")
+# 方向政策：默认"上限"（值只降不升 = 收紧）；下列基线是"下限"（值只升不降 = 收紧）。
+# 语义随文件而定，新增方向类基线必须在此登记并写明理由，否则按默认上限审计。
+FLOOR = {
+    # 覆盖率下限：上调=把 ratchet 拧紧；下调=放水。与"红账上限"方向相反。
+    "ci/baseline/coverage-baseline.txt",
+}
+KEY_LINE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+(?:\.\d+)?)$")
 BARE_INT = re.compile(r"^\d+$")
 
 
@@ -98,7 +105,7 @@ def _show(root, ref, path):
 
 
 def parse_txt(text):
-    """文本基线：`名 = 整数` 键值，或按出现顺序编号的裸整数行。"""
+    """文本基线：`名 = 整数/小数` 键值，或按出现顺序编号的裸整数行。"""
     out, bare = {}, 0
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].strip()
@@ -106,7 +113,7 @@ def parse_txt(text):
             continue
         m = KEY_LINE.match(line)
         if m:
-            out[m.group(1)] = int(m.group(2))
+            out[m.group(1)] = float(m.group(2)) if "." in m.group(2) else int(m.group(2))
             continue
         if BARE_INT.match(line):
             bare += 1
@@ -152,15 +159,20 @@ def _unlisted(root, files):
     return fails
 
 
-def _diff(rel, cur, base):
-    """同文件当前值 ↔ 基准值逐键比对：回涨红、下降留 INFO、新/缺键告警。"""
+def _diff(rel, cur, base, floor=False):
+    """同文件当前值 ↔ 基准值逐键比对；按方向政策判收紧/放水（批N 补下限类）。"""
     fails, warns, infos = [], [], []
     for key, val in cur.items():
         if key not in base:
             warns.append(f"{rel}: 新键 {key}={val}（新预算须评审）")
             continue
         old = base[key]
-        if val > old:
+        if floor:
+            if val < old:
+                fails.append(f"{rel}: {key} {old} → {val}（下限下调 = 放水）")
+            elif val > old:
+                infos.append(f"{rel}: {key} {old} → {val}（下限上调 = 收紧）")
+        elif val > old:
             fails.append(f"{rel}: {key} {old} → {val}（只降不升）")
         elif val < old:
             infos.append(f"{rel}: {key} {old} → {val}（可同批下调）")
@@ -189,7 +201,7 @@ def _file_result(root, point, rel):
         base = parse_json(base_text) if rel.endswith(".json") else parse_txt(base_text)
     except (ValueError, json.JSONDecodeError) as e:
         return [f"{rel} 基准形状坏（{point}）: {e}"], [], []
-    return _diff(rel, cur, base)
+    return _diff(rel, cur, base, floor=rel in FLOOR)
 
 
 def audit(root, point, files=BASELINES, strict_unlisted=True):
@@ -267,6 +279,17 @@ def self_test():
         )
         cases.append(
             ("基准无该文件只告警", not fails and any("新基线" in w for w in warns), fails)
+        )
+
+        # 方向政策（2026-12-10）：下限类基线（覆盖率）上调=收紧放行、下调=放水即红；
+        # 小数基线可解析（line_pct = 83.55）。
+        cov = "ci/baseline/coverage-baseline.txt"
+        f1, _, i1 = _diff(cov, {"line_pct": 83.55}, {"line_pct": 80.0}, floor=True)
+        cases.append(("下限上调收紧放行", not f1 and any("收紧" in x for x in i1), f1))
+        f2, _, _ = _diff(cov, {"line_pct": 80.0}, {"line_pct": 83.55}, floor=True)
+        cases.append(("下限下调即红", any("放水" in x for x in f2), f2))
+        cases.append(
+            ("小数基线可解析", parse_txt("line_pct = 83.55\n")["line_pct"] == 83.55, [])
         )
 
     for name, ok, detail in cases:
