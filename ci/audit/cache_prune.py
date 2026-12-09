@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""缓存出清（批727）：按「无生产者键前缀」清单删除 GitHub Actions 缓存。
+"""缓存出清（批727）：按「无生产者键前缀」与「世代保留」两类政策删缓存。
 
 为什么需要：公开仓缓存预算 10 GB，满额后 `actions/cache` 写入**静默失败**，run
 仍绿而构建退化为冷编。GitHub 的 7 天 LRU 会自然驱逐，但等待期里新键可能被挤掉；
-本工具只删**清单里列出的键前缀**——政策显式、每条带理由。不做按年龄的通用清扫：
+本工具只删**清单里点名的键**——政策显式、每条带理由。不做按年龄的通用清扫：
 低频但仍在用的工具链缓存（br-dl / esp）会被误删，代价是下次全量重下。
 
-清单行形 `<键前缀> | <理由>`；`#` 注释与空行跳过，理由不许空。
+两类政策行（`#` 注释与空行跳过，理由不许空）：
+  <键前缀> | <理由>                       —— 无生产者键：直接删（现行代码不再生成）
+  retain <前缀> strip=<段数> keep=<保留数> | <理由>
+                                          —— 世代保留：同身份的键按末次访问留最新 N 个，
+                                             更早世代删除（身份 = 去掉末尾 strip 段；
+                                             restore-keys 由最新键承接，旧世代只占预算）
+
 用法：cache_prune.py --repo <owner/name> [--list <文件>] [--dry-run] [--self-test]
 环境：GITHUB_TOKEN（需 actions: write）——CI 用 `${{ github.token }}`，不落盘。
 退出码：0 成功（含无匹配）/ 1 删除失败或 API 错误 / 2 用法或凭据缺失。
@@ -28,7 +34,7 @@ def parse_rules(text):
     rules, seen = [], set()
     for no, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
-        if not line or line.startswith("#"):
+        if not line or line.startswith("#") or line.startswith("retain "):
             continue
         parts = [p.strip() for p in line.split("|", 1)]
         if len(parts) != 2 or not parts[0] or not parts[1]:
@@ -42,8 +48,68 @@ def parse_rules(text):
     return rules
 
 
+def parse_retain(text):
+    """清单文本 → [(前缀, strip, keep, 理由)]；形制坏即 ValueError。"""
+    out, seen = [], set()
+    for no, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line.startswith("retain "):
+            continue
+        parts = [p.strip() for p in line.split("|", 1)]
+        toks = parts[0].split()
+        if len(parts) != 2 or not parts[1] or len(toks) != 4:
+            raise ValueError(
+                f"{LIST}:{no} retain 行形不合（应为 "
+                "retain <前缀> strip=N keep=K | <理由>）"
+            )
+        prefix, vals = toks[1], {}
+        for tok in toks[2:]:
+            key, sep, val = tok.partition("=")
+            if not sep or key not in ("strip", "keep") or not val.isdigit():
+                raise ValueError(f"{LIST}:{no} retain 参数坏：{tok}（只认 strip=N keep=K）")
+            vals[key] = int(val)
+        if not prefix or vals.get("strip", 0) < 1 or vals.get("keep", 0) < 1:
+            raise ValueError(f"{LIST}:{no} retain 前缀空或 strip/keep < 1")
+        if prefix in seen:
+            raise ValueError(f"{LIST}:{no} 重复 retain 前缀 {prefix}")
+        seen.add(prefix)
+        out.append((prefix, vals["strip"], vals["keep"], parts[1]))
+    return out
+
+
+def _identity(key, strip):
+    """键的世代身份：去掉末尾 strip 段（段数不足返回空 = 不参与世代清理）。"""
+    segs = key.split("-")
+    return "-".join(segs[:-strip]) if len(segs) > strip else ""
+
+
+def superseded(caches, retains):
+    """世代保留命中的旧键（同身份按末次访问降序，保留前 keep 个）。"""
+    out = {}
+    for prefix, strip, keep, _ in retains:
+        groups = {}
+        for c in caches:
+            key = str(c.get("key", ""))
+            if not key.startswith(prefix):
+                continue
+            ident = _identity(key, strip)
+            if ident:
+                groups.setdefault(ident, []).append(c)
+        for items in groups.values():
+            items.sort(
+                key=lambda c: (
+                    str(c.get("last_accessed_at") or ""),
+                    str(c.get("created_at") or ""),
+                ),
+                reverse=True,
+            )
+            for c in items[keep:]:
+                out[c["id"]] = c
+    return list(out.values())
+
+
 def matching(caches, rules):
-    """命中清单前缀的缓存条目（保留原序）。"""
+    """命中无生产者前缀的缓存条目（保留原序）。"""
     prefixes = [p for p, _ in rules]
     return [c for c in caches if any(str(c.get("key", "")).startswith(p) for p in prefixes)]
 
@@ -87,20 +153,29 @@ def list_caches(repo, token, page=1, out=None):
     return out
 
 
-def prune(repo, rules, token, dry_run):
-    """列出 → 命中 → 删除 → 复列；返回退出码。"""
+def prune(repo, rules, retains, token, dry_run):
+    """列出 → 两类政策命中 → 删除 → 复列；返回退出码。"""
     before = list_caches(repo, token)
     hits = matching(before, rules)
+    hit_ids = {c["id"] for c in hits}
+    old = [c for c in superseded(before, retains) if c["id"] not in hit_ids]
     n0, b0 = summarize(before)
-    print(f"缓存出清：现有 {n0} 条 / {fmt(b0)} GB；命中清单 {len(hits)} 条")
-    for c in hits:
-        print(f"  命中 {fmt(int(c.get('size_in_bytes', 0)))} GB  {c.get('key')}  "
-              f"（末次访问 {str(c.get('last_accessed_at', ''))[:10]}）")
+    print(
+        f"缓存出清：现有 {n0} 条 / {fmt(b0)} GB；"
+        f"无生产者命中 {len(hits)} 条；世代保留命中 {len(old)} 条"
+    )
+    for tag, items in (("无生产者", hits), ("旧世代", old)):
+        for c in items:
+            print(
+                f"  {tag} {fmt(int(c.get('size_in_bytes', 0)))} GB  {c.get('key')}  "
+                f"（末次访问 {str(c.get('last_accessed_at', ''))[:10]}）"
+            )
+    todo = hits + old
     if dry_run:
         print("缓存出清：dry-run，未删除")
         return 0
     failed = 0
-    for c in hits:
+    for c in todo:
         try:
             _api("DELETE", f"{API.format(repo=repo)}/{c['id']}", token)
         except RuntimeError as e:
@@ -108,13 +183,15 @@ def prune(repo, rules, token, dry_run):
             print(f"FAIL  删除 {c.get('key')} 失败：{e}")
     after = list_caches(repo, token)
     n1, b1 = summarize(after)
-    print(f"缓存出清：删除 {len(hits) - failed}/{len(hits)} 条；现 {n1} 条 / {fmt(b1)} GB"
-          f"（释放 {fmt(max(0, b0 - b1))} GB）")
+    print(
+        f"缓存出清：删除 {len(todo) - failed}/{len(todo)} 条；现 {n1} 条 / {fmt(b1)} GB"
+        f"（释放 {fmt(max(0, b0 - b1))} GB）"
+    )
     return 1 if failed else 0
 
 
 def _self_test():
-    """纯判据五例：清单解析 / 前缀命中 / 空清单拒 / 坏行拒 / 汇总（不触网）。"""
+    """纯判据（不触网）：前缀命中 / 世代保留 / 两类解析的坏行拒 / 汇总口径。"""
     ok = 0
 
     def case(name, cond):
@@ -138,6 +215,32 @@ def _self_test():
             case(name, False)
         except ValueError:
             case(name, True)
+
+    # 世代保留：同身份三键留最新两个；别的作业/段数不足的键不动。
+    retains = parse_retain(
+        "retain br-dl-2024.02.11- strip=1 keep=1 | 旧世代\n"
+    )
+    gen = [
+        {"id": 1, "key": "br-dl-2024.02.11-aaa", "last_accessed_at": "2026-12-09"},
+        {"id": 2, "key": "br-dl-2024.02.11-bbb", "last_accessed_at": "2026-12-06"},
+        {"id": 3, "key": "other-2024.02.11-aaa", "last_accessed_at": "2026-12-01"},
+        {"id": 4, "key": "br-dl", "last_accessed_at": "2026-12-01"},
+    ]
+    killed = superseded(gen, retains)
+    case("世代保留只删旧世代", [c["id"] for c in killed] == [2])
+    case("世代保留不误伤别族/短键", all(c["id"] not in (3, 4) for c in killed))
+    bad = (
+        "retain p strip=0 keep=1 | x\n",
+        "retain p strip=1 | x\n",
+        "retain p strip=1 keep=1\n",
+        "retain p strip=1 keep=1 |\n",
+    )
+    for i, text in enumerate(bad):
+        try:
+            parse_retain(text)
+            case(f"retain 坏行拒 {i + 1}", False)
+        except ValueError:
+            case(f"retain 坏行拒 {i + 1}", True)
     return 0 if ok == 0 else 1
 
 
@@ -155,12 +258,14 @@ def main():
         print("cache_prune: 缺 GITHUB_TOKEN（需 actions: write）", file=sys.stderr)
         return 2
     try:
-        rules = parse_rules(open(path, encoding="utf-8").read())
+        text = open(path, encoding="utf-8").read()
+        rules = parse_rules(text)
+        retains = parse_retain(text)
     except (OSError, ValueError) as e:
         print(f"cache_prune: 清单不可用：{e}", file=sys.stderr)
         return 2
     try:
-        return prune(repo, rules, token, "--dry-run" in args)
+        return prune(repo, rules, retains, token, "--dry-run" in args)
     except RuntimeError as e:
         print(f"FAIL  缓存出清失败：{e}", file=sys.stderr)
         return 1

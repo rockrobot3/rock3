@@ -1,8 +1,9 @@
 # 缓存出清（批727）：GitHub 缓存预算 10 GB，满额后 `actions/cache` 写入静默失败
-# （构建退化为冷编而 run 仍绿）。本流水线只做一件事：按
-# `ci/baseline/cache-prune.txt` 的「无生产者键前缀」清单删除对应缓存——
-# 政策显式（每条带理由），机制只在 `ci/audit/cache_prune.py`；**不做按年龄
-# 的通用清扫**（低频但仍在用的工具链缓存会被误删，下次全量重下更贵）。
+# （构建退化为冷编而 run 仍绿）。本流水线按 `ci/baseline/cache-prune.txt` 的两类
+# 政策删除缓存——**无生产者键前缀**（政策显式、每条带理由）与**世代保留**
+# （同身份只留最新 N 个，旧世代由最新键承接 restore-keys）；机制只在
+# `ci/audit/cache_prune.py`。**不做按年龄的通用清扫**（低频但仍在用的工具链
+# 缓存会被误删，下次全量重下更贵）。
 #
 # 触发面：推送清单/机制/本文件即跑（改政策就立即生效）；也支持手动 dispatch
 # （dry_run 默认 false）。凭据用仓库自带 `github.token`（job 级 actions: write），

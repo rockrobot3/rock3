@@ -6,3 +6,9 @@
 # esp-toolchain/action.yml；buildroot：.github/workflows/buildroot.yml）。
 # GitHub 自身按 7 天未访问驱逐；本清单是"提前、且点名"的那一手。
 esp-Linux-esp32-v0.17.1-idf5.2.2 | 批573 起键改为 esp-${ImageOS}-<targets>-v0.17.1-idf5.2.2（ImageOS=ubuntu24），旧 RUNNER_OS=Linux 字面已无生产者；2026-12-06 实测 2.70 GB、4 天未访问；2026-12-07 复核已自然释放（清单 0 命中），保留作旧键回潮的锚
+
+# 世代保留（2026-12-10 加）：同身份的键留最新 N 个，旧世代只占预算。
+# 身份 = 去掉末尾 strip 段；restore-keys 由最新键承接，删旧世代不影响命中。
+retain br-dl-2024.02.11- strip=1 keep=1 | Buildroot 下载缓存按 defconfig 哈希换代：restore-keys 前缀回落最新键（2026-12-09 实测 2 键各 1.05 GB）
+retain cargo-esp- strip=1 keep=2 | esp 工具链 cargo 缓存按源哈希换代，留两代够回落；更早只占预算
+retain v0-rust- strip=2 keep=1 | rust-cache 每作业键 = <作业>-<OS>-<arch>-<配置哈希>-<运行哈希>：后两段是世代，留最新一代（配置哈希再变时首次冷编，一次性代价）
