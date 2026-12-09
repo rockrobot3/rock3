@@ -463,7 +463,7 @@ fi
 printf '\n=== ⑳ 供应链审计（许可证/公告/来源白名单；cargo-deny 缺位 SKIP，CI --strict） ===\n'
 run_audit "⑳ 供应链" bash ci/platform/supply-audit.sh
 
-printf '\n=== 汇总 ===\n'
+step "汇总"
 if [ "$fail" -eq 0 ]; then
   echo "所有规约检查通过"
 else

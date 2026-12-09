@@ -3,7 +3,16 @@
 # check.sh 的通用助手（批593 自入口按职责下沉，守 500 行硬线）：PASS/FAIL 渲染、
 # CI 注解、测试步 fail-open 封死与 module.toml lang 读取。source 引入，不单独执行；
 # 依赖入口设置的 fail/tmpout 全局（调用时解析）。
-step() { printf '\n=== %s ===\n' "$1"; }
+step() {
+  # 段名即归因：上一步 fail 跃迁过就在本段头补一行点名（步骤自身没打 FAIL /
+  # 打了但被摘要挤掉时，日志里仍有"哪一步置红"的可读行）。汇总段只收口不新增。
+  if [ "${fail:-0}" -ne "${fail_mark:-0}" ]; then
+    printf 'FAIL  上一步置红：%s\n' "${step_label:-入口段（叶子门禁等）}"
+  fi
+  fail_mark=${fail:-0}
+  step_label="$1"
+  printf '\n=== %s ===\n' "$1"
+}
 
 # 只看退出码的步骤（供 ① 使用）。
 run() {
