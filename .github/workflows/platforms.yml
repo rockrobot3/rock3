@@ -27,9 +27,9 @@ env:
   GIT_CONFIG_COUNT: "2"
   GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
   GIT_CONFIG_VALUE_0: "git@atomgit.com:"
-  # docs-closed 是闭源叶（匿名不可读），CI 不需要它：按路径把该子模块的
-  # update 置 none，checkout 的递归检出会跳过它，其余叶子照常匿名检出。
-  GIT_CONFIG_KEY_1: submodule.rock3-docs/docs-closed.update
+  # docs-closed 是闭源叶（匿名不可读），CI 不需要它：在它自己的父仓（rock3-docs）
+  # 里名为 docs-closed，全局配置 update=none 即让递归检出略过它，其余叶照常检出。
+  GIT_CONFIG_KEY_1: submodule.docs-closed.update
   GIT_CONFIG_VALUE_1: "none"
 
 jobs:
