@@ -1,5 +1,5 @@
 # rock3 伞仓清单（ADR-0032）
-# 本文件只声明"编排哪些仓、落在哪、依赖谁"；具体 revision 由 rock3.lock 持有。
+# 本文件只声明"编排哪些仓、落在哪、依赖谁"；具体 revision 由父仓索引的 gitlink 钉住。
 # AtomGit 地址只允许 SSH（git@atomgit.com:...）。
 schema = 1
 
@@ -8,50 +8,50 @@ name = "rock3"
 version_file = "VERSION"
 
 [[repo]]
-name = "contracts"
+name = "rock3-contracts"
 path = "contracts"
 kind = "leaf"
 url = "git@atomgit.com:rockrobot3/rock3-contracts.git"
 depends = []
 
 [[repo]]
-name = "base"
+name = "rock3-base"
 path = "base"
 kind = "leaf"
 url = "git@atomgit.com:rockrobot3/rock3-base.git"
-depends = ["contracts"]
+depends = ["rock3-contracts"]
 
 [[repo]]
-name = "hardware"
+name = "rock3-hardware"
 path = "hardware"
 kind = "leaf"
 url = "git@atomgit.com:rockrobot3/rock3-hardware.git"
-depends = ["contracts"]
+depends = ["rock3-contracts"]
 
 [[repo]]
-name = "profiles"
+name = "rock3-profiles"
 path = "profiles"
 kind = "leaf"
 url = "git@atomgit.com:rockrobot3/rock3-profiles.git"
-depends = ["contracts", "hardware"]
+depends = ["rock3-contracts", "rock3-hardware"]
 
 [[repo]]
-name = "tools"
+name = "rock3-tools"
 path = "tools"
 kind = "leaf"
 url = "git@atomgit.com:rockrobot3/rock3-tools.git"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [[repo]]
-name = "modules"
+name = "rock3-modules"
 path = "modules"
 kind = "manager"
 url = "git@atomgit.com:rockrobot3/rock3-modules.git"
 manifest = "modules.toml"
-depends = ["contracts", "base"]
+depends = ["rock3-contracts", "rock3-base"]
 
 [[repo]]
-name = "docs"
+name = "rock3-docs"
 path = "docs"
 kind = "manager"
 url = "git@atomgit.com:rockrobot3/rock3-docs.git"
