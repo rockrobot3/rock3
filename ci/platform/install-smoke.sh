@@ -384,8 +384,8 @@ expect_pre_reject() {
 }
 
 malformed_case() {
-  expect_pre_reject "mod-bin" "rock3-modules/rr3-sense/rr3-sense" \
-    "包内缺 rock3-modules/rr3-sense/rr3-sense"
+  expect_pre_reject "mod-bin" "modules/rr3-sense/rr3-sense" \
+    "包内缺 modules/rr3-sense/rr3-sense"
   expect_pre_reject "contract" "contracts/capability/slots.toml" "包内缺 contracts/capability/slots.toml"
 }
 
