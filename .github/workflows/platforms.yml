@@ -1,15 +1,15 @@
 # 平台环境流水线：五类芯片的构建/执行环境验证（x86_64 主门在 gate）。
 # 拆分自 ci.yml（2026-11-13）：按职责分开，job 正文原样搬运；
-# 判据仍以 tools/ci/check.sh 与 tools/ci/*.sh 为唯一真源。
+# 判据仍以 rock3-tools/ci/check.sh 与 rock3-tools/ci/*.sh 为唯一真源。
 name: platforms
 on:
   push:
     branches: [main, "dev/**"]
-    # 纯文档改动跳过平台面：交叉链/esp 工具链/宿主等价对 docs/** 与 *.md 零敏感
+    # 纯文档改动跳过平台面：交叉链/esp 工具链/宿主等价对 rock3-docs/** 与 *.md 零敏感
     #（文档门 ⑤ 在 gate）（2026-11-17 结构治理）。
-    paths-ignore: ["docs/**", "**.md"]
+    paths-ignore: ["rock3-docs/**", "**.md"]
   pull_request:
-    paths-ignore: ["docs/**", "**.md"]
+    paths-ignore: ["rock3-docs/**", "**.md"]
   workflow_dispatch:
   # UTC 周日 18:00 = 北京周一 02:00：重工具链档（esp）与全平台固定跑一轮。
   schedule:
@@ -76,7 +76,7 @@ jobs:
           targets: ${{ matrix.triple }}
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: base/runtime
+          workspaces: rock3-base/runtime
       # riscv64 缺 musl 交叉工具链（rust-lld 找不到 -lc/-lgcc_s），故该腿走 gnu：
       # apt 交叉 gcc + qemu-user（执行用 -L 指向 riscv64 sysroot）。
       # 2026-11-16 首跑实证：cross 镜像链路不可控（链接走宿主 cc 直接失败）。
@@ -133,7 +133,7 @@ jobs:
       - name: 目标平台构建（七件产物 + brain 视工具链 + ELF 断言；失败压成单行注解）
         run: |
           set -o pipefail
-          if ! bash tools/ci/platform/cross-artifacts.sh "${{ matrix.triple }}" "${{ matrix.arch }}" "${{ matrix.assert }}" "${{ matrix.extra }}" 2>&1 | tee /tmp/cross.log; then
+          if ! bash rock3-tools/ci/platform/cross-artifacts.sh "${{ matrix.triple }}" "${{ matrix.arch }}" "${{ matrix.assert }}" "${{ matrix.extra }}" 2>&1 | tee /tmp/cross.log; then
             # 链接错误的关键行不在 "error"/"failed" 上（undefined reference / collect2 /
             # cannot find），只抓前四行会丢掉真因——关键词按实测补全。
             errs=$(grep -iE "error(\[|:)|failed|FAIL|undefined reference|cannot find|collect2|ld returned" /tmp/cross.log | tail -5 | tr '\n' ' ')
@@ -146,8 +146,8 @@ jobs:
       - name: 版本化部署包契约（pack-bundle 真出包 + A10 结构断言）
         if: matrix.triple == 'aarch64-unknown-linux-musl'
         run: |
-          bash tools/deploy/pack-bundle.sh "${{ matrix.triple }}" /tmp/rockrobot3-bundle.tar.gz
-          bash tools/ci/platform/bundle-contract.sh /tmp/rockrobot3-bundle.tar.gz \
+          bash rock3-tools/deploy/pack-bundle.sh "${{ matrix.triple }}" /tmp/rockrobot3-bundle.tar.gz
+          bash rock3-tools/ci/platform/bundle-contract.sh /tmp/rockrobot3-bundle.tar.gz \
             "${{ matrix.triple }}" "${{ matrix.arch }}"
       # 装机器负例（批169）：干净机没有 rrd.service 时，install-bundle 必须在动树之前
       # 拒绝并点名"先装 deb"——批164 前的行为是打 WARN 后静默中止。正例要真 systemd
@@ -156,7 +156,7 @@ jobs:
         if: matrix.triple == 'aarch64-unknown-linux-musl'
         run: |
           set +e
-          out=$(sudo bash tools/deploy/install-bundle.sh /tmp/rockrobot3-bundle.tar.gz \
+          out=$(sudo bash rock3-tools/deploy/install-bundle.sh /tmp/rockrobot3-bundle.tar.gz \
                   /tmp/rr3-install-root 2>&1)
           rc=$?
           set -e
@@ -198,7 +198,7 @@ jobs:
             echo "PASS  $b 可在 ${{ matrix.chip }} 执行"
           done
       # 契约面从"能执行"升到"字节等价"：各芯片环境真跑 ipct003_dump，header 行与
-      # contracts/wire/golden/event-header-128.hex 逐字节比对——128B 头布局在目标 ISA 的
+      # rock3-contracts/wire/golden/event-header-128.hex 逐字节比对——128B 头布局在目标 ISA 的
       # 真实执行环境里成立，不再只靠编译期 const 断言（IPC-T-003 的运行时补面）。
       - name: 协议字节契约真跑（跨芯片 golden 对拍）
         run: |
@@ -211,7 +211,7 @@ jobs:
             gnu) qemu-riscv64 -L /usr/riscv64-linux-gnu "$rel/ipct003_dump" > /tmp/ipct003.txt ;;
           esac
           got=$(sed -n 's/^header //p' /tmp/ipct003.txt | head -1)
-          want=$(cat contracts/wire/golden/event-header-128.hex)
+          want=$(cat rock3-contracts/wire/golden/event-header-128.hex)
           if [ "$got" != "$want" ]; then
             echo "::error title=chip-contract::${{ matrix.chip }} 的 128B 头与 golden 不一致（got=${got:0:64}）"
             exit 1
@@ -223,7 +223,7 @@ jobs:
       # 交叉腿（musl/gnu）。
       - name: 目标 ISA 单测（纯逻辑 crate）
         if: matrix.mode != 'native'
-        run: bash tools/ci/platform/cross-tests.sh "${{ matrix.triple }}" "${{ matrix.mode }}" "${{ matrix.platform }}"
+        run: bash rock3-tools/ci/platform/cross-tests.sh "${{ matrix.triple }}" "${{ matrix.mode }}" "${{ matrix.platform }}"
       - name: 上传产物
         uses: actions/upload-artifact@v7
         with:
@@ -264,7 +264,7 @@ jobs:
           targets: riscv64gc-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: base/runtime
+          workspaces: rock3-base/runtime
           cache-all-crates: "true"
       - name: 安装 riscv64 交叉工具链
         uses: ./.github/actions/apt-retry
@@ -284,7 +284,7 @@ jobs:
       - name: 构建 riscv64 运行镜像并两段冒烟
         run: |
           set -o pipefail
-          if ! bash tools/deploy/build-riscv-image.sh 2>&1 | tee /tmp/riscv-image.log; then
+          if ! bash rock3-tools/deploy/build-riscv-image.sh 2>&1 | tee /tmp/riscv-image.log; then
             errs=$(grep -iE "error(\[|:)|failed|FAIL|undefined reference|manifest unknown" /tmp/riscv-image.log | tail -5 | tr '\n' ' ')
             echo "::error title=riscv-image::${errs:0:900}"
             exit 1
@@ -306,7 +306,7 @@ jobs:
           targets: aarch64-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: base/runtime
+          workspaces: rock3-base/runtime
           cache-all-crates: "true"
       - name: 安装 aarch64 交叉工具链
         uses: ./.github/actions/apt-retry
@@ -320,7 +320,7 @@ jobs:
         uses: ./.github/actions/guarded-run
         with:
           title: arm64-deb
-          command: bash tools/ci/platform/arm64-deb-check.sh
+          command: bash rock3-tools/ci/platform/arm64-deb-check.sh
 
   # 重工具链 ESP 构建档（A 任务构建面）：espup 钉版 v0.17.1 + ESP-IDF v5.2.2 克隆 +
   # 乐鑫 esp-clang + ldproxy——冷跑 20 分钟量级，靠 action 内三处 cache 压到分钟级。
@@ -338,7 +338,7 @@ jobs:
   esp32-gates:
     # 镜像钉 LTS（批573）：工具链敏感腿不跟 ubuntu-latest 漂移（2026-12-02 该
     # 镜像已到 Python 3.14，IDF v5.2.2 的依赖轮子未覆盖 3.13/3.14）。同日真红的
-    # 根因另在 pip 源（CI 现已用官方 PyPI，见 tools/ci/lib/esp-env.sh）；钉版让
+    # 根因另在 pip 源（CI 现已用官方 PyPI，见 rock3-tools/ci/lib/esp-env.sh）；钉版让
     # 环境可复现，漂移时由 esp-toolchain 的 Python 护栏一条注解点名。
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -391,7 +391,7 @@ jobs:
         with:
           title: ${{ matrix.chip }}-periph-base
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/${{ matrix.chip }}-periph-base-check.sh
+          command: bash rock3-tools/ci/platform/${{ matrix.chip }}-periph-base-check.sh
       # classic 专属的 espidf-std / 哨兵 / act-sense 已随批728 移到 `esp32-classic-aux`
       # （与 uart-echo 同腿并行）：判据一条未删，拆的是墙钟不是覆盖。本腿只剩
       # periph-base（含整片镜像产物）与 S3 面。
@@ -402,7 +402,7 @@ jobs:
         with:
           title: ${{ matrix.chip }}-act-sense
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/rr3-act-sense-espidf-check.sh ${{ matrix.chip }}
+          command: bash rock3-tools/ci/platform/rr3-act-sense-espidf-check.sh ${{ matrix.chip }}
       # 缓存评估数据：把 target 树、crate 本地 `.embuild` 体积与注册表缓存命中打到可匿名
       # 读取的注解上（日志 403 不可读）。只读数，不改变任何判据——两腿时长差（classic 五门
       # vs S3 两门）要能一眼归因到"门数"还是"缓存没命中"。
@@ -411,8 +411,8 @@ jobs:
         run: |
           t=$(du -sh /tmp/rr3-build 2>/dev/null | cut -f1)
           eb=""
-          for d in tools/firmware/esp32-periph-base tools/firmware/espidf-sentinel tools/firmware/espidf-std-hello \
-                   tools/firmware/esp32-uart-echo modules/rr3-act modules/rr3-sense; do
+          for d in rock3-tools/firmware/esp32-periph-base rock3-tools/firmware/espidf-sentinel rock3-tools/firmware/espidf-std-hello \
+                   rock3-tools/firmware/esp32-uart-echo rock3-modules/rr3-act rock3-modules/rr3-sense; do
             s=$(du -sh "$d/.embuild" 2>/dev/null | cut -f1)
             if [ -n "$s" ]; then eb="${eb}${d##*/}=${s} "; fi
           done
@@ -512,23 +512,23 @@ jobs:
         with:
           title: esp-uart-echo
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/esp-uart-echo-check.sh
+          command: bash rock3-tools/ci/platform/esp-uart-echo-check.sh
       # 以下三门自 esp32-gates 迁入（批728）：classic 专属工程，与 S3 面无关。
       - uses: ./.github/actions/guarded-run
         with:
           title: espidf-std
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/espidf-std-check.sh
+          command: bash rock3-tools/ci/platform/espidf-std-check.sh
       - uses: ./.github/actions/guarded-run
         with:
           title: espidf-sentinel
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/espidf-sentinel-check.sh
+          command: bash rock3-tools/ci/platform/espidf-sentinel-check.sh
       - uses: ./.github/actions/guarded-run
         with:
           title: esp32-act-sense
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/rr3-act-sense-espidf-check.sh esp32
+          command: bash rock3-tools/ci/platform/rr3-act-sense-espidf-check.sh esp32
 
   # 自治健康面集成腿（W3-3/W4-2）：host 真跑监督核状态迁移（30 s 模拟 + 复位
   # 闸门），不占 ESP 工具链；双芯片 autonomy/tts 构建面仍归 esp32-gates。
@@ -541,7 +541,7 @@ jobs:
         with:
           toolchain: "1.100.0"
       - name: 自治健康面集成（真跑）
-        run: bash tools/ci/platform/autonomy-face.sh
+        run: bash rock3-tools/ci/platform/autonomy-face.sh
 
   # IPC-T-003 跨架构对拍（ADR-0006 后果项，平台条件脚本——不进门禁步序，
   # 但 ubuntu runner 恰好具备全部平台条件：x86_64 宿主 + QEMU arm64 仿真 +
@@ -562,7 +562,7 @@ jobs:
             riscv64gc-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: base/runtime
+          workspaces: rock3-base/runtime
       - uses: docker/setup-qemu-action@v4
       - uses: ./.github/actions/esp-toolchain
         with:
@@ -571,4 +571,4 @@ jobs:
         with:
           title: ipct003
           prelude: ~/export-esp.sh
-          command: bash tools/ci/platform/ipct003.sh --strict
+          command: bash rock3-tools/ci/platform/ipct003.sh --strict

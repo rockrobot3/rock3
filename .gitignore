@@ -36,13 +36,13 @@
 # 每条都是独立仓的检出位置（管理仓或叶子仓）；纳入追踪的只有父仓索引里的
 # 160000 gitlink（commit 指针），目录内容不入伞仓。本段是自证清单：新增子模块
 # 先在此登记，再写 .gitmodules 并 git add。
-!/contracts/
-!/base/
-!/hardware/
-!/profiles/
-!/tools/
-!/modules/
-!/docs/
+!/rock3-contracts/
+!/rock3-base/
+!/rock3-hardware/
+!/rock3-profiles/
+!/rock3-tools/
+!/rock3-modules/
+!/rock3-docs/
 
 # ---- 白名单目录内的异常产物（防御：防止白名单目录内误入再生件或凭据） ----
 **/target/

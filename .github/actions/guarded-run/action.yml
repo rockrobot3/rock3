@@ -54,7 +54,7 @@ runs:
               fi
             done
           fi
-          # 归因单点 = tools/ci/lib/log-digest.sh（与 buildroot/gate 同一实现）：
+          # 归因单点 = rock3-tools/ci/lib/log-digest.sh（与 buildroot/gate 同一实现）：
           # 信号提取/噪音过滤/单行注解/900 字符上限只有一份；本 action 只保留
           # 本腿的信号词形与"错误行 + 3 行上下文"（rustc 的 `-->` 与 expected/
           # found 靠上下文保留，2026-11-19 实测）。--sig 为调用方给定 → 大小写
@@ -62,7 +62,7 @@ runs:
           # anyhow 的 build script 错误是 "Error: ..."、pip 是 "ERROR: ..."，
           # 旧词形只认 lowercase error，2026-12-02 的真红因此只剩一条远离根因的
           # warning；补后同一次失败直接点名 install-python-env 退出码。
-          bash "${GITHUB_WORKSPACE}/tools/ci/lib/log-digest.sh" \
+          bash "${GITHUB_WORKSPACE}/rock3-tools/ci/lib/log-digest.sh" \
             --title "${GUARDED_TITLE}" \
             --log "${log}" \
             --sig 'error(\[|:)|^Error:|^ERROR|^FAIL|错误|failed' \

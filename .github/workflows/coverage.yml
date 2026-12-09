@@ -33,7 +33,7 @@ jobs:
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: base/runtime
+          workspaces: rock3-base/runtime
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
@@ -44,11 +44,11 @@ jobs:
           # profraw 会留下截断档；merge 默认 failure-mode=any 会因此整拍判红。
           # `all` = 只有全部档都不可合并才失败——有效档照常合并，坏档跳过。
           if ! cargo llvm-cov --locked --workspace \
-               --manifest-path base/runtime/Cargo.toml \
+               --manifest-path rock3-base/runtime/Cargo.toml \
                --summary-only --failure-mode all 2>&1 | tee /tmp/coverage.txt; then
             # 失败归因进注解（批755）：作业日志要管理员权限，匿名巡检读不到；
             # log-digest 把信号行压成单行 ::error，红拍当天就能定位。
-            bash tools/ci/lib/log-digest.sh \
+            bash rock3-tools/ci/lib/log-digest.sh \
               --title "coverage/workspace" --log /tmp/coverage.txt --tail 12 --ctx 2 || true
             echo "::warning title=coverage::覆盖率报表失败（周程非阻断，先看日志）"
             exit 1
@@ -60,8 +60,8 @@ jobs:
           path: /tmp/coverage.txt
           if-no-files-found: warn
 
-  # 独立工程覆盖率（六模块 + 三件发布工具）：此前只测 base/runtime workspace，
-  # modules/ 与 tools/ 的行覆盖完全看不见。矩阵腿各自出 summary，单件失败不拖
+  # 独立工程覆盖率（六模块 + 三件发布工具）：此前只测 rock3-base/runtime workspace，
+  # rock3-modules/ 与 rock3-tools/ 的行覆盖完全看不见。矩阵腿各自出 summary，单件失败不拖
   # 其余腿；仍是周程观测面，非阻断。
   independent:
     runs-on: ubuntu-latest
@@ -71,23 +71,23 @@ jobs:
       matrix:
         include:
           - name: act
-            manifest: modules/rr3-act/Cargo.toml
+            manifest: rock3-modules/rr3-act/Cargo.toml
           - name: brain
-            manifest: modules/rr3-brain/Cargo.toml
+            manifest: rock3-modules/rr3-brain/Cargo.toml
           - name: connect
-            manifest: modules/rr3-connect/Cargo.toml
+            manifest: rock3-modules/rr3-connect/Cargo.toml
           - name: interact
-            manifest: modules/rr3-interact/Cargo.toml
+            manifest: rock3-modules/rr3-interact/Cargo.toml
           - name: sense
-            manifest: modules/rr3-sense/Cargo.toml
+            manifest: rock3-modules/rr3-sense/Cargo.toml
           - name: power
-            manifest: modules/rr3-power/Cargo.toml
+            manifest: rock3-modules/rr3-power/Cargo.toml
           - name: rrctl
-            manifest: tools/cli/rr3-ctl/Cargo.toml
+            manifest: rock3-tools/cli/rr3-ctl/Cargo.toml
           - name: ota-ctl
-            manifest: base/ota/rr3-ota-ctl/Cargo.toml
+            manifest: rock3-base/ota/rr3-ota-ctl/Cargo.toml
           - name: pack
-            manifest: tools/cli/rr3-pack/Cargo.toml
+            manifest: rock3-tools/cli/rr3-pack/Cargo.toml
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -97,7 +97,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           # 各独立工程共写仓根 target-dir（.cargo/config.toml），全量缓存共享依赖。
-          workspaces: base/runtime
+          workspaces: rock3-base/runtime
           cache-all-crates: "true"
       - uses: taiki-e/install-action@v2
         with:
@@ -108,7 +108,7 @@ jobs:
           out="/tmp/coverage-${{ matrix.name }}.txt"
           if ! cargo llvm-cov --locked --manifest-path "${{ matrix.manifest }}" \
                --summary-only --failure-mode all 2>&1 | tee "$out"; then
-            bash tools/ci/lib/log-digest.sh \
+            bash rock3-tools/ci/lib/log-digest.sh \
               --title "coverage/${{ matrix.name }}" --log "$out" --tail 12 --ctx 2 || true
             echo "::warning title=coverage(${{ matrix.name }})::覆盖率报表失败（周程非阻断，先看日志）"
             exit 1
