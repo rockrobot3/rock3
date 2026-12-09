@@ -65,8 +65,10 @@ for key, leaf in leaves.items():
     seen_paths.add(rel)
     leaf_dir = root / rel
     # 闭源叶缺席是环境事实（GitHub runner 无私有叶访问），不是结构错：明示跳过
-    # 该叶判据；公开叶缺席仍是红。授权环境（本机/AtomGit）照常全判。
-    closed_absent = vis == "closed" and not leaf_dir.is_dir()
+    # 该叶判据；公开叶缺席仍是红。授权环境（本机/AtomGit）照常全判。缺席判据看
+    # 叶内 README.md——匿名检出的 git 会留下空挂载点目录，按目录存在性判会让
+    # 缺席叶在 CI 上被判"缺 README.md"（2026-12-09 CI 实测）。
+    closed_absent = vis == "closed" and not (leaf_dir / "README.md").is_file()
     if closed_absent:
         print(f"SKIP  闭源叶未检出（{rel}）——本环境无私有叶访问，该叶判据跳过")
     elif not leaf_dir.is_dir():

@@ -199,6 +199,7 @@ docs_selftest_core() {
     && rr3_docs_expect "$root" "$td/closed" 0 "" "闭源叶缺席时 doc 链接豁免" || ok=0
   rr3_docs_case "$td" closed-bad >/dev/null \
     && mkdir -p "$td/closed-bad/rock3-docs/docs-closed" \
+    && printf '# closed\n' > "$td/closed-bad/rock3-docs/docs-closed/README.md" \
     && printf '# 索引\n\n[a](sub/a.md)\n[c](docs-closed/ref/x.md)\n' > "$td/closed-bad/rock3-docs/README.md" \
     && ( cd "$td/closed-bad" && git add -A ) \
     && rr3_docs_expect "$root" "$td/closed-bad" 1 "断链" "闭源叶在位时断链仍红" || ok=0
