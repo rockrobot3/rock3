@@ -25,6 +25,15 @@ doc_link_targets() { # <md>
   python3 "$py" --links "$1"
 }
 
+# 闭源叶缺席是环境事实（匿名检出无私有叶访问）：链接目标是 docs-closed/… 且该叶
+# 未检出时跳过这一条；叶在而链接断仍判红。与 ci/leaves 的"闭源叶缺席明示跳过"同口径。
+rr3_link_closed_skip() { # <链接目标>
+  case "$1" in
+    *docs-closed*) [ ! -d rock3-docs/docs-closed ] ;;
+    *) return 1 ;;
+  esac
+}
+
 # 空文档 + 相对断链：每个追踪 md 的 `](目标)` 逐个按所在目录解析，排除外链与锚点。
 docs_links() {
   local list="$1" bad="$2" f d l
@@ -32,7 +41,8 @@ docs_links() {
     [ -s "$f" ] || printf '空文档  %s\n' "$f" >> "$bad"
     d="$(dirname "$f")"
     while IFS= read -r l; do
-      [ -e "$d/$l" ] || printf '断链    %s -> %s\n' "$f" "$l" >> "$bad"
+      [ -e "$d/$l" ] || rr3_link_closed_skip "$l" \
+        || printf '断链    %s -> %s\n' "$f" "$l" >> "$bad"
     done < <(doc_link_targets "$f")
   done < "$list"
 }
@@ -179,6 +189,17 @@ docs_selftest_core() {
   rr3_docs_case "$td" droot >/dev/null && printf '# 笔记\n' > "$td/droot/rock3-docs/notes.md" \
     && ( cd "$td/droot" && git add -A ) \
     && rr3_docs_expect "$root" "$td/droot" 1 "散落文档" "rock3-docs/ 根散落 md 即红" || ok=0
+  # 闭源叶缺席豁免：伞仓 README 链到 rock3-docs/docs-closed/…，匿名检出拿不到私有叶，
+  # 目标缺席是环境事实；叶在而链接断仍判红（负例钉住，不是无脑放行）。
+  rr3_docs_case "$td" closed >/dev/null \
+    && printf '# 索引\n\n[a](sub/a.md)\n[c](docs-closed/ref/x.md)\n' > "$td/closed/rock3-docs/README.md" \
+    && ( cd "$td/closed" && git add -A ) \
+    && rr3_docs_expect "$root" "$td/closed" 0 "" "闭源叶缺席时 doc 链接豁免" || ok=0
+  rr3_docs_case "$td" closed-bad >/dev/null \
+    && mkdir -p "$td/closed-bad/rock3-docs/docs-closed" \
+    && printf '# 索引\n\n[a](sub/a.md)\n[c](docs-closed/ref/x.md)\n' > "$td/closed-bad/rock3-docs/README.md" \
+    && ( cd "$td/closed-bad" && git add -A ) \
+    && rr3_docs_expect "$root" "$td/closed-bad" 1 "断链" "闭源叶在位时断链仍红" || ok=0
   [ "$ok" -eq 1 ]
 }
 
@@ -219,7 +240,7 @@ docs_selftest_exempt() {
   [ "$ok" -eq 1 ]
 }
 
-# 自检总入口：十一例（核心七 + 豁免四：status.md 豁免 / 视图漂移负例 / base-os / README_zh），
+# 自检总入口：十三例（核心九 + 豁免四：status.md 豁免 / 视图漂移负例 / base-os / README_zh），
 # 任一红即红。调用方见 ci/platform/docs_gate_selftest.sh。
 check_docs_selftest() {
   local root td ok=1
