@@ -5,7 +5,7 @@
 <h1 align="center">Rockrobot 3 洛克三号</h1>
 
 <p align="center">
-  <a href="https://atomgit.com/rockrobot/rockrobot3"><img src="https://atomgit.com/rockrobot/rockrobot3/star/badge.svg" alt="AtomGit"></a>
+  <a href="https://atomgit.com/rockrobot3/rock3"><img src="https://atomgit.com/rockrobot3/rock3/star/badge.svg" alt="AtomGit"></a>
   <a href="https://github.com/rockrobot3/rockrobot3"><img src="https://img.shields.io/github/stars/rockrobot3/rockrobot3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
   <a href="https://github.com/rockrobot3/rockrobot3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rockrobot3?label=version&color=5a6b7e" alt="version"></a>
   <img src="https://img.shields.io/badge/Rust-1.100.0-DEA584?logo=rust&logoColor=white" alt="Rust 1.100.0">

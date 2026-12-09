@@ -24,11 +24,11 @@ rev = "7dd28444e8b208aafd23d7cec37e122658e7df7f"
 
 [[pin]]
 name = "modules"
-rev = "6791d03df4a6fb5fedbced333e364b6c683ae17e"
+rev = "3552737a9f075e91238767666f55d1a2f43aec21"
 
 [[pin]]
 name = "docs"
-rev = "386fc5abb4c1375d2c734439aabbdda03da392b8"
+rev = "d13435805d9c8d7f3cbc57cb293b609881af9bcb"
 
 [[pin]]
 name = "rr3-act"
@@ -56,7 +56,7 @@ rev = "6d983c8550b8ff44744619cd8a3890ece06a2e2c"
 
 [[pin]]
 name = "docs-rock"
-rev = "3310e064c58f9c34f715f9d7131691fc914f39cf"
+rev = "209ba05ac262b9d8c3fb233a9a035a4e0b865a65"
 
 [[pin]]
 name = "docs-closed"

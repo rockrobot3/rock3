@@ -11,42 +11,42 @@ version_file = "VERSION"
 name = "contracts"
 path = "contracts"
 kind = "leaf"
-url = "git@atomgit.com:rockrobot/rock3-contracts.git"
+url = "git@atomgit.com:rockrobot3/rock3-contracts.git"
 depends = []
 
 [[repo]]
 name = "base"
 path = "base"
 kind = "leaf"
-url = "git@atomgit.com:rockrobot/rock3-base.git"
+url = "git@atomgit.com:rockrobot3/rock3-base.git"
 depends = ["contracts"]
 
 [[repo]]
 name = "hardware"
 path = "hardware"
 kind = "leaf"
-url = "git@atomgit.com:rockrobot/rock3-hardware.git"
+url = "git@atomgit.com:rockrobot3/rock3-hardware.git"
 depends = ["contracts"]
 
 [[repo]]
 name = "profiles"
 path = "profiles"
 kind = "leaf"
-url = "git@atomgit.com:rockrobot/rock3-profiles.git"
+url = "git@atomgit.com:rockrobot3/rock3-profiles.git"
 depends = ["contracts", "hardware"]
 
 [[repo]]
 name = "tools"
 path = "tools"
 kind = "leaf"
-url = "git@atomgit.com:rockrobot/rock3-tools.git"
+url = "git@atomgit.com:rockrobot3/rock3-tools.git"
 depends = ["contracts", "base"]
 
 [[repo]]
 name = "modules"
 path = "modules"
 kind = "manager"
-url = "git@atomgit.com:rockrobot/rock3-modules.git"
+url = "git@atomgit.com:rockrobot3/rock3-modules.git"
 manifest = "modules.toml"
 depends = ["contracts", "base"]
 
@@ -54,6 +54,6 @@ depends = ["contracts", "base"]
 name = "docs"
 path = "docs"
 kind = "manager"
-url = "git@atomgit.com:rockrobot/rock3-docs.git"
+url = "git@atomgit.com:rockrobot3/rock3-docs.git"
 manifest = "docs.toml"
 depends = []
