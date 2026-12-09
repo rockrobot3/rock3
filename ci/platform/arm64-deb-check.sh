@@ -92,9 +92,9 @@ assert_tree() {
     usr/lib/systemd/system/rrd.service; do
     grep -q " ./$b\$" <<<"$list" || die "deb 缺 $b"
   done
-  for b in rock3-profiles/variants/distro.toml rock3-contracts/messaging/topics.toml rock3-contracts/capability/slots.toml \
-    rock3-contracts/capability/roles.toml rock3-contracts/capability/devices.toml rock3-hardware/soc/rk3566.toml \
-    rock3-hardware/machines/distro.toml; do
+  for b in profiles/variants/distro.toml contracts/messaging/topics.toml contracts/capability/slots.toml \
+    contracts/capability/roles.toml contracts/capability/devices.toml hardware/soc/rk3566.toml \
+    hardware/machines/distro.toml; do
     grep -q " ./usr/lib/rockrobot3/$b\$" <<<"$list" || die "deb 缺 $b"
   done
   for m in $MODULES; do

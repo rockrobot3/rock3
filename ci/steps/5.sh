@@ -121,13 +121,15 @@ rr3_step_5() {
 
 # —— 自检（夹具仓，判据腐化先在这里红）——
 # 自检夹具：建一个最小 git 仓（rock3-docs/README.md + rock3-docs/sub/a.md），回显目录。
+# 夹具目录名必须与真仓同形：门禁按固定相对路径读 rock3-docs/README.md（导航覆盖）与
+# rock3-base/os（豁免面），用 docs/ 这类旧名建夹具会让自检在错误路径上判红。
 rr3_docs_case() {
   local td="$1" name="$2" d
   d="$td/$name"
-  mkdir -p "$d/docs/sub" || return 1
+  mkdir -p "$d/rock3-docs/sub" || return 1
   ( cd "$d" && git init -q . ) || return 1
-  printf '# 索引\n\n[a](sub/a.md)\n' > "$d/docs/README.md"
-  printf '# A\n' > "$d/docs/sub/a.md"
+  printf '# 索引\n\n[a](sub/a.md)\n' > "$d/rock3-docs/README.md"
+  printf '# A\n' > "$d/rock3-docs/sub/a.md"
   printf '%s\n' "$d"
 }
 
@@ -151,10 +153,10 @@ docs_selftest_core() {
   local root="$1" td="$2" ok=1
   rr3_docs_case "$td" good >/dev/null && ( cd "$td/good" && git add -A ) \
     && rr3_docs_expect "$root" "$td/good" 0 "" "好档通过" || ok=0
-  rr3_docs_case "$td" empty >/dev/null && : > "$td/empty/docs/sub/empty.md" \
+  rr3_docs_case "$td" empty >/dev/null && : > "$td/empty/rock3-docs/sub/empty.md" \
     && ( cd "$td/empty" && git add -A ) \
     && rr3_docs_expect "$root" "$td/empty" 1 "空文档" "空文档即红" || ok=0
-  rr3_docs_case "$td" broken >/dev/null && printf '[x](missing.md)\n' > "$td/broken/docs/sub/b.md" \
+  rr3_docs_case "$td" broken >/dev/null && printf '[x](missing.md)\n' > "$td/broken/rock3-docs/sub/b.md" \
     && ( cd "$td/broken" && git add -A ) \
     && rr3_docs_expect "$root" "$td/broken" 1 "断链" "断链即红" || ok=0
   # 代码块/行内代码里的 `](...)` 渲染面不是链接（回执取证常这么写），不得误红。
@@ -164,17 +166,17 @@ docs_selftest_core() {
     '跨行 `开始' \
     '[multi](missing-multi.md)' \
     '结束` 仍放行' \
-    > "$td/code/docs/sub/code.md" \
+    > "$td/code/rock3-docs/sub/code.md" \
     && ( cd "$td/code" && git add -A ) \
     && rr3_docs_expect "$root" "$td/code" 0 "" "代码块/行内（含跨行）的字面链接不算断链" || ok=0
-  rr3_docs_case "$td" nav >/dev/null && printf '# Sub\n' > "$td/nav/docs/sub/README.md" \
+  rr3_docs_case "$td" nav >/dev/null && printf '# Sub\n' > "$td/nav/rock3-docs/sub/README.md" \
     && ( cd "$td/nav" && git add -A ) \
     && rr3_docs_expect "$root" "$td/nav" 1 "导航漏链" "导航漏链即红" || ok=0
   rr3_docs_case "$td" scatter >/dev/null && mkdir -p "$td/scatter/tools" \
     && printf '# 笔记\n' > "$td/scatter/tools/notes.md" \
     && ( cd "$td/scatter" && git add -A ) \
     && rr3_docs_expect "$root" "$td/scatter" 1 "散落文档" "rock3-docs/ 外散落 md 即红" || ok=0
-  rr3_docs_case "$td" droot >/dev/null && printf '# 笔记\n' > "$td/droot/docs/notes.md" \
+  rr3_docs_case "$td" droot >/dev/null && printf '# 笔记\n' > "$td/droot/rock3-docs/notes.md" \
     && ( cd "$td/droot" && git add -A ) \
     && rr3_docs_expect "$root" "$td/droot" 1 "散落文档" "rock3-docs/ 根散落 md 即红" || ok=0
   [ "$ok" -eq 1 ]
@@ -196,19 +198,19 @@ rr3_dstat_fixture() { # <目标文件> <视图名单行（反引号内编号）>
 docs_selftest_exempt() {
   local root="$1" td="$2" ok=1
   rr3_docs_case "$td" dstat >/dev/null \
-    && mkdir -p "$td/dstat/docs/docs-closed" \
-    && rr3_dstat_fixture "$td/dstat/docs/docs-closed/status.md" '`#1`' \
+    && mkdir -p "$td/dstat/rock3-docs/docs-closed" \
+    && rr3_dstat_fixture "$td/dstat/rock3-docs/docs-closed/status.md" '`#1`' \
     && ( cd "$td/dstat" && git add -A ) \
     && rr3_docs_expect "$root" "$td/dstat" 0 "" "rock3-docs/docs-closed/status.md 豁免通过" || ok=0
   # ⑤-s 负例（批697）：视图多列一个编号即红——判据不是装饰，夹具与真文件同形。
   rr3_docs_case "$td" dstat-bad >/dev/null \
-    && mkdir -p "$td/dstat-bad/docs/docs-closed" \
-    && rr3_dstat_fixture "$td/dstat-bad/docs/docs-closed/status.md" '`#1`/`#2`' \
+    && mkdir -p "$td/dstat-bad/rock3-docs/docs-closed" \
+    && rr3_dstat_fixture "$td/dstat-bad/rock3-docs/docs-closed/status.md" '`#1`/`#2`' \
     && ( cd "$td/dstat-bad" && git add -A ) \
     && rr3_docs_expect "$root" "$td/dstat-bad" 1 "敞口表与分类视图不一致" \
       "status.md 视图漂移即红" || ok=0
-  rr3_docs_case "$td" exempt >/dev/null && mkdir -p "$td/exempt/base/os/boards" \
-    && printf '# 板卡\n' > "$td/exempt/base/os/boards/pi.md" \
+  rr3_docs_case "$td" exempt >/dev/null && mkdir -p "$td/exempt/rock3-base/os/boards" \
+    && printf '# 板卡\n' > "$td/exempt/rock3-base/os/boards/pi.md" \
     && ( cd "$td/exempt" && git add -A ) \
     && rr3_docs_expect "$root" "$td/exempt" 0 "" "rock3-base/os 豁免通过" || ok=0
   rr3_docs_case "$td" zh >/dev/null && printf '# zh\n' > "$td/zh/README_zh.md" \

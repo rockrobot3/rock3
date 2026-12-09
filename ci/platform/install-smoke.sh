@@ -153,18 +153,18 @@ install_deb() {
 }
 
 # 部署环境注入（仓源与 bundle 都不改）：在 /etc 铺一份与装机同形的 sim 部署副本
-# （rock3-profiles/<档>.toml + rock3-hardware/machines/<档>.toml——rrd 按装配单两级父目录推导
+# （profiles/<档>.toml + hardware/machines/<档>.toml——rrd 按装配单两级父目录推导
 # hardware-root，副本必须同形）；unit 用 drop-in 重写 ExecStart 的 --profile 指向
 # 这份副本，其余命令行逐字取自已装 unit（unit 改形时自动跟随）。探测档同由
 # drop-in 注入。
 sim_deploy() {
-  local src="$ROOT/rock3-profiles/variants/distro.toml" etc=/etc/rockrobot3
+  local src="$ROOT/profiles/variants/distro.toml" etc=/etc/rockrobot3
   local drop=/etc/systemd/system/rrd.service.d line override
   grep -q '^hal_backend = "linux"' "$src" \
     || die "装机装配单缺 hal_backend=linux（deb 面漂移）"
   as_root mkdir -p "$etc/profiles" "$etc/hardware/machines" "$drop"
   as_root install -m644 "$src" "$etc/profiles/distro.toml"
-  as_root install -m644 "$ROOT/rock3-hardware/machines/distro.toml" \
+  as_root install -m644 "$ROOT/hardware/machines/distro.toml" \
     "$etc/hardware/machines/distro.toml"
   # modules-root 与 contracts 直接链到装机树：rrd 由装配单两级父目录推导
   # modules-root（profile_root），副本根必须能看见模块面；链而不是拷，换树后
@@ -175,7 +175,7 @@ sim_deploy() {
   as_root sed -i 's/^hal_backend = "linux"/hal_backend = "sim"/' \
     "$etc/profiles/distro.toml"
   grep -q '^hal_backend = "sim"' "$etc/profiles/distro.toml" \
-    || die "部署副本 rock3-profiles/distro.toml 的 sim 变换未生效"
+    || die "部署副本 profiles/distro.toml 的 sim 变换未生效"
   line=$(systemctl cat rrd | sed -n 's/^ExecStart=//p' | tail -1)
   override=$(sed "s|--profile [^ ]*|--profile $etc/profiles/distro.toml|" <<<"$line")
   grep -q -- "--profile $etc/profiles/distro.toml" <<<"$override" \
@@ -306,7 +306,7 @@ verify_install() {
 # 必须重回一致。正例只证明"没漂时不误报"，负例才证明"漂了看得见"——两者合起来
 # 才是这台门在真装机面上的完整回执。
 drift_negative() {
-  local target="$ROOT/rock3-modules/rr3-sense/config.toml" backup="$WORK/config.toml.bak"
+  local target="$ROOT/modules/rr3-sense/config.toml" backup="$WORK/config.toml.bak"
   local out rc=0
   cp "$target" "$backup"
   printf '\n# ci drift probe\n' | as_root tee -a "$target" >/dev/null
@@ -386,7 +386,7 @@ expect_pre_reject() {
 malformed_case() {
   expect_pre_reject "mod-bin" "rock3-modules/rr3-sense/rr3-sense" \
     "包内缺 rock3-modules/rr3-sense/rr3-sense"
-  expect_pre_reject "contract" "rock3-contracts/capability/slots.toml" "包内缺 rock3-contracts/capability/slots.toml"
+  expect_pre_reject "contract" "contracts/capability/slots.toml" "包内缺 contracts/capability/slots.toml"
 }
 
 main() {
