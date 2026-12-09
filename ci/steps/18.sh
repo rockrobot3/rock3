@@ -17,10 +17,6 @@ rr3_step_18() {
     printf 'SKIP  ⑱ python3 缺位——两轨对表不执行（CI runner 自带 python3）\n'
     return
   fi
-  if ! python3 ci/audit/two_track.py --self-test; then
-    fail=1
-  fi
-  if ! python3 ci/audit/two_track.py --root .; then
-    fail=1
-  fi
+  run_audit "⑱ 两轨对表自检" python3 ci/audit/two_track.py --self-test
+  run_audit "⑱ 两轨对表" python3 ci/audit/two_track.py --root .
 }

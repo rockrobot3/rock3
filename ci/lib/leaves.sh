@@ -25,8 +25,10 @@ rr3_run_leaf_gates() {
     if [ "$rc" -ne 0 ]; then
       # 叶子门禁自己没打 FAIL（缩进项/traceback）时补一行：否则整门红在日志
       # 摘要里只剩"存在失败项"，连哪一片叶子都没人知道（2026-12-09 实证）。
-      grep -q '^FAIL' "$out" \
-        || printf 'FAIL  叶子门禁 %s 退出 %s（未点名）：%s\n' "$name" "$rc" "$(tail -1 "$out")"
+      if ! grep -q '^FAIL' "$out"; then
+        printf 'FAIL  叶子门禁 %s 退出 %s（未点名）：%s\n' "$name" "$rc" \
+          "$(grep -v '^[[:space:]]*$' "$out" | tail -1)"
+      fi
       fail=1
     fi
     rm -f "$out"

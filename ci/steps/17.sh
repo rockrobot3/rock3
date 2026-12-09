@@ -14,7 +14,5 @@ rr3_step_17() {
     printf 'SKIP  ⑰ python3 缺位——清单对拍不执行（CI runner 自带 python3）\n'
     return
   fi
-  if ! python3 ci/audit/release_sets.py; then
-    fail=1
-  fi
+  run_audit "⑰ 发布/部署面清单" python3 ci/audit/release_sets.py
 }

@@ -3,6 +3,6 @@
 # 由 check.sh 在启动段 source；只读写入口的全局 fail。
 
 rr3_step_9aa() {
-  if python3 ci/audit/read_face.py --self-test; then :; else fail=1; fi
-  if python3 ci/audit/read_face.py; then :; else fail=1; fi
+  run_audit "⑨-aa 整读点自检" python3 ci/audit/read_face.py --self-test
+  run_audit "⑨-aa 整读点" python3 ci/audit/read_face.py
 }

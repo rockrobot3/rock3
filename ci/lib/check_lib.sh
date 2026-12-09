@@ -41,8 +41,10 @@ run_audit() { # <标签> <命令…>
   }
   "$@" 2>&1 | tee "$out" || rc=$?
   if [ "$rc" -ne 0 ]; then
-    grep -q '^FAIL' "$out" \
-      || printf 'FAIL  %s 退出 %s（脚本未点名）：%s\n' "$label" "$rc" "$(tail -1 "$out")"
+    if ! grep -q '^FAIL' "$out"; then
+      printf 'FAIL  %s 退出 %s（脚本未点名）：%s\n' "$label" "$rc" \
+        "$(grep -v '^[[:space:]]*$' "$out" | tail -1)"
+    fi
     fail=1
   fi
   rm -f "$out"
