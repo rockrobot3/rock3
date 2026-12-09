@@ -56,9 +56,7 @@ def _view(text):
         return None
     nums = set()
     for line in seg.split("\n"):
-        rest = re.sub(r"`#\d+`", "", line)
-        rest = re.sub(r"[\s*/：。]+", "", rest)
-        if rest:
+        if not _list_only(line):
             break
         nums.update(int(x) for x in re.findall(r"`#(\d+)`", line))
     return nums
@@ -87,6 +85,47 @@ def check(text):
     return False, "敞口表与分类视图不一致——" + "；".join(bits)
 
 
+def _list_only(line):
+    """该行去掉 `#n` 与分隔符后是否为空——视图名单的唯一行形判据（注记行即终点）。"""
+    rest = re.sub(r"`#\d+`", "", line)
+    rest = re.sub(r"[\s*/：。]+", "", rest)
+    return rest == ""
+
+
+def render_view(rows, wrap=10):
+    """由敞口表状态列生成"已结项/已注销"名单行（生成关系的唯一写入点）。"""
+    closed = sorted(n for n, s in rows.items() if s == "结项")
+    lines = []
+    for i in range(0, len(closed), wrap):
+        chunk = closed[i:i + wrap]
+        body = "/".join(f"`#{n}`" for n in chunk)
+        head = "- **已结项/已注销**：" if i == 0 else "  "
+        tail = "。" if i + wrap >= len(closed) else "/"
+        lines.append(head + body + tail)
+    return lines
+
+
+def apply_view(text):
+    """把视图里的已结项名单替换为生成值（只动名单行，注记与其余视图原样）。"""
+    rows, err = _rows(text)
+    if rows is None:
+        raise ValueError(f"敞口表形制坏：{err}")
+    new = render_view(rows)
+    if not new:
+        raise ValueError("结项名单为空（拒绝生成空视图；结项应为评审产物）")
+    lines = text.splitlines()
+    start = next(
+        (i for i, l in enumerate(lines) if l.startswith("- **已结项/已注销**")), None
+    )
+    if start is None:
+        raise ValueError(f"视图段缺位（锚点 {VIEW_HEAD}）")
+    end = start + 1
+    while end < len(lines) and _list_only(lines[end]):
+        end += 1
+    lines[start:end] = new
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
 def _self_test():
     ok = 0
 
@@ -111,17 +150,62 @@ def _self_test():
     # 视图标题与列表之间的注记会点名未结行——只认"已结项/已注销"列表项（批697 实跑教训）。
     noisy = body + "## 收口状态分类视图\n\n- 对表：`#2` 仍敞开。\n\n" + view_ok
     case("注记里的未结编号不误算", noisy, True)
+    # 生成关系（2026-12-10）：视图由状态列生成，可纠偏且幂等。
+    def cond(name, okv):
+        nonlocal ok
+        print(("PASS  " if okv else "FAIL  ") + "status_view/" + name)
+        ok += 0 if okv else 1
+
+    drift = body + view_ok.replace("`#1`", "`#9`")
+    fixed = apply_view(drift)
+    cond("生成视图可纠偏", check(fixed)[0])
+    cond("生成幂等", apply_view(fixed) == fixed)
     return 0 if ok == 0 else 1
 
 
 def main():
-    if len(sys.argv) == 2 and sys.argv[1] == "--self-test":
+    args = sys.argv[1:]
+    if args and args[0] == "--self-test":
         return _self_test()
-    if len(sys.argv) != 2:
-        print("用法: ci_status_view.py <status.md> | --self-test", file=sys.stderr)
+    if len(args) == 2 and args[0] in ("--render", "--write"):
+        path = args[1]
+        try:
+            text = open(path, encoding="utf-8").read()
+        except OSError as e:
+            print(f"FAIL  ⑤-s status.md 读取失败：{e}", file=sys.stderr)
+            return 2
+        try:
+            rows, err = _rows(text)
+            if rows is None:
+                raise ValueError(f"敞口表形制坏：{err}")
+            rendered = render_view(rows)
+            new = apply_view(text)
+        except ValueError as e:
+            print(f"FAIL  ⑤-s {e}", file=sys.stderr)
+            return 1
+        if args[0] == "--render":
+            print("\n".join(rendered))
+            return 0
+        if new == text:
+            print(f"PASS  ⑤-s 分类视图已是生成值（{len(rendered)} 行，无漂移）")
+            return 0
+        try:
+            open(path, "w", encoding="utf-8").write(new)
+        except OSError as e:
+            print(f"FAIL  ⑤-s 写入失败：{e}", file=sys.stderr)
+            return 1
+        print(f"PASS  ⑤-s 分类视图已按敞口表重生成（{len(rendered)} 行）")
+        return 0
+    if len(args) != 1:
+        print(
+            "用法: status_view.py <status.md> | --self-test | --render <status.md> | "
+            "--write <status.md>",
+            file=sys.stderr,
+        )
         return 2
+    path = args[0]
     try:
-        text = open(sys.argv[1], encoding="utf-8").read()
+        text = open(path, encoding="utf-8").read()
     except OSError as e:
         print(f"FAIL  ⑤-s status.md 读取失败：{e}", file=sys.stderr)
         return 2
