@@ -119,44 +119,50 @@ def cmd_status() -> int:
     return 1 if bad else 0
 
 
+def _sync_one(r: dict, locked: dict[str, str]) -> int:
+    name, path, url = r["name"], ROOT / r["path"], r["url"]
+    rev = locked.get(name)
+    if rev is None:
+        print(f"FAIL {name}: 锁中无条目")
+        return 1
+    if rev == "in-tree":
+        print(f"SKIP {name}: in-tree（尚未拆出）")
+        return 0
+    if not SAFE.match(rev):
+        print(f"FAIL {name}: 非法 revision {rev}")
+        return 1
+    if (path / ".git").exists():
+        subprocess.run(
+            ["git", "-C", str(path), "fetch", "--all", "--prune"], check=False
+        )
+    elif path.exists() and any(path.iterdir()):
+        print(f"FAIL {name}: {r['path']} 已存在且非空，但不是 git 仓")
+        return 1
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if subprocess.run(["git", "clone", "--no-checkout", url, str(path)]).returncode:
+            print(f"FAIL {name}: clone 失败")
+            return 1
+    if subprocess.run(
+        ["git", "-C", str(path), "checkout", "--detach", rev]
+    ).returncode:
+        print(f"FAIL {name}: 检出 {rev} 失败")
+        return 1
+    print(f"OK   {name} @ {rev}")
+    return 0
+
+
 def cmd_sync() -> int:
     locked = pins()
     rc = 0
-    for r in all_repos():
-        name, path, url = r["name"], ROOT / r["path"], r["url"]
-        rev = locked.get(name)
-        if rev is None:
-            print(f"FAIL {name}: 锁中无条目")
-            rc = 1
-            continue
-        if rev == "in-tree":
-            print(f"SKIP {name}: in-tree（尚未拆出）")
-            continue
-        if not SAFE.match(rev):
-            print(f"FAIL {name}: 非法 revision {rev}")
-            rc = 1
-            continue
-        if (path / ".git").exists():
-            subprocess.run(
-                ["git", "-C", str(path), "fetch", "--all", "--prune"], check=False
-            )
-        elif path.exists() and any(path.iterdir()):
-            print(f"FAIL {name}: {r['path']} 已存在且非空，但不是 git 仓")
-            rc = 1
-            continue
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            if subprocess.run(["git", "clone", "--no-checkout", url, str(path)]).returncode:
-                print(f"FAIL {name}: clone 失败")
-                rc = 1
-                continue
-        if subprocess.run(
-            ["git", "-C", str(path), "checkout", "--detach", rev]
-        ).returncode:
-            print(f"FAIL {name}: 检出 {rev} 失败")
-            rc = 1
-        else:
-            print(f"OK   {name} @ {rev}")
+    top = repos()
+    for r in top:
+        rc |= _sync_one(r, locked)
+    # 管理仓清单只在管理仓检出后才存在：顶层跑完再展开叶子，否则全新
+    # clone 的第一次 sync 会漏掉所有嵌套叶子（modules/rr3-*、docs/docs-*）。
+    for r in top:
+        for leaf in manager_leaves(r):
+            rc |= _sync_one(leaf, locked)
     return rc
 
 
