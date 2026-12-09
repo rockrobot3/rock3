@@ -89,6 +89,13 @@ jobs:
             # 置红的第一现场（脚本失败输出无 FAIL 前缀时，信号面抓不到任何东西）。
             printf '::error title=check.sh-silent::%s\n' \
               "$(awk '/^=== / { if (h != "" && n == 0 && h !~ /汇总/) print h; h = $0; n = 0; next } /^(PASS|SKIP|FAIL)/ { n++ } END { if (h != "" && n == 0 && h !~ /汇总/) print h }' /tmp/gate.log | tr '\n' ' ' | cut -c1-900)"
+            # 置红段原文（2026-12-09 补）：step 归因行给出的段名 → 从日志里截出该段
+            # 全部输出；静默置红的真因就在这段里，不必再靠猜或登 runner 翻日志。
+            seg="$(grep -a '^FAIL  上一步置红：' /tmp/gate.log | tail -1 | sed 's/^FAIL  上一步置红：//')"
+            if [ -n "$seg" ]; then
+              printf '::error title=check.sh-red-step::%s\n' \
+                "$(awk -v h="=== ${seg} ===" '$0 == h { f = 1; next } /^=== / { f = 0 } f' /tmp/gate.log | tr '\n' ' ' | tr -s ' ' | cut -c1-900)"
+            fi
             exit 1
           fi
 
