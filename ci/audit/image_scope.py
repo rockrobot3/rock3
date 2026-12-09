@@ -33,6 +33,11 @@ REF_EXEMPT = {
         "字节；其判据由 gate scripts 的 --self-test 每拍执法（批704 收窄）",
 }
 MAX_EXPAND = 64
+# gitlink 触发别名（结构迁移后）：buildroot 内容住在 rock3-base 叶仓，伞仓差集只
+# 看得见指针一行，push.paths 只能按 `rock3-base` 触发（写 `rock3-base/os/buildroot/**`
+# 在伞仓永不匹配）。判定面（rr3_scope_hit）仍按叶仓内路径记名，由别名覆盖。
+# 别名只在两侧都有对应面时放宽差集，且不参与"引用面"正向判据。
+GITLINK_ALIASES = {"rock3-base": "rock3-base/"}
 
 
 def _expand(expr):
@@ -124,10 +129,16 @@ def problems(root):
         bad.append(f"{YML} 解析不到 push.paths（清单前件缺失，判等无从谈起）")
     if not have:
         bad.append(f"{SCRIPT} 解析不到 rr3_scope_hit 正则（镜像面判据前件缺失）")
+    alias = {a: pre for a, pre in GITLINK_ALIASES.items() if a in want}
+    covered = any(p.startswith(pre) for p in have for pre in alias.values())
     for p in sorted(want - have):
+        if p in alias and covered:
+            continue
         bad.append(f"镜像面清单失配：{YML} 的 paths 有 {p}，{SCRIPT} 未覆盖"
                    "（改动不触发镜像面判定，漏标记静默）")
     for p in sorted(have - want):
+        if any(p.startswith(pre) for pre in alias.values()):
+            continue
         bad.append(f"镜像面清单失配：{SCRIPT} 的镜像面有 {p}，{YML} 的 paths 未列"
                    "（改动跑镜像但不要求标记）")
     for p in sorted(script_refs(yml) - want - set(REF_EXEMPT)):

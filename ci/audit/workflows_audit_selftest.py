@@ -109,6 +109,10 @@ def _extra_cases(bads):
     ]
     cases.append(("平台腿入口正确不误报",
                   not any("job ipct003 缺验证步骤" in b for b in bads["plat"])))
+    # gitlink 别名正例零误报（结构迁移）：paths 只列 `rock3-base`、判定面列叶仓内
+    # 路径，两侧必须判同源——结构修复不应被清单判等反咬。
+    cases.append(("gitlink 别名不误报",
+                  not any("镜像面清单失配" in b for b in bads["image_alias"])))
     return cases
 
 
@@ -222,7 +226,7 @@ def self_test():
         bad = audit(root)
         bad2, bad3, bad4 = _tag_anon_sched_bads(root, wf)
         bad5, bad6 = _gate_cov_bads(root, wf)
-        bad7, bad8, bad9 = _image_platform_bads(root, wf)
+        bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bads = {
             "tags": bad2,
             "anon": bad3,
@@ -230,6 +234,7 @@ def self_test():
             "gate": bad5,
             "cov": bad6,
             "image": bad7,
+            "image_alias": bad7b,
             "refs": bad8,
             "plat": bad9,
         }

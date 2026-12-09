@@ -25,7 +25,11 @@ on:
     # 标签推送不做路径过滤（GitHub 对 tag push 不评估 paths）。
     tags: ["v*"]
     paths:
-      - "rock3-base/os/buildroot/**"
+      # 结构迁移后 buildroot 内容在 rock3-base 叶仓：伞仓差集只看得见 `rock3-base`
+      # 一行 gitlink。触发按 gitlink（不漏），是否真触及镜像面由 scope job 展开
+      # 叶仓差集判定（buildroot-scope.sh）——旧写法 rock3-base/os/buildroot/** 在
+      # 伞仓永不匹配，是"改了镜像面却不跑镜像"的结构性假绿。
+      - "rock3-base"
       - ".github/workflows/buildroot.yml"
       # 本流水线消费的判据/产物脚本同属触发面（2026-11-28 批339）：镜像 job 跑
       # buildroot-image-check.sh 与 cross-artifacts.sh；release 腿跑 ota-bundle.sh /
@@ -68,21 +72,23 @@ env:
   GIT_CONFIG_VALUE_1: "none"
 
 jobs:
-  # 镜像面准入（批351）：输出 image=true|false；触及镜像面而提交信息缺
-  # [buildroot-full] 时本 job 红并点名补法（机制住 ci/platform/buildroot-scope.sh，
-  # 自检七例在 gate 的 scripts 腿每次跑；判据脚本自身不在触发面，批557）。
+  # 镜像面准入（批351）：输出 image=true|false 与 dtb=true|false；触及镜像面而提交
+  # 信息缺 [buildroot-full] 时本 job 红并点名补法（机制住 ci/platform/buildroot-scope.sh，
+  # 自检在 gate 的 scripts 腿每次跑；判据脚本自身不在触发面，批557）。伞仓只按
+  # `rock3-base` gitlink 触发，叶仓内容由判定脚本展开差集。
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       image: ${{ steps.scope.outputs.image }}
+      dtb: ${{ steps.scope.outputs.dtb }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
           # before..head 差集需要基点提交在本仓对象库里（浅克隆只有 head）。
           fetch-depth: 0
-      - name: 判定机制自检（五例，含漏标记必红）
+      - name: 判定机制自检（十一例，含漏标记必红/子模块展开）
         run: bash ci/platform/buildroot-scope.sh --self-test
       - name: 镜像面变更与 marker 判定
         id: scope
@@ -105,8 +111,18 @@ jobs:
             image=true) echo "image=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "image=false" >> "$GITHUB_OUTPUT" ;;
           esac
+          # 次行 dtb=：dtb 门只跟 dts 补丁面（btr-scope 单点判据），工作流不自己推。
+          dtb="$(printf '%s\n' "$out" | sed -n 's/^dtb=//p' | tail -1)"
+          echo "dtb=${dtb:-false}" >> "$GITHUB_OUTPUT"
 
+  # dtb 回移门：只跟 dts 补丁面（scope 的 dtb=true）、发布标签或手动触发——叶仓
+  # 每次指针移动不再无条件烧内核构建；判据住 buildroot-scope.sh 的 dtb 面。
   dtb-backport:
+    needs: scope
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.event_name == 'workflow_dispatch' ||
+      needs.scope.outputs.dtb == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -186,11 +202,14 @@ jobs:
   # 推送由 scope 直接红，不会走到"只跑 dtb 就绿"。
   image:
     needs: [dtb-backport, scope]
+    # always()：dtb-backport 可能被 scope 判据跳过（非 dts 面），image 不能被
+    # 跳过的依赖连带跳过；准入仍由 scope.result=success + 下面四条判据合取。
     if: >-
+      always() && needs.scope.result == 'success' && (
       startsWith(github.ref, 'refs/tags/v') ||
       github.event_name == 'workflow_dispatch' ||
       contains(github.event.head_commit.message || '', '[buildroot-full]') ||
-      needs.scope.outputs.image == 'true'
+      needs.scope.outputs.image == 'true')
     # 2026-11-16 实测：ubuntu-latest（GCC 14）构建 Buildroot 2024.02.11 的
     # host-m4 1.4.19 时 gnulib gl_oset.h 编译失败（expected identifier before 'int'）。
     # Buildroot 2024.02 的受支持宿主是 Ubuntu 22.04；钉 22.04 而不是给 host-m4

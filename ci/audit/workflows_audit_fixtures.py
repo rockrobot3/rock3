@@ -266,7 +266,7 @@ def _gate_cov_bads(root, wf):
 
 
 def _image_platform_bads(root, wf):
-    """bad7..bad9：镜像面清单/引用面与平台腿判据入口（顺序覆盖，不可重排）。"""
+    """bad7/bad7b/bad8/bad9：镜像面清单/引用面与平台腿判据入口（顺序覆盖，不可重排）。"""
     # 镜像面清单失配负例（批480）：scope 正则只剩 workflow 文件一项，paths 仍两项
     # ——必须点名"paths 有而 scope 未覆盖"（该路径改动将不触发镜像面判定）。
     (root / "ci" / "platform" / "buildroot-scope.sh").write_text(
@@ -276,6 +276,28 @@ def _image_platform_bads(root, wf):
         encoding="utf-8",
     )
     bad7 = audit(root)
+    # gitlink 别名正例（结构迁移）：伞仓只能按 `rock3-base` 指针触发，判定面是叶仓内
+    # `rock3-base/os/buildroot/`——别名覆盖必须零误报，否则结构修复被判成清单漂移。
+    (wf / "buildroot.yml").write_text(
+        "name: br\non:\n  push:\n    tags: [\"v*\"]\n"
+        "    paths:\n"
+        '      - "rock3-base"\n'
+        '      - ".github/workflows/buildroot.yml"\n'
+        "permissions:\n  contents: read\n"
+        "concurrency:\n  group: br\njobs:\n"
+        "  release:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    if: startsWith(github.ref, 'refs/tags/v')\n"
+        "    permissions:\n      contents: read\n      packages: write\n"
+        "    steps:\n      - run: oras push ghcr.io/o/rockrobot3-ota:v${VER}\n",
+        encoding="utf-8",
+    )
+    (root / "ci" / "platform" / "buildroot-scope.sh").write_text(
+        "#!/usr/bin/env bash\nrr3_scope_hit() {\n"
+        "  printf '%s\\n' \"$1\" | grep -qE "
+        "'^(rock3-base/os/buildroot/|\\.github/workflows/buildroot\\.yml$)'\n}\n",
+        encoding="utf-8",
+    )
+    bad7b = audit(root)
     # 镜像面引用面负例（批481）：paths/scope 已同集，但 job 引用了
     # rock3-tools/deploy/ota-bundle.sh 而 paths 未列——脚本改了不触发镜像。
     (wf / "buildroot.yml").write_text(
@@ -314,4 +336,4 @@ def _image_platform_bads(root, wf):
         encoding="utf-8",
     )
     bad9 = audit(root)
-    return bad7, bad8, bad9
+    return bad7, bad7b, bad8, bad9

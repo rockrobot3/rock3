@@ -1,5 +1,7 @@
 # 覆盖率周程报表（非阻断）：先积累数据，再决定是否 ratchet 成门。
 # 不进 PR 门禁——周程 + 手动触发，红不影响合入，只作为质量趋势的观测面。
+# 结构迁移后匿名检出（docs-closed 闭源叶跳过）下 workspace 腿也应绿：证据回归测试
+# 在 docs-closed 缺席时明示跳过（rock3-base 68aeb0a）——定义变更推送即自验证。
 name: coverage
 on:
   schedule:
