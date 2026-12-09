@@ -362,7 +362,7 @@ rr3_step_10
 # 生产长睡字面量按 ci/baseline/metrics-baseline.json 只降不升（长睡项补"长阻塞主
 # 循环"的静态半边：模块/rrd 主循环面 ≥1s 的字面量 sleep 基线 0）。度量核为纯
 # Python 标准库脚本（无外网依赖）；python3 缺位按 SKIP 纪律明说不放行静默。
-printf '\n=== ⑫ 质量度量门（重复率 / 圈复杂度 / panic 落点 / 函数名长度 / 长睡） ===\n'
+step "⑫ 质量度量门（重复率 / 圈复杂度 / panic 落点 / 函数名长度 / 长睡）"
 if command -v python3 >/dev/null 2>&1; then
   run_audit "⑫ 质量度量" python3 ci/audit/metrics.py
 else
@@ -374,7 +374,7 @@ fi
 # 的是"产物/本机路径已被收进"——两者一前一后，缺一就有漏面。
 # 自身与文档中作为反例引用的路径不参与（实现文件按 BASH_SOURCE 推导路径后排除，
 # 搬文件不失锚；规约正文与回执存档必须能引用被禁模式来描述规则）。
-printf '\n=== ⑬ 仓面卫生门（追踪文件本机路径 / 构建目录） ===\n'
+step "⑬ 仓面卫生门（追踪文件本机路径 / 构建目录）"
 rr3_step_13
 
 # ⑭ 装载门体量基线门（裁-13／基-38；批N8 件六"执法位下轮再论"兑现）：三项块
@@ -382,7 +382,7 @@ rr3_step_13
 # = 基线失锚，红（B7 实证：旧名已改、无读者基线的注记烂掉无人知——失锚不许
 # 静默跳过）。计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，
 # 形状坏照 ⑩ 纪律 fail-closed。
-printf '\n=== ⑭ 装载门体量基线（块行数 / 读表样板 / 同形函数） ===\n'
+step "⑭ 装载门体量基线（块行数 / 读表样板 / 同形函数）"
 rr3_step_14
 
 # ⑯ 源文件行数门（2026-11-13 立规，2026-11-22 硬线收紧）：每个 .rs/.py/.sh 源文件
@@ -398,7 +398,7 @@ rr3_step_16
 # ⑮ 锁内 I/O 门（续轮二十二）：人工巡检三轮归零后改为机器判据——拦三类已实证
 # 回潮：lock 与 log 同行 / 条件位临时 guard 延寿到块体 / 直调会写待落盘日志的
 # registry 方法；扫面打空即门禁失效（fail-closed）。
-printf '\n=== ⑮ 锁内 I/O 门（lock·log 同行 / 条件位临时 guard / 直调 reg 日志方法） ===\n'
+step "⑮ 锁内 I/O 门（lock·log 同行 / 条件位临时 guard / 直调 reg 日志方法）"
 if command -v python3 >/dev/null 2>&1; then
   run_audit "⑮ 锁内 I/O" python3 ci/audit/lockio_audit.py
 else
@@ -411,7 +411,7 @@ fi
 # 门体：先自检（六例夹具）再执法（逐文件逐 kind 比对账本）；账缺项 / 源码多出 /
 # 条数不符任一即红，账打空即门禁失效。`cfg_attr(not(...), allow(...))` 是平台条件
 # 编译（非 unix 目标字段不可达），不进账。
-printf '\n=== ⑪ 豁免账（allow(dead_code) / allow(unused_imports) 逐项理由与解除条件） ===\n'
+step "⑪ 豁免账（allow(dead_code) / allow(unused_imports) 逐项理由与解除条件）"
 if command -v python3 >/dev/null 2>&1; then
   run_audit "⑪ 豁免账自检" python3 ci/audit/allow_ledger.py --self-test
   run_audit "⑪ 豁免账" python3 ci/audit/allow_ledger.py
@@ -433,7 +433,7 @@ rr3_step_18
 # 发布面 / 制品托管）此前只在 CI 跑——本地改 workflow 时 check.sh 全绿、推送后
 # 才红，治理面本地与 CI 不同源。判据与 CI 逐字同源（同一脚本、同两步，不抄规则）；
 # python3 缺位按 SKIP 明说（同 ⑮ 纪律）。
-printf '\n=== ⑲ 流水线结构审计（自检 + 结构：并发组/超时/action 矩阵/五芯片/发布面） ===\n'
+step "⑲ 流水线结构审计（自检 + 结构：并发组/超时/action 矩阵/五芯片/发布面）"
 # 巡检工具自检（批712）：`ci-status.sh --self-test`（含 CACHE 分族/判据渲染）此前
 # 只在 CI gate 跑——改过的判据在本地无人执法，"本地全绿、推送后红"是同一类缺口
 # （⑲ 批646 立的初衷）。它离线可跑，不取真数据、不触网。
@@ -460,7 +460,7 @@ fi
 # 只在 CI 跑——2026-12-07 新公告 RUSTSEC-2026-0649 首拍红才显形，本地门却全绿。
 # 本机装了 cargo-deny 即按同一脚本、同一策略（.cargo/deny.toml）审计全部工程根；
 # 未装按脚本自身纪律 SKIP 明说（CI 用 --strict 把工具缺位判红，禁止 SKIP 冒充通过）。
-printf '\n=== ⑳ 供应链审计（许可证/公告/来源白名单；cargo-deny 缺位 SKIP，CI --strict） ===\n'
+step "⑳ 供应链审计（许可证/公告/来源白名单；cargo-deny 缺位 SKIP，CI --strict）"
 run_audit "⑳ 供应链" bash ci/platform/supply-audit.sh
 
 step "汇总"
