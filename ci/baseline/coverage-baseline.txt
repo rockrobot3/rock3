@@ -3,4 +3,6 @@
 # 起步：先钉"现状−1pp"（允许一次性小回退），之后每版按实测上调收紧（只升不降）。
 # 数值来源：`cargo llvm-cov --summary-only` 的 TOTAL 行（Lines / Missed Lines 两列）。
 # 调整纪律：上调须同批给出实测回执（coverage 工作流 notice 行）；下调须评审并写明理由。
-line_pct = 0.00
+# 2026-12-10 起步实测：run 48400071722 的 workspace 腿行覆盖率 84.55%
+# （notice `coverage-line`），按"现状−1pp"钉 83.55；下次收紧以新实测为准。
+line_pct = 83.55
