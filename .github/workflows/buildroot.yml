@@ -6,6 +6,9 @@
 # 通过后再接全量镜像 job（同一触发面，届时只加 job 不改判据）。
 #
 # 触发面：改动 buildroot 轨或本文件即跑；也可 workflow_dispatch 手动触发。
+# 2026-12-09 结构迁移后首拍全量镜像：触发面改 gitlink、判定展开叶仓差集之后，
+# 本次推送带 [buildroot-full] 显式跑一次全量，验证迁移后的装配链（post-build
+# 新布局装配单探测）与 scope/dtb/image 三段准入在真镜像上成立。
 #
 # 镜像 job 的准入（2026-11-29 批351 收紧；2026-12-02 批557 收窄）：image 是小时级
 # 重活，准入由 scope job 判定——触及**镜像输入面**（rock3-base/os/buildroot/ 与镜像构建/
