@@ -20,6 +20,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+  # 子模块检出（结构迁移后补）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无私钥——
+  # 用 git 的 url.insteadOf 在 runner 内改写为匿名 HTTPS（叶子仓公开可读），不引 secret。
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
+  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
 
 jobs:
   workspace:
@@ -27,6 +32,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -90,6 +97,8 @@ jobs:
             manifest: rock3-tools/cli/rr3-pack/Cargo.toml
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"

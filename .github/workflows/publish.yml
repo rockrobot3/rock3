@@ -31,6 +31,11 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
+  # 子模块检出（结构迁移后补）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无私钥——
+  # 用 git 的 url.insteadOf 在 runner 内改写为匿名 HTTPS（叶子仓公开可读），不引 secret。
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
+  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
 
 jobs:
   build:
@@ -48,6 +53,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -135,6 +142,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -195,6 +204,8 @@ jobs:
       # 直接 exit 127（2026-11-18 main 首跑实证；此前 publish 只在 tag 触发，
       # 合并腿从未在 main 面被执行过）。
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta
         run: >-
@@ -286,6 +297,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       # 版本门（2026-11-27 批142 补齐）：本 job 与 build 腿并行且只判 refs/tags/v，
       # 若不在这里调版本门，一个与 VERSION 不同源/未指向 release 提交的 v* 标签
       # 会让 build 腿红、firmware 腿照推——发布面版本纪律被绕开。同一单点
@@ -459,6 +472,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - name: 版本门 + 发布标签（tag 与 VERSION 同源且指向 release 提交）
         id: meta
         run: >-
@@ -553,6 +568,8 @@ jobs:
       packages: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io

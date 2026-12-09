@@ -26,6 +26,14 @@ permissions:
 concurrency:
   group: cache-prune-${{ github.ref }}
   cancel-in-progress: false
+# 伞仓子模块检出（结构迁移后补）：.gitmodules 用 atomgit SSH 地址，GitHub runner
+# 没有该私钥，checkout 的 submodules 会克隆失败。用 git 的 url.insteadOf 在 runner
+# 内全局改写为匿名 HTTPS（叶子仓公开可读），不新增 secret；只影响本作业的 git 调用。
+env:
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
+  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
+
 jobs:
   prune:
     runs-on: ubuntu-latest
@@ -35,6 +43,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - name: 按无生产者键清单出清缓存
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -57,6 +57,11 @@ env:
   CARGO_TERM_COLOR: never
   LINUX_VER: "6.6"
   PATCH: rock3-base/os/buildroot/board/radxa-zero3/patches/0001-arm64-dts-rockchip-add-radxa-zero-3.patch
+  # 子模块检出（结构迁移后补）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无私钥——
+  # 用 git 的 url.insteadOf 在 runner 内改写为匿名 HTTPS（叶子仓公开可读），不引 secret。
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
+  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
 
 jobs:
   # 镜像面准入（批351）：输出 image=true|false；触及镜像面而提交信息缺
@@ -70,6 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: recursive
           # before..head 差集需要基点提交在本仓对象库里（浅克隆只有 head）。
           fetch-depth: 0
       - name: 判定机制自检（五例，含漏标记必红）
@@ -101,6 +107,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: 安装内核 dts 构建依赖
         uses: ./.github/actions/apt-retry
@@ -187,6 +195,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
 
       - name: 释放磁盘（Buildroot 全量构建）
         run: |
@@ -579,6 +589,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: actions/download-artifact@v8
         with:
           name: rock3-zero3-image

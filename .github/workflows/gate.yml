@@ -20,6 +20,11 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never   # 纯文本输出：注解/日志可读，不再被 ANSI 转义吃掉
   CARGO_INCREMENTAL: "0"
+  # 子模块检出（结构迁移后补）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无私钥——
+  # 用 git 的 url.insteadOf 在 runner 内改写为匿名 HTTPS（叶子仓公开可读），不引 secret。
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
+  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
 
 jobs:
   conventions:
@@ -30,6 +35,7 @@ jobs:
       # 豁免表会整体判失效而误红）。其余作业保持缺省深度以省时间。
       - uses: actions/checkout@v7
         with:
+          submodules: recursive
           fetch-depth: 0
       # 工具链显式钉版 1.100.0（编译器基线，不依赖 runner 镜像预装版本）；
       # components 显式声明，不依赖 runner 镜像预装的 clippy/rustfmt。
@@ -81,6 +87,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -109,6 +117,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -136,6 +146,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -174,6 +186,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -236,6 +250,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          submodules: recursive
           # 基线审计要读 base ref 的同名文件；浅克隆会让 git show 失败。
           fetch-depth: 0
       # PR 的 base ref 默认不在 checkout 的 refs 里；显式取一次，供审计比对。
