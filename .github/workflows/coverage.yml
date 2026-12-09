@@ -22,9 +22,13 @@ env:
   CARGO_INCREMENTAL: "0"
   # 子模块检出（结构迁移后补）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无私钥——
   # 用 git 的 url.insteadOf 在 runner 内改写为匿名 HTTPS（叶子仓公开可读），不引 secret。
-  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_COUNT: "2"
   GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
   GIT_CONFIG_VALUE_0: "git@atomgit.com:"
+  # docs-closed 是闭源叶（匿名不可读），CI 不需要它：按路径把该子模块的
+  # update 置 none，checkout 的递归检出会跳过它，其余叶子照常匿名检出。
+  GIT_CONFIG_KEY_1: submodule.rock3-docs/docs-closed.update
+  GIT_CONFIG_VALUE_1: "none"
 
 jobs:
   workspace:
