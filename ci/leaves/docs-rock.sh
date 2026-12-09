@@ -3,7 +3,7 @@
 # 文档叶子仓独立门禁（ADR-0032 P6 / ADR-0034 裁定 6）。
 # 判本仓可判的面：md 非空、front matter 在位且 visibility 与本叶一致、仓内相对链接
 # 不断、公开叶不指向闭源叶、追踪面无本机绝对路径与构建产物。
-# 跨叶判据（泄漏规则扫描、公开面不得读闭源）住管理仓 rock3-docs/ci/check.sh。
+# 跨叶判据（泄漏规则扫描、公开面不得读闭源）住 ci/leaves/rock3-docs.sh。
 set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)" || {
   echo "ERROR: 无法定位文档仓根" >&2
@@ -33,7 +33,6 @@ LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"```.*?```", re.S)
 INLINE = re.compile(r"`[^`\n]*`")
 ABS = re.compile(r"/Users/[A-Za-z0-9._-]+/|C:\\Users\\|/home/spharx/")
-ABS_EXEMPT = {"process/conventions.md", "process/conventions-receipts.md"}
 
 
 def strip_code(text):
@@ -115,8 +114,6 @@ else:
     if visibility == "public":
         abs_hit = ""
         for rel in tracked:
-            if rel.startswith("ci/") or rel in ABS_EXEMPT:
-                continue
             if ABS.search((root / rel).read_text(encoding="utf-8", errors="ignore")):
                 abs_hit = rel
                 break

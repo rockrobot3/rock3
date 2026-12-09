@@ -43,6 +43,13 @@ for rel in ("README.md", "index.toml", "machines/default.toml"):
 
 KINDS = {"reference", "product", "rig", "devkit"}
 MODES = {"host", "rtos", "bare"}
+DOMAINS = {
+    "soc": "soc",
+    "board": "boards",
+    "component": "components",
+    "interconnect": "interconnects",
+    "harness": "harnesses",
+}
 try:
     index = tomllib.loads((root / "index.toml").read_text(encoding="utf-8"))
     rows = index.get("machine", [])
@@ -63,13 +70,53 @@ try:
             bad.append(f"{name}: mode={row['mode']!r} 不在 {sorted(MODES)}")
         if row.get("file") and not (root / row["file"]).is_file():
             bad.append(f"{name}: 事实表 {row['file']} 不存在")
+
+    domain_names = {}
+    for key, subdir in DOMAINS.items():
+        items = index.get(key, [])
+        if not items:
+            bad.append(f"index.toml 无 [[{key}]] 条目（六域须全量登记）")
+        names = set()
+        for row in items:
+            name = row.get("name")
+            for field in ("name", "file"):
+                if not row.get(field):
+                    bad.append(f"index.toml [[{key}]] 条目缺 {field}: {row}")
+            if name in names:
+                bad.append(f"index.toml [[{key}]] 重复名: {name}")
+            names.add(name)
+            if row.get("file"):
+                if not row["file"].startswith(subdir + "/"):
+                    bad.append(f"{key}/{name}: file={row['file']} 不在 {subdir}/")
+                elif not (root / row["file"]).is_file():
+                    bad.append(f"{key}/{name}: 事实表 {row['file']} 不存在")
+        domain_names[key] = names
+
+    socs = domain_names.get("soc", set())
+    boards = domain_names.get("board", set())
+    machines = seen
+    harnesses = domain_names.get("harness", set())
+    for row in index.get("board", []):
+        if row.get("soc") and row["soc"] not in socs:
+            bad.append(f"board/{row.get('name')}: soc={row['soc']!r} 未在 [[soc]] 登记")
+    for row in index.get("component", []):
+        if row.get("board") and row["board"] not in boards:
+            bad.append(f"component/{row.get('name')}: board={row['board']!r} 未在 [[board]] 登记")
+    for row in index.get("harness", []):
+        if row.get("machine") and row["machine"] not in machines:
+            bad.append(f"harness/{row.get('name')}: machine={row['machine']!r} 未在 [[machine]] 登记")
+    for row in rows:
+        if row.get("board") and row["board"] not in boards:
+            bad.append(f"machine/{row.get('name')}: board={row['board']!r} 未在 [[board]] 登记")
+        if row.get("harness") and row["harness"] not in harnesses:
+            bad.append(f"machine/{row.get('name')}: harness={row['harness']!r} 未在 [[harness]] 登记")
 except Exception as exc:  # noqa: BLE001
     bad.append(f"index.toml 读取失败: {exc}")
 
 if bad:
     print("\n".join(f"  {item}" for item in bad))
     sys.exit(1)
-print("PASS  hardware 仓 TOML/JSON 可解析，索引与事实表对得上")
+print("PASS  hardware 仓六域名册与事实表对得上")
 PY
 then
   :

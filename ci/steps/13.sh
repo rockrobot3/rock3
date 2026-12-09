@@ -38,8 +38,8 @@ hyg_paths() {
     -e 'trae_projects' \
     -e 'C:\\\\Users\\\\' \
     -- . ':(exclude)'"$self" \
-        ':(exclude)rock3-docs/docs-rock/process/conventions.md' \
-        ':(exclude)rock3-docs/docs-rock/process/conventions-receipts.md' \
+        ':(exclude)rock3-docs/docs-closed/process/conventions.md' \
+        ':(exclude)rock3-docs/docs-closed/process/conventions-receipts.md' \
         ':(exclude)ci/audit/commit_msg_audit.py' \
         ':(exclude)ci/audit/path_scan.py' \
         ':(exclude)ci/leaves/' \

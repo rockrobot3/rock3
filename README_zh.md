@@ -75,7 +75,7 @@ bash ci/check.sh
 
 - 生成新模块骨架：`rock3-tools/cli/rr3-mkmod`
 - 无硬件仿真：`rock3-tools/sim/rr3-sim`
-- 运行期接口说明（启动参数、RPC、注册规则）：[rock3-docs/reference/](rock3-docs/docs-rock/reference/)
+- 运行期接口说明（启动参数、RPC、注册规则）：[rock3-docs/reference/](rock3-docs/docs-closed/reference/)
 
 ## 参与
 

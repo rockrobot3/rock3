@@ -74,7 +74,7 @@ bash ci/check.sh
 
 - Generate a new module skeleton: `rock3-tools/cli/rr3-mkmod`
 - Hardware-free simulation: `rock3-tools/sim/rr3-sim`
-- Runtime interface reference (startup arguments, RPC, registration rules): [rock3-docs/reference/](rock3-docs/docs-rock/reference/)
+- Runtime interface reference (startup arguments, RPC, registration rules): [rock3-docs/reference/](rock3-docs/docs-closed/reference/)
 
 ## Contributing
 
