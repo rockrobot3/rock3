@@ -37,7 +37,7 @@
 # 只读面：匿名可读 runs 列表（公开仓库）；job 日志需鉴权（403 已实证），本脚本不碰。
 # env GITHUB_TOKEN 可选，仅用于提高 API 限额（未设置即匿名）。
 #
-# 用法: bash ci/ci-status.sh [--branch dev/hubs-01] [--repo owner/name]
+# 用法: bash ci/ci-status.sh [--branch main] [--repo owner/name]
 #       [--head <sha>] [--no-chips] [--self-test]
 #
 # --head 是失败取证模式（批661）：审计**任一已推送的历史头**（须在本地对象库），
@@ -132,7 +132,9 @@ done
 
 # 推送状态与三远端一致性已按职责下沉 lib/ci_status_remote.sh（批569）。
 
-branch="dev/hubs-01"
+# 默认分支 = main：伞仓结构迁移后 `dev/hubs-01` 已并入并删除（叶子仓按各自
+# .gitmodules 登记分支提交，与伞仓巡检面无关）。
+branch="main"
 repo="rockrobot3/rockrobot3"
 head_override=""
 # 五芯片具名腿校验默认开（批479）：默认关的门等于不存在——本仓已有"加了检查但

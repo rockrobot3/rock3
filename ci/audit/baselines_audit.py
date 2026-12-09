@@ -65,7 +65,10 @@ def _ref_exists(root, ref):
 
 
 def resolve_base(root, explicit=None):
-    """基准 ref：显式参数 > PR base > CI push 上一提交 > 本地远端 dev 分支。"""
+    """基准 ref：显式参数 > PR base > CI push 上一提交 > 本地远端分支。
+
+    远端候选按伞仓现行分支（main）优先，旧 `dev/hubs-01` 只在历史工作树里
+    仍有该跟踪引用时兜底（结构迁移后伞仓 main-only）。"""
     if explicit:
         return explicit
     base_env = os.environ.get("GITHUB_BASE_REF")
@@ -73,10 +76,10 @@ def resolve_base(root, explicit=None):
         return f"origin/{base_env}"
     if os.environ.get("GITHUB_EVENT_NAME") == "push":
         return "HEAD~1"
-    for cand in ("origin/dev/hubs-01", "github/dev/hubs-01", "gitcode/dev/hubs-01", "HEAD~1"):
+    for cand in ("origin/main", "github/main", "gitcode/main", "origin/dev/hubs-01", "HEAD~1"):
         if _ref_exists(root, cand):
             return cand
-    raise RuntimeError("找不到可用基准 ref（origin/dev/hubs-01 / HEAD~1）")
+    raise RuntimeError("找不到可用基准 ref（origin/main / HEAD~1）")
 
 
 def compare_point(root, ref):
