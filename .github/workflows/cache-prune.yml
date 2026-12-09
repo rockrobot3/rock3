@@ -16,6 +16,11 @@ on:
         description: 只列不删
         type: boolean
         default: false
+  # 每日预算巡检（2026-12-10）：esp 工具链缓存是最大单键，靠 retain 政策维持稳态；
+  # 只靠"改政策才跑"会让旧世代在两次变更之间堆积。UTC 17:30 = 北京 01:30，
+  # 错开 gate/platforms/coverage 的周程时刻。
+  schedule:
+    - cron: "30 17 * * *"
   push:
     branches: [main, "dev/**"]
     paths:

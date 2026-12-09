@@ -12,3 +12,9 @@ esp-Linux-esp32-v0.17.1-idf5.2.2 | 批573 起键改为 esp-${ImageOS}-<targets>-
 retain br-dl-2024.02.11- strip=1 keep=1 | Buildroot 下载缓存按 defconfig 哈希换代：restore-keys 前缀回落最新键（2026-12-09 实测 2 键各 1.05 GB）
 retain cargo-esp- strip=1 keep=2 | esp 工具链 cargo 缓存按源哈希换代，留两代够回落；更早只占预算
 retain v0-rust- strip=2 keep=1 | rust-cache 每作业键 = <作业>-<OS>-<arch>-<配置哈希>-<运行哈希>：后两段是世代，留最新一代（配置哈希再变时首次冷编，一次性代价）
+retain esp-tools- strip=1 keep=1 | esp 工具链缓存只含不可变工具目录（2026-12-10 收窄）；同目标按版本留最新一份
+
+# 2026-12-10 缓存面换代：esp 工具链旧键把 IDF 克隆与 python_env 一起入缓存，
+# 每次 install.sh 都改内容 → 同键多版本堆积（实测 4 版 11.92 GB）。新键前缀为
+# esp-tools-*，旧 esp-<image>-* 前缀已无生产者，整族出清。
+esp-ubuntu24- | 旧 esp 缓存键（含可变 IDF/python_env）：键换代后无生产者，整族出清（2026-12-10）
