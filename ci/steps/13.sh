@@ -18,8 +18,10 @@ hyg_doc_scan() {
     0) return 0 ;;
     1) printf '%s\n' "$out"; return 0 ;;
     *)
+      # 诊断必须走 stderr：本函数常在 `$(...)` 里被调用，stdout 会被捕获吞掉
+      # （2026-12-09 实证：工具错误 → 整门红而日志零输出）。
       printf 'FAIL  ⑬ 规则正文/回执窄扫失败（rc=%s）: %s\n' "$rc" \
-        "$(printf '%s' "$out" | head -2)"
+        "$(printf '%s' "$out" | head -2)" >&2
       return 3
       ;;
   esac
@@ -58,6 +60,9 @@ hyg_paths() {
   hy_doc="$(hyg_doc_scan)"
   hy_doc_rc=$?
   if [ "$hy_doc_rc" -eq 3 ]; then
+    # 诊断已在 hyg_doc_scan 里走 stderr 打出；捕获面若有残余内容一并回显，
+    # 不留"红而无线索"的形态。
+    [ -z "$hy_doc" ] || printf '%s\n' "$hy_doc"
     hyg_fail=1
     hy_doc=""
   fi

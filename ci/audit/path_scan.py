@@ -60,16 +60,26 @@ def main():
         return self_test()
     root = pathlib.Path(__file__).resolve().parents[2]
     bad = 0
+    seen = 0
     for rel in FILES:
         p = root / rel
+        if not p.is_file():
+            # 闭源叶缺席（匿名检出）是环境事实：该面不可读即跳过；只要还有一份
+            # 可读就照常扫（授权环境两份都在，照常执法）。此前缺席按读取失败
+            # 返回 2，⑬ 在 CI 上整门红且诊断被命令替换吞掉（2026-12-09 实证）。
+            continue
         try:
             text = p.read_text(encoding="utf-8")
         except OSError as e:
             print(f"读取失败 {rel}: {e}", file=sys.stderr)
             return 2
+        seen += 1
         for i, content in scan_text(text):
             print(f"{rel}:{i}:{content}")
             bad += 1
+    if seen == 0:
+        print("SKIP  规则正文/回执未检出（闭源叶缺席）——窄扫跳过", file=sys.stderr)
+        return 0
     return 1 if bad else 0
 
 
