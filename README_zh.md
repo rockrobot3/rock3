@@ -46,10 +46,10 @@ Rockrobot 3（洛克三号）是一个机器人系统底座。
 
 ## 仓库结构
 
-本仓是伞仓，只追踪仓库清单（`rock3.toml`）、钉版文件（`rock3.lock`）、统一入口 `./x`、CI 与仓库级文件。各组成部分各自成仓，挂在固定路径上：
+本仓是伞仓，只追踪仓库清单（`rock3.toml`）、子模块登记（`.gitmodules`）、CI 与仓库级文件。各组成部分各自成仓，以 git submodule 挂在固定路径上：
 
 ```
-rockrobot3/                   # 伞仓：清单、锁、入口、CI
+rockrobot3/                   # 伞仓：清单、子模块、CI
 ├── contracts/                # 叶子仓：消息格式、主题注册表、能力定义；只增不改
 ├── base/
 │   ├── runtime/              # 叶子仓：消息总线、核心状态机、守护进程、SDK
@@ -64,18 +64,18 @@ rockrobot3/                   # 伞仓：清单、锁、入口、CI
 └── docs/                     # 管理仓：docs-rock（公开）与 docs-closed（闭源）
 ```
 
-挂载内容不由本仓追踪，revision 由 `rock3.lock` 钉住。两层结构与目录的对应关系：底座位于 `base/`，本体功能位于 `modules/`，公共契约位于 `contracts/`，机型与硬件信息位于 `profiles/` 与 `hardware/`。引入新机型时，需要改动的只有 `profiles/`、`hardware/` 与平台接口适配部分。
+挂载内容不由本仓追踪，revision 由父仓索引中的 gitlink（submodule 指针）钉住。两层结构与目录的对应关系：底座位于 `base/`，本体功能位于 `modules/`，公共契约位于 `contracts/`，机型与硬件信息位于 `profiles/` 与 `hardware/`。引入新机型时，需要改动的只有 `profiles/`、`hardware/` 与平台接口适配部分。
 
 ## 快速开始
 
 ```bash
-git clone https://github.com/rockrobot3/rockrobot3.git
-cd rockrobot3
-./x sync        # 按 rock3.lock 钉住的 revision 检出各子仓
+git clone --recurse-submodules git@atomgit.com:rockrobot3/rock3.git
+cd rock3
+git submodule update --init --recursive   # 已递归克隆可跳过
 bash tools/ci/check.sh
 ```
 
-`./x sync` 按清单声明的地址（AtomGit SSH）检出子仓。`check.sh` 运行仓库的完整检查，与 CI 执行的内容一致，需要 Bash 环境。
+`git clone --recurse-submodules` 按 `.gitmodules` 声明的地址（AtomGit SSH）检出三层子仓。已有工作树拉取新的 gitlink 后，用 `git submodule update --init --recursive` 同步；要让叶子跟随各自分支可加 `--remote`。`check.sh` 运行仓库的完整检查，与 CI 执行的内容一致，需要 Bash 环境。
 
 - 生成新模块骨架：`tools/cli/rr3-mkmod`
 - 无硬件仿真：`tools/sim/rr3-sim`

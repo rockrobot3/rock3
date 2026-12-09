@@ -45,10 +45,10 @@ The body consists of the following six modules:
 
 ## Repository Layout
 
-This repository is the umbrella. It tracks only the repository manifest (`rock3.toml`), the pinned revisions (`rock3.lock`), the `./x` entry point, CI, and repository-level files. Each component lives in its own repository, mounted at a fixed path:
+This repository is the umbrella. It tracks only the repository manifest (`rock3.toml`), the submodule registration (`.gitmodules`), CI, and repository-level files. Each component lives in its own repository, mounted as a git submodule at a fixed path:
 
 ```
-rockrobot3/                   # umbrella: manifest, lock, entry point, CI
+rockrobot3/                   # umbrella: manifest, submodules, CI
 ├── contracts/                # leaf: message formats, topic registry, capability definitions; append-only
 ├── base/
 │   ├── runtime/              # leaf: message bus, core state machine, daemons, SDK
@@ -63,18 +63,18 @@ rockrobot3/                   # umbrella: manifest, lock, entry point, CI
 └── docs/                     # manager repo: docs-rock (public) and docs-closed (closed)
 ```
 
-Mounted trees are not tracked here; their revisions are pinned in `rock3.lock`. How the two layers map to directories: the base lives in `base/`, body features in `modules/`, shared contracts in `contracts/`, and model and hardware information in `profiles/` and `hardware/`. Bringing up a new model touches only `profiles/`, `hardware/`, and the platform interface adaptation.
+Mounted trees are not tracked here; their revisions are pinned by the gitlinks (submodule pointers) in the parent index. How the two layers map to directories: the base lives in `base/`, body features in `modules/`, shared contracts in `contracts/`, and model and hardware information in `profiles/` and `hardware/`. Bringing up a new model touches only `profiles/`, `hardware/`, and the platform interface adaptation.
 
 ## Getting Started
 
 ```bash
-git clone https://github.com/rockrobot3/rockrobot3.git
-cd rockrobot3
-./x sync        # check out every repository at the revision pinned in rock3.lock
+git clone --recurse-submodules git@atomgit.com:rockrobot3/rock3.git
+cd rock3
+git submodule update --init --recursive   # skip if already cloned recursively
 bash tools/ci/check.sh
 ```
 
-`./x sync` clones the child repositories from their declared URLs (AtomGit over SSH). `check.sh` runs the repository's full checks, matching what CI runs; a Bash environment is required.
+`git clone --recurse-submodules` checks out the three layers of child repositories from the URLs declared in `.gitmodules` (AtomGit over SSH). After pulling new gitlinks into an existing work tree, run `git submodule update --init --recursive`; add `--remote` to let leaves follow their branches. `check.sh` runs the repository's full checks, matching what CI runs; a Bash environment is required.
 
 - Generate a new module skeleton: `tools/cli/rr3-mkmod`
 - Hardware-free simulation: `tools/sim/rr3-sim`

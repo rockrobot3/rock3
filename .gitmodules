@@ -1,0 +1,28 @@
+[submodule "contracts"]
+	path = contracts
+	url = git@atomgit.com:rockrobot3/rock3-contracts.git
+	branch = dev/hubs-01
+[submodule "base"]
+	path = base
+	url = git@atomgit.com:rockrobot3/rock3-base.git
+	branch = dev/hubs-01
+[submodule "hardware"]
+	path = hardware
+	url = git@atomgit.com:rockrobot3/rock3-hardware.git
+	branch = dev/hubs-01
+[submodule "profiles"]
+	path = profiles
+	url = git@atomgit.com:rockrobot3/rock3-profiles.git
+	branch = dev/hubs-01
+[submodule "tools"]
+	path = tools
+	url = git@atomgit.com:rockrobot3/rock3-tools.git
+	branch = dev/hubs-01
+[submodule "modules"]
+	path = modules
+	url = git@atomgit.com:rockrobot3/rock3-modules.git
+	branch = main
+[submodule "docs"]
+	path = docs
+	url = git@atomgit.com:rockrobot3/rock3-docs.git
+	branch = main

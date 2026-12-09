@@ -1,8 +1,9 @@
 # 伞仓追踪策略（ADR-0032）
 #
-# 伞仓只持“清单 / 锁 / 入口 / 编排”：仓库清单 rock3.toml、钉版 rock3.lock、
-# 统一入口 x、产品组合版本 VERSION、CI 定义，以及仓库级说明与许可。
-# 其余内容属于叶子仓或管理仓，挂在固定路径上，由 rock3.lock 钉住 revision。
+# 伞仓只持“清单 / 子模块 / 编排”：仓库清单 rock3.toml、子模块登记
+# .gitmodules、产品组合版本 VERSION、CI 定义，以及仓库级说明与许可。
+# 其余内容属于叶子仓或管理仓，以 git submodule（gitlink）挂在固定路径上，
+# revision 由父仓索引钉住。
 #
 # 规则：先默认拒绝全部（*），再按白名单逐项放行。新增伞仓自有文件时，
 # 必须同时在本文件的白名单中登记；未登记即视为挂载内容，不进伞仓。
@@ -27,21 +28,21 @@
 !.github/**
 !ci/
 !ci/**
-# 多仓清单与统一入口
+# 多仓清单与子模块登记
 !rock3.toml
-!rock3.lock
-!x
+!.gitmodules
 
-# ---- 挂载点：固定路径，伞仓不追踪 ----
-# 每条都是独立仓的检出位置（管理仓或叶子仓）；内容由 rock3.toml 声明、
-# rock3.lock 钉住。本段是自证清单：新增挂载点先在此登记，且不得加入上面的白名单。
-/contracts/
-/base/
-/hardware/
-/profiles/
-/tools/
-/modules/
-/docs/
+# ---- 子模块挂载点：只登记 gitlink，内容归子模块 ----
+# 每条都是独立仓的检出位置（管理仓或叶子仓）；纳入追踪的只有父仓索引里的
+# 160000 gitlink（commit 指针），目录内容不入伞仓。本段是自证清单：新增子模块
+# 先在此登记，再写 .gitmodules 并 git add。
+!/contracts/
+!/base/
+!/hardware/
+!/profiles/
+!/tools/
+!/modules/
+!/docs/
 
 # ---- 白名单目录内的异常产物（防御：防止白名单目录内误入再生件或凭据） ----
 **/target/
