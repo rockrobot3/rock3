@@ -20,7 +20,7 @@
 rr3_modules() {
   local root="${1:-.}" f name
   local -a found=()
-  for f in "$root"/modules/rr3-*/module.toml; do
+  for f in "$root"/rock3-modules/rr3-*/module.toml; do
     [ -f "$f" ] || continue
     name=${f%/module.toml}
     found+=("${name##*/rr3-}")

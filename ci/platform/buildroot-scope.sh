@@ -100,12 +100,12 @@ rr3_sc_repo() {
   git -C "$d" init -q
   git -C "$d" config user.email selftest@example.invalid
   git -C "$d" config user.name selftest
-  mkdir -p "$d/base/os/buildroot"
-  printf 'a\n' >"$d/base/os/buildroot/defconfig"
+  mkdir -p "$d/rock3-base/os/buildroot"
+  printf 'a\n' >"$d/rock3-base/os/buildroot/defconfig"
   git -C "$d" add -A
   git -C "$d" commit -qm base
   RR3_SC_BASE="$(git -C "$d" rev-parse HEAD)"
-  printf 'b\n' >>"$d/base/os/buildroot/defconfig"
+  printf 'b\n' >>"$d/rock3-base/os/buildroot/defconfig"
   git -C "$d" add -A
   git -C "$d" commit -qm "改镜像面"
   RR3_SC_HEAD="$(git -C "$d" rev-parse HEAD)"
@@ -117,13 +117,13 @@ rr3_sc_repo() {
   git -C "$d" add -A
   git -C "$d" commit -qm "只改文档"
   RR3_SC_DOC_HEAD="$(git -C "$d" rev-parse HEAD)"
-  mkdir -p "$d/tools/ci/lib"
-  printf 'x\n' >"$d/tools/ci/lib/log-digest.sh"
+  mkdir -p "$d/ci/lib"
+  printf 'x\n' >"$d/ci/lib/log-digest.sh"
   git -C "$d" add -A
   git -C "$d" commit -qm "改失败归因工具"
   RR3_SC_TOOL_HEAD="$(git -C "$d" rev-parse HEAD)"
-  mkdir -p "$d/tools/ci/platform"
-  printf 'y\n' >"$d/tools/ci/platform/buildroot-scope.sh"
+  mkdir -p "$d/ci/platform"
+  printf 'y\n' >"$d/ci/platform/buildroot-scope.sh"
   git -C "$d" add -A
   git -C "$d" commit -qm "改准入判据自检"
   RR3_SC_SCOPE_HEAD="$(git -C "$d" rev-parse HEAD)"

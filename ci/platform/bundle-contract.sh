@@ -86,22 +86,25 @@ check_modules() {
 }
 
 # 数据面按仓内真值逐个对：装配单全量、契约四册、各平台册、各机型 wiring。
+# 包内布局无 `rock3-` 前缀（profiles/contracts/hardware，与 pack-bundle.sh 的
+# 出包 staging 同源）；仓内真值在 rock3-profiles / rock3-contracts /
+# rock3-hardware——两侧名字不同，映射写在这里一处，别在别处再抄。
 # 不写名单字面量——名单的真值在仓里，包少一件就是漏装，多一件不判（向前兼容）。
 check_data() {
 	local dir="$1" f rel
 	for f in $(find "$repo/rock3-profiles" -type f -name '*.toml' ! -name index.toml | sort); do
-		rel="${f#"$repo"/}"
+		rel="${f#"$repo"/rock3-}"
 		[ -f "$dir/$rel" ] || fail "缺 $rel"
 	done
 	for f in messaging/topics capability/slots capability/roles capability/devices; do
 		[ -f "$dir/contracts/$f.toml" ] || fail "缺 rock3-contracts/$f.toml"
 	done
-	for f in "$repo"/hardware/soc/*.toml; do
-		rel="rock3-hardware/soc/$(basename "$f")"
+	for f in "$repo"/rock3-hardware/soc/*.toml; do
+		rel="hardware/soc/$(basename "$f")"
 		[ -f "$dir/$rel" ] || fail "缺 $rel"
 	done
-	for f in "$repo"/hardware/machines/*.toml; do
-		rel="rock3-hardware/machines/$(basename "$f")"
+	for f in "$repo"/rock3-hardware/machines/*.toml; do
+		rel="hardware/machines/$(basename "$f")"
 		[ -f "$dir/$rel" ] || fail "缺 $rel"
 	done
 }
@@ -110,7 +113,7 @@ check_data() {
 check_elf() {
 	local dir="$1" want="$2" b line m files="bin/rrd bin/rr3-ctl bin/rr3-ota-ctl"
 	for m in $(bundle_mods); do
-		files="$files rock3-modules/$m/$m"
+		files="$files modules/$m/$m"
 	done
 	for b in $files; do
 		line="$(file -b "$dir/$b")"
@@ -158,7 +161,7 @@ st_build() {
 		mkdir -p "$stage/modules/$m"
 		cp "$repo/rock3-modules/$m/module.toml" "$repo/rock3-modules/$m/config.toml" "$stage/modules/$m/"
 		comps="$comps,$m"
-		files="$files rock3-modules/$m/$m"
+		files="$files modules/$m/$m"
 	done
 	for m in $files; do
 		printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' >"$stage/$m"

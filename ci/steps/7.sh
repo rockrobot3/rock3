@@ -211,16 +211,25 @@ rr3_7e_names() {
 # ⑦-e 文档两处逐名核对：conventions §2 ⑦ 行与 ci/README.md ⑦ 行须列全面名集 A；
 #     任一行读不到即门禁失效红，缺名逐条点名。
 rr3_7e_docs() {
-  local conv_row ci_row n
-  conv_row="$(grep -m1 -E '^\| ⑦ \|' rock3-docs/docs-closed/process/conventions.md || true)"
+  local conv_row ci_row n conv_doc="rock3-docs/docs-closed/process/conventions.md"
+  if [ -f "$conv_doc" ]; then
+    conv_row="$(grep -m1 -E '^\| ⑦ \|' "$conv_doc" || true)"
+  else
+    # 闭源文档叶在无私有访问的环境（GitHub runner）缺席：文档侧降级为只核
+    # ci/README.md，明示跳过 conventions 侧；授权环境（本机/AtomGit）照常双核。
+    conv_row=""
+    printf 'SKIP  ⑦-e conventions 侧——闭源文档叶未检出（本环境无私有叶访问）\n'
+  fi
   ci_row="$(grep -m1 -E '^\| ⑦ \|' ci/README.md || true)"
-  if [ -z "$conv_row" ] || [ -z "$ci_row" ]; then
+  if [ -z "$ci_row" ] || { [ -f "$conv_doc" ] && [ -z "$conv_row" ]; }; then
     printf 'FAIL  ⑦-e 自指判等: 文档 ⑦ 行读不到（conventions=%s README=%s；门禁失效，不放行）\n' \
            "$([ -n "$conv_row" ] && printf 有 || printf 空)" "$([ -n "$ci_row" ] && printf 有 || printf 空)"
     static_fail=1
   else
     for n in $mech_surfaces_names; do
-      case "$conv_row" in *"$n"*) ;; *) printf 'FAIL  ⑦-e 自指判等: conventions §2 ⑦ 行未列扫面名 "%s"（文档向代码看齐）\n' "$n"; static_fail=1 ;; esac
+      if [ -f "$conv_doc" ]; then
+        case "$conv_row" in *"$n"*) ;; *) printf 'FAIL  ⑦-e 自指判等: conventions §2 ⑦ 行未列扫面名 "%s"（文档向代码看齐）\n' "$n"; static_fail=1 ;; esac
+      fi
       case "$ci_row"   in *"$n"*) ;; *) printf 'FAIL  ⑦-e 自指判等: ci/README.md ⑦ 行未列扫面名 "%s"（文档向代码看齐）\n' "$n"; static_fail=1 ;; esac
     done
   fi

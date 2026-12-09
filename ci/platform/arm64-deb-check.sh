@@ -12,7 +12,7 @@
 # 构建集合复用 cross-artifacts.sh（gnu + with-brain）：机制只有一份，本脚本只给
 # 目标数据与出包/断言策略。仅 CI 调用（需交叉工具链与 dpkg-deb）。
 set -euo pipefail
-cd "$(dirname "$0")/../../.." # 仓根
+cd "$(dirname "$0")/../.." # 仓根
 
 TARGET=aarch64-unknown-linux-gnu
 ARCH=arm64

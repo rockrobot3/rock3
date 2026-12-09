@@ -18,7 +18,7 @@
 # 前置：Linux + 运行中的 systemd + 免密 sudo + dpkg-deb + Rust 工具链。
 # 退出：0 = 正例与回滚例都成立；1 = 任一步失败（ERR trap 打印 journal 与树实况）。
 set -euo pipefail
-cd "$(dirname "$0")/../../.." # 仓根
+cd "$(dirname "$0")/../.." # 仓根
 
 TRIPLE=x86_64-unknown-linux-gnu
 ARCH=x86-64
