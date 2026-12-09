@@ -68,7 +68,7 @@ runs:
           sleep 10
         done
         if [ "${ok}" -ne 1 ]; then
-          bash rock3-tools/ci/lib/log-digest.sh --title "${APT_TITLE}" --log "${log}" \
+          bash ci/lib/log-digest.sh --title "${APT_TITLE}" --log "${log}" \
             --sig 'unable to locate|has no installation candidate|depends|conflicts|error|404' --tail 3
           exit 1
         fi

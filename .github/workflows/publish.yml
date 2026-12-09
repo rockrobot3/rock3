@@ -63,10 +63,10 @@ jobs:
         # 版本纪律的执法点：VERSION 只能在 release(vX.Y.Z) 提交内变更，tag 与之同名；
         # 判据单点在 release-tag.sh（自检在 gate scripts job），不同源或非 release 提交即红。
         run: >-
-          bash rock3-tools/ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
+          bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
           "${{ github.ref_name }}" "${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
       # 模块清单显式（发布策略，audit PUBLISH_MODULES 钉住六件）；部署工具的
-      # 运行面清单取仓内真值（rock3-tools/ci/lib/runtime-members.sh），两者分工不同。
+      # 运行面清单取仓内真值（ci/lib/runtime-members.sh），两者分工不同。
       - name: 原生构建运行面（rrd / 六模块 / rr3-ctl / rr3-ota-ctl / rr3-pack）
         env:
           CARGO_TARGET_DIR: /tmp/rr3-build
@@ -159,7 +159,7 @@ jobs:
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta
         run: >-
-          bash rock3-tools/ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
+          bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
           "${{ github.ref_name }}" "${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
       - name: 登录 ghcr.io
         uses: docker/login-action@v4
@@ -198,7 +198,7 @@ jobs:
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta
         run: >-
-          bash rock3-tools/ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
+          bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
           "${{ github.ref_name }}" "${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
       - name: 登录 ghcr.io
         uses: docker/login-action@v4
@@ -222,11 +222,11 @@ jobs:
           docker buildx imagetools inspect "${IMAGE}:${tag}"
           # 合并结果必须真含三架构：单腿都绿但合并丢一条，是"看起来绿"的经典形态
           # （inspect 只打印不判等，所以这里把平台集合当判据）。python3 是 runner 自带面。
-          # 判据体在 rock3-tools/ci/platform/manifest-platforms.py（纯函数 + 自检，
+          # 判据体在 ci/platform/manifest-platforms.py（纯函数 + 自检，
           # 2026-11-27 批132 从内联 heredoc 抽出）：判据只数**镜像清单**，
           # buildx 的 attestation manifest（platform=unknown/unknown）不计入架构集。
           docker buildx imagetools inspect --raw "${IMAGE}:${tag}" >/tmp/manifest.json
-          python3 rock3-tools/ci/platform/manifest-platforms.py /tmp/manifest.json
+          python3 ci/platform/manifest-platforms.py /tmp/manifest.json
           # 合并标签本身必须可拉取且装机树完整：两只单架构腿绿不等于合并清单
           # 指向的层都在（清单指向丢失层是"看起来发布成功"的经典形态）。
           bash rock3-tools/deploy/image-smoke.sh file "${IMAGE}:${tag}"
@@ -292,7 +292,7 @@ jobs:
       # release-tag.sh，五个出制品出口（build/build-riscv64/merge/firmware/distro-bundle）
       # 全覆盖。
       - name: 版本门（tag 与 VERSION 同源且指向 release 提交）
-        run: bash rock3-tools/ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
+        run: bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.0"
@@ -309,10 +309,10 @@ jobs:
           export IDF_GITHUB_ASSETS=dl.espressif.com/github_assets
           # pip 源（批573）：CI 用官方 PyPI——国内镜像在 GitHub runner 上会抖动，
           # 2026-12-02 曾让 ESP 构建红在 esp-idf-sys 的 install-python-env；
-          # 显式 PIP_INDEX_URL 永远优先。与 rock3-tools/ci/lib/esp-env.sh 同策略。
+          # 显式 PIP_INDEX_URL 永远优先。与 ci/lib/esp-env.sh 同策略。
           export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.org/simple}"
           export PIP_DEFAULT_TIMEOUT=60
-          . "$GITHUB_WORKSPACE/rock3-tools/ci/lib/cargo-artifact.sh"
+          . "$GITHUB_WORKSPACE/ci/lib/cargo-artifact.sh"
           cd "$GITHUB_WORKSPACE/rock3-tools/firmware/esp32-periph-base"
           fw_args=(
             --release
@@ -462,7 +462,7 @@ jobs:
       - name: 版本门 + 发布标签（tag 与 VERSION 同源且指向 release 提交）
         id: meta
         run: >-
-          bash rock3-tools/ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
+          bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
           "${{ github.ref_name }}" "${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -474,13 +474,13 @@ jobs:
           cache-all-crates: "true"
       - name: aarch64-musl 交叉构建（八件产物 + 全静态断言）
         run: |
-          bash rock3-tools/ci/platform/cross-artifacts.sh aarch64-unknown-linux-musl 'ARM aarch64' static
+          bash ci/platform/cross-artifacts.sh aarch64-unknown-linux-musl 'ARM aarch64' static
       - name: 出包 + A10 契约断言（判据与 platforms 腿同源）
         run: |
           set -euo pipefail
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz"
           bash rock3-tools/deploy/pack-bundle.sh aarch64-unknown-linux-musl "$asset"
-          bash rock3-tools/ci/platform/bundle-contract.sh "$asset" \
+          bash ci/platform/bundle-contract.sh "$asset" \
             aarch64-unknown-linux-musl 'ARM aarch64'
           sha256sum "$asset" > distro-sha256.txt
           cat distro-sha256.txt
@@ -541,7 +541,7 @@ jobs:
 
   # 发布面齐套（2026-11-27 批179）：本流水线产出的三类（镜像/固件/distro）推送后在同一
   # tag 窗口回读核对——各腿自己的"推完即验"只证明自己，三类是否都在、成员是否齐没有
-  # 总账。判据单点在 rock3-tools/ci/lib/release-verify.sh（自检在 gate 的 scripts 步）。
+  # 总账。判据单点在 ci/lib/release-verify.sh（自检在 gate 的 scripts 步）。
   # OTA/buildroot 由 buildroot.yml 另核（小时级构建，不能卡本流水线）。
   release-verify:
     needs: [merge, firmware, distro-bundle]
@@ -561,5 +561,5 @@ jobs:
       - uses: oras-project/setup-oras@v2
       - name: 发布面齐套（本流水线：镜像三架构 + 固件 + distro）
         run: |
-          bash rock3-tools/ci/lib/release-verify.sh --tag "${{ github.ref_name }}" \
+          bash ci/lib/release-verify.sh --tag "${{ github.ref_name }}" \
             --repo "${{ github.repository }}" --classes image,firmware,distro

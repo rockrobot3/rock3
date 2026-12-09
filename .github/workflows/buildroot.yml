@@ -11,7 +11,7 @@
 # 重活，准入由 scope job 判定——触及**镜像输入面**（rock3-base/os/buildroot/ 与镜像构建/
 # 发布脚本）的推送必须在提交信息带 [buildroot-full]，否则 scope 直接红（"改了镜像面
 # 却没跑镜像"曾是静默假绿，批350 run 46179219176 实证）；v* 标签与手动触发照旧免
-# 标记。判定机制住 rock3-tools/ci/platform/buildroot-scope.sh：它的自检在 gate 的 scripts
+# 标记。判定机制住 ci/platform/buildroot-scope.sh：它的自检在 gate 的 scripts
 # 腿每次跑，且它本身**不在**触发面——准入判据只决定"是否跑镜像"、不改镜像字节，
 # 改它由自检验证，不再烧小时级镜像（批557：314f27d 只改其自检却缺 marker，按旧
 # 口径触发 scope 真红，属触发面过宽）。
@@ -35,9 +35,9 @@ on:
       # tag 门后的 release 腿跑（`needs: image` + `refs/tags/v*`），改它不可能改镜像
       # 字节，而它自己的判据由 gate scripts 的 `--self-test` 每拍执法（批704 收窄：
       # 此前一次诊断文案改动就要拉动一次 87 min 全量镜像，属过宽耦合）。
-      - "rock3-tools/ci/platform/buildroot-image-check.sh"
-      - "rock3-tools/ci/platform/cross-artifacts.sh"
-      - "rock3-tools/ci/lib/release-tag.sh"
+      - "ci/platform/buildroot-image-check.sh"
+      - "ci/platform/cross-artifacts.sh"
+      - "ci/lib/release-tag.sh"
       - "rock3-tools/deploy/ota-bundle.sh"
   workflow_dispatch:
     inputs:
@@ -60,7 +60,7 @@ env:
 
 jobs:
   # 镜像面准入（批351）：输出 image=true|false；触及镜像面而提交信息缺
-  # [buildroot-full] 时本 job 红并点名补法（机制住 rock3-tools/ci/platform/buildroot-scope.sh，
+  # [buildroot-full] 时本 job 红并点名补法（机制住 ci/platform/buildroot-scope.sh，
   # 自检七例在 gate 的 scripts 腿每次跑；判据脚本自身不在触发面，批557）。
   scope:
     runs-on: ubuntu-latest
@@ -73,7 +73,7 @@ jobs:
           # before..head 差集需要基点提交在本仓对象库里（浅克隆只有 head）。
           fetch-depth: 0
       - name: 判定机制自检（五例，含漏标记必红）
-        run: bash rock3-tools/ci/platform/buildroot-scope.sh --self-test
+        run: bash ci/platform/buildroot-scope.sh --self-test
       - name: 镜像面变更与 marker 判定
         id: scope
         env:
@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$MSG" > /tmp/scope-msg.txt
-          out="$(bash rock3-tools/ci/platform/buildroot-scope.sh --base "$BEFORE" \
+          out="$(bash ci/platform/buildroot-scope.sh --base "$BEFORE" \
             --head "$HEAD_SHA" --event "$EVENT" --ref "$REF" \
             --msg-file /tmp/scope-msg.txt)"
           printf '%s\n' "$out"
@@ -241,13 +241,13 @@ jobs:
             br-dl-2024.02.11-
 
       # 交叉构建失败极少是环境问题，多是本仓代码/特性组合问题：日志归因交给
-      # rock3-tools/ci/lib/log-digest.sh 的单点口径（与 br-* 各步同一套噪音过滤）。
+      # ci/lib/log-digest.sh 的单点口径（与 br-* 各步同一套噪音过滤）。
       - name: 交叉构建注入产物（aarch64-musl 静态）
         run: |
           set -o pipefail
-          if ! bash rock3-tools/ci/platform/cross-artifacts.sh aarch64-unknown-linux-musl \
+          if ! bash ci/platform/cross-artifacts.sh aarch64-unknown-linux-musl \
               'ARM aarch64' static > /tmp/stage-build.log 2>&1; then
-            bash rock3-tools/ci/lib/log-digest.sh --title stage-build --log /tmp/stage-build.log --tail 8
+            bash ci/lib/log-digest.sh --title stage-build --log /tmp/stage-build.log --tail 8
             exit 1
           fi
 
@@ -293,7 +293,7 @@ jobs:
           # 不一致时，Buildroot 会重下（2026-11-16 实测）。
           if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl \
               rock3_zero3_defconfig > /tmp/br-defconfig.log 2>&1; then
-            bash rock3-tools/ci/lib/log-digest.sh --title br-defconfig --log /tmp/br-defconfig.log --tail 8
+            bash ci/lib/log-digest.sh --title br-defconfig --log /tmp/br-defconfig.log --tail 8
             exit 1
           fi
 
@@ -309,7 +309,7 @@ jobs:
               -j"$(nproc)" uboot > /tmp/br-uboot.log 2>&1; then
             # dtc 版本是 scripts_dtc 失败的第一现场：缺文件/版本过旧都在这里现形。
             dtc_v=$([ -x /tmp/br-out/host/bin/dtc ] && /tmp/br-out/host/bin/dtc -v 2>&1 | head -1 || echo MISSING)
-            bash rock3-tools/ci/lib/log-digest.sh --title br-uboot --log /tmp/br-uboot.log \
+            bash ci/lib/log-digest.sh --title br-uboot --log /tmp/br-uboot.log \
               --tail 80 --note "dtc=${dtc_v}"
             exit 1
           fi
@@ -326,7 +326,7 @@ jobs:
           set -o pipefail
           if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl \
               -j"$(nproc)" toolchain > /tmp/br-toolchain.log 2>&1; then
-            bash rock3-tools/ci/lib/log-digest.sh --title br-toolchain --log /tmp/br-toolchain.log --tail 30
+            bash ci/lib/log-digest.sh --title br-toolchain --log /tmp/br-toolchain.log --tail 30
             exit 1
           fi
           tail -3 /tmp/br-toolchain.log
@@ -352,7 +352,7 @@ jobs:
                CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="$cc" \
                cargo build --locked --release --target aarch64-unknown-linux-gnu \
                  --manifest-path rock3-modules/rr3-brain/Cargo.toml > /tmp/br-brain.log 2>&1; then
-            bash rock3-tools/ci/lib/log-digest.sh --title br-brain --log /tmp/br-brain.log --tail 20
+            bash ci/lib/log-digest.sh --title br-brain --log /tmp/br-brain.log --tail 20
             exit 1
           fi
           bin=/tmp/rr3-build/aarch64-unknown-linux-gnu/release/rr3-brain
@@ -373,7 +373,7 @@ jobs:
               -j"$(nproc)" > /tmp/br-build.log 2>&1; then
             # 阶段推进（末 3 条 `>>>`）与信号行一起进注解；genimage/post-image
             # 的失败只报 target-post-image Error 1，真因在末段，故回显 40 行。
-            bash rock3-tools/ci/lib/log-digest.sh --title br-build --log /tmp/br-build.log \
+            bash ci/lib/log-digest.sh --title br-build --log /tmp/br-build.log \
               --phases --tail 40
             exit 1
           fi
@@ -539,10 +539,10 @@ jobs:
           echo "PASS  Buildroot 2024.02.11 全量构建：${{ steps.img.outputs.name }} 产出"
 
       # 只读内容断言：genimage 成功不等于分区内容对。判据体在
-      # rock3-tools/ci/platform/buildroot-image-check.sh（e2fsck / 标签 / rootfs 内容 /
+      # ci/platform/buildroot-image-check.sh（e2fsck / 标签 / rootfs 内容 /
       # FIT 与 TPL 四组，2026-11-27 批130 从 workflow 内联 57 行收为脚本）。
       - name: 镜像内容只读断言（ext4 / fstab / FIT）
-        run: bash rock3-tools/ci/platform/buildroot-image-check.sh /tmp/br-out/images /tmp/br-out/host /tmp/rr3-slots.txt
+        run: bash ci/platform/buildroot-image-check.sh /tmp/br-out/images /tmp/br-out/host /tmp/rr3-slots.txt
 
       - name: 生成摘要清单
         run: |
@@ -596,7 +596,7 @@ jobs:
           set -o pipefail
           if ! cargo build -q --locked --release \
                --manifest-path rock3-base/ota/rr3-ota-ctl/Cargo.toml 2>&1 | tee /tmp/ota-build.log; then
-            bash rock3-tools/ci/lib/log-digest.sh --title ota-build --log /tmp/ota-build.log --tail 12
+            bash ci/lib/log-digest.sh --title ota-build --log /tmp/ota-build.log --tail 12
             exit 1
           fi
       - name: 版本与密钥前置（fail-closed）
@@ -606,7 +606,7 @@ jobs:
           set -euo pipefail
           # 正式制品只认 vX.Y.Z：release-tag.sh 已核"tag 与 VERSION 同源且指向 release 提交"，
           # 这里的形状门再把 rc 预发布挡在签名发布之外。
-          meta="$(bash rock3-tools/ci/lib/release-tag.sh "${GITHUB_EVENT_NAME}" "${GITHUB_REF}" "${GITHUB_REF_NAME}" "${{ inputs.tag }}")"
+          meta="$(bash ci/lib/release-tag.sh "${GITHUB_EVENT_NAME}" "${GITHUB_REF}" "${GITHUB_REF_NAME}" "${{ inputs.tag }}")"
           tag="$(printf '%s\n' "$meta" | sed -n 's/^tag=//p')"
           ver="$(printf '%s\n' "$meta" | sed -n 's/^version=//p')"
           if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -688,7 +688,7 @@ jobs:
       # release-verify 的数据表回读，缺层/标签写法漂移当场红。
       - name: 发布面齐套（本流水线：OTA + buildroot）
         run: >-
-          bash rock3-tools/ci/lib/release-verify.sh --tag "v${VER}"
+          bash ci/lib/release-verify.sh --tag "v${VER}"
           --repo "${{ github.repository }}" --classes ota,buildroot
       - name: job summary
         if: always()

@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oras-project/setup-oras@v2
       # 签名面匿名可读（.sig 是公开仓的普通 tag）：把"签了没验"补上；身份约束固定
-      # canonical 仓（rock3-tools/ci/lib/release-verify.sh 的 SIG_ID_RE），不在工作流放宽。
+      # canonical 仓（ci/lib/release-verify.sh 的 SIG_ID_RE），不在工作流放宽。
       - uses: sigstore/cosign-installer@v3
         with:
           cosign-release: "v2.6.5"
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -uo pipefail
           out="${RUNNER_TEMP}/release-anon.log"
-          if bash rock3-tools/ci/lib/release-verify.sh --tag auto --with-signature \
+          if bash ci/lib/release-verify.sh --tag auto --with-signature \
                --repo "${{ github.repository }}" --classes image,firmware 2>&1 | tee "$out"; then
             echo "::notice title=release-anon::匿名回读通过（--tag auto，image,firmware）"
             exit 0

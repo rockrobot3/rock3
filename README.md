@@ -1,7 +1,3 @@
-<p align="center">
-  <img src=".github/logo/logo.png" width="100%" alt="Rockrobot 3 logo">
-</p>
-
 <h1 align="center">Rockrobot 3 洛克三号</h1>
 
 <p align="center">
@@ -71,7 +67,7 @@ Mounted trees are not tracked here; their revisions are pinned by the gitlinks (
 git clone --recurse-submodules git@atomgit.com:rockrobot3/rock3.git
 cd rock3
 git submodule update --init --recursive   # skip if already cloned recursively
-bash rock3-tools/ci/check.sh
+bash ci/check.sh
 ```
 
 `git clone --recurse-submodules` checks out the three layers of child repositories from the URLs declared in `.gitmodules` (AtomGit over SSH). After pulling new gitlinks into an existing work tree, run `git submodule update --init --recursive`; add `--remote` to let leaves follow their branches. `check.sh` runs the repository's full checks, matching what CI runs; a Bash environment is required.

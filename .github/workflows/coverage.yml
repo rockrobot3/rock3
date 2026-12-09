@@ -48,7 +48,7 @@ jobs:
                --summary-only --failure-mode all 2>&1 | tee /tmp/coverage.txt; then
             # 失败归因进注解（批755）：作业日志要管理员权限，匿名巡检读不到；
             # log-digest 把信号行压成单行 ::error，红拍当天就能定位。
-            bash rock3-tools/ci/lib/log-digest.sh \
+            bash ci/lib/log-digest.sh \
               --title "coverage/workspace" --log /tmp/coverage.txt --tail 12 --ctx 2 || true
             echo "::warning title=coverage::覆盖率报表失败（周程非阻断，先看日志）"
             exit 1
@@ -108,7 +108,7 @@ jobs:
           out="/tmp/coverage-${{ matrix.name }}.txt"
           if ! cargo llvm-cov --locked --manifest-path "${{ matrix.manifest }}" \
                --summary-only --failure-mode all 2>&1 | tee "$out"; then
-            bash rock3-tools/ci/lib/log-digest.sh \
+            bash ci/lib/log-digest.sh \
               --title "coverage/${{ matrix.name }}" --log "$out" --tail 12 --ctx 2 || true
             echo "::warning title=coverage(${{ matrix.name }})::覆盖率报表失败（周程非阻断，先看日志）"
             exit 1

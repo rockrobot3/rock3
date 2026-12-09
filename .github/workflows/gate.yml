@@ -1,6 +1,6 @@
-# 门禁流水线：与本地 rock3-tools/ci/check.sh 同一入口（全步门禁 + lint + 脚本语法）。
+# 门禁流水线：与本地 ci/check.sh 同一入口（全步门禁 + lint + 脚本语法）。
 # 拆分自 ci.yml（2026-11-13）：按职责分开，job 正文原样搬运；
-# 判据仍以 rock3-tools/ci/check.sh 与 rock3-tools/ci/*.sh 为唯一真源。
+# 判据仍以 ci/check.sh 与 ci/*.sh 为唯一真源。
 name: gate
 on:
   push:
@@ -59,17 +59,17 @@ jobs:
           exit 1
       - name: 规约门禁检查（check.sh 全步，含 ⑫ 质量度量）
         run: |
-          # 失败归因走 rock3-tools/ci/lib/log-digest.sh 单点（信号提取/噪音过滤/单行注解/
+          # 失败归因走 ci/lib/log-digest.sh 单点（信号提取/噪音过滤/单行注解/
           # 末段回显）；本步只给策略——标题、信号面与回显行数。
           # 匿名日志接口 403 时 check-run annotations 是唯一公开可读通道，
           # 注解必须单行（多行会被拆条并只留前 10 条，真因被挤掉）。
           set -o pipefail
-          if ! bash rock3-tools/ci/check.sh 2>&1 | tee /tmp/gate.log; then
+          if ! bash ci/check.sh 2>&1 | tee /tmp/gate.log; then
             # 失败测试名与 panic 行同样进注解：日志匿名不可读，只有注解是公开取数面；
             # 只抓 FAIL/ERROR 会把「哪个测试挂了」挤掉（实测 brain 用例失败不可归因）。
             # clippy/rustc 的 `error:` 行也必须进信号面（2026-11-28 实测：clippy 红
             # 只留下命令本身，公开注解里没有 lint 名，根因不可读）。
-            bash rock3-tools/ci/lib/log-digest.sh --title check.sh --log /tmp/gate.log \
+            bash ci/lib/log-digest.sh --title check.sh --log /tmp/gate.log \
               --sig '^FAIL|^ERROR|^test .* FAILED|panicked at|error(\[|:)' --tail 30
             exit 1
           fi
@@ -92,7 +92,7 @@ jobs:
           set -o pipefail
           if ! cargo test --locked --release --workspace \
                --manifest-path rock3-base/runtime/Cargo.toml 2>&1 | tee /tmp/release-test.log; then
-            bash rock3-tools/ci/lib/log-digest.sh --title release-test --log /tmp/release-test.log \
+            bash ci/lib/log-digest.sh --title release-test --log /tmp/release-test.log \
               --sig 'FAILED|panicked at|error(\[|:)' --tail 12
             exit 1
           fi
@@ -102,7 +102,7 @@ jobs:
   # 形状抄了第二份——重复面退役，失败仍由 conventions 的 check.sh 显形。
 
   # 供应链门（cargo-deny）：许可证 / RustSec 公告 / 来源白名单 / 通配依赖。
-  # 策略唯一真源 = .cargo/deny.toml，工程根枚举与汇总在 rock3-tools/ci/platform/supply-audit.sh；
+  # 策略唯一真源 = .cargo/deny.toml，工程根枚举与汇总在 ci/platform/supply-audit.sh；
   # 本 job 只负责装工具（预编译，不占 runner 编译时间）与把失败压成注解。
   supply:
     runs-on: ubuntu-latest
@@ -118,11 +118,11 @@ jobs:
           tool: cargo-deny
       - name: 供应链审计（全部工程根，--strict）
         run: |
-          # 失败归因单点见 rock3-tools/ci/lib/log-digest.sh：诊断行优先，缺诊断时退
+          # 失败归因单点见 ci/lib/log-digest.sh：诊断行优先，缺诊断时退
           # FAIL 行与末段（命令级错误不带 error[...] 形态，不能被挤掉）。
           set -o pipefail
-          if ! bash rock3-tools/ci/platform/supply-audit.sh --strict 2>&1 | tee /tmp/supply.log; then
-            bash rock3-tools/ci/lib/log-digest.sh --title supply --log /tmp/supply.log \
+          if ! bash ci/platform/supply-audit.sh --strict 2>&1 | tee /tmp/supply.log; then
+            bash ci/lib/log-digest.sh --title supply --log /tmp/supply.log \
               --sig '^error(\[|:)|^FAIL' --head --tail 12
             exit 1
           fi
@@ -153,14 +153,14 @@ jobs:
           set -o pipefail
           if ! cargo check --locked --all-targets --manifest-path rock3-base/runtime/Cargo.toml \
                -p rr-hal --features alsa 2>&1 | tee /tmp/alsa.log; then
-            bash rock3-tools/ci/lib/log-digest.sh --title alsa --log /tmp/alsa.log \
+            bash ci/lib/log-digest.sh --title alsa --log /tmp/alsa.log \
               --sig 'error(\[|:)' --tail 12
             exit 1
           fi
           # 单测不打开音频设备（选择器只在 open 时真连 PCM），CI 无设备也可跑。
           if ! cargo test --locked -q --manifest-path rock3-base/runtime/Cargo.toml \
                -p rr-hal --features alsa --lib 2>&1 | tee /tmp/alsa-test.log; then
-            bash rock3-tools/ci/lib/log-digest.sh --title alsa-test --log /tmp/alsa-test.log \
+            bash ci/lib/log-digest.sh --title alsa-test --log /tmp/alsa-test.log \
               --sig 'error(\[|:)|FAILED|panicked at' --tail 12
             exit 1
           fi
@@ -185,7 +185,7 @@ jobs:
           set -o pipefail
           if ! cargo build -q --locked --release \
                --manifest-path rock3-base/ota/rr3-ota-ctl/Cargo.toml 2>&1 | tee /tmp/ota-build.log; then
-            bash rock3-tools/ci/lib/log-digest.sh --title ota-build --log /tmp/ota-build.log \
+            bash ci/lib/log-digest.sh --title ota-build --log /tmp/ota-build.log \
               --sig 'error(\[|:)' --tail 12
             exit 1
           fi
@@ -228,7 +228,7 @@ jobs:
           fi
           echo "PASS  OTA bundle 正例与三条负例"
 
-  # 脚本语法门：CI 的全部判据最终都落在 rock3-tools/ci/*.sh 上——脚本自身写坏时，
+  # 脚本语法门：CI 的全部判据最终都落在 ci/*.sh 上——脚本自身写坏时，
   # 门禁会"看起来跑过了"。bash -n 不执行、零副作用，覆盖全部追踪脚本。
   scripts:
     runs-on: ubuntu-latest
@@ -287,57 +287,57 @@ jobs:
       # 归因脚本自身的判据也要有回执：噪音过滤/信号提取写成"看起来跑过了"
       # 时，构建失败会更难读；自检用 --plain 不产生假注解。
       - name: log-digest 自检（正例 + 四条负例）
-        run: bash rock3-tools/ci/lib/log-digest.sh --self-test
+        run: bash ci/lib/log-digest.sh --self-test
       # unsafe/FFI 审计（基线只降不升）：生产面 122 处已全部带前言，基线 0；
       # 自检先钉扫描面（生产/测试/extern 三类），再执法——新增未注释项即红。
       - name: unsafe 审计自检（夹具三条判定）
-        run: python3 rock3-tools/ci/audit/unsafe_audit.py --self-test
+        run: python3 ci/audit/unsafe_audit.py --self-test
       - name: unsafe 注释审计（基线只降不升）
-        run: python3 rock3-tools/ci/audit/unsafe_audit.py
+        run: python3 ci/audit/unsafe_audit.py
       # 基线只降不升：所有 *-baseline.* 与 base ref 同名文件逐键比对；
       # 上调即红，新键/缺键告警，未登记基线文件即红。
       - name: 基线只降不升自检（上调/下调/新键/未登记四例）
-        run: python3 rock3-tools/ci/audit/baselines_audit.py --self-test
+        run: python3 ci/audit/baselines_audit.py --self-test
       - name: 基线只降不升（对比 base ref）
-        run: python3 rock3-tools/ci/audit/baselines_audit.py
+        run: python3 ci/audit/baselines_audit.py
       # 提交面不在 git grep 的扫面内（追踪文件 vs 提交对象）：提交信息与身份
       # 含本机标识只能由提交对象自身判定；豁免表只减不增，新增命中即红。
       - name: 提交面卫生自检（干净/泄漏/豁免内/豁免失效/本机域五例）
-        run: python3 rock3-tools/ci/audit/commit_msg_audit.py --self-test
+        run: python3 ci/audit/commit_msg_audit.py --self-test
       # SKIP 纪律单点：本地缺工具链退 0，CI 内缺工具链退 1（覆盖缺口不得冒充绿）。
       - name: SKIP 纪律自检（本地 SKIP / CI 即红）
-        run: bash rock3-tools/ci/lib/skip.sh --self-test
+        run: bash ci/lib/skip.sh --self-test
       # 版本纪律的执法件：tag 与 VERSION 同源 + 指向 release 提交，六例正负对照。
       - name: 发布点执法自检（同源/不同源/rc/手输/分支/非 release 提交六例）
-        run: bash rock3-tools/ci/lib/release-tag.sh --self-test
+        run: bash ci/lib/release-tag.sh --self-test
       # 发布面齐套巡检器的判据自检（批178）：假 oras + manifest 夹具，只验判据不触网。
       # 实跑要 ghcr 凭据，归 tag 回执窗口（runbook B）；这里防"判据腐化而没人知道"。
       - name: 发布面齐套巡检自检（全齐/缺层/缺架构/缺引导/证明面不足/非 semver 六例）
-        run: bash rock3-tools/ci/lib/release-verify.sh --self-test
+        run: bash ci/lib/release-verify.sh --self-test
       # 镜像面准入判据自检（批557 从 buildroot 触发面移出）：准入只决定"是否跑镜像"、
       # 不改镜像字节；它的正确性由本条每次验证，改它不再烧小时级镜像。
       - name: 镜像面准入判据自检（七例，含漏标记必红/判据自身免触发）
-        run: bash rock3-tools/ci/platform/buildroot-scope.sh --self-test
+        run: bash ci/platform/buildroot-scope.sh --self-test
       # 漂红巡检的判据自检（批404，批440 扩作业级点名）：判据族不触网——
       # 三类退出码 + 合并判红 + 清单集合 + 红 run/红作业点名（条数以自检输出为准）。
       # 该工具是"推后查漂红"唯一入口，此前自检只在人工本地跑——工具腐化没有回执。
       - name: 漂红巡检自检（判据族，条数以输出为准，不触网）
-        run: bash rock3-tools/ci/ci-status.sh --self-test
+        run: bash ci/ci-status.sh --self-test
       # 步骤清单是 check.sh 的显式契约：删/改/换序一个 step、或一号两门，都会被这条抓住。
       - name: 门禁步骤清单自检（一致/删除/新增/改名/换序/门号重复/子号放行/打空八例）
-        run: python3 rock3-tools/ci/audit/gate_steps_audit.py --self-test
+        run: python3 ci/audit/gate_steps_audit.py --self-test
       - name: 门禁步骤清单（check.sh 与 gate_steps.txt 逐字同序）
-        run: python3 rock3-tools/ci/audit/gate_steps_audit.py
+        run: python3 ci/audit/gate_steps_audit.py
       # 规则正文/回执的路径窄扫（批447）：剥代码块与行内代码后仍命中的才点名——
       # 剥除语义由夹具钉住（围栏/行内/跨行/未配对反引号四例），防解析漂移。
       - name: 规则正文/回执路径窄扫自检（剥除语义四例）
-        run: python3 rock3-tools/ci/audit/path_scan.py --self-test
+        run: python3 ci/audit/path_scan.py --self-test
       # 流水线自身的结构面也要有门：并发组 / job 超时 / action 版本矩阵。
       # 版本升级 = 显式改 ACTION_MATRIX，防同一工作流里两版 action 并存。
       - name: 流水线审计自检（好例 + 缺并发/缺超时/版本漂移三负例）
-        run: python3 rock3-tools/ci/audit/workflows_audit.py --self-test
+        run: python3 ci/audit/workflows_audit.py --self-test
       - name: 流水线结构审计（并发组 / job 超时 / action 版本矩阵 / 五芯片覆盖）
-        run: python3 rock3-tools/ci/audit/workflows_audit.py
+        run: python3 ci/audit/workflows_audit.py
       # YAML/表达式语法面（2026-11-24 补盲）：workflows_audit 是文本扫描器，workflow
       # 若被改坏缩进/表达式类型，GitHub 直接不跑或整个文件失败，而文本门仍全绿——
       # 覆盖会静默消失。actionlint 用官方 schema 解析触发面/上下文/表达式；
@@ -395,32 +395,32 @@ jobs:
       # 无自检回执——扫描面（生产/测试剔除、重复窗口、函数行数、超长名、长睡、
       # panic 落点）一旦腐化会静默少计/多计。夹具判据族先钉，再落执法（条数以自检输出为准）。
       - name: 质量度量自检（判据族，条数以输出为准）
-        run: python3 rock3-tools/ci/audit/metrics.py --self-test
+        run: python3 ci/audit/metrics.py --self-test
       # 文档门自检（2026-11-24，批445 扩代码引用例）：⑤ 的 fail-closed 路径
       # （空文档/断链/导航漏链）与"代码块/行内代码里的字面链接不算断链"由夹具钉住；
       # 判据腐化时先在这里红，而不是真仓静默放行。
       - name: 文档门自检（全判据夹具，条数以输出为准）
-        run: bash rock3-tools/ci/platform/docs_gate_selftest.sh
+        run: bash ci/platform/docs_gate_selftest.sh
       # 锁内 I/O 机器判据（续轮二十二）：人工巡检三轮归零后改为门——三类已实证
       # 回潮形态（lock·log 同行 / 条件位临时 guard / 直调 reg 日志方法）。
       - name: 锁内 I/O 审计自检（好例 + 三类负例）
-        run: python3 rock3-tools/ci/audit/lockio_audit.py --self-test
+        run: python3 ci/audit/lockio_audit.py --self-test
       - name: 锁内 I/O 审计（lock·log 同行 / 条件位 guard / 直调 reg 日志方法）
-        run: python3 rock3-tools/ci/audit/lockio_audit.py
+        run: python3 ci/audit/lockio_audit.py
       # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
       # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
       # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。
       - name: 发布面清单对拍自检（正例 + 负例族）
-        run: python3 rock3-tools/ci/audit/release_sets.py --self-test
+        run: python3 ci/audit/release_sets.py --self-test
       - name: 发布面清单对拍（真值 / 发布策略 / 镜像 / 板侧派生）
-        run: python3 rock3-tools/ci/audit/release_sets.py
+        run: python3 ci/audit/release_sets.py
       # 判据件自检补欠（批464）：三件判据此前只有实现与执法点，没有流水线自检回执——
       # 判据一旦腐化（解析口径、契约项、架构集合），执法仍会以 0 退出而静默放行。
       # 三件都只读夹具、不编译、不触网，几秒级。
       - name: 依赖键形态核自检（内联/段形式/target 专属/干净，条数以输出为准）
-        run: python3 rock3-tools/ci/audit/cargo_deps.py --self-test
+        run: python3 ci/audit/cargo_deps.py --self-test
       - name: 部署包契约自检（合规/缺件/非 ELF/commit/any，条数以输出为准）
-        run: bash rock3-tools/ci/platform/bundle-contract.sh --self-test
+        run: bash ci/platform/bundle-contract.sh --self-test
       - name: 多架构清单判据自检（架构集/attestation/非 index，条数以输出为准）
-        run: python3 rock3-tools/ci/platform/manifest-platforms.py --self-test
+        run: python3 ci/platform/manifest-platforms.py --self-test
 

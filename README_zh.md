@@ -68,7 +68,7 @@ rockrobot3/                   # 伞仓：清单、子模块、CI
 git clone --recurse-submodules git@atomgit.com:rockrobot3/rock3.git
 cd rock3
 git submodule update --init --recursive   # 已递归克隆可跳过
-bash rock3-tools/ci/check.sh
+bash ci/check.sh
 ```
 
 `git clone --recurse-submodules` 按 `.gitmodules` 声明的地址（AtomGit SSH）检出三层子仓。已有工作树拉取新的 gitlink 后，用 `git submodule update --init --recursive` 同步；要让叶子跟随各自分支可加 `--remote`。`check.sh` 运行仓库的完整检查，与 CI 执行的内容一致，需要 Bash 环境。
