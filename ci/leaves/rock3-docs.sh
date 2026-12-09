@@ -64,11 +64,16 @@ for key, leaf in leaves.items():
     seen_names.add(name)
     seen_paths.add(rel)
     leaf_dir = root / rel
-    if not leaf_dir.is_dir():
+    # 闭源叶缺席是环境事实（GitHub runner 无私有叶访问），不是结构错：明示跳过
+    # 该叶判据；公开叶缺席仍是红。授权环境（本机/AtomGit）照常全判。
+    closed_absent = vis == "closed" and not leaf_dir.is_dir()
+    if closed_absent:
+        print(f"SKIP  闭源叶未检出（{rel}）——本环境无私有叶访问，该叶判据跳过")
+    elif not leaf_dir.is_dir():
         bad.append(f"{name}: 挂载路径不存在 {rel}")
     if not (root.parent / "ci" / "leaves" / f"{name}.sh").is_file():
         bad.append(f"{name}: 缺少集中门禁 ci/leaves/{name}.sh")
-    if not (leaf_dir / "README.md").is_file():
+    if not closed_absent and not (leaf_dir / "README.md").is_file():
         bad.append(f"{name}: 缺少 README.md")
     if vis == "public":
         public_dirs.append(leaf_dir)
@@ -113,7 +118,9 @@ rules_file = root / "docs-closed" / "leak-rules.toml"
 allow_file = root / "docs-closed" / "leak-allow.txt"
 rules, allow = [], set()
 if not rules_file.is_file():
-    bad.append("闭源叶缺少 leak-rules.toml")
+    # 无私有叶访问的环境（GitHub runner）拿不到规则源：明示跳过扫描，不判红；
+    # 有闭源叶的环境照常扫（规则与豁免表是闭源叶里的真值，不在公开面复制）。
+    print("SKIP  公开面泄漏扫描——闭源规则/豁免表未检出（本环境无私有叶访问）")
 else:
     try:
         for item in tomllib.loads(rules_file.read_text(encoding="utf-8")).get("rule", []):
@@ -121,7 +128,7 @@ else:
     except Exception as exc:  # noqa: BLE001
         bad.append(f"leak-rules.toml 解析失败: {exc}")
 if not allow_file.is_file():
-    bad.append("闭源叶缺少 leak-allow.txt")
+    print("SKIP  豁免表未检出，泄漏扫描跳过（本环境无私有叶访问）")
 else:
     for line in allow_file.read_text(encoding="utf-8").splitlines():
         parts = line.strip().split("\t")
@@ -141,7 +148,7 @@ for pub in public_dirs:
                 hits.append(f"{pub.name}/{rel}: 命中泄漏规则 {rule_id}")
 if hits:
     bad.extend(hits[:20])
-else:
+elif rules:
     print(f"PASS  公开面泄漏扫描通过（{len(rules)} 条规则，豁免 {len(allow)} 条）")
 
 if bad:

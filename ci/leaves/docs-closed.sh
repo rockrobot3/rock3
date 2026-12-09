@@ -12,6 +12,13 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)" || {
 }
 rock3_root="${ROCK3_ROOT:-$(cd "$script_dir/../.." && pwd)}"
 root="$rock3_root/rock3-docs/docs-closed"
+# 闭源叶在无私有访问的环境（GitHub runner 匿名检出）合法缺席：明示跳过并说明
+# 原因，不把"没取到"判成"结构错"；有私有叶的本机/授权环境照常执法（同 ci/steps/5.sh
+# 对 status.md 缺席的处理先例）。
+if [ ! -d "$root" ]; then
+  echo "SKIP  闭源文档叶未检出（${root}）——本环境无私有叶访问，闭源面门禁跳过（授权环境照常执法）"
+  exit 0
+fi
 python3 - "$root" <<'PY'
 import pathlib, re, subprocess, sys, tomllib
 
