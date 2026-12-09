@@ -27,9 +27,11 @@ doc_link_targets() { # <md>
 
 # 闭源叶缺席是环境事实（匿名检出无私有叶访问）：链接目标是 docs-closed/… 且该叶
 # 未检出时跳过这一条；叶在而链接断仍判红。与 ci/leaves 的"闭源叶缺席明示跳过"同口径。
+# 缺席判据看 README.md（叶检出必有）：git 会留下空的挂载点目录，按目录存在性判
+# 在匿名检出上恒为"在场"，豁免失效（2026-12-09 CI 实测）。
 rr3_link_closed_skip() { # <链接目标>
   case "$1" in
-    *docs-closed*) [ ! -d rock3-docs/docs-closed ] ;;
+    *docs-closed*) [ ! -f rock3-docs/docs-closed/README.md ] ;;
     *) return 1 ;;
   esac
 }
