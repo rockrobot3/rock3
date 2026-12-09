@@ -28,6 +28,26 @@ ci_note() {
   printf '::error title=check.sh::FAIL %s%s\n' "$*" "${why:+ —— $why}"
 }
 
+# 审计脚本调用（各门共用）：命令失败必须点名。脚本自身没打 FAIL（典型是 Python
+# traceback）时补一行并带末行原因——否则整门红在日志摘要里只剩"存在失败项"，
+# 归因无从下手（2026-12-09 gate conventions 实证）。输出照常流式落盘。
+run_audit() { # <标签> <命令…>
+  local label="$1" out rc=0
+  shift
+  out="$(mktemp)" || {
+    printf 'FAIL  %s（mktemp 失败，无法捕获输出）\n' "$label"
+    fail=1
+    return
+  }
+  "$@" 2>&1 | tee "$out" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    grep -q '^FAIL' "$out" \
+      || printf 'FAIL  %s 退出 %s（脚本未点名）：%s\n' "$label" "$rc" "$(tail -1 "$out")"
+    fail=1
+  fi
+  rm -f "$out"
+}
+
 # 跑测试的步骤：cargo 退出码为首要信号；退出码 0 时还须同时出现行首的
 # "running N tests"（N≥1）与 "test result: ok. N passed"（N≥1）才判 PASS，
 # 封死空过滤器/测试集丢失、以及仅凭一行仿造文本蒙混过关的 fail-open。

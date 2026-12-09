@@ -364,11 +364,7 @@ rr3_step_10
 # Python 标准库脚本（无外网依赖）；python3 缺位按 SKIP 纪律明说不放行静默。
 printf '\n=== ⑫ 质量度量门（重复率 / 圈复杂度 / panic 落点 / 函数名长度 / 长睡） ===\n'
 if command -v python3 >/dev/null 2>&1; then
-  if python3 ci/audit/metrics.py; then
-    :
-  else
-    fail=1
-  fi
+  run_audit "⑫ 质量度量" python3 ci/audit/metrics.py
 else
   printf 'SKIP  ⑫ python3 缺位——质量度量门不执行（CI runner 自带 python3）\n'
 fi
@@ -404,9 +400,7 @@ rr3_step_16
 # registry 方法；扫面打空即门禁失效（fail-closed）。
 printf '\n=== ⑮ 锁内 I/O 门（lock·log 同行 / 条件位临时 guard / 直调 reg 日志方法） ===\n'
 if command -v python3 >/dev/null 2>&1; then
-  if ! python3 ci/audit/lockio_audit.py; then
-    fail=1
-  fi
+  run_audit "⑮ 锁内 I/O" python3 ci/audit/lockio_audit.py
 else
   printf 'SKIP  ⑮ python3 缺位——锁内 I/O 门不执行（CI runner 自带 python3）\n'
 fi
@@ -419,12 +413,8 @@ fi
 # 编译（非 unix 目标字段不可达），不进账。
 printf '\n=== ⑪ 豁免账（allow(dead_code) / allow(unused_imports) 逐项理由与解除条件） ===\n'
 if command -v python3 >/dev/null 2>&1; then
-  if ! python3 ci/audit/allow_ledger.py --self-test; then
-    fail=1
-  fi
-  if ! python3 ci/audit/allow_ledger.py; then
-    fail=1
-  fi
+  run_audit "⑪ 豁免账自检" python3 ci/audit/allow_ledger.py --self-test
+  run_audit "⑪ 豁免账" python3 ci/audit/allow_ledger.py
 else
   printf 'SKIP  ⑪ python3 缺位——死码豁免账不执行（CI runner 自带 python3）\n'
 fi
@@ -447,35 +437,21 @@ printf '\n=== ⑲ 流水线结构审计（自检 + 结构：并发组/超时/act
 # 巡检工具自检（批712）：`ci-status.sh --self-test`（含 CACHE 分族/判据渲染）此前
 # 只在 CI gate 跑——改过的判据在本地无人执法，"本地全绿、推送后红"是同一类缺口
 # （⑲ 批646 立的初衷）。它离线可跑，不取真数据、不触网。
-if ! bash ci/ci-status.sh --self-test; then
-  fail=1
-fi
+run_audit "⑲ 巡检工具自检" bash ci/ci-status.sh --self-test
 if command -v python3 >/dev/null 2>&1; then
-  if ! python3 ci/audit/workflows_audit.py --self-test; then
-    fail=1
-  fi
-  if ! python3 ci/audit/workflows_audit.py; then
-    fail=1
-  fi
+  run_audit "⑲ 流水线结构审计自检" python3 ci/audit/workflows_audit.py --self-test
+  run_audit "⑲ 流水线结构审计" python3 ci/audit/workflows_audit.py
   # 缓存出清政策/机制自检（批727）：前缀匹配与清单解析是删除动作的唯一判据，
   # 不能只在工作流真跑时才验证——删除是破坏性动作，错一行就误删在用键。
-  if ! python3 ci/audit/cache_prune.py --self-test; then
-    fail=1
-  fi
+  run_audit "⑲ 缓存出清自检" python3 ci/audit/cache_prune.py --self-test
   # esp 逐档耗时读口自检（批739）：注解筛选错了会把"没有耗时"报成漂移，
   # 读口自身先钉住（真跑由人工/巡检按 run id 触发，不进退出码）。
-  if ! python3 ci/audit/esp_times.py --self-test; then
-    fail=1
-  fi
+  run_audit "⑲ esp 耗时读口自检" python3 ci/audit/esp_times.py --self-test
   # 门禁步骤清单（批700 并门）：check.sh 的 `=== … ===` 步骤行必须与
   # baseline/gate_steps.txt 逐字同序。它原先只在 CI gate 跑——本轮加 ⑪ 步就是
   # "本地全绿、推送后红"的实证（同一类缺口，⑲ 批646 立的初衷）。判据与 CI 同源。
-  if ! python3 ci/audit/gate_steps_audit.py --self-test; then
-    fail=1
-  fi
-  if ! python3 ci/audit/gate_steps_audit.py; then
-    fail=1
-  fi
+  run_audit "⑲ 门禁步骤清单自检" python3 ci/audit/gate_steps_audit.py --self-test
+  run_audit "⑲ 门禁步骤清单" python3 ci/audit/gate_steps_audit.py
 else
   printf 'SKIP  ⑲ python3 缺位——流水线结构审计不执行（CI runner 自带 python3）\n'
 fi
@@ -485,9 +461,7 @@ fi
 # 本机装了 cargo-deny 即按同一脚本、同一策略（.cargo/deny.toml）审计全部工程根；
 # 未装按脚本自身纪律 SKIP 明说（CI 用 --strict 把工具缺位判红，禁止 SKIP 冒充通过）。
 printf '\n=== ⑳ 供应链审计（许可证/公告/来源白名单；cargo-deny 缺位 SKIP，CI --strict） ===\n'
-if ! bash ci/platform/supply-audit.sh; then
-  fail=1
-fi
+run_audit "⑳ 供应链" bash ci/platform/supply-audit.sh
 
 printf '\n=== 汇总 ===\n'
 if [ "$fail" -eq 0 ]; then
