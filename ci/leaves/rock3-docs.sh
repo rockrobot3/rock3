@@ -1,43 +1,27 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# docs 管理仓门禁（ADR-0032 P6 / ADR-0034 裁定 6）。
+# rock3-docs 管理仓门禁（ADR-0032 P6 / ADR-0034 裁定 6）。
 # 管理仓只判本域清单、叶子在位、公开面泄漏与公开叶不越界；
 # 文档内部判据住各集中叶门禁 ci/leaves/docs-*.sh，泄漏规则与豁免表住闭源叶。
+# 名册四查与 modules 管理仓共用 ci/lib/leaf_admin.py；可见性/公开面判据是本仓专有。
 set -uo pipefail
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)" || {
-  echo "ERROR: 无法定位 docs 管理仓根" >&2
-  exit 1
-}
-rock3_root="${ROCK3_ROOT:-$(cd "$script_dir/../.." && pwd)}"
-root="$rock3_root/$(basename "${BASH_SOURCE[0]:-$0}" .sh)"
-command -v python3 >/dev/null 2>&1 || {
-  echo "FAIL  管理仓门禁需要 python3" >&2
-  exit 1
-}
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../lib" && pwd)/leaf_common.sh"
+rr3_leaf_init rock3-docs rock3-docs
+rr3_leaf_need_py rock3-docs
 
-python3 - "$root" <<'PY'
+rc=0
+PYTHONPATH="$RR3_LEAF_LIB_DIR" python3 - "$root" <<'PY' || rc=1
 import pathlib
 import posixpath
 import re
-import subprocess
 import sys
 import tomllib
 
-root = pathlib.Path(sys.argv[1])
-bad = []
-manifest = root / "docs.toml"
-if not manifest.is_file():
-    print("  docs.toml 不存在")
-    sys.exit(1)
-try:
-    data = tomllib.loads(manifest.read_text(encoding="utf-8"))
-except Exception as exc:  # noqa: BLE001
-    print(f"  docs.toml 解析失败: {exc}")
-    sys.exit(1)
+from leaf_admin import rr3_gate_bad, rr3_manifest, rr3_repo_bad, rr3_row_bad
 
-repo = data.get("repo", {})
-if repo.get("kind") != "manager":
-    bad.append(f"docs.toml [repo].kind={repo.get('kind')!r} 应为 manager")
+root = pathlib.Path(sys.argv[1])
+data = rr3_manifest(root, "docs.toml")
+bad = rr3_repo_bad(data, "docs.toml")
 leaves = data.get("leaf") or {}
 if not leaves:
     bad.append("docs.toml 无 [leaf.*] 条目")
@@ -45,24 +29,14 @@ if not leaves:
 seen_names, seen_paths = set(), set()
 public_dirs = []
 for key, leaf in leaves.items():
-    name, url = leaf.get("name", key), leaf.get("url", "")
-    rel, vis = str(leaf.get("path", "")), leaf.get("visibility", "")
-    if not name or not rel or not url:
-        bad.append(f"{key}: 叶子缺 name/path/url")
-        continue
+    vis = leaf.get("visibility", "")
+    name = leaf.get("name", key)
     if vis not in ("public", "closed"):
         bad.append(f"{name}: visibility 只能是 public|closed，实际 {vis!r}")
-    if not url.startswith("git@"):
-        bad.append(f"{name}: AtomGit 地址必须是 SSH，实际 {url}")
-    if rel.startswith("/") or ".." in pathlib.PurePosixPath(rel).parts:
-        bad.append(f"{name}: 叶子路径必须是仓内相对路径，实际 {rel!r}")
+    row_bad, name, rel, ok = rr3_row_bad(key, leaf, seen_names, seen_paths)
+    bad += row_bad
+    if not ok:
         continue
-    if name in seen_names:
-        bad.append(f"重复叶名 {name}")
-    if rel in seen_paths:
-        bad.append(f"重复叶路径 {rel}")
-    seen_names.add(name)
-    seen_paths.add(rel)
     leaf_dir = root / rel
     # 闭源叶缺席是环境事实（GitHub runner 无私有叶访问），不是结构错：明示跳过
     # 该叶判据；公开叶缺席仍是红。授权环境（本机/AtomGit）照常全判。缺席判据看
@@ -73,8 +47,7 @@ for key, leaf in leaves.items():
         print(f"SKIP  闭源叶未检出（{rel}）——本环境无私有叶访问，该叶判据跳过")
     elif not leaf_dir.is_dir():
         bad.append(f"{name}: 挂载路径不存在 {rel}")
-    if not (root.parent / "ci" / "leaves" / f"{name}.sh").is_file():
-        bad.append(f"{name}: 缺少集中门禁 ci/leaves/{name}.sh")
+    bad += rr3_gate_bad(root, name)
     if not closed_absent and not (leaf_dir / "README.md").is_file():
         bad.append(f"{name}: 缺少 README.md")
     if vis == "public":
@@ -157,7 +130,7 @@ if bad:
     print("\n".join(f"  {item}" for item in bad[:40]))
     sys.exit(1)
 print(f"PASS  docs.toml 声明 {len(leaves)} 个叶子，路径/远端/可见性/门禁在位")
-
-print("PASS  docs 管理仓门禁通过")
-sys.exit(0)
 PY
+
+[ "$rc" -eq 0 ] || fail=1
+rr3_leaf_done rock3-docs

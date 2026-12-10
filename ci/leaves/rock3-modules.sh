@@ -1,71 +1,35 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# modules 管理仓门禁（ADR-0032 裁定 6）。
+# rock3-modules 管理仓门禁（ADR-0032 裁定 6）。
 # 只判本域清单与叶子在位；各模块叶的独立门禁集中在 ci/leaves/rr3-*.sh，由伞仓聚合执行；
-# 不复制任何模块内部判据。
+# 不复制任何模块内部判据。名册四查与 docs 管理仓共用 ci/lib/leaf_admin.py。
 set -uo pipefail
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)" || {
-  echo "ERROR: 无法定位 modules 管理仓根" >&2
-  exit 1
-}
-rock3_root="${ROCK3_ROOT:-$(cd "$script_dir/../.." && pwd)}"
-root="$rock3_root/$(basename "${BASH_SOURCE[0]:-$0}" .sh)"
-fail=0
+. "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../lib" && pwd)/leaf_common.sh"
+rr3_leaf_init rock3-modules rock3-modules
+rr3_leaf_need_py rock3-modules
 
-if ! command -v python3 >/dev/null 2>&1; then
-  echo "FAIL  管理仓门禁需要 python3" >&2
-  exit 1
-fi
-
-if ! python3 - "$root" <<'PY'
+if PYTHONPATH="$RR3_LEAF_LIB_DIR" python3 - "$root" <<'PY'
 import pathlib
 import sys
-import tomllib
+
+from leaf_admin import rr3_gate_bad, rr3_manifest, rr3_repo_bad, rr3_row_bad
 
 root = pathlib.Path(sys.argv[1])
-bad = []
-manifest = root / "modules.toml"
-if not manifest.is_file():
-    print("  modules.toml 不存在")
-    sys.exit(1)
-try:
-    data = tomllib.loads(manifest.read_text(encoding="utf-8"))
-except Exception as exc:  # noqa: BLE001
-    print(f"  modules.toml 解析失败: {exc}")
-    sys.exit(1)
-
-repo = data.get("repo", {})
-if repo.get("kind") != "manager":
-    bad.append(f"modules.toml [repo].kind={repo.get('kind')!r} 应为 manager")
+data = rr3_manifest(root, "modules.toml")
+bad = rr3_repo_bad(data, "modules.toml")
 leaves = data.get("leaf") or {}
 if not leaves:
     bad.append("modules.toml 无 [leaf.*] 条目")
 
-seen_names = set()
-seen_paths = set()
+seen_names, seen_paths = set(), set()
 for key, leaf in leaves.items():
-    name = leaf.get("name", key)
-    url = leaf.get("url", "")
-    rel = str(leaf.get("path", ""))
-    if not name or not rel or not url:
-        bad.append(f"{key}: 叶子缺 name/path/url")
+    row_bad, name, rel, ok = rr3_row_bad(key, leaf, seen_names, seen_paths)
+    bad += row_bad
+    if not ok:
         continue
-    if not url.startswith("git@"):
-        bad.append(f"{name}: AtomGit 地址必须是 SSH，实际 {url}")
-    if rel.startswith("/") or ".." in pathlib.PurePosixPath(rel).parts:
-        bad.append(f"{name}: 叶子路径必须是仓内相对路径，实际 {rel!r}")
-        continue
-    if name in seen_names:
-        bad.append(f"重复叶名 {name}")
-    if rel in seen_paths:
-        bad.append(f"重复叶路径 {rel}")
-    seen_names.add(name)
-    seen_paths.add(rel)
-    leaf_dir = root / rel
-    if not leaf_dir.is_dir():
+    if not (root / rel).is_dir():
         bad.append(f"{name}: 挂载路径不存在 {rel}")
-    if not (root.parent / "ci" / "leaves" / f"{name}.sh").is_file():
-        bad.append(f"{name}: 缺少集中门禁 ci/leaves/{name}.sh")
+    bad += rr3_gate_bad(root, name)
 
 if not (root / "README.md").is_file():
     bad.append("管理仓缺少 README.md")
@@ -76,13 +40,9 @@ if bad:
 print(f"PASS  modules.toml 声明 {len(leaves)} 个叶子，路径/远端/门禁在位")
 PY
 then
-  echo "FAIL  modules 管理仓清单"
+  :
+else
+  echo "FAIL  rock3-modules 管理仓清单"
   fail=1
 fi
-
-if [ "$fail" -eq 0 ]; then
-  echo "PASS  modules 管理仓门禁通过"
-else
-  echo "FAIL  modules 管理仓门禁存在失败项" >&2
-fi
-exit "$fail"
+rr3_leaf_done rock3-modules
