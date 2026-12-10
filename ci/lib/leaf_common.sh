@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: Apache-2.0
+# 叶子仓门禁公共骨架（ADR-0032 P4/P5）。十一份拷贝粘贴的骨架是重复热点主源
+# （批851 实测：ci/leaves/*.sh 占全仓重复行 80%+），本文件收拢其中公共面，各
+# ci/leaves/*.sh 只留"本仓根 + 本仓专有判据"。
+#
+# 用法（调用方 `set -uo pipefail` 后 source）：
+#   rr3_leaf_init <leaf> <rel-root>      # 建立 rock3_root/root/fail
+#   rr3_leaf_need_py <leaf>              # python3 缺位即退（无 tomllib 无从判 TOML）
+#   rr3_leaf_git <leaf> [shell]          # 追踪面绝对路径 + 仓面卫生（shell 档多判展开截断）
+#   rr3_leaf_cargo <leaf> <dir> [ws]     # cargo check --locked（ws 档带 --workspace）
+#   rr3_leaf_done <leaf>                 # PASS/FAIL 汇总并 exit
+# 判据只读写 $root/$fail 两个全局；失败一律 FAIL 行 + fail=1，不中途 exit。
+#
+# 仓根的定位锚是**本文件**（ci/lib/），不是调用方脚本——函数里的 BASH_SOURCE[0]
+# 指向定义处，用它求 ../.. 才会恒等于伞仓根，与调用方从哪个目录起跑无关。
+
+RR3_LEAF_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+
+rr3_leaf_init() {
+  local leaf="$1" rel="$2"
+  if [ -z "$leaf" ] || [ -z "$rel" ]; then
+    echo "ERROR: rr3_leaf_init 需要 <leaf> <rel-root> 两个实参" >&2
+    exit 1
+  fi
+  rock3_root="${ROCK3_ROOT:-$(cd "$RR3_LEAF_LIB_DIR/../.." && pwd)}"
+  root="$rock3_root/$rel"
+  fail=0
+}
+
+rr3_leaf_need_py() {
+  local leaf="$1"
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "FAIL  ${leaf} 叶门禁需要 python3（tomllib 3.11+）" >&2
+    exit 1
+  fi
+}
+
+# 追踪面不得含本机绝对路径（拆叶后伞仓 ⑬ 只看得见自己的索引，叶子自审）。
+rr3_leaf_abs() {
+  local leaf="$1"
+  if git -C "$root" grep -IE -n -e '/Users/[A-Za-z0-9._-]+/' -e 'C:\\Users\\' -- . >/dev/null 2>&1; then
+    echo "FAIL  ${leaf} 仓追踪面含本机绝对路径"
+    fail=1
+  else
+    echo "PASS  ${leaf} 仓追踪面无本机绝对路径"
+  fi
+}
+
+# 仓面卫生三查：构建目录入册、源码未入册、（可选）shell 变量展开后紧跟非 ASCII。
+# 三查共用一行 PASS，避免"绿了但哪条没查"的糊账；任一红即点名具体条目。
+rr3_leaf_hygiene() {
+  local leaf="$1" shell="${2:-}" hy_bad=0 hy_out feat="无构建目录/无未入册源码"
+  hy_out="$(git -C "$root" ls-files -- . | grep -E '(^|/)(target|build|node_modules)/' | head -5)"
+  if [ -n "$hy_out" ]; then
+    echo "FAIL  ${leaf} 仓追踪面含构建目录（target/build/node_modules）:"
+    printf '%s\n' "$hy_out"
+    hy_bad=1
+  fi
+  hy_out="$(git -C "$root" status --porcelain --untracked-files=normal \
+    -- '*.rs' '*.toml' '*.py' '*.json' '*.html' '*.sh' | grep '^??' | head -5)"
+  if [ -n "$hy_out" ]; then
+    echo "FAIL  ${leaf} 仓源码未入册（度量/构建会漏）:"
+    printf '%s\n' "$hy_out"
+    hy_bad=1
+  fi
+  if [ "$shell" = "shell" ]; then
+    feat="$feat/无展开截断"
+    hy_out="$(rr3_leaf_shell_var_scan)"
+    if [ -n "$hy_out" ]; then
+      echo "FAIL  ${leaf} 仓 shell 变量展开后紧跟非 ASCII（bash 3.2 下 unbound，须写 \${name}）:"
+      printf '%s\n' "$hy_out"
+      hy_bad=1
+    fi
+  fi
+  if [ "$hy_bad" -eq 0 ]; then
+    echo "PASS  ${leaf} 仓面卫生（${feat}）"
+  else
+    fail=1
+  fi
+}
+
+# shell 变量展开后紧跟非 ASCII 的扫描（bash 3.2 把 $var 后紧跟的多字节字符并入
+# 变量名，展开即 unbound）。逐文件走 awk，保持与旧骨架同一判据、同一取前 5 条。
+rr3_leaf_shell_var_scan() {
+  git -C "$root" -c core.quotepath=false ls-files '*.sh' | while IFS= read -r f; do
+    LC_ALL=C awk -v F="$f" '
+      { line=$0; sub(/^[ \t]+/,"",line); if (line ~ /^#/) next }
+      match($0, /\$[A-Za-z_][A-Za-z0-9_]*/) {
+        nxt = substr($0, RSTART+RLENGTH, 1);
+        if (nxt != "" && nxt !~ /^[ -~]$/) print F ": " $0;
+      }' "$root/$f" 2>/dev/null
+  done | head -5
+}
+
+# 追踪面与磁盘对账：索引里有、文件没了 = 拆叶/改名漏提交。
+rr3_leaf_index() {
+  local leaf="$1" gone
+  gone="$(git -C "$root" ls-files -z -- . | while IFS= read -r -d '' f; do
+    [ -e "$root/$f" ] || printf '%s\n' "$f"
+  done | head -5)"
+  if [ -n "$gone" ]; then
+    echo "FAIL  ${leaf} 仓索引与文件对不上（追踪了不存在的文件）:"
+    printf '%s\n' "$gone"
+    fail=1
+  fi
+}
+
+# 编译面：cargo 缺位即红（叶门禁要证明本仓工程能编译，缺工具不是 SKIP 的理由）。
+rr3_leaf_cargo() {
+  local leaf="$1" dir="$2" mode="${3:-crate}"
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "FAIL  ${leaf} 叶门禁需要 cargo（${dir}）" >&2
+    fail=1
+    return
+  fi
+  if [ "$mode" = "ws" ]; then
+    if ( cd "$root/$dir" && cargo check --locked -q --all-targets --workspace ); then
+      echo "PASS  $leaf/$dir workspace 编译"
+    else
+      echo "FAIL  $leaf/$dir workspace 编译"
+      fail=1
+    fi
+  else
+    if ( cd "$root/$dir" && cargo check --locked -q --all-targets ); then
+      echo "PASS  $leaf/$dir 编译"
+    else
+      echo "FAIL  $leaf/$dir 编译"
+      fail=1
+    fi
+  fi
+}
+
+rr3_leaf_done() {
+  local leaf="$1"
+  if [ "$fail" -eq 0 ]; then
+    echo "PASS  ${leaf} 叶子仓独立门禁通过"
+  else
+    echo "FAIL  ${leaf} 叶子仓独立门禁存在失败项" >&2
+  fi
+  exit "$fail"
+}
+
+# 模块叶标准流程（六模块同形）：结构判据 → 索引对账 → 追踪面 → 仓面卫生 → 收尾。
+# 仓根取 `rock3-modules/<leaf>`；模块名由 leaf_module_check.py 从目录名派生。
+rr3_leaf_module() {
+  local rel="$1" leaf
+  leaf="$(basename "$rel")"
+  rr3_leaf_init "$leaf" "$rel"
+  rr3_leaf_need_py "$leaf"
+  if python3 "$RR3_LEAF_LIB_DIR/leaf_module_check.py" "$root"; then
+    :
+  else
+    echo "FAIL  ${leaf} 仓结构与语法"
+    fail=1
+  fi
+  if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    rr3_leaf_index "$leaf"
+    rr3_leaf_abs "$leaf"
+    rr3_leaf_hygiene "$leaf"
+  else
+    echo "FAIL  ${leaf} 不在 git 工作树内（门禁拒绝在无法核对的面放行）"
+    fail=1
+  fi
+  rr3_leaf_done "$leaf"
+}
