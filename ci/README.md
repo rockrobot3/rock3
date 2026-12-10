@@ -96,7 +96,7 @@
 | 生产面整读点（⑨-aa，批823/824/827/828/829/831） | `audit/read_face.py`（`check.sh` ⑨-aa） | 自检四例（`read_to_string` 命中 / 整文件 `read` 命中 / `cfg(test)` 块放行 / 注释放行）；真仓往 `rrd/src/axis.rs` 生产段注入 `std::fs::read_to_string` → `rock3-base/runtime/services/rrd/src/axis.rs:41` 点名、rc=1；批827 扩 `rock3-base/ota`、批828 扩 `rock3-tools/cli/rr3-ctl`、批829 扩板侧 `rock3-tools/firmware/pi-periph-base`、批831 扩 `rock3-tools/cli/rr3-pack`，生产源零命中 rc=0（份数以实跑为准） |
 | 门禁步骤清单 | `audit/gate_steps_audit.py` | 批437：清单追加 `⑳ zz` → 第 32 步缺失 |
 | 判据脚本接线 | `audit/wiring_audit.py`（check.sh ⑲） | 批858 立门：自检五例（接线完整零误报 / 孤儿点名 / 空理由豁免 / 过期豁免 / 入口缺失）；真仓塞 `ci/platform/zz-orphan-probe.sh` → `判据脚本不可达 ci/platform/zz-orphan-probe.sh`、rc=1，删掉即 rc=0；生产面无孤儿（两条豁免 = 通配执行 `docs-rock.sh`、矩阵拼名 `esp32s3-periph-base-check.sh`，均带理由且反查"已过期"即红）。批859 扩叶名册判据：自检七例（新增"子模块缺门禁点名 / 补齐后转绿"）；真仓临时移走 `ci/leaves/rock3-profiles.sh` → `叶门禁缺失 ci/leaves/rock3-profiles.sh`、rc=1，还原即 rc=0 |
-| 漂红巡检 | `ci-status.sh` ＋ `lib/ci_verdict.py` | 批440：真红 run `46409385131` 点名 2 个 job 与失败步骤；批466：真取消作业（run `46479246006` 的 `host-macos`，runner 未获取）点名并标因；批471：真取消 run `46507810837` 分类 rc=2（仅取消作业计未定、打印"覆盖未发生"）；批479：真实 platforms run 逐腿配名打印 `CHIPS  五芯片具名腿 5/5`（缺腿夹具自检 rc=2）；批484：真实巡检打印 `RATE  剩余 12/60（匿名）`，自检两例（头缺失明说未知）；批486：真实巡检打印 `SLOW  最慢腿 esp32-gates / ESP32（classic）  19.1 min`（取数同 jobs 响应），自检两例（取最长/在跑不参与）；批694：真实巡检打印 `CACHE  9.76/10 GB（esp 8.64 / rust 0.79 / apt 0.31 / docker 0.03）最旧未访问 3 天：…`，越 90% 追加一行告警，判据住 `lib/ci_cache.py`（自检四例：分族/告警线/坏时间戳/空表），条数以输出为准；批805：真实 outage 期间打印 `OUTAGE  GitHub Actions: major_outage（外部故障；缺 run 按未定计，不是覆盖缺口）`，自检三例（operational/outage/坏档） |
+| 漂红巡检 | `ci-status.sh` ＋ `lib/ci_verdict.py` | 批440：真红 run `46409385131` 点名 2 个 job 与失败步骤；批466：真取消作业（run `46479246006` 的 `host-macos`，runner 未获取）点名并标因；批471：真取消 run `46507810837` 分类 rc=2（仅取消作业计未定、打印"覆盖未发生"）；批479：真实 platforms run 逐腿配名打印 `CHIPS  五芯片具名腿 5/5`（缺腿夹具自检 rc=2）；批484：真实巡检打印 `RATE  剩余 12/60（匿名）`，自检两例（头缺失明说未知）；批486：真实巡检打印 `SLOW  最慢腿 esp32-gates / ESP32（classic）  19.1 min`（取数同 jobs 响应），自检两例（取最长/在跑不参与）；批694：真实巡检打印 `CACHE  9.76/10 GB（esp 8.64 / rust 0.79 / apt 0.31 / docker 0.03）最旧未访问 3 天：…`，越 90% 追加一行告警，判据住 `lib/ci_cache.py`（自检四例：分族/告警线/坏时间戳/空表），条数以输出为准；批805：真实 outage 期间打印 `OUTAGE  GitHub Actions: major_outage（外部故障；缺 run 按未定计，不是覆盖缺口）`，自检三例（operational/outage/坏档）；批860：补 85% 管理目标档（自检三例：86% 出"该清了" / 不冒充 90% 的"静默驱逐" / 84% 静默） |
 | 红拍取证（批661） | `ci-status.sh --head <sha>` | 按 `head_sha` 直查历史头 runs（滑出分支 20 条窗口后仍可审计；跳过周程/远端面，只回答该头结论 + 红作业 + 注解原文）。实证 `bc5df39` 的 gate release 红：`RED-HINT` 逐字复现手工四步（失败用例 + `conn.rs:214:10`），rc=1；绿头 `b552941` rc=0、默认模式不变。同批根因修复：`fetch_json_soft` 旧实现只认含 `jobs` 数组的对象，annotations 端点裸数组被误报 `json`——`RED-HINT` 对真实 API 从未成功（自检把取数层 mock 掉）；现按端点声明形状（`jobs`/`array`）走 `rr3_json_shape` 单点，自检补四断言。批664 结构收口：取证面收成 `rr3_audit_exit` 入口早退（正常流程零门，新增补取块结构上进不了取证面），判决/渲染共用 `rr3_verdict_report`；窗口验形抽 `rr3_window_ok` 并补两例自检（条数以 `--self-test` 输出为准） |
 | 周程结论 | `lib/ci_sched.py` ＋ `ci-status.sh` 的 `rr3_aux_merge`（批571 起与发布面共用） | 批570：自检十例（真红/未收口/取消/失活且红时红优先）＋合流六例；真跑五条周程打印 `结论 success` 且 rc 不变——此前同一份响应只读 `created_at`，红 run 出窗口后无人判 |
 | 发布面结论 | `lib/ci_release.py` ＋ `rr3_aux_merge` | 批571：自检六例（绿/真红/取消/未收口/无 run/形状坏）＋CLI 两例；真跑打印 `REL  发布面 publish 最近 run（workflow_dispatch @ dev/hubs-01）：结论 success`——此前标签构建红无判据消费 |
@@ -249,7 +249,10 @@ run 真红也退 1**（批570：周程判据此前只看活性，coverage 与 re
 （GitHub 按滚动窗口算，不保证整点）。**缓存预算**（批694）：每拍打印
 `CACHE  <已用>/10 GB（分族）最旧未访问 N 天：<键>`，越 90% 追加一行"新缓存会被
 静默驱逐"——预算打满后 `actions/cache` 写入失败不报错，构建退化为冷编而 run 仍是
-绿的，唯一症状是"这拍突然慢了"。分族按键前缀（esp 工具链 / cargo 注册表 / rust /
+绿的，唯一症状是"这拍突然慢了"。**管理目标线**（批860，方案 P0「缓存 <85%」）：
+≥85% 但未越 90% 时追加一行"预算 N% ≥ 管理目标 85%——先按 cache-prune 清单清陈旧
+大键"，措辞刻意不借用"静默驱逐"：85% 是"该动手了"的决定，90% 才是"下一次写入
+可能失败"的事实，两条线不可合并。分族按键前缀（esp 工具链 / cargo 注册表 / rust /
 apt / kernel / docker / 其他，批707 改为前缀表：`cargo-esp-…` 不再混进 esp 族），
 越线那行还带驱逐预计（`最旧键 N 天未访问，预计 M 天后释放 X GB`，7 天驱逐线）。
 **换代写窗口**（批783）：未越 90% 但余量小于现存最大单键时，另起一行点名

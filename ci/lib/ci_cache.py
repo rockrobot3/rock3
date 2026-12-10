@@ -13,6 +13,10 @@
 除"总量越 90%"外还判**换代写窗口**（批783）：余量小于现存最大单键时，换代新键
 写入会瞬时越预算，GitHub 按最近访问 LRU 驱逐——可能把仍在用的族误伤，而这一拍
 的 run 照样是绿的。两种风险分开说，越线行负责前者，余量行负责后者。
+
+三档判读（2026-12-10 批860 补中间档）：≥90% = 下一次写入可能静默失败（事实）；
+≥85% = 方案 P0 的管理目标，该动手清陈旧键（决定）；两条线语义不同不可合并，
+85% 行不借用"静默驱逐"措辞——读者不该把"该清了"读成"已经写失败了"。
 """
 
 import json
@@ -23,6 +27,10 @@ from datetime import datetime, timezone
 BUDGET_GB = 10.0
 # 告警线：留一成余量给"新键首次写入"，避免正好卡在满额时静默失败。
 WARN_PCT = 90.0
+# 管理目标线（方案 P0「缓存 <85%」）：低于硬风险线，提前一代给出"该清了"的信号，
+# 让清洁动作发生在还有余量的时候。两条线语义不同，不可合并：90% 是"下一次写入
+# 可能静默失败"的事实，85% 是"我们已经该动手"的决定。
+TARGET_PCT = 85.0
 # 驱逐线：超过 N 天未访问的缓存由 GitHub 自动清理（不占写入失败判定）。
 EVICT_DAYS = 7
 # 键名在行内的显示宽度（长的哈希尾巴对诊断无益，族名+版本才是要看的）。
@@ -124,6 +132,13 @@ def render(s):
             "CACHE  预算 %.0f%% ≥ %.0f%%——新缓存会被静默驱逐（构建退化为冷编，run 仍绿）；"
             "先清陈旧大键%s（本行只诊断，不改退出码）" % (s["pct"], WARN_PCT, s["evict_note"])
         )
+    elif s["pct"] >= TARGET_PCT:
+        # 管理目标线（方案 P0「缓存 <85%」）：此刻还写得进去，但已没有换代余量——
+        # 与 90% 那句分开说，读者不会把"该清了"读成"已经写失败了"。
+        out.append(
+            "CACHE  预算 %.0f%% ≥ 管理目标 %.0f%%——先按 cache-prune 清单清陈旧大键%s"
+            "（只诊断，不改退出码）" % (s["pct"], TARGET_PCT, s["evict_note"])
+        )
     elif s["truncated"]:
         # 响应只取到前 N 条（API 分页上限）：总量与余量都是下界，越线判据可能
         # 漏报——宁可多说一句，也不让"预算看着还行"掩盖更大部分（批792）。
@@ -173,6 +188,25 @@ def _self_test():
     check("越线告警", len(warn) == 2 and "静默驱逐" in warn[1])
     check("告警带驱逐预计", "3 天后释放 5.00 GB" in warn[1])
     check("越线不叠余量行", all("余量" not in line for line in warn))
+    # 管理目标线（方案 P0「<85%」）：86% 该出"该清了"，但措辞不得冒充 90% 的
+    # "写不进去"。8 条 1.075 GB 摊开，余量 1.4 GB > 最大单键 1.075 GB，排除余量行干扰。
+    tgt = {
+        "actions_caches": [
+            {"key": "esp-ubuntu24-esp32-%d-v0.17.1" % i, "size_in_bytes": 1_075_000_000,
+             "last_accessed_at": "2026-12-05T00:00:00Z"} for i in range(8)
+        ]
+    }
+    tout = render(summarize(tgt, now=now))
+    check("管理目标线 86% 出提示", len(tout) == 2 and "管理目标 85%" in tout[1])
+    check("目标线不冒充硬告警", "静默驱逐" not in tout[1] and "余量" not in tout[1])
+    # 84%：同一形状但未到目标线——只出一行（不许提前喊狼）。
+    calm = {
+        "actions_caches": [
+            {"key": "esp-ubuntu24-esp32-%d-v0.17.1" % i, "size_in_bytes": 1_050_000_000,
+             "last_accessed_at": "2026-12-05T00:00:00Z"} for i in range(8)
+        ]
+    }
+    check("目标线以下静默", len(render(summarize(calm, now=now))) == 1)
     # 换代写窗口（批783）：总量未越 90%，但余量 1.74 GB 小于最大单键 2.96 GB。
     near = {
         "actions_caches": [
