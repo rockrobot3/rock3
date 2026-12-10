@@ -66,7 +66,7 @@
 | ⑬ | `steps/13.sh`（git grep + git status + 三条 audit） | 仓面卫生门：追踪文件无本机绝对路径（规则正文/回执存档仅行内代码里的反例豁免，判据单点 `audit/path_scan.py` 剥围栏代码块与等长反引号配对，代码外出现即红，批447）、无构建目录、源码类新件必须入册、shell `$name` 后接非 ASCII 即红、提交信息与身份无本机标识、`.rs` 的 `include_str!/include_bytes!` 相对路径必须可解析（批430：搬层后路径落空是编译期才炸的错） |
 | ⑭ | `steps/14.sh` | 装载门体量基线门（裁-13/基-38）：装配单锚函数的块行数、`read_to_string` 样板数、rr-registry 同形函数数按 `gate-size-baseline.txt` 只降不升；锚函数缺失、基线形状坏、同形函数扫面打空或计数为 0 即红（fail-closed） |
 | ⑮ | `python3 ci/audit/lockio_audit.py`（先 `--self-test`） | 锁内 I/O 门：`lock·log` 同行 / 条件位临时 guard 延寿到块体 / 直调会写待落盘日志的 registry 方法（单行与跨行方法链同禁）；扫面打空即门禁失效；gate `scripts` 同源执法 |
-| ⑯ | `steps/16.sh` | 源文件行数门：每个 `.rs/.py/.sh` <500 行（铁律，2026-11-22 收紧）；按 `gate-lines-baseline.txt` 只降不升 |
+| ⑯ | `steps/16.sh` | 源文件行数门：每个 `.rs/.py/.sh` <500 行（铁律，2026-11-22 收紧）；按 `gate-lines-baseline.txt` 只降不升；2026-12-10 补 400 管理档（`warn_400`，方案 P0「无新增 400+ 行文件」，存量 33 只降不升） |
 | ⑰ | `steps/17.sh`（`python3 ci/audit/release_sets.py`，自检在 gate `scripts`） | 发布/部署面清单对拍：仓内真值（`rock3-modules/rr3-*/module.toml`）/ 发布策略（`PUBLISH_MODULES` + publish.yml 构建循环）/ 镜像（stage-image 两处装机 + image-smoke 起齐与阈值）/ 板侧派生（pack-bundle、pack-arm64 走 `runtime-members` 且留 brain 例外）必须同一集合；缺/多逐项点名 |
 | ⑱ | `python3 ci/audit/two_track.py --self-test` ＋ `--root .`（`steps/18.sh`） | 两轨启动参数对表（批498）：出厂轨 S99rrd（`post-build.sh` heredoc）与发行版轨 `rrd.service` 的 `--socket/--contracts/--profile` 三参数、`RR3_REBOOT_OK=1`、`amixer -c Device sset PCM 100%` 必须同源——批469–476 的对表是一次性人工动作，只改一边此前不会红（buildroot 断言只核 S99rrd 自身接线串）；自检两例随步执行 |
 | ⑲ | `python3 ci/audit/workflows_audit.py --self-test` ＋ 结构审计（批646）；`python3 ci/audit/wiring_audit.py --self-test` ＋ 接线审计（批858） | 流水线结构审计本地入口：与 gate `scripts` 两步逐字同源（同一脚本，不抄规则）——并发组 / job 超时 / action 版本矩阵 / 权限与失败显形 / 五芯片矩阵腿 / 发布面完整性 / 制品托管 / 入口与命令钉住；此前只在 CI 跑，本地改 workflow 会"本地绿、推送后红"；python3 缺位按 SKIP 明说（同 ⑮）。**接线审计**（批858）：从入口（`check.sh` / `workflows`）做引用可达闭包，`ci/{audit,lib,steps,platform,leaves}` 下任一判据脚本不可达即红——"没人跑"的判据与"被判据删掉"在门禁输出里长得一样，只有可达性判据能把它们分开（批857 的孤儿 `arm64-cross-check.sh` 即此形状）；豁免表只收通配/矩阵拼名两类静态盲区，空理由与过期豁免同红；**叶名册 ↔ 叶门禁**：`.gitmodules` 每个子模块必须有 `ci/leaves/<名>.sh`——聚合器按 `*.sh` 通配执行，漏配一个门禁等于那个仓的独立判据静默不跑 |
@@ -86,7 +86,7 @@
 | ⑪ 死码豁免账 | `audit/allow_ledger.py` | 批699 立门：账实 12 处/5 文件一致即 PASS；自检五例（账实一致 / 源码多出 / 账本多余 / 行形坏 / `cfg_attr` 不进账），实跑曾抓出内层 `#![allow(dead_code)]` 漏计一例 |
 | ⑭ 装载门体量 | `steps/14.sh` | 批436：锚函数注入读表行 20>19、失锚、扫面打空/计数为 0 均红（后两例同批修） |
 | ⑮ 锁内 I/O | `audit/lockio_audit.py` | 批436：R1 临时件与 R3 跨行链（修前曾 PASS）均红；自检四负例 |
-| ⑯ 源文件行数 | `steps/16.sh` | 批439：`git add -N` 造 500 行件 → 硬线 1>0 并点名文件 |
+| ⑯ 源文件行数 | `steps/16.sh` | 批439：`git add -N` 造 500 行件 → 硬线 1>0 并点名文件；批872：400 管理档负例（临时把 `warn_400` 调 10 → `400 档新增` 逐件点名、fail=1），还原后 33=33 转绿 |
 | ⑬ 仓面卫生 | `steps/13.sh` ＋ `audit/path_scan.py` | 批439：`rock3-docs/status.md` 写入本机路径 → `rock3-docs/status.md:264` 点名；批447：回执里裸路径行号点名、跨行行内代码反例放行、剥除语义自检五例；批430 include 路径负例 |
 | ⑰ 发布/部署面 | `audit/release_sets.py` | 批437：临时根删装机循环 `power` → 行 50 点名；自检 13 负例 |
 | 三远端一致性 | `ci-status.sh` 的 `rr3_remote_sync` | 自检两例（本地 bare 仓同哈希放行 / 一远落后点名）；真跑 `REMOTE 三远端同哈希：origin=… github=… gitcode=…`（批568）；批870 同面补**叶钉可达**（`rr3_leaf_pins`）：伞仓钉的 gitlink 必须已在叶仓远端分支历史里——叶仓漏推时递归检出会在六条流水线上同时红，而伞仓三远端一致看不出来；判据只读本地跟踪引用（不触网），三态 ok/ahead/unknown，自检四例（未推点名 / 未推文案给补法 / 已推放行 / 无跟踪引用按未定）；真跑 `SUB  叶钉 7/7 已推（gitlink 在叶远端分支历史里）`，伞仓头已推且叶钉未推时把结论提到未定 |
