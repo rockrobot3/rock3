@@ -96,5 +96,8 @@
 # 2026-12-11 十四降：rr3-pack tests.rs 434 把装配产物断言助手（二进制注入位/
 # 真值件/systemd 单元/模块树与载荷面）拆到 tests/assert.rs，各 stage 用例
 # 共用后独立成册，434 → 349+91，存量 20 → 19。
+# 2026-12-11 十五降：esp32-periph-base httpd/serve.rs 428 把 HTTP 原语（应答/
+# 有界 body 收/URI 与 method 归一）拆到 httpd/serve/req.rs，endpoint 处理臂
+# 与注册面留父模块，428 → 353+83，存量 19 → 18。
 hard_500 = 0
-warn_400 = 19
+warn_400 = 18
