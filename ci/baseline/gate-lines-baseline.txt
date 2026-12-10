@@ -66,5 +66,8 @@
 # 节拍两臂、起轮线程、收口与测试入口）拆到同级 turn_entry.rs；job 装配/结算
 # （rr3_turn_begin/apply）留在 turn.rs 与私有状态同册，字段可见性零放宽。
 # 495 → 370+141，存量 30 → 29。
+# 2026-12-11 五降：rr-ota bootconf.rs 442（生产 240 + 内联测试 201）按仓内同形
+# （bootenv.rs + bootenv/tests.rs）把测试搬到 bootconf/tests.rs，include_str 相对
+# 路径随之多一级；442 → 242+206，存量 29 → 28。
 hard_500 = 0
-warn_400 = 29
+warn_400 = 28
