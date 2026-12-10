@@ -61,41 +61,64 @@ rr3_remote_sync() { # <branch>
   return 0
 }
 
-# 叶钉可达（批870）：伞仓钉的每个 gitlink 都必须已在**叶仓远端分支的历史**里。
-# 叶仓漏推而伞仓照推时，GitHub 的递归检出会在六条流水线上同时失败（"钉的提交不在
-# 叶远端"），而伞仓自己的三远端一致看不出来——这一层此前无人核。判据只读本地对象
-# 库与叶仓的远端跟踪引用（不触网）：跟踪引用含钉提交 = 已推；钉提交领先全部跟踪头
-# = 未推；无跟踪引用 / 历史分叉 = 未定（不武断判红，叶仓可能本机未检出）。
-# 输出 `state:已推/总数[:名字...]`（名字空格分隔，路径不含空格）：
-#   ok:7/7                        全部已推
-#   ahead:5/7:rock3-base ...      未推（伞仓推上去即全红，推送前先补叶仓）
-#   unknown:6/7:rock3-hardware    未定（未检出 / 无跟踪引用 / 历史分叉）
-#   none:0/0                      .gitmodules 缺席（无可核叶）
-rr3_leaf_pins() { # <伞仓根>
-  local root=$1 mods="$1/.gitmodules" n sub path branch pin leaf refs t
-  local total=0 okc=0 found=0 behind=1 ahead="" unk=""
-  [ -f "$mods" ] || {
-    printf 'none:0/0'
-    return 0
-  }
+# 叶钉枚举（批882）：把一层容器（伞仓或已检出的叶仓）的 .gitmodules 展开成四列行：
+# `名字<TAB>容器根<TAB>相对路径<TAB>submodule 键`。名字带父前缀（嵌套叶 = `父/子`），
+# 供判据统一点名；本函数只列不判，状态由 rr3_leaf_pins 的单一循环给出。
+rr3_pin_rows() { # <容器根> <名字前缀>
+  local root=$1 prefix=$2 mods="$1/.gitmodules" n path
+  [ -f "$mods" ] || return 0
   for n in $(git -C "$root" config -f .gitmodules --name-only --get-regexp \
     '^submodule\..*\.path$' 2>/dev/null); do
     path=$(git -C "$root" config -f .gitmodules --get "$n")
-    sub=${n%.path}
-    branch=$(git -C "$root" config -f .gitmodules --get "$sub.branch" 2>/dev/null || true)
-    [ -n "$branch" ] || branch=main
-    leaf="$root/$path"
+    printf '%s\t%s\t%s\t%s\n' "$prefix$path" "$root" "$path" "${n%.path}"
+  done
+}
+
+# 叶钉可达（批870，批882 扩嵌套叶）：各级容器钉的每个 gitlink 都必须已在**叶仓远端
+# 分支的历史**里。叶仓漏推而上层照推时，GitHub 的递归检出会在六条流水线上同时失败
+# （"钉的提交不在叶远端"），而上层自己的三远端一致看不出来。除伞仓一级叶（7 个）外，
+# 已检出且自带 .gitmodules 的叶再列一层（rock3-modules/rr3-*、rock3-docs/docs-*）——
+# 它们漏推同样整片红。判据只读本地对象库与叶仓远端跟踪引用（不触网）：跟踪引用含钉
+# 提交 = 已推；钉提交领先全部跟踪头 = 未推；无跟踪引用 / 历史分叉 = 未定（不武断判红，
+# 叶仓可能本机未检出）。两级共用同一个判据循环，不做任意深递归（本项目最多两级）。
+# 输出 `state:已推/总数[:名字...]`（名字空格分隔，嵌套叶带父前缀如 rock3-modules/rr3-act）：
+#   ok:16/16                            全部已推
+#   ahead:15/16:rock3-modules/rr3-act   未推（上层推上去即全红，推送前先补叶仓）
+#   unknown:15/16:rock3-hardware        未定（未检出 / 无跟踪引用 / 历史分叉）
+#   none:0/0                            .gitmodules 缺席（无可核叶）
+rr3_leaf_pins() { # <上层仓根>
+  local root=$1 rows name cont path sub branch pin leaf refs ref t nest
+  local total=0 okc=0 found=0 behind=1 ahead="" unk=""
+  [ -f "$root/.gitmodules" ] || {
+    printf 'none:0/0'
+    return 0
+  }
+  rows=$(rr3_pin_rows "$root" "")
+  # 嵌套叶（批882）：一级叶已检出且自带 .gitmodules 时再列一层。父叶未检出时列不出
+  # 它的子叶，也就不计数——与"未定"同口径，不冒充已核。
+  while IFS=$'\t' read -r name cont path sub; do
+    [ -n "$path" ] || continue
+    [ -f "$cont/$path/.gitmodules" ] || continue
+    git -C "$cont/$path" rev-parse --git-dir >/dev/null 2>&1 || continue
+    nest=$(rr3_pin_rows "$cont/$path" "$name/")
+    [ -n "$nest" ] && rows="$rows"$'\n'"$nest"
+  done <<<"$rows"
+  while IFS=$'\t' read -r name cont path sub; do
+    [ -n "$path" ] || continue
     total=$((total + 1))
-    pin=$(git -C "$root" ls-tree HEAD -- "$path" 2>/dev/null | awk '{print $3}')
+    pin=$(git -C "$cont" ls-tree HEAD -- "$path" 2>/dev/null | awk '{print $3}')
+    branch=$(git -C "$cont" config -f .gitmodules --get "$sub.branch" 2>/dev/null || true)
+    [ -n "$branch" ] || branch=main
+    leaf="$cont/$path"
     # 未检出的叶仓（CI 浅检出、只 init 了部分子模块）判不了，按未定。
     if [ -z "$pin" ] || ! git -C "$leaf" rev-parse --git-dir >/dev/null 2>&1; then
-      unk="$unk $path"
+      unk="$unk $name"
       continue
     fi
     refs=$(git -C "$leaf" for-each-ref --format='%(refname)' \
       "refs/remotes/*/$branch" 2>/dev/null)
     if [ -z "$refs" ]; then
-      unk="$unk $path"
+      unk="$unk $name"
       continue
     fi
     found=0
@@ -114,11 +137,11 @@ rr3_leaf_pins() { # <伞仓根>
     if [ "$found" -eq 1 ]; then
       okc=$((okc + 1))
     elif [ "$behind" -eq 1 ]; then
-      ahead="$ahead $path"
+      ahead="$ahead $name"
     else
-      unk="$unk $path"
+      unk="$unk $name"
     fi
-  done
+  done <<<"$rows"
   if [ -n "$ahead" ]; then
     printf 'ahead:%d/%d:%s' "$okc" "$total" "${ahead# }"
   elif [ -n "$unk" ]; then
@@ -129,8 +152,9 @@ rr3_leaf_pins() { # <伞仓根>
   return 0
 }
 
-# 叶钉渲染（批870）：ok 给"几枚已推"；未推逐名点名（先补叶仓再推伞仓）；未定说明
-# 为什么判不了，不冒充红。与 UNPUSHED 同口径——它答"钉有没有出去"，不判流水线结论。
+# 叶钉渲染（批870，批882 含嵌套叶）：ok 给"几枚已推"；未推逐名点名（先补叶仓再推
+# 上层）；未定说明为什么判不了，不冒充红。与 UNPUSHED 同口径——它答"钉有没有出去"，
+# 不判流水线结论。
 rr3_pins_note() { # <rr3_leaf_pins 输出>
   local out=$1 state rest cnt names
   state=${out%%:*}
@@ -139,7 +163,7 @@ rr3_pins_note() { # <rr3_leaf_pins 输出>
   names=${rest#*:}
   case "$state" in
   none) printf 'SUB  无可核叶钉（.gitmodules 缺席）——跳过\n' ;;
-  ok) printf 'SUB  叶钉 %s 已推（gitlink 在叶远端分支历史里）\n' "$cnt" ;;
+  ok) printf 'SUB  叶钉 %s 已推（伞仓与嵌套叶的 gitlink 都在叶远端分支历史里）\n' "$cnt" ;;
   ahead)
     printf 'SUB  叶钉未推：%s（钉的提交不在叶远端分支历史里；先推叶仓，否则递归检出席卷全部流水线）\n' \
       "${names// /,}"

@@ -265,4 +265,46 @@ st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
     printf 'FAIL  self-test/叶无跟踪引用按未定（%s）\n' "$out"
     st_fail=1
   fi
+  # 嵌套叶（批882）：外层叶自带 .gitmodules 时再核一层。外层已推不得掩盖嵌套钉未推，
+  # 嵌套名字须带父前缀；三种关系各断言一次（总数 2 = 外层 leaf + 嵌套 leaf/nest）。
+  local nest="$leaf/nest" n1 n2 p3
+  git init -q "$nest"
+  git -C "$nest" config user.email gate@test
+  git -C "$nest" config user.name gate
+  printf 'n\n' >"$nest/n.txt"
+  git -C "$nest" add . && git -C "$nest" commit -qm nest-one
+  n1=$(git -C "$nest" rev-parse HEAD)
+  printf 'm\n' >"$nest/m.txt"
+  git -C "$nest" add . && git -C "$nest" commit -qm nest-two
+  n2=$(git -C "$nest" rev-parse HEAD)
+  printf '[submodule "nest"]\n\tpath = nest\n\tbranch = dev\n' >"$leaf/.gitmodules"
+  git -C "$leaf" add .gitmodules
+  git -C "$leaf" update-index --add --cacheinfo "160000,$n2,nest"
+  git -C "$leaf" commit -qm pin-nest
+  p3=$(git -C "$leaf" rev-parse HEAD)
+  git -C "$leaf" update-ref refs/remotes/origin/dev "$p3"
+  git -C "$nest" update-ref refs/remotes/origin/dev "$n1"
+  out=$(rr3_leaf_pins "$u")
+  if [ "$out" = "ahead:1/2:leaf/nest" ]; then
+    printf 'PASS  self-test/嵌套叶钉未推点名\n'
+  else
+    printf 'FAIL  self-test/嵌套叶钉未推点名（%s）\n' "$out"
+    st_fail=1
+  fi
+  git -C "$nest" update-ref refs/remotes/origin/dev "$n2"
+  out=$(rr3_leaf_pins "$u")
+  if [ "$out" = "ok:2/2" ]; then
+    printf 'PASS  self-test/嵌套叶钉已推放行\n'
+  else
+    printf 'FAIL  self-test/嵌套叶钉已推放行（%s）\n' "$out"
+    st_fail=1
+  fi
+  git -C "$nest" update-ref -d refs/remotes/origin/dev
+  out=$(rr3_leaf_pins "$u")
+  if [ "$out" = "unknown:1/2:leaf/nest" ]; then
+    printf 'PASS  self-test/嵌套叶无跟踪引用按未定\n'
+  else
+    printf 'FAIL  self-test/嵌套叶无跟踪引用按未定（%s）\n' "$out"
+    st_fail=1
+  fi
 }
