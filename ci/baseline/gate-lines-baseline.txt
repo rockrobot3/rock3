@@ -57,5 +57,7 @@
 # 文件即红，先按职责拆分再评审；拆到 <400 同批下调本值。
 # 2026-12-11 首降：rr-registry topics 的自身形状检查拆到 topics/check.rs
 # （议题模型/查询与判据分件），topics.rs 403 → ~370，存量 33 → 32。
+# 2026-12-11 二降：rrd manifest 的 entry 行改写拆到 manifest/entry.rs（解析事实与
+# 文本改写分件，对外路径再导出不变），manifest.rs 403 → 275，存量 32 → 31。
 hard_500 = 0
-warn_400 = 32
+warn_400 = 31
