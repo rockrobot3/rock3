@@ -14,7 +14,7 @@ import pathlib
 import sys
 import tomllib
 
-from leaf_parse import rr3_parse_tree, rr3_report, rr3_required
+from leaf_parse import rr3_index_rows, rr3_parse_tree, rr3_report, rr3_required
 
 root = pathlib.Path(sys.argv[1])
 bad = rr3_parse_tree(root)
@@ -32,23 +32,10 @@ DOMAINS = {
 try:
     index = tomllib.loads((root / "index.toml").read_text(encoding="utf-8"))
     rows = index.get("machine", [])
-    if not rows:
-        bad.append("index.toml 无 [[machine]] 条目（名册打空即门禁失效）")
-    seen = set()
-    for row in rows:
-        name = row.get("name")
-        for key in ("name", "kind", "mode", "file"):
-            if not row.get(key):
-                bad.append(f"index.toml 条目缺 {key}: {row}")
-        if name in seen:
-            bad.append(f"index.toml 重复机名: {name}")
-        seen.add(name)
-        if row.get("kind") and row["kind"] not in KINDS:
-            bad.append(f"{name}: kind={row['kind']!r} 不在 {sorted(KINDS)}")
-        if row.get("mode") and row["mode"] not in MODES:
-            bad.append(f"{name}: mode={row['mode']!r} 不在 {sorted(MODES)}")
-        if row.get("file") and not (root / row["file"]).is_file():
-            bad.append(f"{name}: 事实表 {row['file']} 不存在")
+    rows_bad, seen = rr3_index_rows(
+        root, index, "machine", ("name", "kind", "mode", "file"),
+        KINDS, MODES, "事实表", "机")
+    bad += rows_bad
 
     domain_names = {}
     for key, subdir in DOMAINS.items():
