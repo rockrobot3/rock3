@@ -81,5 +81,8 @@
 # 2026-12-11 九降：rr3-sense app/boot.rs 428 把四段配置解析（audio/vad/doa/
 # reflex）与通用落槽助手拆到 app/boot/sections.rs，接入编排与配置模型留父模块，
 # 428 → 191+244，存量 25 → 24。
+# 2026-12-11 十降：rr3-interact app/boot/parse.rs 427 把 selftest 期望解析
+# （兜底表情 + wiring/contracts/腿三态预期表）拆到 app/boot/parse/expect.rs，
+# 四段活值面解析留父模块，427 → 314+123，存量 24 → 23。
 hard_500 = 0
-warn_400 = 24
+warn_400 = 23
