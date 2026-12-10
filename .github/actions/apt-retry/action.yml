@@ -3,10 +3,12 @@
 # 机制单点：每轮先刷新索引再装，三次仍失败才红；末次日志经 log-digest 压成一条
 # 可归因注解。调用方只给包名、标题与日志名（策略面），不复制重试骨架。
 #
-# 索引自愈（批883）：缓存还原的索引可能是陈旧/残缺的（2026-12-11 实测 riscv 腿
-# "Package 'binfmt-support' has no installation candidate"，而该包在 noble universe
-# 在册）；安装失败即清空 /var/lib/apt/lists 让下一轮从镜像重建，缓存不再能把
-# 一次索引失鲜放大成三次同样的红。
+# 索引自愈（批883，批892 收窄）：缓存还原的索引可能是陈旧/残缺的（2026-12-11 实测
+# riscv 腿 "Package 'binfmt-support' has no installation candidate"，而该包在 noble
+# universe 在册）；**只有本轮索引刷新成功**才清空 /var/lib/apt/lists 让下一轮从镜像
+# 重建——刷新本身失败时保留现有索引，避免"清了又刷不出来"把一次镜像抖动放大成全量
+# 不可定位（同日 publish 腿实测 "Unable to locate package gcc-riscv64-linux-gnu"，
+# 而同包 platforms 腿成功）。末轮刷新失败时额外点名"镜像/网络"而非缺包。
 #
 # 下载缓存（批670）：`cache: "true"` 时把 apt 索引与 deb 归档跨 run 复用——实测
 # arm64-deb 的 apt 步骤曾独占 22.5min 而 build 仅 2min，慢在镜像下载。缓存是
@@ -61,23 +63,47 @@ runs:
         set -o pipefail
         log="${RUNNER_TEMP:-/tmp}/${APT_LOG}.log"
         ok=0
+        cleared=0
+        fresh=0
         for i in 1 2 3; do
-          sudo apt-get update -qq -o Acquire::Retries=5 2>&1 | tail -3 || \
-            echo "::warning title=${APT_TITLE}::apt-get update 失败（第 ${i} 次），继续尝试安装"
+          fresh=0
+          if sudo apt-get update -qq -o Acquire::Retries=5 2>&1 | tee "${log}.update" | tail -3; then
+            fresh=1
+          else
+            echo "::warning title=${APT_TITLE}::apt-get update 失败（第 ${i} 次），沿用本地索引尝试安装"
+          fi
+          # 索引刷新失败且上一轮已清空本地索引时，本轮没有任何索引可用：安装必然
+          # 报 "Unable to locate package"，再装一次只是把镜像故障误读成缺包。
+          if [ "${fresh}" -eq 0 ] && [ "${cleared}" -eq 1 ]; then
+            echo "::warning title=${APT_TITLE}::索引刷新失败且本地索引已清空（第 ${i} 次），直接重试刷新"
+            sleep 10
+            continue
+          fi
           # shellcheck disable=SC2086
           if sudo apt-get install -y -qq ${APT_PACKAGES} 2>&1 | tee "${log}"; then
             ok=1
             break
           fi
-          # 索引自愈（批883）：缓存还原的 /var/lib/apt/lists 可能陈旧或残缺（如缺
-          # universe 元数据），此时 "has no installation candidate" 会被三次重试
-          # 原样复读——缓存只是加速面，不得变成判红面。失败即清空索引，下一轮从
-          # 镜像重建；debs（/var/cache/apt/archives）保留，重建后仍可复用。
-          sudo rm -rf /var/lib/apt/lists/*
-          echo "::warning title=${APT_TITLE}::安装失败（第 ${i} 次）；已清空 apt 索引，10s 后重建重试"
+          # 索引自愈（批883，批892 收窄）：只在**本轮索引刷新成功**时才清空重建——
+          # 此时安装失败才可能是缓存索引陈旧/残缺（如缺 universe 元数据）。刷新
+          # 本身失败时保留现有索引，避免"清了又刷不出来"把一次镜像抖动放大成全量
+          # 不可定位；debs（/var/cache/apt/archives）始终保留可复用。
+          if [ "${fresh}" -eq 1 ]; then
+            sudo rm -rf /var/lib/apt/lists/*
+            cleared=1
+            echo "::warning title=${APT_TITLE}::安装失败（第 ${i} 次）；已清空 apt 索引，10s 后重建重试"
+          else
+            echo "::warning title=${APT_TITLE}::安装失败（第 ${i} 次）；索引未刷新，保留本地索引，10s 后重试"
+          fi
           sleep 10
         done
         if [ "${ok}" -ne 1 ]; then
+          # 归因分层（批892）：末轮索引是否刷新决定"镜像/网络"还是"包/依赖"——
+          # 刷新失败时 "Unable to locate" 不代表包不存在，先点出真实卡点。
+          if [ "${fresh}" -eq 0 ]; then
+            echo "::error title=${APT_TITLE}::连续 3 次 apt 索引刷新失败（镜像不可达/限流）；末轮 \"Unable to locate\" 是索引缺失所致，不是包不存在——重跑本 job 或稍后再试"
+            tail -3 "${log}.update" 2>/dev/null || true
+          fi
           bash ci/lib/log-digest.sh --title "${APT_TITLE}" --log "${log}" \
             --sig 'unable to locate|has no installation candidate|depends|conflicts|error|404' --tail 3
           exit 1
