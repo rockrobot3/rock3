@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""判据脚本接线审计：每个判据脚本都必须能从门禁入口"走得到"，否则它只是文件。
+
+判据（静态，不执行任何门禁）：
+- 入口（ENTRIES，策略数据）：`ci/check.sh` 与 `.github/workflows/*.yml`；
+- 候选（可被引用的文件）：`ci/**/*.sh`、`ci/**/*.py` 与入口；
+- 边：A 的正文里出现 B 的模块名（词边界），即"A 调到 / 导入 / 转调了 B"；
+- 从入口做可达闭包；`NODES` 里的判据面只要不可达即红（逐条点名）。
+
+为什么需要：判据脚本"没人跑"不会让任何现有门变红——它与"被判据删掉"在门禁
+输出里长得一模一样。2026-12-10 批857 就是这么找到 `ci/platform/arm64-cross-check.sh`
+的（机制已收归 cross-artifacts.sh，只剩一层转调，调用方只有一句提示文本）。
+
+豁免表（ALLOW）只收"静态看不见的调用"，每条必须写清为什么看不见；理由为空即红。
+豁免只能减不能留：已可达的条目算过期豁免，同批删掉（否则表会变成第二个真值）。
+
+用法：
+    wiring_audit.py [--root .]
+    wiring_audit.py --self-test
+退出码：0 = 全部可达；1 = 有孤儿 / 豁免失效 / 入口缺失。
+"""
+
+import argparse
+import pathlib
+import re
+import sys
+import tempfile
+
+# 判据面：这些文件"看起来在守"，跑不到就是静默失效。
+NODES = (
+    "ci/audit/*.py",
+    "ci/lib/*.sh",
+    "ci/lib/*.py",
+    "ci/steps/*.sh",
+    "ci/platform/*.sh",
+    "ci/leaves/*.sh",
+)
+# 入口：只认真正"会被执行"的两个面。状态工具（ci-status.sh）不在此列，它由
+# check.sh 的 ⑲ 段调用，属可达节点而非入口。
+ENTRIES = ("ci/check.sh", ".github/workflows/*.yml")
+# 静态看不见的调用：通配执行、矩阵拼名。理由必须写清"为什么看不见"。
+ALLOW = {
+    "ci/leaves/docs-rock.sh": "由 ci/lib/leaves.sh 按 ci/leaves/*.sh 通配执行，正文里没有逐文件名",
+    "ci/platform/esp32s3-periph-base-check.sh": "workflows 用 ${{ matrix.chip }}-periph-base-check.sh 拼名（esp32/esp32s3 共用一条腿）",
+}
+REF_SUFFIX = ("*.sh", "*.py")
+# 本文件持有全部检测模式（豁免表里写着被豁免的文件名），拿它自己的正文做"谁引用了谁"
+# 会把两条豁免瞬间变成"已可达"。与伞仓 ⑬ 排除 self 同口径：检测器不参与被扫描面，
+# 但仍可作为被引用对象（check.sh 引用了它，它自己在候选里，故不会被判孤儿）。
+SELF = "wiring_audit.py"
+
+
+def rr3_candidates(root):
+    """可被引用的文件全集：ci 下的 .sh/.py + 入口 glob。"""
+    out = []
+    for pat in REF_SUFFIX:
+        out.extend((root / "ci").rglob(pat))
+    for pat in ENTRIES:
+        out.extend(root.glob(pat))
+    return sorted({p for p in out if p.is_file()})
+
+
+def rr3_nodes(root):
+    out = []
+    for pat in NODES:
+        out.extend(root.glob(pat))
+    return sorted({p for p in out if p.is_file()})
+
+
+def rr3_refers(text, name):
+    """正文是否引用了 name（词边界；`docs-rock` 这类带连字符的名字按整名匹配）。"""
+    return re.search(r"(?<![A-Za-z0-9_-])" + re.escape(name) + r"(?![A-Za-z0-9_-])", text) is not None
+
+
+def rr3_reach(root):
+    """从入口做可达闭包；返回 (入口缺失清单, 候选集合, 可达集合)。"""
+    cands = rr3_candidates(root)
+    text = {}
+    for p in cands:
+        try:
+            text[p] = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text[p] = ""
+    entries = [p for pat in ENTRIES for p in root.glob(pat)]
+    missing = [e for e in ENTRIES if not any(root.glob(e))]
+    seen = set(entries)
+    pending = list(entries)
+    while pending:
+        cur = pending.pop()
+        body = "" if cur.name == SELF else text.get(cur, "")
+        for other in cands:
+            if other in seen:
+                continue
+            if rr3_refers(body, other.stem):
+                seen.add(other)
+                pending.append(other)
+    return missing, set(cands), seen
+
+
+def audit(root, allow=None):
+    """返回失败清单（空 = 全绿）。allow 由自检注入，生产用 ALLOW。"""
+    table = ALLOW if allow is None else allow
+    miss, _, seen = rr3_reach(root)
+    bad = [f"入口缺失 {m}（无入口即无从接线，fail-closed）" for m in miss]
+    for node in rr3_nodes(root):
+        if node in seen or str(node.relative_to(root)) in table:
+            continue
+        bad.append(f"判据脚本不可达 {node.relative_to(root)}（没有任何门禁入口链引用它）")
+    for rel, why in table.items():
+        path = root / rel
+        if not path.is_file():
+            bad.append(f"豁免条目指向不存在的文件 {rel}")
+        elif not why.strip():
+            bad.append(f"豁免条目无理由 {rel}（豁免必须写清为什么静态看不见）")
+        elif path in seen:
+            bad.append(f"豁免条目已过期 {rel}（现在可达，删掉这一条）")
+    return bad
+
+
+def self_test():
+    """五例：干净 / 孤儿点名 / 空理由豁免 / 过期豁免 / 入口缺失。"""
+    ok = True
+
+    def check(root, allow, want, note):
+        nonlocal ok
+        got = audit(root, allow)
+        hit = all(any(w in line for line in got) for w in want) if want else not got
+        print(f"{'PASS' if hit else 'FAIL'}  自检：{note}（命中 {len(got)} 条）")
+        for line in got:
+            print(f"      {line}")
+        ok = ok and hit
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        (root / "ci/audit").mkdir(parents=True)
+        (root / "ci/lib").mkdir(parents=True)
+        (root / ".github/workflows").mkdir(parents=True)
+        (root / ".github/workflows/w.yml").write_text("jobs: {}\n", encoding="utf-8")
+        (root / "ci/check.sh").write_text("python3 ci/audit/good.py\n", encoding="utf-8")
+        (root / "ci/audit/good.py").write_text("print(1)\n", encoding="utf-8")
+        check(root, {}, [], "接线完整零误报")
+        orphan = root / "ci/audit/orphan.py"
+        orphan.write_text("print(2)\n", encoding="utf-8")
+        check(root, {}, ["orphan.py"], "孤儿判据点名")
+        check(root, {"ci/audit/orphan.py": "  "}, ["无理由"], "豁免空理由即红")
+        check(root, {"ci/audit/good.py": "以为看不见"}, ["已过期"], "过期豁免即红")
+        (root / "ci/check.sh").unlink()
+        check(root, {"ci/audit/orphan.py": "临时豁免"}, ["入口缺失"], "入口缺失 fail-closed")
+    return 0 if ok else 1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    bad = audit(pathlib.Path(a.root))
+    for b in bad:
+        print("FAIL  " + b)
+    if bad:
+        print(f"FAIL  判据脚本接线缺口 {len(bad)} 处（修法见本文件头注）")
+        return 1
+    print("PASS  判据脚本接线审计通过（入口 → 可达闭包覆盖全部判据面）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

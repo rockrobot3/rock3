@@ -455,6 +455,10 @@ if command -v python3 >/dev/null 2>&1; then
   # "本地全绿、推送后红"的实证（同一类缺口，⑲ 批646 立的初衷）。判据与 CI 同源。
   run_audit "⑲ 门禁步骤清单自检" python3 ci/audit/gate_steps_audit.py --self-test
   run_audit "⑲ 门禁步骤清单" python3 ci/audit/gate_steps_audit.py
+  # 判据脚本接线（批858）：每个判据脚本必须能从入口走得到——"没人跑"的判据与
+  # "被判据删掉"在门禁输出里长得一样，只有可达性判据能把它们分开。
+  run_audit "⑲ 判据脚本接线自检" python3 ci/audit/wiring_audit.py --self-test
+  run_audit "⑲ 判据脚本接线" python3 ci/audit/wiring_audit.py
 else
   printf 'SKIP  ⑲ python3 缺位——流水线结构审计不执行（CI runner 自带 python3）\n'
 fi
