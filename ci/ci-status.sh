@@ -307,5 +307,13 @@ rr3_remote_sync "$branch" || rs=$?
 if [ "$rs" -ne 0 ] && [ "$rc" -eq 0 ]; then
   rc=2
 fi
+# 叶钉可达（批870）：伞仓钉的 7 个 gitlink 必须已在叶仓远端分支历史里。伞仓头已
+# 证明推上去（head_state=pushed）而某叶钉没推时，递归检出会在每条流水线上同时红
+# （覆盖不会发生）——提到未定；头本身还没推则只点名（与 UNPUSHED 同口径）。
+pins=$(rr3_leaf_pins "$repo_root")
+rr3_pins_note "$pins"
+if [ "${pins%%:*}" = ahead ] && [ "$head_state" = pushed ] && [ "$rc" -eq 0 ]; then
+  rc=2
+fi
 rr3_ok=1
 exit "$rc"

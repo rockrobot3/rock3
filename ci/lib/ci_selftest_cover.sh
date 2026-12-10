@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # 巡检自检的"本地头覆盖"域（批546 从 ci_selftest.sh 按判据拆出，守 500 行硬线）：
-# 改动面判据、逐 workflow 覆盖缺口、未推送本地头识别三族。source 引入，不单独执行。
+# 改动面判据、逐 workflow 覆盖缺口、未推送本地头识别、叶钉可达（批870）四族。
+# source 引入，不单独执行。
 #
 # 依赖主脚本与自检入口的全局：rr3_only_docs / rr3_touch_wf / rr3_cover_gaps /
-# rr3_push_state（被判函数）、repo_root、qlocal、rr3_gaps、st_fail（结果累加）、
-# st_c1..st_c5（st_gap_repo 与 st_buildroot_cases 造出的头）。编排仍在
-# ci_selftest.sh 的 self_test：本文件只提供夹具与用例函数，不决定调用顺序
-# （st_buildroot_cases 依赖 st_gap_cases 造好的仓与头）。
+# rr3_push_state / rr3_leaf_pins / rr3_pins_note（被判函数）、repo_root、qlocal、
+# rr3_gaps、st_fail（结果累加）、st_c1..st_c5（st_gap_repo 与 st_buildroot_cases
+# 造出的头）。编排仍在 ci_selftest.sh 的 self_test：本文件只提供夹具与用例函数，
+# 不决定调用顺序（st_buildroot_cases 依赖 st_gap_cases 造好的仓与头）。
 
 # 改动面判据（批536）：rock3-docs/** 与 *.md 全忽略 = 该 workflow 缺席合法；任一非文档
 # 文件 = 它该跑。方向保守：多出来的忽略模式会让本判据要求"该跑"（不假绿）。
@@ -211,6 +212,57 @@ st_push_cases() { # 复用 st_gap_repo 的仓与头
     printf 'PASS  self-test/无跟踪引用判未知\n'
   else
     printf 'FAIL  self-test/无跟踪引用判未知（%s）\n' "$got"
+    st_fail=1
+  fi
+}
+
+# 叶钉可达（批870）：伞仓 gitlink 相对叶仓远端跟踪引用的三种关系——已推放行、
+# 未推点名、无跟踪引用按未定；渲染行同样断言（未推文案必须点出"先推叶仓"）。
+# 夹具复用 st_gap_repo 的伞仓：在其下建真叶仓，登记 .gitmodules 并把叶头钉成
+# gitlink（160000），叶仓这边用 refs/remotes/origin/dev 模拟推送结果。
+st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
+  local u="$repo_root" leaf="$repo_root/leaf" p1 p2 out note
+  git init -q "$leaf"
+  git -C "$leaf" config user.email gate@test
+  git -C "$leaf" config user.name gate
+  printf 'a\n' >"$leaf/a.txt"
+  git -C "$leaf" add . && git -C "$leaf" commit -qm leaf-one
+  p1=$(git -C "$leaf" rev-parse HEAD)
+  printf 'b\n' >"$leaf/b.txt"
+  git -C "$leaf" add . && git -C "$leaf" commit -qm leaf-two
+  p2=$(git -C "$leaf" rev-parse HEAD)
+  git -C "$u" update-index --add --cacheinfo "160000,$p2,leaf"
+  printf '[submodule "leaf"]\n\tpath = leaf\n\tbranch = dev\n' >"$u/.gitmodules"
+  git -C "$u" add .gitmodules && git -C "$u" commit -qm pin-leaf
+  git -C "$leaf" update-ref refs/remotes/origin/dev "$p1"
+  out=$(rr3_leaf_pins "$u")
+  if [ "${out%%:*}" = ahead ] && printf '%s' "${out#*:}" | grep -q 'leaf'; then
+    printf 'PASS  self-test/叶钉未推点名\n'
+  else
+    printf 'FAIL  self-test/叶钉未推点名（%s）\n' "$out"
+    st_fail=1
+  fi
+  note=$(rr3_pins_note "$out")
+  if printf '%s' "$note" | grep -q '先推叶仓' && printf '%s' "$note" | grep -q 'leaf'; then
+    printf 'PASS  self-test/叶钉未推文案给补法\n'
+  else
+    printf 'FAIL  self-test/叶钉未推文案给补法（%s）\n' "$note"
+    st_fail=1
+  fi
+  git -C "$leaf" update-ref refs/remotes/origin/dev "$p2"
+  out=$(rr3_leaf_pins "$u")
+  if [ "${out%%:*}" = ok ]; then
+    printf 'PASS  self-test/叶钉已推放行\n'
+  else
+    printf 'FAIL  self-test/叶钉已推放行（%s）\n' "$out"
+    st_fail=1
+  fi
+  git -C "$leaf" update-ref -d refs/remotes/origin/dev
+  out=$(rr3_leaf_pins "$u")
+  if [ "${out%%:*}" = unknown ] && printf '%s' "${out#*:}" | grep -q 'leaf'; then
+    printf 'PASS  self-test/叶无跟踪引用按未定\n'
+  else
+    printf 'FAIL  self-test/叶无跟踪引用按未定（%s）\n' "$out"
     st_fail=1
   fi
 }

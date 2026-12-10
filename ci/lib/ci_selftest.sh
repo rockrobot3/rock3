@@ -170,6 +170,8 @@ self_test() {
   st_cover_note_cases
   st_remote_cases
   st_push_cases
+  # 叶钉可达（批870）：伞仓 gitlink 相对叶仓远端跟踪引用的三态。
+  st_pin_cases
   st_jobs_cases "$d"
   # 注解域（批588）：红作业 id 取数、注解根因选择与 RED-HINT 渲染。
   st_ann_cases "$d"

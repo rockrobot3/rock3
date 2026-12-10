@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # 巡检的"远端面"（批569 从主脚本按职责拆出，守 500 行硬线）：本地头是否已推送、
-# 三远端指针是否同哈希。只读本地跟踪引用与 git 协议 ls-remote，不占 REST 限额。
-# source 引入，不单独执行。
+# 三远端指针是否同哈希、叶仓钉的 gitlink 是否已在叶远端历史里（批870）。只读本地
+# 跟踪引用与 git 协议 ls-remote，不占 REST 限额。source 引入，不单独执行。
 #
 # 依赖主脚本的全局：repo_root（仓根）。函数体在调用时解析。
 
@@ -59,4 +59,94 @@ rr3_remote_sync() { # <branch>
   fi
   printf 'REMOTE  三远端同哈希：%s\n' "${out# }"
   return 0
+}
+
+# 叶钉可达（批870）：伞仓钉的每个 gitlink 都必须已在**叶仓远端分支的历史**里。
+# 叶仓漏推而伞仓照推时，GitHub 的递归检出会在六条流水线上同时失败（"钉的提交不在
+# 叶远端"），而伞仓自己的三远端一致看不出来——这一层此前无人核。判据只读本地对象
+# 库与叶仓的远端跟踪引用（不触网）：跟踪引用含钉提交 = 已推；钉提交领先全部跟踪头
+# = 未推；无跟踪引用 / 历史分叉 = 未定（不武断判红，叶仓可能本机未检出）。
+# 输出 `state:已推/总数[:名字...]`（名字空格分隔，路径不含空格）：
+#   ok:7/7                        全部已推
+#   ahead:5/7:rock3-base ...      未推（伞仓推上去即全红，推送前先补叶仓）
+#   unknown:6/7:rock3-hardware    未定（未检出 / 无跟踪引用 / 历史分叉）
+#   none:0/0                      .gitmodules 缺席（无可核叶）
+rr3_leaf_pins() { # <伞仓根>
+  local root=$1 mods="$1/.gitmodules" n sub path branch pin leaf refs t
+  local total=0 okc=0 found=0 behind=1 ahead="" unk=""
+  [ -f "$mods" ] || {
+    printf 'none:0/0'
+    return 0
+  }
+  for n in $(git -C "$root" config -f .gitmodules --name-only --get-regexp \
+    '^submodule\..*\.path$' 2>/dev/null); do
+    path=$(git -C "$root" config -f .gitmodules --get "$n")
+    sub=${n%.path}
+    branch=$(git -C "$root" config -f .gitmodules --get "$sub.branch" 2>/dev/null || true)
+    [ -n "$branch" ] || branch=main
+    leaf="$root/$path"
+    total=$((total + 1))
+    pin=$(git -C "$root" ls-tree HEAD -- "$path" 2>/dev/null | awk '{print $3}')
+    # 未检出的叶仓（CI 浅检出、只 init 了部分子模块）判不了，按未定。
+    if [ -z "$pin" ] || ! git -C "$leaf" rev-parse --git-dir >/dev/null 2>&1; then
+      unk="$unk $path"
+      continue
+    fi
+    refs=$(git -C "$leaf" for-each-ref --format='%(refname)' \
+      "refs/remotes/*/$branch" 2>/dev/null)
+    if [ -z "$refs" ]; then
+      unk="$unk $path"
+      continue
+    fi
+    found=0
+    behind=1
+    while read -r ref; do
+      [ -n "$ref" ] || continue
+      t=$(git -C "$leaf" rev-parse --verify -q "$ref" 2>/dev/null) || continue
+      # 跟踪头含钉提交 = 该钉必在叶远端历史里（推送成功才会更新跟踪引用）。
+      if [ "$t" = "$pin" ] || git -C "$leaf" merge-base --is-ancestor "$pin" "$t" 2>/dev/null; then
+        found=1
+        break
+      fi
+      # 跟踪头不是钉的祖先 = 历史分叉（强推/改基），不能断言"未推"。
+      git -C "$leaf" merge-base --is-ancestor "$t" "$pin" 2>/dev/null || behind=0
+    done <<<"$refs"
+    if [ "$found" -eq 1 ]; then
+      okc=$((okc + 1))
+    elif [ "$behind" -eq 1 ]; then
+      ahead="$ahead $path"
+    else
+      unk="$unk $path"
+    fi
+  done
+  if [ -n "$ahead" ]; then
+    printf 'ahead:%d/%d:%s' "$okc" "$total" "${ahead# }"
+  elif [ -n "$unk" ]; then
+    printf 'unknown:%d/%d:%s' "$okc" "$total" "${unk# }"
+  else
+    printf 'ok:%d/%d' "$okc" "$total"
+  fi
+  return 0
+}
+
+# 叶钉渲染（批870）：ok 给"几枚已推"；未推逐名点名（先补叶仓再推伞仓）；未定说明
+# 为什么判不了，不冒充红。与 UNPUSHED 同口径——它答"钉有没有出去"，不判流水线结论。
+rr3_pins_note() { # <rr3_leaf_pins 输出>
+  local out=$1 state rest cnt names
+  state=${out%%:*}
+  rest=${out#*:}
+  cnt=${rest%%:*}
+  names=${rest#*:}
+  case "$state" in
+  none) printf 'SUB  无可核叶钉（.gitmodules 缺席）——跳过\n' ;;
+  ok) printf 'SUB  叶钉 %s 已推（gitlink 在叶远端分支历史里）\n' "$cnt" ;;
+  ahead)
+    printf 'SUB  叶钉未推：%s（钉的提交不在叶远端分支历史里；先推叶仓，否则递归检出席卷全部流水线）\n' \
+      "${names// /,}"
+    ;;
+  *)
+    printf 'SUB  叶钉 %s 可判（未定：%s；未检出/无远端跟踪引用/历史分叉，不按未推计）\n' \
+      "$cnt" "${names// /,}"
+    ;;
+  esac
 }
