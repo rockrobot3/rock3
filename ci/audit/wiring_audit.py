@@ -7,6 +7,8 @@
 - 候选（可被引用的文件）：`ci/**/*.sh`、`ci/**/*.py` 与入口；
 - 边：A 的正文里出现 B 的模块名（词边界），即"A 调到 / 导入 / 转调了 B"；
 - 从入口做可达闭包；`NODES` 里的判据面只要不可达即红（逐条点名）。
+- 叶名册 ↔ 叶门禁：`.gitmodules` 每个子模块必须有 `ci/leaves/<名>.sh`——聚合器
+  按 `*.sh` 通配执行，少配一个门禁等于那个仓的独立判据静默不跑（分母来自名册）。
 
 为什么需要：判据脚本"没人跑"不会让任何现有门变红——它与"被判据删掉"在门禁
 输出里长得一模一样。2026-12-10 批857 就是这么找到 `ci/platform/arm64-cross-check.sh`
@@ -98,11 +100,35 @@ def rr3_reach(root):
     return missing, set(cands), seen
 
 
+def rr3_leaf_gaps(root):
+    """叶名册 ↔ 叶门禁：`.gitmodules` 里每个子模块都必须有 `ci/leaves/<名>.sh`。
+
+    聚合器（`ci/lib/leaves.sh`）按 `ci/leaves/*.sh` 通配执行——新叶子忘了配门禁
+    不会让任何现有门变红，那个仓的独立判据从此**静默不跑**（与"判据不可达"同一类
+    盲区，只是分母来自名册而非引用）。反向不判：`rr3-*` 模块叶与 docs 两叶的门禁
+    不是伞仓子模块条目，多出来的门禁是合法的。
+    """
+    mods = root / ".gitmodules"
+    if not mods.is_file():
+        return ["伞仓 .gitmodules 缺失（叶名册是门禁分母，缺分母即无从判定）"]
+    names = [
+        line.split("=", 1)[1].strip()
+        for line in mods.read_text(encoding="utf-8", errors="replace").splitlines()
+        if line.strip().startswith("path") and "=" in line
+    ]
+    return [
+        f"叶门禁缺失 ci/leaves/{n}.sh（子模块 {n} 没有独立门禁，通配聚合会静默跳过它）"
+        for n in names
+        if not (root / "ci/leaves" / f"{n}.sh").is_file()
+    ]
+
+
 def audit(root, allow=None):
     """返回失败清单（空 = 全绿）。allow 由自检注入，生产用 ALLOW。"""
     table = ALLOW if allow is None else allow
     miss, _, seen = rr3_reach(root)
     bad = [f"入口缺失 {m}（无入口即无从接线，fail-closed）" for m in miss]
+    bad.extend(rr3_leaf_gaps(root))
     for node in rr3_nodes(root):
         if node in seen or str(node.relative_to(root)) in table:
             continue
@@ -119,7 +145,7 @@ def audit(root, allow=None):
 
 
 def self_test():
-    """五例：干净 / 孤儿点名 / 空理由豁免 / 过期豁免 / 入口缺失。"""
+    """七例：干净 / 孤儿点名 / 空理由豁免 / 过期豁免 / 入口缺失 / 叶门禁缺失 / 补齐转绿。"""
     ok = True
 
     def check(root, allow, want, note):
@@ -135,16 +161,29 @@ def self_test():
         root = pathlib.Path(tmp)
         (root / "ci/audit").mkdir(parents=True)
         (root / "ci/lib").mkdir(parents=True)
+        (root / "ci/leaves").mkdir(parents=True)
         (root / ".github/workflows").mkdir(parents=True)
         (root / ".github/workflows/w.yml").write_text("jobs: {}\n", encoding="utf-8")
-        (root / "ci/check.sh").write_text("python3 ci/audit/good.py\n", encoding="utf-8")
+        (root / "ci/check.sh").write_text(
+            "python3 ci/audit/good.py\nbash ci/leaves/rock3-leaf.sh\n", encoding="utf-8"
+        )
         (root / "ci/audit/good.py").write_text("print(1)\n", encoding="utf-8")
+        (root / ".gitmodules").write_text(
+            '[submodule "rock3-leaf"]\n\tpath = rock3-leaf\n\turl = x\n', encoding="utf-8"
+        )
+        gate = root / "ci/leaves/rock3-leaf.sh"
+        gate.write_text("#!/bin/sh\n", encoding="utf-8")
         check(root, {}, [], "接线完整零误报")
         orphan = root / "ci/audit/orphan.py"
         orphan.write_text("print(2)\n", encoding="utf-8")
         check(root, {}, ["orphan.py"], "孤儿判据点名")
         check(root, {"ci/audit/orphan.py": "  "}, ["无理由"], "豁免空理由即红")
         check(root, {"ci/audit/good.py": "以为看不见"}, ["已过期"], "过期豁免即红")
+        orphan.unlink()
+        gate.unlink()
+        check(root, {}, ["叶门禁缺失 ci/leaves/rock3-leaf.sh"], "子模块缺门禁点名")
+        gate.write_text("#!/bin/sh\n", encoding="utf-8")
+        check(root, {}, [], "补齐门禁后转绿")
         (root / "ci/check.sh").unlink()
         check(root, {"ci/audit/orphan.py": "临时豁免"}, ["入口缺失"], "入口缺失 fail-closed")
     return 0 if ok else 1
@@ -163,7 +202,7 @@ def main():
     if bad:
         print(f"FAIL  判据脚本接线缺口 {len(bad)} 处（修法见本文件头注）")
         return 1
-    print("PASS  判据脚本接线审计通过（入口 → 可达闭包覆盖全部判据面）")
+    print("PASS  判据脚本接线审计通过（入口 → 可达闭包覆盖全部判据面；叶名册逐个有叶门禁）")
     return 0
 
 
