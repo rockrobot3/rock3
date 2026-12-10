@@ -459,6 +459,9 @@ if command -v python3 >/dev/null 2>&1; then
   # "被判据删掉"在门禁输出里长得一样，只有可达性判据能把它们分开。
   run_audit "⑲ 判据脚本接线自检" python3 ci/audit/wiring_audit.py --self-test
   run_audit "⑲ 判据脚本接线" python3 ci/audit/wiring_audit.py
+  # 板上探针公共件自检（批863）：帧边界/残尾保留/坏长度/轮转守卫四条合成流判据。
+  # 探针本身只在板侧真跑，但"同一段流谁能解"这条判据是纯 Python，门禁可验。
+  run_audit "⑲ 探针公共件自检" python3 rock3-tools/probes/pi-periph-probe/probe_common.py --self-test
 else
   printf 'SKIP  ⑲ python3 缺位——流水线结构审计不执行（CI runner 自带 python3）\n'
 fi
