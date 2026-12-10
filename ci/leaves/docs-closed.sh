@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # 闭源文档叶独立门禁（ADR-0032 P6 / ADR-0034 裁定 6）。
-# 闭源内容本就不公开，所以本叶不判绝对路径，只判三件事：
+# 闭源内容本就不公开，所以本叶不判绝对路径，只判四件事：
 #   1. 自身文档可读（非空、front matter 声明 closed、仓内链接不断）；
 #   2. 泄漏规则与豁免表本身可解析——它们是管理仓扫描公开叶的真值；
-#   3. 追踪面卫生。公开面泄漏判据由 docs 管理仓执行。
+#   3. 追踪面卫生。公开面泄漏判据由 docs 管理仓执行；
+#   4. 开放项登记与 status.md 生成段一致（ADR-0022 6.3 生成关系，判据住
+#      ci/audit/openitems_render.py：改登记表后必须重渲染，生成段不得手改）。
 set -uo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)" || {
   echo "ERROR: 无法定位闭源文档叶根" >&2
@@ -20,7 +22,8 @@ if [ ! -f "$root/README.md" ]; then
   echo "SKIP  闭源文档叶未检出（${root}）——本环境无私有叶访问，闭源面门禁跳过（授权环境照常执法）"
   exit 0
 fi
-python3 - "$root" <<'PY'
+rc=0
+python3 - "$root" <<'PY' || rc=1
 import pathlib, re, subprocess, sys, tomllib
 
 root = pathlib.Path(sys.argv[1]).resolve()
@@ -112,3 +115,13 @@ if bad:
     sys.exit(1)
 print(f"PASS  {root.name} 闭源文档面（front matter/链接/规则/卫生）通过")
 PY
+
+# 生成关系（ADR-0022 6.3）：登记表 → status.md 生成段必须逐字一致。
+if python3 "$rock3_root/ci/audit/openitems_render.py" --check \
+    "$root/openitems.toml" "$root/status.md"; then
+  echo "PASS  ${root##*/} 开放项登记与 status.md 生成段一致"
+else
+  echo "FAIL  ${root##*/} 开放项登记与 status.md 生成段不一致"
+  rc=1
+fi
+exit "$rc"
