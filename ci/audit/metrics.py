@@ -13,6 +13,7 @@ from metrics_core import (
     LONG_SLEEP_MS,
     NAME_MAX,
     WINDOW,
+    dup_pairs,
     load_baseline,
     measure,
     measure_py,
@@ -116,7 +117,7 @@ def self_test():
     with tempfile.TemporaryDirectory() as td:
         _selftest_repo(td)
         (total, dup_lines, ccs, long_names, unwrap_sites, unwrap_locs, long_sleeps,
-         fn_over, fn_over60, fn_over50) = measure(td)
+         fn_over, fn_over60, fn_over50, dup_occ) = measure(td)
         py_rows = measure_py(td)
 
     checks = [
@@ -134,6 +135,11 @@ def self_test():
         (f"Python 档取到 1 个函数（实得 {len(py_rows)}）", len(py_rows) == 1
          and py_rows[0][2] == 7),
         (f"有效行>0（实得 {total}）", total > 0),
+        (f"热点对取到两对（实得 {dup_pairs(dup_occ)}）",
+         {(a, b) for (a, b), _ in dup_pairs(dup_occ)}
+         == {("rock3-base/src/dup_a.rs", "rock3-base/src/dup_b.rs"),
+             ("rock3-tools/dup_a.sh", "rock3-tools/dup_b.py")}),
+        ("热点 top=1 只回最热一对", len(dup_pairs(dup_occ, top=1)) == 1),
     ]
     for name, ok in checks:
         print(("PASS  " if ok else "FAIL  ") + "⑫ 自检：" + name)
@@ -242,7 +248,7 @@ def main():
     root = repo_root()
     base = load_baseline(root)
     (total, dup_lines, ccs, long_names, unwrap_sites, unwrap_locs, long_sleeps,
-     fn_over, fn_over60, fn_over50) = measure(root)
+     fn_over, fn_over60, fn_over50, dup_occ) = measure(root)
     if total == 0 or not ccs:
         print("FAIL  ⑫ 度量面为空（git ls-files 无生产 Rust 行）", file=sys.stderr)
         return 1
@@ -261,7 +267,23 @@ def main():
         check_names(long_names, base),
         check_sleep(long_sleeps, base),
     ]
+    # 热点读口（批862）：`--top-dup N` 只多印一段"重复在哪"，不改退出码——
+    # 门禁只报总数时，每次整改都得另写临时脚本重扫一遍。
+    top = _top_dup_arg(sys.argv[1:])
+    if top:
+        print(f"热点  重复窗口按对聚合（前 {top}，W={WINDOW}；同一文件内计为 A ↔ A）：")
+        for (a, b), n in dup_pairs(dup_occ, top=top):
+            print(f"      {n:4d} 窗口  {a} ↔ {b}")
     return 0 if all(results) else 1
+
+
+def _top_dup_arg(argv):
+    """`--top-dup N` 解析：缺值/非数字回 0（只读口，不因用法错改门禁结论）。"""
+    if "--top-dup" not in argv:
+        return 0
+    i = argv.index("--top-dup")
+    raw = argv[i + 1] if i + 1 < len(argv) else ""
+    return int(raw) if raw.isdigit() else 0
 
 
 if __name__ == "__main__":

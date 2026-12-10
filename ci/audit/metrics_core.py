@@ -158,6 +158,26 @@ def _dup_hits(dup_occ):
     return dup
 
 
+def dup_pairs(dup_occ, top=0):
+    """重复热点读口（批862）：窗口表 → 按(文件,文件)聚合的窗口数，降序。
+
+    门禁只报总数（`重复 398 行`），读者看得到"有多少"看不到"在哪"——每次要
+    整改都得另写临时脚本重扫一遍。本函数把同一张窗口表按对聚合，`top=0` 即全量。
+    同一文件内的重复计成 (A, A) 一行（自重复与跨件重复的修法不同）。
+    """
+    counts = {}
+    for occ in dup_occ.values():
+        if len(occ) < 2:
+            continue
+        for x in range(len(occ)):
+            for y in range(x + 1, len(occ)):
+                a, b = occ[x][0], occ[y][0]
+                key = (a, b) if a <= b else (b, a)
+                counts[key] = counts.get(key, 0) + 1
+    rows = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return rows if top <= 0 else rows[:top]
+
+
 def measure(root):
     dup_occ = {}
     total_lines = 0
@@ -201,7 +221,7 @@ def measure(root):
             dup_occ.setdefault(h, []).append((rel, i))
     return (
         total_lines, len(_dup_hits(dup_occ)), ccs, long_names, unwrap_sites,
-        unwrap_locs, long_sleeps, fn_over, fn_over60, fn_over50,
+        unwrap_locs, long_sleeps, fn_over, fn_over60, fn_over50, dup_occ,
     )
 
 
