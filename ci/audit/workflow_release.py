@@ -210,6 +210,10 @@ REQUIRED_JOBS = {
     "coverage.yml": ("workspace", "independent"),
     # 发布面匿名回读（批196 独立成文件）：只读腿，便于手动低成本复跑。
     "release-anon.yml": ("anon",),
+    # 周程治理面（批853）：unsafe 复核与时长观测都是"不跑没有门会变红"的低频面
+    # （判据见 ci_sched 的活性/结论两分），删 job 或改名的静默代价与门禁腿相同，
+    # 故同样入册。
+    "audit.yml": ("unsafe", "durations"),
 }
 
 # 正式制品面（buildroot.yml）：job 名 → 必须进 ghcr 的制品名。
