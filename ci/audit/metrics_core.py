@@ -245,6 +245,25 @@ def measure_py(root):
     return rows
 
 
+def measure_all_cc(root):
+    """全源面圈复杂度（含测试面）：只读口，不进 ⑫ 门。
+
+    ⑫ 的门面是**生产面**（测试夹具的判定点不计入质量基线）；但"CC 均值 ≤2.40"
+    这类跨面目标若不分口径就会各算各的——本函数给同一份计数器的含测试面读数，
+    供对账与回执引用，不作门禁判据。
+    """
+    ccs = []
+    for rel in rust_files(root):
+        try:
+            src = open(os.path.join(root, rel), encoding="utf-8", errors="ignore").read()
+        except OSError as e:
+            print(f"FAIL  ⑫ 读取失败 {rel}: {e}", file=sys.stderr)
+            sys.exit(1)
+        for _name, body in functions(src):
+            ccs.append(cyclomatic(body))
+    return ccs
+
+
 def _sleep_scope(rel):
     """长睡扫面：模块生产码与 rrd 守护主循环；bin 夹具/测试面不在内。
 

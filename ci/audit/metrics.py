@@ -16,6 +16,7 @@ from metrics_core import (
     dup_pairs,
     load_baseline,
     measure,
+    measure_all_cc,
     measure_py,
     repo_root,
 )
@@ -119,6 +120,7 @@ def self_test():
         (total, dup_lines, ccs, long_names, unwrap_sites, unwrap_locs, long_sleeps,
          fn_over, fn_over60, fn_over50, dup_occ) = measure(td)
         py_rows = measure_py(td)
+        all_ccs = measure_all_cc(td)
 
     checks = [
         (f"生产面 unwrap=2（实得 {unwrap_sites}）", unwrap_sites == 2),
@@ -134,6 +136,8 @@ def self_test():
         (f"函数数=7（实得 {len(ccs)}）", len(ccs) == 7),
         (f"Python 档取到 1 个函数（实得 {len(py_rows)}）", len(py_rows) == 1
          and py_rows[0][2] == 7),
+        (f"全源面 CC 计入测试面（实得 {len(all_ccs)} > 生产 {len(ccs)}）",
+         len(all_ccs) > len(ccs)),
         (f"有效行>0（实得 {total}）", total > 0),
         (f"热点对取到两对（实得 {dup_pairs(dup_occ)}）",
          {(a, b) for (a, b), _ in dup_pairs(dup_occ)}
@@ -274,6 +278,15 @@ def main():
         print(f"热点  重复窗口按对聚合（前 {top}，W={WINDOW}；同一文件内计为 A ↔ A）：")
         for (a, b), n in dup_pairs(dup_occ, top=top):
             print(f"      {n:4d} 窗口  {a} ↔ {b}")
+    # 全源面对账（批873）：⑫ 门面是生产面；"CC 均值 ≤2.40"这类跨面目标若不标口径
+    # 就会各算各的（生产面 2.48 vs 含测试面 2.31）——只多印一行读数，不改退出码。
+    if "--cc-all" in sys.argv[1:]:
+        all_ccs = measure_all_cc(root)
+        mean = sum(all_ccs) / len(all_ccs) if all_ccs else 0.0
+        print(
+            f"对账  全源面（含测试）CC：{len(all_ccs)} 函数，均值 {mean:.3f}，"
+            f"最大 {max(all_ccs) if all_ccs else 0}（只读口，不进 ⑫）"
+        )
     return 0 if all(results) else 1
 
 
