@@ -62,5 +62,9 @@
 # 2026-12-11 三降：rr3-act dispatch 的状态摘要发布拆到 dispatch/state.rs（应答生产
 # 与状态摘要分件；限速门/真变判定/两路 seq 同处一册），dispatch.rs 405 → 343，
 # 存量 31 → 30。
+# 2026-12-11 四降：rr3-brain dispatch/turn.rs 495 逼近硬线，入口/收口面（订阅与
+# 节拍两臂、起轮线程、收口与测试入口）拆到同级 turn_entry.rs；job 装配/结算
+# （rr3_turn_begin/apply）留在 turn.rs 与私有状态同册，字段可见性零放宽。
+# 495 → 370+141，存量 30 → 29。
 hard_500 = 0
-warn_400 = 30
+warn_400 = 29
