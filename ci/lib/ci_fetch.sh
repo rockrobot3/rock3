@@ -198,12 +198,17 @@ sys.exit(0 if ok else 1)
 PY
 }
 
-# 软取数（批440）：红已有结论，作业级点名是增益信息——取数失败只返回非零，
-# 由调用方按"未定"附注，不改变巡检退出码。失败原因写 `rr3_fetch_err`（批544）：
+# 软取数（批440/571 合流，批867）：红已有结论，辅助面取数失败只返回非零，由调用方
+# 按"未定"附注，不改变巡检退出码。**限流不重试**（403/429 重试只是白烧请求）；
+# curl 失败与形状不符各重试两次（3 次尝试）。失败原因写 `rr3_fetch_err`（批544）：
 # `curl rc=N`、`HTTP 403/429（限流）` 或 `json`——限流单列且不重试（批572：旧实现
 # 把 403 当成"响应形状坏"，重试三次后报 json，卡住时查错方向）。
-fetch_json_soft() { # <url> <out> [jobs|array]
-  local i http rc shape="${3:-jobs}"
+#
+# 单点理由：jobs/annotations 与 runs 两份软取数此前各写一遍同一个重试循环，只有
+# 形状判据不同（`rr3_json_shape` vs `rr3_runs_ok`）。重试策略一漂移，两类辅助面
+# 的"取不到"就会各说一套——卡住时最需要的正是"是限流、网络，还是形状坏"。
+rr3_soft_get() { # <url> <out> <形状: jobs|array|runs>
+  local i http rc shape="$3"
   rr3_fetch_err=""
   for i in 1 2 3; do
     http=$(curl -s -m 25 "${hdr[@]}" -w '%{http_code}' -o "$2" "$1")
@@ -219,7 +224,7 @@ fetch_json_soft() { # <url> <out> [jobs|array]
       return 1
       ;;
     esac
-    if rr3_json_shape "$2" "$shape"; then
+    if rr3_shape_of "$2" "$shape"; then
       return 0
     fi
     rr3_fetch_err="json"
@@ -228,32 +233,22 @@ fetch_json_soft() { # <url> <out> [jobs|array]
   return 1
 }
 
-# 软取数（runs 形状，批571）：辅助判据（发布面）专用——取不到数只该让辅助面自己
-# 未定，不能吞掉已算出的漂红结论与远端面（真跑：限额在 publish 请求处打满，整条
-# 巡检在 REMOTE 之前中止）。限流不重试（403/429 重试只是白烧请求），其余失败
-# 重试两次；原因写 rr3_fetch_err，调用方渲染成 NOTE 行。
+# 形状判据分派：runs 看最新一条是否 success（发布面辅助判据用），其余走
+# `rr3_json_shape`（jobs 数组 / 裸数组）。
+rr3_shape_of() { # <file> <jobs|array|runs>
+  case "${2:-jobs}" in
+  runs) rr3_runs_ok "$1" ;;
+  *) rr3_json_shape "$1" "${2:-jobs}" ;;
+  esac
+}
+
+# 软取数入口（调用点不变）：jobs/注解面与 runs 面各一个名字，共用同一份重试机制。
+fetch_json_soft() { # <url> <out> [jobs|array]
+  rr3_soft_get "$1" "$2" "${3:-jobs}"
+}
+
 fetch_runs_soft() { # <url> <out>
-  local i http rc
-  rr3_fetch_err=""
-  for i in 1 2 3; do
-    http=$(curl -s -m 25 "${hdr[@]}" -w '%{http_code}' -o "$2" "$1")
-    rc=$?
-    if [ "$rc" -ne 0 ]; then
-      rr3_fetch_err="curl rc=$rc"
-      sleep 2
-      continue
-    fi
-    case "$http" in
-    403 | 429)
-      rr3_fetch_err="HTTP ${http}（限流）"
-      return 1
-      ;;
-    esac
-    rr3_runs_ok "$2" && return 0
-    rr3_fetch_err="json"
-    sleep 2
-  done
-  return 1
+  rr3_soft_get "$1" "$2" runs
 }
 
 # 外部故障态解析（批805）：githubstatus 组件表 → "Actions" 组件状态（找不到/坏档
