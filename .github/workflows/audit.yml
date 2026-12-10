@@ -1,0 +1,66 @@
+# 周程治理面（批853）：unsafe 注释审计复核 + 流水线时长观测。
+#
+# 为什么独立成册：两项都是"低频、只复核/观测"的面——放进每拍门禁会把稀缺执行位
+# 花在几乎不变的事实上，塞进 coverage 又会把覆盖率的口径搅浑。周程 + 手动触发即可。
+# 时间排 UTC 周日 20:00（hosts 19:00 之后）：周程不抢同一批执行位。
+#
+# 判据分工：
+# - unsafe 基线门与 check.sh ⑨ 同源（同一脚本同一基线），周程只是**再复核一次**；
+#   扩面报告（测试路径 + extern "C" 声明面）只读，不进基线、不制造假红。
+# - 时长观测只读取数不设阈值：时长随缓存与 runner 负载波动，拿一次极值当门即假红；
+#   退化靠 notice 回读趋势判断（与 ci_steady.py 同一"只观测不判"纪律）。
+name: audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 20 * * 0"
+permissions:
+  contents: read
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # 子模块检出（与其它册同款）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无
+  # 私钥——用 url.insteadOf 在 runner 内改写为匿名 HTTPS；docs-closed 是闭源叶，
+  # 全局 update=none 让递归检出略过它（本册不读它）。
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
+  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
+  GIT_CONFIG_KEY_1: submodule.docs-closed.update
+  GIT_CONFIG_VALUE_1: "none"
+
+jobs:
+  unsafe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      # 基线门（与 check.sh ⑨ 同脚本同基线）：漏注释的 unsafe 在周程再红一次，
+      # 不依赖"最后一次推送恰好跑过门禁"。
+      - name: unsafe 基线门（生产面每处 unsafe 必须有 SAFETY 前言）
+        run: python3 ci/audit/unsafe_audit.py --verbose
+      # 扩面报告只读：清单进日志与注解（job 日志匿名不可读，注解是唯一公开取数面）。
+      - name: unsafe 扩面报告（测试路径 + extern "C" 声明面）
+        run: |
+          set -o pipefail
+          python3 ci/audit/unsafe_audit.py --report | tee /tmp/unsafe-report.txt
+          head -3 /tmp/unsafe-report.txt | while IFS= read -r line; do
+            echo "::notice title=unsafe-report::${line:0:900}"
+          done
+
+  durations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # 逐拍读数 + 统计行进注解：全量构建变慢/变快在公开面可回读，不必翻日志。
+      - name: 流水线时长观测（沿用日志面不可读的替代通道）
+        env:
+          RR3_GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 ci/audit/ci_dur.py --workflow buildroot.yml --limit 8 --notice
+          python3 ci/audit/ci_dur.py --workflow integration.yml --limit 5 --notice
+          python3 ci/audit/ci_dur.py --workflow platforms.yml --limit 5 --notice
