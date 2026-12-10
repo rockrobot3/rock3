@@ -59,5 +59,8 @@
 # （议题模型/查询与判据分件），topics.rs 403 → ~370，存量 33 → 32。
 # 2026-12-11 二降：rrd manifest 的 entry 行改写拆到 manifest/entry.rs（解析事实与
 # 文本改写分件，对外路径再导出不变），manifest.rs 403 → 275，存量 32 → 31。
+# 2026-12-11 三降：rr3-act dispatch 的状态摘要发布拆到 dispatch/state.rs（应答生产
+# 与状态摘要分件；限速门/真变判定/两路 seq 同处一册），dispatch.rs 405 → 343，
+# 存量 31 → 30。
 hard_500 = 0
-warn_400 = 31
+warn_400 = 30
