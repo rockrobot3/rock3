@@ -68,10 +68,11 @@ rr3_leaf_git_ok() {
   return 1
 }
 
-# 仓面卫生三查：构建目录入册、源码未入册、（可选）shell 变量展开后紧跟非 ASCII。
-# 三查共用一行 PASS，避免"绿了但哪条没查"的糊账；任一红即点名具体条目。
+# 仓面卫生四查：构建目录入册、源码未入册、（可选）shell 变量展开后紧跟非 ASCII、
+# 源文件 SPDX 头（Linux 社区规范：每个 .rs 前三行必须有 SPDX 标识符）。
+# 四查共用一行 PASS，避免"绿了但哪条没查"的糊账；任一红即点名具体条目。
 rr3_leaf_hygiene() {
-  local leaf="$1" shell="${2:-}" hy_bad=0 hy_out feat="无构建目录/无未入册源码"
+  local leaf="$1" shell="${2:-}" hy_bad=0 hy_out feat="无构建目录/无未入册源码/无缺 SPDX 头"
   hy_out="$(git -C "$root" ls-files -- . | grep -E '(^|/)(target|build|node_modules)/' | head -5)"
   if [ -n "$hy_out" ]; then
     echo "FAIL  ${leaf} 仓追踪面含构建目录（target/build/node_modules）:"
@@ -82,6 +83,12 @@ rr3_leaf_hygiene() {
     -- '*.rs' '*.toml' '*.py' '*.json' '*.html' '*.sh' | grep '^??' | head -5)"
   if [ -n "$hy_out" ]; then
     echo "FAIL  ${leaf} 仓源码未入册（度量/构建会漏）:"
+    printf '%s\n' "$hy_out"
+    hy_bad=1
+  fi
+  hy_out="$(rr3_leaf_spdx_scan)"
+  if [ -n "$hy_out" ]; then
+    echo "FAIL  ${leaf} 源文件缺 SPDX 头（Linux 社区规范，前三行须有标识符）:"
     printf '%s\n' "$hy_out"
     hy_bad=1
   fi
@@ -99,6 +106,14 @@ rr3_leaf_hygiene() {
   else
     fail=1
   fi
+}
+
+# 追踪 .rs 前三行缺 SPDX 的清单（取前 5 条）。头注释是社区阅读入口，缺了就点名，
+# 与"文件头可用中文、代码区少注释"的纪律配套。
+rr3_leaf_spdx_scan() {
+  git -C "$root" ls-files '*.rs' | while IFS= read -r f; do
+    head -3 "$root/$f" | grep -q 'SPDX-License-Identifier' || printf '%s\n' "$f"
+  done | head -5
 }
 
 # shell 变量展开后紧跟非 ASCII 的扫描（bash 3.2 把 $var 后紧跟的多字节字符并入
