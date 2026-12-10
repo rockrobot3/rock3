@@ -87,5 +87,8 @@
 # 2026-12-11 十一降：rr-registry slots.rs 418（生产 210 + 内联测试 207）按仓内
 # 同形把测试搬到 slots/tests.rs，include_str 相对基准多一级，418 → 212+212，
 # 存量 23 → 22。
+# 2026-12-11 十二降：rr-hal esp32audio/reader.rs 424 把会话内帧落账（拆帧弹出/
+# 分类/入环记账/损坏与 CRC 计数文案）拆到 esp32audio/reader/ingest.rs，会话
+# 主循环与心跳节拍留父模块，424 → 289+143，存量 22 → 21。
 hard_500 = 0
-warn_400 = 22
+warn_400 = 21
