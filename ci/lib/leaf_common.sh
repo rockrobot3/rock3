@@ -36,14 +36,36 @@ rr3_leaf_need_py() {
 }
 
 # 追踪面不得含本机绝对路径（拆叶后伞仓 ⑬ 只看得见自己的索引，叶子自审）。
+# 额外排除面由调用方给（最多四条）：持有被禁模式串本体的检测器/自检夹具（与
+# 伞仓 ⑬ 排除 self 同口径），本函数不替叶子猜哪些文件"不算"。bash 3.2 下空数组
+# `"${a[@]}"` 会触发 set -u 报错，故用 `${x:+word}` 逐条展开（仓内路径无空格）。
 rr3_leaf_abs() {
-  local leaf="$1"
-  if git -C "$root" grep -IE -n -e '/Users/[A-Za-z0-9._-]+/' -e 'C:\\Users\\' -- . >/dev/null 2>&1; then
+  local leaf="$1" ex1="${2:-}" ex2="${3:-}" ex3="${4:-}" ex4="${5:-}" hit
+  git -C "$root" grep -IE -n \
+    -e '/Users/[A-Za-z0-9._-]+/' \
+    -e 'C:\\Users\\' \
+    -- . \
+    ${ex1:+":(exclude)$ex1"} ${ex2:+":(exclude)$ex2"} \
+    ${ex3:+":(exclude)$ex3"} ${ex4:+":(exclude)$ex4"} >/dev/null 2>&1
+  hit=$?
+  if [ "$hit" -eq 0 ]; then
     echo "FAIL  ${leaf} 仓追踪面含本机绝对路径"
     fail=1
   else
     echo "PASS  ${leaf} 仓追踪面无本机绝对路径"
   fi
+}
+
+# 工作树检查：不在 git 树内即红（无法核对的面不放行）。后者由叶子按需接
+# `rr3_leaf_abs` / `rr3_leaf_hygiene` / `rr3_leaf_index`。
+rr3_leaf_git_ok() {
+  local leaf="$1"
+  if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "FAIL  ${leaf} 不在 git 工作树内（门禁拒绝在无法核对的面放行）"
+  fail=1
+  return 1
 }
 
 # 仓面卫生三查：构建目录入册、源码未入册、（可选）shell 变量展开后紧跟非 ASCII。
@@ -153,13 +175,10 @@ rr3_leaf_module() {
     echo "FAIL  ${leaf} 仓结构与语法"
     fail=1
   fi
-  if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if rr3_leaf_git_ok "$leaf"; then
     rr3_leaf_index "$leaf"
     rr3_leaf_abs "$leaf"
     rr3_leaf_hygiene "$leaf"
-  else
-    echo "FAIL  ${leaf} 不在 git 工作树内（门禁拒绝在无法核对的面放行）"
-    fail=1
   fi
   rr3_leaf_done "$leaf"
 }
