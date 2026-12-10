@@ -62,6 +62,12 @@ runs:
             echo "::warning title=espup 下载::第 ${i} 次失败，5s 后重试"
             sleep 5
           done
+          # 三次都失败时**不许**落到 chmod：那一步的报错是 "cannot access"，
+          # 归因会指向权限而不是下载（发行页/出口代理/磁盘）。这里先验件再点因。
+          if [ ! -s "$HOME/.local/bin/espup" ]; then
+            echo "::error title=espup 下载::3 次尝试后仍无二进制（发行页可达性/出口代理/磁盘），不是工具链源问题"
+            exit 1
+          fi
           chmod +x "$HOME/.local/bin/espup"
         fi
         for i in 1 2 3; do
