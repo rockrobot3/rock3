@@ -9,11 +9,22 @@
 #   扩面报告（测试路径 + extern "C" 声明面）只读，不进基线、不制造假红。
 # - 时长观测只读取数不设阈值：时长随缓存与 runner 负载波动，拿一次极值当门即假红；
 #   退化靠 notice 回读趋势判断（与 ci_steady.py 同一"只观测不判"纪律）。
+#
+# 定义自验证（批877，同 coverage.yml 批755）：本册两条判据都只在周程跑——改
+# `ci/audit/ci_dur.py`、unsafe 报告面或本文件后，若还等周日才发现改坏，等于
+# "判据改了没人跑"。push 只收窄到这几条路径：日常推送不触发，周程语义不变。
 name: audit
 on:
   workflow_dispatch:
   schedule:
     - cron: "0 20 * * 0"
+  push:
+    branches: [main, "dev/**"]
+    paths:
+      - ".github/workflows/audit.yml"
+      - "ci/audit/ci_dur.py"
+      - "ci/audit/unsafe_audit.py"
+      - "ci/baseline/unsafe-baseline.txt"
 permissions:
   contents: read
 concurrency:
