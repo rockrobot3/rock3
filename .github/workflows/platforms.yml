@@ -389,6 +389,17 @@ jobs:
         with:
           # 每腿只装自己芯片的工具链：S3 腿不再为 classic 工具链付时间，反之亦然。
           targets: ${{ matrix.chip }}
+      # ESP target 树缓存（批922）：S3 构建档 297s→463s（批729→本批，代码量真实
+      # 增长，clippy/debug/release 三头全面涨）触发批728 预设的再评估线（>8min）；
+      # 批729 否决 target 缓存的前提"缓存预算 98%"已失效（现 4.16/10，单腿树
+      # ~2.3GB 装得下）。增量编译直压三头；lock 变即换键全量重建一拍，旧键经
+      # restore-keys 兜底；Cargo fingerprint 保证跨拍产物正确性（脏件自动重编）。
+      - name: 缓存 ESP target 树（增量编译）
+        uses: actions/cache@v5
+        with:
+          path: /tmp/rr3-build
+          key: esp-target-${{ runner.os }}-${{ matrix.chip }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: esp-target-${{ runner.os }}-${{ matrix.chip }}-
       # 整片烧录镜像的装配件（双芯片）：官方预编译 espflash + sha256 校验。
       # cargo install 在共享 runner 要 5–8 分钟，且版本漂移不可见。
       - name: 安装 espflash 4.6.0（预编译件 + sha256）
@@ -527,6 +538,14 @@ jobs:
       - uses: ./.github/actions/esp-toolchain
         with:
           targets: esp32
+      # 与 esp32-gates 的 esp32 腿同键同口径（批922）：classic 构建树两腿共享，
+      # 先跑完者写缓存、另一条命中；键法与护栏见 esp32-gates 同名步骤注记。
+      - name: 缓存 ESP target 树（增量编译）
+        uses: actions/cache@v5
+        with:
+          path: /tmp/rr3-build
+          key: esp-target-${{ runner.os }}-esp32-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: esp-target-${{ runner.os }}-esp32-
       - uses: ./.github/actions/guarded-run
         with:
           title: esp-uart-echo
