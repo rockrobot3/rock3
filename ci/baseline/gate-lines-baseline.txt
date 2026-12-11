@@ -108,5 +108,8 @@
 # 2026-12-11 十八降：rr3-brain dispatch/tests/turn.rs 416 把唤醒应答与轮间
 # 上下文用例（预合成复用/命令唤醒/日志单行/预取/跨轮）拆到 tests/turn_wake.rs，
 # 账本与失败面用例留 turn.rs，416 → 239+182，存量 16 → 15。
+# 2026-12-11 十九降：pi-periph-base ports.rs 418 把 PWM sysfs 端口（两通道
+# ensure 事务 + duty/enable 写）拆到 ports/pwm.rs，UART/I2C/ADS1115/时钟四端口
+# 与通用 sysfs 助手留父模块，418 → 334+84，存量 15 → 14。
 hard_500 = 0
-warn_400 = 15
+warn_400 = 14
