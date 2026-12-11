@@ -105,5 +105,8 @@
 # 2026-12-11 十七降：rrd wiring.rs 415 把接线档模型（线组/整档快照）与路径
 # 定位（profile+machine → hardware/machines/*.toml）拆到 wiring/model.rs，
 # 文本解析与逐键校验留父模块，415 → 353+70，存量 17 → 16。
+# 2026-12-11 十八降：rr3-brain dispatch/tests/turn.rs 416 把唤醒应答与轮间
+# 上下文用例（预合成复用/命令唤醒/日志单行/预取/跨轮）拆到 tests/turn_wake.rs，
+# 账本与失败面用例留 turn.rs，416 → 239+182，存量 16 → 15。
 hard_500 = 0
-warn_400 = 16
+warn_400 = 15
