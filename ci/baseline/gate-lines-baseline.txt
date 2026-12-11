@@ -111,5 +111,8 @@
 # 2026-12-11 十九降：pi-periph-base ports.rs 418 把 PWM sysfs 端口（两通道
 # ensure 事务 + duty/enable 写）拆到 ports/pwm.rs，UART/I2C/ADS1115/时钟四端口
 # 与通用 sysfs 助手留父模块，418 → 334+84，存量 15 → 14。
+# 2026-12-11 二十降：rr-ipc uart/tests/conn.rs 425 把写面用例（空片写/写预算
+# 三档/取消预算/注入构造归还）拆到 conn/write.rs，帧往返/拒收/超时唤醒/前导/
+# 零读与挂断留父册，425 → 272+167，存量 14 → 13。
 hard_500 = 0
-warn_400 = 14
+warn_400 = 13
