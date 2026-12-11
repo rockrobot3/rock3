@@ -87,8 +87,10 @@ rr3_bc_sink() {
   printf '%s.log/rrd.log' "$1"
 }
 
-# 正例：六模块裁定序行在册 = 装载门十条校验全过 + 仲裁排定（14 位判据真跑的
-# 证据行）；rrd 进程在判据收口时仍活着（守护语义，非一判即退）。
+# 正例：裁定序行在册 = 装载门十条校验全过 + 仲裁排定（14 位判据真跑的证据行）；
+# **项数随探测面**（首拍实证：qemu 用户态 probe 全缺 → 缺格 4 跳过、boot 序
+# 2 项 connect→brain；真板满配 6 项）——钉死项数会把环境事实误判成判据红。
+# 伴随判据 = "进入 accept"（boot 链验收收口行）；进程存活（守护语义）。
 rr3_bc_positive() {
   local root sock log
   root=$(mktemp -d "${TMPDIR:-/tmp}/rr3-boot-pos.XXXXXX")
@@ -101,16 +103,19 @@ rr3_bc_positive() {
   rr3_bc_run "$root" "$sock" "$log"
   local sink
   sink="$(rr3_bc_sink "$sock")"
-  if grep -qE 'boot 序（6 项）' "$log" "$root/$sink" 2>/dev/null \
+  local order accept
+  order="$(grep -oE 'boot 序（[0-9]+ 项）: .+' "$log" "$root/$sink" 2>/dev/null | head -1)"
+  accept="$(grep -c '进入 accept' "$log" "$root/$sink" 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')"
+  if [ -n "$order" ] && [ "${accept:-0}" -ge 1 ] \
     && kill -0 "${BC_PID:-0}" 2>/dev/null; then
-    echo "PASS  正例：distro 档装载门真跑过（boot 序 6 项，进程存活）"
+    echo "PASS  正例：distro 档装载门真跑过（${order}，进入 accept，进程存活）"
     rr3_bc_kill
     rm -rf "$root"
     return 0
   fi
   local tail_line
   tail_line="$(cat "$log" "$root/$sink" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
-  echo "::error title=br-boot::正例未达（150s 内未见 boot 序 6 项或进程已退）末段: ${tail_line:-空}"
+  echo "::error title=br-boot::正例未达（150s 内未见裁定序/进入 accept 或进程已退）末段: ${tail_line:-空}"
   rr3_bc_kill
   rm -rf "$root"
   return 1
