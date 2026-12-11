@@ -30,7 +30,7 @@ rr3_reset_at() { # <响应头文件>
 }
 
 fetch_json() { # <url> <out> <标签> [响应头文件]
-  local ok=0 err=0 code="" at cmd=(curl -s -m 25)
+  local ok=0 err=0 code="" at cmd=(curl -sL -m 25)
   # 响应头落盘用参数数组拼（不写 "${arr[@]}" 空展开：macOS bash 3.2 在 set -u 下
   # 对空数组展开会报 unbound，CI 是 bash 5、本地是 3.2，必须两边都活）。
   [ -n "${4:-}" ] && cmd+=(-D "$4")
@@ -211,7 +211,7 @@ rr3_soft_get() { # <url> <out> <形状: jobs|array|runs>
   local i http rc shape="$3"
   rr3_fetch_err=""
   for i in 1 2 3; do
-    http=$(curl -s -m 25 "${hdr[@]}" -w '%{http_code}' -o "$2" "$1")
+    http=$(curl -sL -m 25 "${hdr[@]}" -w '%{http_code}' -o "$2" "$1")
     rc=$?
     if [ "$rc" -ne 0 ]; then
       rr3_fetch_err="curl rc=$rc"
