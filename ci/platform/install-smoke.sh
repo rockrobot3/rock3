@@ -144,6 +144,22 @@ malformed_case() {
   expect_pre_reject "contract" "contracts/capability/slots.toml" "包内缺 contracts/capability/slots.toml"
 }
 
+# 日志留存例（批924，#32 发行版轨 B 对称）：postinst 的 journald 持久化三件在
+# 装机面上真在场——持久目录、drop-in（Storage=persistent + SystemMaxUse），
+# 且 journalctl 能读到本机 rrd 单元行（装机冒烟 rrd 已真起，journal 里必有
+# 装载/启动行）——掉电可回溯语义由真装机面证明，不是 postinst 文本自证。
+journal_case() {
+  as_root test -d /var/log/journal \
+    || die "journald 持久目录 /var/log/journal 不在场（postinst 未生效）"
+  as_root grep -q 'Storage=persistent' /etc/systemd/journald.conf.d/rockrobot3.conf \
+    || die "journald drop-in 缺 Storage=persistent（掉电回溯退回内存态）"
+  as_root grep -q 'SystemMaxUse=200M' /etc/systemd/journald.conf.d/rockrobot3.conf \
+    || die "journald drop-in 缺 SystemMaxUse（无上界防吃满盘）"
+  as_root journalctl -u rrd --no-pager -n 5 2>/dev/null | grep -q . \
+    || die "journalctl 读不到 rrd 单元行（持久化未接管本机单元日志）"
+  echo "::notice title=install-smoke-journal::journald 持久化三件在场（目录/drop-in/单元行可读），掉电可回溯"
+}
+
 main() {
   preflight
   mkdir -p "$WORK"
@@ -152,6 +168,7 @@ main() {
   install_deb
   sim_deploy
   start_unit
+  journal_case
   make_bundle
   install_bundle
   verify_install
