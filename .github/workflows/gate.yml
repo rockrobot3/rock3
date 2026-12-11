@@ -346,8 +346,20 @@ jobs:
         run: bash ci/lib/release-tag.sh --self-test
       # 发布面齐套巡检器的判据自检（批178）：假 oras + manifest 夹具，只验判据不触网。
       # 实跑要 ghcr 凭据，归 tag 回执窗口（runbook B）；这里防"判据腐化而没人知道"。
+      # 外层有界（批921）：本步骤曾把 scripts 作业拖满 10min 超时、整条 gate 记
+      # cancelled（无结论，须补覆盖）——120s 足够（正常 ~22s），越界按红收口并
+      # 点名，不吞判据；与出厂轨壳自检的批669 处置同款。
       - name: 发布面齐套巡检自检（全齐/缺层/缺架构/缺引导/证明面不足/非 semver 六例）
-        run: bash ci/lib/release-verify.sh --self-test
+        timeout-minutes: 3
+        run: |
+          if ! out="$(timeout 120 bash ci/lib/release-verify.sh --self-test 2>&1)"; then
+            rc=$?
+            [ "$rc" = 124 ] && printf '%s\n' "TIMEOUT  release-verify 自检 120s 未出结果（判据挂死），按红收口" >&2
+            printf '%s\n' "$out" | tail -5
+            echo "::error title=release-verify-selftest::自检非 0（rc=${rc}）——判据漂移或挂死，见上行"
+            exit 1
+          fi
+          printf '%s\n' "$out" | tail -3
       # 镜像面准入判据自检（批557 从 buildroot 触发面移出）：准入只决定"是否跑镜像"、
       # 不改镜像字节；它的正确性由本条每次验证，改它不再烧小时级镜像。
       - name: 镜像面准入判据自检（七例，含漏标记必红/判据自身免触发）
