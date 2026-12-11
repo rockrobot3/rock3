@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="https://atomgit.com/rockrobot3/rock3"><img src="https://atomgit.com/rockrobot3/rock3/star/badge.svg" alt="AtomGit"></a>
-  <a href="https://github.com/rockrobot3/rockrobot3"><img src="https://img.shields.io/github/stars/rockrobot3/rockrobot3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
-  <a href="https://github.com/rockrobot3/rockrobot3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rockrobot3?label=version&color=5a6b7e" alt="version"></a>
+  <a href="https://github.com/rockrobot3/rock3"><img src="https://img.shields.io/github/stars/rockrobot3/rock3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
+  <a href="https://github.com/rockrobot3/rock3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rock3?label=version&color=5a6b7e" alt="version"></a>
   <img src="https://img.shields.io/badge/Rust-1.100.0-DEA584?logo=rust&logoColor=white" alt="Rust 1.100.0">
   <a href="https://atomgit.com/openairymax"><img src="https://img.shields.io/badge/OpenAirymax-DA203E" alt="OpenAirymax"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4a90d9?logo=apache&logoColor=white" alt="license Apache-2.0"></a>
@@ -45,7 +45,7 @@ Rockrobot 3（洛克三号）是一个机器人系统底座。
 本仓是伞仓，只追踪仓库清单（`rock3.toml`）、子模块登记（`.gitmodules`）、CI 与仓库级文件。各组成部分各自成仓，以 git submodule 挂在固定路径上：
 
 ```
-rockrobot3/                   # 伞仓：清单、子模块、CI
+rock3/                        # 伞仓：清单、子模块、CI
 ├── rock3-contracts/                # 叶子仓：消息格式、主题注册表、能力定义；只增不改
 ├── rock3-base/
 │   ├── runtime/              # 叶子仓：消息总线、核心状态机、守护进程、SDK

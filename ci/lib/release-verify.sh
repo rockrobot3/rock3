@@ -26,7 +26,7 @@ CLASSES="image,firmware,distro,ota,buildroot"
 # 签名身份约束与 runbook B.1 同源（只认 publish.yml 在正式 semver tag 上的 keyless 身份）。
 SIGN=0
 DEEP=0
-SIG_ID_RE='^https://github\.com/rockrobot3/rockrobot3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+SIG_ID_RE='^https://github\.com/rockrobot3/rock3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
 SIG_ISSUER='https://token.actions.githubusercontent.com'
 WORK=""
 FAILS=0
@@ -202,7 +202,7 @@ check_image() { # <镜像仓> <tag>
 	else
 		ok "镜像索引三架构齐（amd64/arm64/riscv64）"
 	fi
-	verify_sig 镜像总账 "${OWNER}/rockrobot3" "$(ref_digest "${img}:${tag}")"
+	verify_sig 镜像总账 "${OWNER}/rock3" "$(ref_digest "${img}:${tag}")"
 	for a in $want; do
 		f="$WORK/img-$a.json"
 		if ! fetch "${img}:${tag}-${a}" "$f"; then
@@ -317,7 +317,7 @@ check_buildroot() {
 rr3_run() {
 	WORK=$(mktemp -d)
 	trap 'rm -rf "$WORK"' EXIT
-	has_class image && check_image "ghcr.io/${OWNER}/rockrobot3" "$TAG"
+	has_class image && check_image "ghcr.io/${OWNER}/rock3" "$TAG"
 	has_class firmware && check_firmware
 	has_class distro && check_distro
 	has_class ota && check_ota
@@ -343,7 +343,7 @@ rr3_run() {
 rr3_resolve_tag() {
 	[ "$TAG" = auto ] || return 0
 	local found
-	found=$(oras repo tags "ghcr.io/${OWNER}/rockrobot3" 2>/dev/null \
+	found=$(oras repo tags "ghcr.io/${OWNER}/rock3" 2>/dev/null \
 		| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
 	if [ -z "$found" ]; then
 		echo "FAIL  --tag auto 未能从 registry 取到正式 tag（网络/可见性）" >&2
@@ -357,8 +357,9 @@ rr3_resolve_tag() {
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--tag) TAG="${2:?--tag 缺参数}"; shift 2 ;;
-	# `--repo` 只取首段作为 registry owner：制品路径 = ghcr.io/<owner>/rockrobot3*，
-	# 仓库名不参与取数；签名身份另由 SIG_ID_RE 固定 canonical 仓，两者都不随本参数放宽。
+	# `--repo` 只取首段作为 registry owner：运行镜像 = ghcr.io/<owner>/rock3，
+	# 其余制品 = rockrobot3-*；仓库名不参与取数；签名身份另由 SIG_ID_RE 固定 canonical 仓，
+	# 两者都不随本参数放宽。
 	--repo) OWNER="${2:?--repo 缺参数}"; OWNER="${OWNER%%/*}"; shift 2 ;;
 	--classes) CLASSES="${2:?--classes 缺参数}"; shift 2 ;;
 	--with-signature) SIGN=1; shift ;;

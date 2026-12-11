@@ -33,11 +33,11 @@ rv_stub() {
 		'  *rockrobot3-distro:*) f=distro.json ;;' \
 		'  *rockrobot3-ota:*) f=ota.json ;;' \
 		'  *rockrobot3-buildroot:*) f=buildroot.json ;;' \
-		'  *rockrobot3:v0.0.8-amd64) f=img-amd64.json ;;' \
-		'  *rockrobot3:v0.0.8-arm64) f=img-arm64.json ;;' \
-		'  *rockrobot3:v0.0.8-riscv64) f=img-riscv64.json ;;' \
+		'  *rock3:v0.0.8-amd64) f=img-amd64.json ;;' \
+		'  *rock3:v0.0.8-arm64) f=img-arm64.json ;;' \
+		'  *rock3:v0.0.8-riscv64) f=img-riscv64.json ;;' \
 		'  *@sha256:att*) f=attest.json ;;' \
-		'  *rockrobot3:v0.0.8) f=index.json ;;' \
+		'  *rock3:v0.0.8) f=index.json ;;' \
 		'  *) echo "404 not found $ref" >&2; exit 1 ;;' \
 		'esac' \
 		'[ -f "$FIX/$f" ] || { echo "404 not found $ref" >&2; exit 1; }' \

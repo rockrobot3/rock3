@@ -258,7 +258,7 @@ jobs:
         run: |
           set -euo pipefail
           ref="${IMAGE}@${{ steps.merge.outputs.digest }}"
-          id_re='^https://github\.com/rockrobot3/rockrobot3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+          id_re='^https://github\.com/rockrobot3/rock3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
           issuer='https://token.actions.githubusercontent.com'
           cosign sign --yes "$ref"
           cosign verify "$ref" --certificate-identity-regexp "$id_re" \
@@ -447,7 +447,7 @@ jobs:
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
           [ -n "$digest" ] || { echo "::error title=fw-digest::固件 OCI digest 为空"; exit 1; }
           signed="ghcr.io/${GITHUB_REPOSITORY_OWNER}/rockrobot3-firmware@${digest}"
-          id_re='^https://github\.com/rockrobot3/rockrobot3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+          id_re='^https://github\.com/rockrobot3/rock3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
           issuer='https://token.actions.githubusercontent.com'
           cosign sign --yes "$signed"
           cosign verify "$signed" --certificate-identity-regexp "$id_re" \
@@ -546,7 +546,7 @@ jobs:
             | python3 -c 'import json,sys; print(json.load(sys.stdin)["digest"])')
           [ -n "$digest" ] || { echo "::error title=distro-digest::bundle OCI digest 为空"; exit 1; }
           signed="ghcr.io/${GITHUB_REPOSITORY_OWNER}/rockrobot3-distro@${digest}"
-          id_re='^https://github\.com/rockrobot3/rockrobot3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+          id_re='^https://github\.com/rockrobot3/rock3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
           issuer='https://token.actions.githubusercontent.com'
           cosign sign --yes "$signed"
           cosign verify "$signed" --certificate-identity-regexp "$id_re" \

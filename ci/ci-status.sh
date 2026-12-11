@@ -135,7 +135,7 @@ done
 # 默认分支 = main：伞仓结构迁移后 `dev/hubs-01` 已并入并删除（叶子仓按各自
 # .gitmodules 登记分支提交，与伞仓巡检面无关）。
 branch="main"
-repo="rockrobot3/rockrobot3"
+repo="rockrobot3/rock3"
 head_override=""
 # 五芯片具名腿校验默认开（批479）：默认关的门等于不存在——本仓已有"加了检查但
 # 从不生效"的病形；--no-chips 只用于省匿名请求（60 次/小时）的应急场景。

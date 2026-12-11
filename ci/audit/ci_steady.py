@@ -38,7 +38,7 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_REPO = "rockrobot3/rockrobot3"
+DEFAULT_REPO = "rockrobot3/rock3"
 JOB = "sim-chain"
 TITLE_KEY = "稳态"
 ASSERT_LIMITS = {

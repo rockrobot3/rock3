@@ -20,7 +20,7 @@ import time
 import urllib.error
 import urllib.request
 
-API = "https://api.github.com/repos/rockrobot3/rockrobot3"
+API = "https://api.github.com/repos/rockrobot3/rock3"
 HEAD = {"Accept": "application/vnd.github+json", "User-Agent": "rr3-esp-times"}
 TTL_S = 3600
 

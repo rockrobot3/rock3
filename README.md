@@ -2,8 +2,8 @@
 
 <p align="center">
   <a href="https://atomgit.com/rockrobot3/rock3"><img src="https://atomgit.com/rockrobot3/rock3/star/badge.svg" alt="AtomGit"></a>
-  <a href="https://github.com/rockrobot3/rockrobot3"><img src="https://img.shields.io/github/stars/rockrobot3/rockrobot3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
-  <a href="https://github.com/rockrobot3/rockrobot3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rockrobot3?label=version&color=5a6b7e" alt="version"></a>
+  <a href="https://github.com/rockrobot3/rock3"><img src="https://img.shields.io/github/stars/rockrobot3/rock3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
+  <a href="https://github.com/rockrobot3/rock3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rock3?label=version&color=5a6b7e" alt="version"></a>
   <img src="https://img.shields.io/badge/Rust-1.100.0-DEA584?logo=rust&logoColor=white" alt="Rust 1.100.0">
   <a href="https://atomgit.com/openairymax"><img src="https://img.shields.io/badge/OpenAirymax-DA203E" alt="OpenAirymax"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4a90d9?logo=apache&logoColor=white" alt="license Apache-2.0"></a>
@@ -44,7 +44,7 @@ The body consists of the following six modules:
 This repository is the umbrella. It tracks only the repository manifest (`rock3.toml`), the submodule registration (`.gitmodules`), CI, and repository-level files. Each component lives in its own repository, mounted as a git submodule at a fixed path:
 
 ```
-rockrobot3/                   # umbrella: manifest, submodules, CI
+rock3/                        # umbrella: manifest, submodules, CI
 ├── rock3-contracts/                # leaf: message formats, topic registry, capability definitions; append-only
 ├── rock3-base/
 │   ├── runtime/              # leaf: message bus, core state machine, daemons, SDK

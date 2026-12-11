@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 
 API = "https://api.github.com"
-DEFAULT_REPO = "rockrobot3/rockrobot3"
+DEFAULT_REPO = "rockrobot3/rock3"
 
 
 def token():
