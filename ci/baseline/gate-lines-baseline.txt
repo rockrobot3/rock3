@@ -147,5 +147,9 @@
 # 2026-12-11 三十降：esp32-periph-base mic.rs 404 把采集分片组帧与看门狗
 # （audio_chunk_to_frame/chunk_flush/dump_watch/host_watchdog）拆到
 # mic/chunk.rs，采集线程与统计窗留父册，404 → 295+133，存量 4 → 3。
+# 2026-12-11 三十一降：ci/check.sh 482 把 ①族/④/⑫/⑮/⑪/⑲/⑳ 的内联实现
+# 函数化下沉到 ci/steps/{1,4,11,12,15,19,20}.sh，①/④/⑧ 段判据总纲随实现体
+# 走，入口只留标题与调用序（gate_steps 审计口径不变），482 → 359，
+# 存量 3 → 2。
 hard_500 = 0
-warn_400 = 3
+warn_400 = 2

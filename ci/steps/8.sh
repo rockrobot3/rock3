@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # ⑧ 件级判据三门（门 ⑧ 步骤体：⑧-a 两腿对拍计数 / ⑧-b 依赖闭包 grep /
 #    ⑧-c 注入面校验；含 C10 stub 反例自证；全 fail-closed）。
+
+# ⑧ 件级判据三门（0.0.5 批K H2）：⑧-a 两腿对拍计数门（slots.toml status 三态 join
+#    atom.toml provides，normal 格须 fn parity_leg1_+parity_leg2_ 各 ≥1，C10 stub 反例
+#    自证内置）；⑧-b 依赖闭包 grep 门（L0=std::（含 use/extern crate/全限定内联）、
+#    L1=+serde_json，非 test 面）；⑧-c 注入面校验门（contract injection 用例显式过滤器封 fail-open）。
 # 由 check.sh 在启动段 source；函数读写入口的全局 fail，并调用入口的共享助手 mod_lang。
 # 拆分结构（前缀与文件既有变量 gate_fail/c10_*/atom_*/closure_* 及函数 parity_gate 同源）：
 #   parity_slot_* / parity_leg_* —— ⑧-a 单格查表、判定与两腿计数；parity_gate 遍历全仓。

@@ -1,41 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # 规约三检查（方案 D7）。本地与 CI 同一入口，避免"CI 绿本地红"的两套逻辑。
-# ① 用 --all-targets：普通 cargo check 根本不编译 #[cfg(test)] 目标，
-#    测试代码里的类型错误会一路绿灯（实测：注入 E0308 后 check 退 0，--all-targets 退 1）。
-# ①b 跑 workspace 全量测试：②/③ 只点名 rr-registry 的 contract 目标（③ 是它的子集），
-#    其余用例——含 rr-ipc 的 envelope 契约守护与 rr-registry 的注册表形状 pin——若不在此步
-#    覆盖，门里就没有任何力量行 rock3-contracts/README 所称"契约的执行入口"。
-#    逐步实测条数只登记在 rock3-docs/process/conventions.md §2，本文件不抄数字：
-#    测试集每加一条就要改一处注释，抄第二次必然失真。
-# 测试步（①b/②/②b/③/⑥）除退出码外还断言"至少一个测试真实通过"：cargo 对打空的过滤器
-# 仍以 0 退出（fail-open），只看退出码会在过滤器笔误/测试集改名时静默放行；
-# 退出码仍是首要信号（编译错误、错误 --test 目标名照样红）。① 不跑测试，只看得退出码。
-# ④ 是独立工程编译步（不是测试步）：rock3-modules/、rock3-tools/、rock3-base/ota 各自成 workspace，①/①b 覆盖不到。
-#    例外：rock3-tools/firmware/esp32-uart-echo 是 ESP32 固件工程（xtensa-esp32-none-elf 目标），编译需 esp fork
-#    工具链（cargo +esp）+ Xtensa esp-gcc，宿主工具链 check 必红——它由专用门
-#    ci/platform/esp-uart-echo-check.sh 覆盖（工具链缺位时本地 SKIP / CI 即红，编译成功还断言 ELF 出树）。
-#    同例：rock3-tools/firmware/espidf-std-hello（0.0.5 增补轮四 批W1，xtensa-esp32-espidf 目标 + build-std +
-#    esp-idf-sys，还须 ESP-IDF 克隆与乐鑫 esp-clang）——专用门 ci/platform/espidf-std-check.sh，
-#    SKIP 纪律同上（本地 SKIP / CI 即红）。同例：rock3-tools/firmware/espidf-sentinel（0.0.7 批D1 层③ 哨兵，同款 espidf 工具链
-#    + 主仓 rr-core/rr-ipc path 依赖）——专用门 ci/platform/espidf-sentinel-check.sh（甲面
-#    xtensa 构建 = 双证之①），SKIP 纪律同上（本地 SKIP / CI 即红）；其宿主对手件是普通独立工程
-#    rock3-tools/harness/rr3-sentinel-harness（不在哨兵目录内的原因见其 Cargo.toml 注记），照常进 ④/⑥。
-#    同例：rock3-tools/firmware/esp32-periph-base（0.0.5 增补轮五 批B 外设底座档，同款 espidf
-#    工具链，OLED/舵机/UART2 指令面）——专用门 ci/platform/esp32-periph-base-check.sh，
-#    SKIP 纪律同上（本地 SKIP / CI 即红）。
-#    批686：本地 check.sh 不运行这些专用门；④/⑥ 输出各打一行 `SKIP ④-esp/⑥-esp`
-#    显式声明排除面（此前排除在输出里完全隐身，容易被读成"全部工程已覆盖"）。
-#    同例（0.0.5 增补轮六 批N8 件三）：rock3-modules/rr3-act、rock3-modules/rr3-sense 是
-#    **双档工程**——espidf 档专属依赖挂 Cargo.toml target 表（宿主构建不解析），
-#    宿主 linux 档照常进本门 ④/⑥，**不**整目录排除（与上述 rock3-tools/ 专用工程不同）；
-#    espidf 档编译面由专用门 ci/platform/rr3-act-sense-espidf-check.sh 执法（显式
-#    --target，SKIP 纪律同上（本地 SKIP / CI 即红）。
-# ⑧ 件级判据三门（0.0.5 批K H2）：⑧-a 两腿对拍计数门（slots.toml status 三态 join
-#    atom.toml provides，normal 格须 fn parity_leg1_+parity_leg2_ 各 ≥1，C10 stub 反例
-#    自证内置）；⑧-b 依赖闭包 grep 门（L0=std::（含 use/extern crate/全限定内联）、
-#    L1=+serde_json，非 test 面）；⑧-c 注入面校验门（contract injection 用例显式过滤器封 fail-open）。
-set -uo pipefail
+# ①/④/⑧ 三门判据总纲随实现体住 ci/steps/{1,4,8}.sh（批915 下沉）；测试步 fail-open 封死、
+# ④ 排除面显式 SKIP、⑧ 三门为 fail-closed——口径与 gate_steps 基线同序。
 # 根定位：本脚本是**伞仓**判据（步骤体读 rock3-base/、rock3-modules/、rock3-docs/ 等固定挂载点），
 # 叶子仓的独立门禁集中在 ci/leaves/，由本入口聚合执行；tools 叶子自检
 # 走 ci/leaves/rock3-tools.sh。
@@ -86,7 +53,9 @@ rr3_run_leaf_gates
 . "$root/ci/lib/check_lib.sh"
 
 # 步骤体（按族拆）：标题与调用序留在本文件，实现体在 ci/steps/。
+. "$root/ci/steps/1.sh"
 . "$root/ci/steps/4b.sh"
+. "$root/ci/steps/4.sh"
 . "$root/ci/steps/5.sh"
 . "$root/ci/steps/6.sh"
 . "$root/ci/steps/7.sh"
@@ -107,29 +76,23 @@ rr3_run_leaf_gates
 . "$root/ci/steps/16.sh"
 . "$root/ci/steps/17.sh"
 . "$root/ci/steps/18.sh"
+. "$root/ci/steps/11.sh"
+. "$root/ci/steps/12.sh"
+. "$root/ci/steps/15.sh"
+. "$root/ci/steps/19.sh"
+. "$root/ci/steps/20.sh"
 
 step "① workspace 编译"
-run sh -c 'cd rock3-base/runtime && cargo check --locked --all-targets --workspace'
+rr3_step_1
 
 step "①b workspace 全量测试（含未被点名的守护用例）"
-run_tests sh -c 'cd rock3-base/runtime && cargo test --locked --workspace'
+rr3_step_1b
 
-# ①c/①d 与 CI 门禁 workflow 的 conventions job 同源（2026-11-27 订正：
-# 原文写 .github/workflows/ci.yml lint job，ci.yml 已按职责拆六条流水线）。
-# 此前本地门禁缺
-# fmt/clippy 两步，手工折行与 clippy 告警一路入库（e1a93eb 收 ⑱ 文件漂移、
-# eae280e 收 too_many_arguments 即实证）——"CI 绿本地红"的两套逻辑由此补齐。
-# fmt 不编译，对 esp 条件工程照跑（CI lint 同口径）；clippy 宿主 stable 对
-# esp 专用工程必红，独立工程侧归 ④b 排除、由各自专用门执法（口径同 ④）。
 step "①c 代码风格门 rustfmt --check（rock3-base/runtime + 全部独立工程，CI lint 同源）"
-run sh -c 'cargo fmt --manifest-path rock3-base/runtime/Cargo.toml --all -- --check'
-while IFS= read -r -d '' manifest; do
-  run sh -c "cargo fmt --manifest-path '$manifest' -- --check"
-done < <(find rock3-modules rock3-tools rock3-base/ota -name Cargo.toml \
-            -not -path "*/target/*" -not -path "rock3-base/runtime/*" -print0 | sort -z)
+rr3_step_1c
 
 step "①d 静态 lint 门 clippy -D warnings（rock3-base/runtime workspace）"
-run sh -c 'cargo clippy --locked -q --all-targets --manifest-path rock3-base/runtime/Cargo.toml --workspace -- -D warnings'
+rr3_step_1d
 
 step "② manifest schema 校验 + 注册表形状 pin"
 run_tests sh -c 'cd rock3-base/runtime && cargo test --locked -p rr-registry --test contract'
@@ -148,34 +111,8 @@ run_tests sh -c 'cd rock3-base/runtime && cargo test --locked -p rr-registry top
 # 模块 crate 与 rock3-tools/、rock3-base/ota 各自独立成 workspace，不在其覆盖内；没有 ④ 的话
 # 这些目录烂掉无人知晓（批N32 件四起六模块全 Rust，含 rr3-brain）。
 step "④ 独立 Rust 工程编译（rock3-modules/ + rock3-tools/ + rock3-base/ota）"
-found=0
-# 用 NUL 分隔 + 进程替换：for 循环的单词分割会在路径带空格时把一份工程拆成两个，
-# 而管道里的 while 在子 shell 中执行，fail 计数带不回来。
-while IFS= read -r -d '' manifest; do
-  found=1
-  if sh -c "cargo check --locked -q --all-targets --manifest-path '$manifest'"; then
-    printf 'PASS  cargo check %s\n' "$manifest"
-  else
-    printf 'FAIL  cargo check %s\n' "$manifest"
-    fail=1
-  fi
-done < <(find rock3-modules rock3-tools rock3-base -name Cargo.toml -not -path "*/target/*" \
-                    -not -path "rock3-base/runtime/*" -not -path "rock3-tools/firmware/esp32-uart-echo/*" \
-                    -not -path "rock3-tools/firmware/espidf-std-hello/*" -not -path "rock3-tools/firmware/espidf-sentinel/*" \
-                    -not -path "rock3-tools/firmware/esp32-periph-base/*" \
-                    -print0 | sort -z)
-if [ "$found" -eq 0 ]; then
-  printf 'FAIL  ④ 未发现任何独立 Rust 工程（find 打空属门禁失效，不放行）\n'
-  fail=1
-fi
-# 批686：排除面必须**显式可见**。esp 条件工程（上列四件）本地不编译（本机无
-# xtensa/espidf 工具链），不给这一行时 ④/④b/⑥ 的排除在输出里完全隐身，容易被
-# 读成"全部工程都已覆盖"；它们的编译/clippy/测试由 CI platforms 腿的专用门执法。
-printf 'SKIP  ④-esp esp 条件工程 4 件本地不编译（无 xtensa/espidf 工具链）：编译/clippy/测试由 CI platforms 腿执法\n'
+rr3_step_4
 
-# ④b 独立工程静态 lint（CI lint 同源）：fmt 已在 ①c 全量覆盖（esp 工程 fmt 不
-# 编译照跑），此处只补独立工程的 clippy。esp 条件工程宿主 stable clippy 必红，
-# 排除口径与 ④ 完全一致，编译执法归各自专用门（SKIP 纪律）。
 step "④b 独立工程 clippy -D warnings（CI lint 同源；esp 条件工程归专用门）"
 rr3_step_4b
 
@@ -363,11 +300,7 @@ rr3_step_10
 # 循环"的静态半边：模块/rrd 主循环面 ≥1s 的字面量 sleep 基线 0）。度量核为纯
 # Python 标准库脚本（无外网依赖）；python3 缺位按 SKIP 纪律明说不放行静默。
 step "⑫ 质量度量门（重复率 / 圈复杂度 / panic 落点 / 函数名长度 / 长睡）"
-if command -v python3 >/dev/null 2>&1; then
-  run_audit "⑫ 质量度量" python3 ci/audit/metrics.py
-else
-  printf 'SKIP  ⑫ python3 缺位——质量度量门不执行（CI runner 自带 python3）\n'
-fi
+rr3_step_12
 
 # ⑬ 仓面卫生门（规则 7-b 的机制化）：追踪面不得含本机开发绝对路径，不得追踪
 # 构建目录。白名单策略（.gitignore 默认忽略所有）防的是"无意收进产物"，本门防
@@ -399,25 +332,10 @@ rr3_step_16
 # 回潮：lock 与 log 同行 / 条件位临时 guard 延寿到块体 / 直调会写待落盘日志的
 # registry 方法；扫面打空即门禁失效（fail-closed）。
 step "⑮ 锁内 I/O 门（lock·log 同行 / 条件位临时 guard / 直调 reg 日志方法）"
-if command -v python3 >/dev/null 2>&1; then
-  run_audit "⑮ 锁内 I/O" python3 ci/audit/lockio_audit.py
-else
-  printf 'SKIP  ⑮ python3 缺位——锁内 I/O 门不执行（CI runner 自带 python3）\n'
-fi
+rr3_step_15
 
-# ⑪ 豁免账（批699 立、批700 扩到 unused_imports）：`#[allow(dead_code)]` 与
-# `#[allow(unused_imports)]` 是唯一能把"没人用"合法化的写法——批688 的人工裁定
-# （12 处全保留、触发条件入册）当时没有机器载体，下一个人再加一处不会有任何提示。
-# 门体：先自检（六例夹具）再执法（逐文件逐 kind 比对账本）；账缺项 / 源码多出 /
-# 条数不符任一即红，账打空即门禁失效。`cfg_attr(not(...), allow(...))` 是平台条件
-# 编译（非 unix 目标字段不可达），不进账。
 step "⑪ 豁免账（allow(dead_code) / allow(unused_imports) 逐项理由与解除条件）"
-if command -v python3 >/dev/null 2>&1; then
-  run_audit "⑪ 豁免账自检" python3 ci/audit/allow_ledger.py --self-test
-  run_audit "⑪ 豁免账" python3 ci/audit/allow_ledger.py
-else
-  printf 'SKIP  ⑪ python3 缺位——死码豁免账不执行（CI runner 自带 python3）\n'
-fi
+rr3_step_11
 
 # ⑰ 发布/部署面清单对拍（批250 立脚本，批252 接门）：模块增删漏改任一处（发布策略 /
 # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件——只在真板装上暴露。
@@ -434,44 +352,10 @@ rr3_step_18
 # 才红，治理面本地与 CI 不同源。判据与 CI 逐字同源（同一脚本、同两步，不抄规则）；
 # python3 缺位按 SKIP 明说（同 ⑮ 纪律）。
 step "⑲ 流水线结构审计（自检 + 结构：并发组/超时/action 矩阵/五芯片/发布面）"
-# 巡检工具自检（批712）：`ci-status.sh --self-test`（含 CACHE 分族/判据渲染）此前
-# 只在 CI gate 跑——改过的判据在本地无人执法，"本地全绿、推送后红"是同一类缺口
-# （⑲ 批646 立的初衷）。它离线可跑，不取真数据、不触网。
-run_audit "⑲ 巡检工具自检" bash ci/ci-status.sh --self-test
-if command -v python3 >/dev/null 2>&1; then
-  run_audit "⑲ 流水线结构审计自检" python3 ci/audit/workflows_audit.py --self-test
-  run_audit "⑲ 流水线结构审计" python3 ci/audit/workflows_audit.py
-  # 缓存出清政策/机制自检（批727）：前缀匹配与清单解析是删除动作的唯一判据，
-  # 不能只在工作流真跑时才验证——删除是破坏性动作，错一行就误删在用键。
-  run_audit "⑲ 缓存出清自检" python3 ci/audit/cache_prune.py --self-test
-  # esp 逐档耗时读口自检（批739）：注解筛选错了会把"没有耗时"报成漂移，
-  # 读口自身先钉住（真跑由人工/巡检按 run id 触发，不进退出码）。
-  run_audit "⑲ esp 耗时读口自检" python3 ci/audit/esp_times.py --self-test
-  # 覆盖率基线门自检（2026-12-10）：周程 workspace 腿的下限门；llvm-cov 表格
-  # 列序随版本变，解析面必须离线可验，坏档 fail-closed。
-  run_audit "⑲ 覆盖率基线门自检" python3 ci/audit/coverage_gate.py --self-test
-  # 门禁步骤清单（批700 并门）：check.sh 的 `=== … ===` 步骤行必须与
-  # baseline/gate_steps.txt 逐字同序。它原先只在 CI gate 跑——本轮加 ⑪ 步就是
-  # "本地全绿、推送后红"的实证（同一类缺口，⑲ 批646 立的初衷）。判据与 CI 同源。
-  run_audit "⑲ 门禁步骤清单自检" python3 ci/audit/gate_steps_audit.py --self-test
-  run_audit "⑲ 门禁步骤清单" python3 ci/audit/gate_steps_audit.py
-  # 判据脚本接线（批858）：每个判据脚本必须能从入口走得到——"没人跑"的判据与
-  # "被判据删掉"在门禁输出里长得一样，只有可达性判据能把它们分开。
-  run_audit "⑲ 判据脚本接线自检" python3 ci/audit/wiring_audit.py --self-test
-  run_audit "⑲ 判据脚本接线" python3 ci/audit/wiring_audit.py
-  # 板上探针公共件自检（批863）：帧边界/残尾保留/坏长度/轮转守卫四条合成流判据。
-  # 探针本身只在板侧真跑，但"同一段流谁能解"这条判据是纯 Python，门禁可验。
-  run_audit "⑲ 探针公共件自检" python3 rock3-tools/probes/pi-periph-probe/probe_common.py --self-test
-else
-  printf 'SKIP  ⑲ python3 缺位——流水线结构审计不执行（CI runner 自带 python3）\n'
-fi
+rr3_step_19
 
-# ⑳ 供应链审计（批780）：许可证 / RustSec 公告 / 来源白名单 / 通配依赖四判据此前
-# 只在 CI 跑——2026-12-07 新公告 RUSTSEC-2026-0649 首拍红才显形，本地门却全绿。
-# 本机装了 cargo-deny 即按同一脚本、同一策略（.cargo/deny.toml）审计全部工程根；
-# 未装按脚本自身纪律 SKIP 明说（CI 用 --strict 把工具缺位判红，禁止 SKIP 冒充通过）。
 step "⑳ 供应链审计（许可证/公告/来源白名单；cargo-deny 缺位 SKIP，CI --strict）"
-run_audit "⑳ 供应链" bash ci/platform/supply-audit.sh
+rr3_step_20
 
 step "汇总"
 if [ "$fail" -eq 0 ]; then
