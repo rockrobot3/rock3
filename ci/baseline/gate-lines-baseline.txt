@@ -114,5 +114,9 @@
 # 2026-12-11 二十降：rr-ipc uart/tests/conn.rs 425 把写面用例（空片写/写预算
 # 三档/取消预算/注入构造归还）拆到 conn/write.rs，帧往返/拒收/超时唤醒/前导/
 # 零读与挂断留父册，425 → 272+167，存量 14 → 13。
+# 2026-12-11 二十一降：rr3-interact panel/server/tests/selftest.rs 433 把
+# verdict 判定族（预期表等值/组判据/缺腿与未知腿名 + 纯函数钉门）拆到
+# tests/verdict.rs，逐腿输出/wiring 展开/relay 缺省语义留父册，
+# 433 → 312+128，存量 13 → 12。
 hard_500 = 0
-warn_400 = 13
+warn_400 = 12
