@@ -30,8 +30,13 @@ rr3_br_s99() {
   # 判活——壳会持续重试，"壳活着"不等于"rrd 活着"（旧自检读 /var/run/rrd.pid）。
   # 心跳接线（批920 #33）：假死判龄的路径注入必须一处两端同值——缺任一变量，
   # 判龄面静默退回"只判退出码"，假死守护名存实亡。
+  # 日志留存接线（批921 #32）：持久位 + 崩溃快照三变量——缺任一，重启原因与
+  # 崩溃现场在掉电后不可回溯（壳日志与控制台退回 tmpfs）。
   for k in "/usr/bin/rrd-supervise" "rrd-child.pid" "已有守护壳" "孤儿 rrd" "rrd-console.log" \
-    "RR3_HEARTBEAT_FILE" "RR3_SUPERVISE_HEARTBEAT" "/var/run/rrd.heartbeat"; do
+    "RR3_HEARTBEAT_FILE" "RR3_SUPERVISE_HEARTBEAT" "/var/run/rrd.heartbeat" \
+    "RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs" \
+    "RR3_SUPERVISE_SNAPSHOT_SRC=/var/run/rock3-ipc.sock.log" \
+    "RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash"; do
     if ! printf '%s\n' "$s99" | grep -q -- "$k"; then
       echo "::error title=br-s99rrd::S99rrd 缺 ${k}（崩溃后无人重启或自检判错对象）"
       exit 1
