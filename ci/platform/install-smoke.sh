@@ -160,6 +160,40 @@ journal_case() {
   echo "::notice title=install-smoke-journal::journald 持久化三件在场（目录/drop-in/单元行可读），掉电可回溯"
 }
 
+# 崩溃快照例（批925，#32 发行版轨 C 对称）：kill -KILL rrd → systemd Restart
+# 拉起 → ExecStopPost 按 SERVICE_RESULT=signal 收快照——正例判 crash/latest
+# 含 rrd 日志且只有 latest 一份；反例 systemctl stop（success）不产生快照——
+# 稳态不写闪存语义由真装机面证明。恢复态（active + 模块齐）在两例后复核。
+crash_snapshot_case() {
+  as_root rm -rf /var/lib/rockrobot3/crash
+  local pid
+  pid=$(as_root systemctl show -p MainPID --value rrd)
+  [ -n "$pid" ] && [ "$pid" != "0" ] || die "取 rrd MainPID 失败（kill 例前件）"
+  as_root kill -KILL "$pid" 2>/dev/null || die "kill -KILL rrd 失败"
+  for _ in $(seq 1 60); do
+    as_root systemctl is-active --quiet rrd && break
+    sleep 1
+  done
+  as_root systemctl is-active --quiet rrd || die "kill 后 rrd 未被 systemd 拉回"
+  wait_modules
+  as_root test -f /var/lib/rockrobot3/crash/latest/rrd.log \
+    || die "kill -KILL 后快照未落（ExecStopPost 快照链断）"
+  local n
+  n=$(as_root find /var/lib/rockrobot3/crash -mindepth 1 -maxdepth 1 -type d | wc -l)
+  [ "$n" -eq 1 ] || die "快照应只有 latest 一份（保留最近一份语义断），实得 ${n}"
+  as_root systemctl stop rrd
+  n=$(as_root find /var/lib/rockrobot3/crash -mindepth 1 -maxdepth 1 -type d | wc -l)
+  [ "$n" -eq 1 ] || die "正常 stop 产生了新快照（success 误触发，稳态写闪存）"
+  as_root systemctl start rrd
+  for _ in $(seq 1 60); do
+    as_root systemctl is-active --quiet rrd && break
+    sleep 1
+  done
+  as_root systemctl is-active --quiet rrd || die "restart 后 rrd 未 active"
+  wait_modules
+  echo "::notice title=install-smoke-crash::kill 快照落盘 + stop 零快照两向成立（C 对称，真装机面）"
+}
+
 main() {
   preflight
   mkdir -p "$WORK"
@@ -169,6 +203,7 @@ main() {
   sim_deploy
   start_unit
   journal_case
+  crash_snapshot_case
   make_bundle
   install_bundle
   verify_install
