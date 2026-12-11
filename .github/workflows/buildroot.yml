@@ -43,6 +43,7 @@ on:
       # 字节，而它自己的判据由 gate scripts 的 `--self-test` 每拍执法（批704 收窄：
       # 此前一次诊断文案改动就要拉动一次 87 min 全量镜像，属过宽耦合）。
       - "ci/platform/buildroot-image-check.sh"
+      - "ci/platform/buildroot-boot-check.sh"
       - "ci/platform/cross-artifacts.sh"
       - "ci/lib/release-tag.sh"
       - "rock3-tools/deploy/ota-bundle.sh"

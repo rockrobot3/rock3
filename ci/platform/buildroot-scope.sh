@@ -30,7 +30,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 # `rock3-base` 一行 gitlink，镜像面判据必须先把 gitlink 展开成叶仓内改动（见
 # rr3_scope_expand），否则"改了 buildroot 却判非镜像面"是结构性假绿。
 rr3_scope_hit() {
-  printf '%s\n' "$1" | grep -qE '^(rock3-base/os/buildroot/|ci/platform/buildroot-image-check\.sh$|ci/platform/cross-artifacts\.sh$|ci/lib/release-tag\.sh$|rock3-tools/deploy/ota-bundle\.sh$|\.github/workflows/buildroot\.yml$)'
+  printf '%s\n' "$1" | grep -qE '^(rock3-base/os/buildroot/|ci/platform/buildroot-image-check\.sh$|ci/platform/buildroot-boot-check\.sh$|ci/platform/cross-artifacts\.sh$|ci/lib/release-tag\.sh$|rock3-tools/deploy/ota-bundle\.sh$|\.github/workflows/buildroot\.yml$)'
 }
 
 # dtb 门输入面：dts 回移补丁（dtb-backport 只构建它；defconfig 变更不影响 dtb，

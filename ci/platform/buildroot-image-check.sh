@@ -300,3 +300,6 @@ rr3_br_supervise
 rr3_br_extlinux
 rr3_br_getty
 rr3_br_fit
+# 出厂轨装载门真跑（批923 #20 用户态半边）：qemu-aarch64 按 S99rrd 同参真起
+# 一轮——正例 boot 序 6 项、负例坏接线档拒起；spawn 面边界归真板不冒领。
+bash ci/platform/buildroot-boot-check.sh "$1" "$2"

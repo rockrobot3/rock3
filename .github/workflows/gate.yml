@@ -364,6 +364,10 @@ jobs:
       # 不改镜像字节；它的正确性由本条每次验证，改它不再烧小时级镜像。
       - name: 镜像面准入判据自检（七例，含漏标记必红/判据自身免触发）
         run: bash ci/platform/buildroot-scope.sh --self-test
+      # 出厂轨装载门真跑件的形状自检（批923）：判据词形（"拒绝 boot"/"boot 序"）
+      # 与 sed/sink 形状在每次 push 防腐化，真跑归 buildroot image job。
+      - name: 出厂轨装载门真跑件形状自检（三例）
+        run: bash ci/platform/buildroot-boot-check.sh --self-test
       # 漂红巡检的判据自检（批404，批440 扩作业级点名）：判据族不触网——
       # 三类退出码 + 合并判红 + 清单集合 + 红 run/红作业点名（条数以自检输出为准）。
       # 该工具是"推后查漂红"唯一入口，此前自检只在人工本地跑——工具腐化没有回执。
