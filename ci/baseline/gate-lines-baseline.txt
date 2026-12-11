@@ -125,5 +125,12 @@
 # silent_then_beat）与一次性四臂（publish/call/exit/abort）分别拆到
 # bin/sim_peer/peer/{resident,oneshot}.rs，角色分派、装配注册与收发/喂狗
 # 原语留 peer.rs，bin 根改为目录式 main.rs；406 → 28+241+74+91，存量 11 → 10。
+# 2026-12-11 二十四降：rr3-interact face/mech/frames_glyph.rs 440 把数字
+# 字模（char0..char9，10 个 5×7 单帧）拆到 mech 级兄弟册 frames_digits.rs，
+# 字母册 26 帧留父册并由其再导出（消费方 glob 路径不变），
+# 440 → 323+127，存量 10 → 9。
+# 2026-12-11 二十五降：rr3-interact panel/http.rs 400 把内联测试模块搬到
+# http/tests.rs（读行上界/三段解析/应答渲染用例），实现面留父册，
+# 400 → 285+119，存量 9 → 8。
 hard_500 = 0
-warn_400 = 10
+warn_400 = 8
