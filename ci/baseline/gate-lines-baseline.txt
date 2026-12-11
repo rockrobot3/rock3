@@ -141,5 +141,8 @@
 # 2026-12-11 二十八降：esp32-periph-base boot.rs 406 把外设开箱四件（UART2
 # 指令面/5V 轨监测/云台 LEDC 两轴）拆到 boot/hw.rs，装配序/线程编排/音频面
 # 留父册，406 → 299+122，存量 6 → 5。
+# 2026-12-11 二十九降：esp32-periph-base httpd/serve/wifi.rs 410 把底层配置
+# 手抄（WIFI_INIT_CONFIG_DEFAULT 宏展开 + SoftAP 配置）拆到 wifi/config.rs，
+# 起栈/等连/配网事务留父册，410 → 341+79，存量 5 → 4。
 hard_500 = 0
-warn_400 = 5
+warn_400 = 4
