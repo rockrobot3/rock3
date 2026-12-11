@@ -154,5 +154,9 @@
 # 2026-12-11 三十二降：pi-periph-probe probe_common.py 443 把串口面（波特率/
 # termios 开口/收流泵/静默收尾七函数）拆到 probe_tty.py，帧面/PCM/自检留
 # 主册并由其再导出（探针 import 路径不变），443 → 338+116，存量 2 → 1。
+# 2026-12-11 三十三降：install-smoke.sh 410 把装配面（die 现场/systemd 门/
+# 构建打包/deb 装机/sim 部署/unit 拉起/换树/漂移探针 19 函数）拆到
+# install-smoke-setup.sh，正负例判据与 main 留主册，410 → 165+253，
+# 存量 1 → 0（400 档清零收官）。
 hard_500 = 0
-warn_400 = 1
+warn_400 = 0
