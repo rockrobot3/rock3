@@ -84,31 +84,49 @@ rr3_br_s99_ash() {
 
 # 守护壳（批469）：与 S99rrd 同三道判据（在场/语法/目标解释器），外加宿主自检
 # ——壳的重启—退出策略是行为面，字符串断言看不见"失败后不重启/正常退出仍重启"。
+# 拆册后（批921）自检住 rrd-supervise-selftest：按原 basename 抽两文件进同一
+# 临时目录再跑——壳 source "$(dirname "$0")/rrd-supervise-selftest.sh" 的路径
+# 判据在生产与断言两端同形；自检册缺席即红（板上 --self-test 能力断链）。
 rr3_br_supervise() {
-  local sv tmp_sv
+  local sv st tmp_dir tmp_sv tmp_st
   sv=$("${host}/sbin/debugfs" -R "cat /usr/bin/rrd-supervise" "${d}/rr_a.ext4" 2>/dev/null || true)
+  st=$("${host}/sbin/debugfs" -R "cat /usr/bin/rrd-supervise-selftest" "${d}/rr_a.ext4" 2>/dev/null || true)
   if [ -z "$sv" ]; then
     echo "::error title=br-supervise::rootfs 缺 /usr/bin/rrd-supervise（崩溃后 rrd 不回来）"
     exit 1
   fi
-  tmp_sv=$(mktemp "${TMPDIR:-/tmp}/rr3-sv.XXXXXX")
+  if [ -z "$st" ]; then
+    echo "::error title=br-supervise::rootfs 缺 /usr/bin/rrd-supervise-selftest（自检册断链）"
+    exit 1
+  fi
+  tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/rr3-sv.XXXXXX")
+  tmp_sv="$tmp_dir/rrd-supervise.sh"
+  tmp_st="$tmp_dir/rrd-supervise-selftest.sh"
   printf '%s\n' "$sv" >"$tmp_sv"
+  printf '%s\n' "$st" >"$tmp_st"
   if ! sh -n "$tmp_sv" 2>/tmp/rr3-sv-syntax.log; then
     echo "::error title=br-supervise::rrd-supervise 语法不过 sh -n"
     head -5 /tmp/rr3-sv-syntax.log
-    rm -f "$tmp_sv"
+    rm -rf "$tmp_dir"
+    exit 1
+  fi
+  if ! sh -n "$tmp_st" 2>/tmp/rr3-sv-st-syntax.log; then
+    echo "::error title=br-supervise::rrd-supervise-selftest 语法不过 sh -n"
+    head -5 /tmp/rr3-sv-st-syntax.log
+    rm -rf "$tmp_dir"
     exit 1
   fi
   rr3_br_s99_ash "$tmp_sv" rrd-supervise
+  rr3_br_s99_ash "$tmp_st" selftest
   if ! sh "$tmp_sv" --self-test >/tmp/rr3-sv-selftest.log 2>&1; then
-    echo "::error title=br-supervise::rrd-supervise 宿主自检失败（重启/退出策略漂移）"
+    echo "::error title=br-supervise-selftest::rrd-supervise 宿主自检失败（重启/退出策略漂移）"
     # 逐行压注解：job 日志要鉴权，自检输出是唯一匿名可读的归因面（批475）。
     while IFS= read -r line; do
       [ -n "$line" ] && printf '::error title=br-supervise-selftest::%s\n' "${line:0:900}"
     done < <(head -8 /tmp/rr3-sv-selftest.log)
-    rm -f "$tmp_sv"
+    rm -rf "$tmp_dir"
     exit 1
   fi
   sed -n 's/^PASS  /PASS  /p' /tmp/rr3-sv-selftest.log
-  rm -f "$tmp_sv"
+  rm -rf "$tmp_dir"
 }
