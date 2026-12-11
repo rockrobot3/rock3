@@ -121,5 +121,9 @@
 # 2026-12-11 二十二降：rr3-sim chain/tests.rs 419 把稳态段用例（峰值/心跳/
 # 看门狗/拒心跳读数/尾行渲染与两个夹具）拆到 chain/tests/steady.rs，
 # 链形状/取证/启动段用例留父册，419 → 223+205，存量 12 → 11。
+# 2026-12-11 二十三降：rrd bin/sim_peer.rs 406 把常驻三臂（resident/go_silent/
+# silent_then_beat）与一次性四臂（publish/call/exit/abort）分别拆到
+# bin/sim_peer/peer/{resident,oneshot}.rs，角色分派、装配注册与收发/喂狗
+# 原语留 peer.rs，bin 根改为目录式 main.rs；406 → 28+241+74+91，存量 11 → 10。
 hard_500 = 0
-warn_400 = 11
+warn_400 = 10
