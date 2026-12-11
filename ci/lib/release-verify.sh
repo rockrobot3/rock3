@@ -34,6 +34,8 @@ FETCH_FAILS=0
 # 回执用 digest 表（批192）：B.2 第 3 项要求五类 digest，人工抄五条易错；巡检时顺手记。
 DIGESTS=""
 
+. "$(dirname "$0")/release-verify.manifest.sh"
+
 # 类别过滤：publish 与 buildroot 两条流水线各自只产一半，tag 窗口不能用"全齐"卡
 # 对方的产物（buildroot 是小时级，晚于 publish）。默认五类，操作者用全量口径。
 has_class() {
@@ -86,71 +88,6 @@ fetch() { # <ref> <out>
 	return 1
 }
 
-# 层标题集合（oras push 用 org.opencontainers.image.title 记文件名）。
-titles_of() {
-	python3 - "$1" <<'PY'
-import json, sys
-m = json.load(open(sys.argv[1], encoding="utf-8"))
-for l in m.get("layers", []):
-    t = (l.get("annotations") or {}).get("org.opencontainers.image.title")
-    if t:
-        print(t)
-PY
-}
-
-archs_of() {
-	python3 - "$1" <<'PY'
-import json, sys
-m = json.load(open(sys.argv[1], encoding="utf-8"))
-for e in m.get("manifests", []):
-    a = (e.get("platform") or {}).get("architecture")
-    if a and a != "unknown":
-        print(a)
-PY
-}
-
-# buildx 的证明面形状（2026-11-27 批185 匿名实测）：单架构索引里只有**一条**
-# attestation manifest，SLSA provenance 与 SPDX SBOM 是它内部的两枚 in-toto 层——
-# 不是"两条 attestation manifest"（旧文档口径与真实形状不符）。判据据此按层判。
-attest_digest() {
-	python3 - "$1" <<'PY'
-import json, sys
-m = json.load(open(sys.argv[1], encoding="utf-8"))
-for e in m.get("manifests", []):
-    if (e.get("annotations") or {}).get("vnd.docker.reference.type") == "attestation-manifest":
-        print(e.get("digest", ""))
-        break
-PY
-}
-
-# 层标题 → digest（深检拉层用）。
-title_digest() { # <manifest.json> <title>
-	python3 - "$1" "$2" <<'PY'
-import json, sys
-m = json.load(open(sys.argv[1], encoding="utf-8"))
-for l in m.get("layers", []):
-    if (l.get("annotations") or {}).get("org.opencontainers.image.title") == sys.argv[2]:
-        print(l.get("digest", ""))
-        break
-PY
-}
-
-predicates_of() {
-	python3 - "$1" <<'PY'
-import json, sys
-m = json.load(open(sys.argv[1], encoding="utf-8"))
-for l in m.get("layers", []):
-    p = (l.get("annotations") or {}).get("in-toto.io/predicate-type")
-    if p:
-        print(p)
-PY
-}
-
-# 标签指向的 digest：按 descriptor 取（authoritative），不走"本地重算哈希"。
-ref_digest() {
-	oras manifest fetch --descriptor "$1" 2>/dev/null \
-		| python3 -c 'import json,sys; print(json.load(sys.stdin).get("digest",""))' 2>/dev/null
-}
 
 # cosign keyless 验签（批188）：身份约束是安全判据，不做可配置放宽。
 # 未启用 --with-signature 时零成本跳过；启用而本机缺 cosign 由调用前 gate 拒绝。
