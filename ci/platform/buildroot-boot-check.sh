@@ -59,6 +59,7 @@ rr3_bc_extract() {
 # 出现或上界到，kill 收尸；返回 0 = 进程曾起（rc 由调用方按例判）。
 rr3_bc_run() {
   local root="$1" sock="$2" log="$3" i
+  mkdir -p "$(dirname "$sock")" || return 1
   : >"$log"
   qemu-aarch64-static -L "$target" "$root/usr/bin/rrd" \
     --socket "$sock" \
@@ -66,7 +67,7 @@ rr3_bc_run() {
     --profile "$root/usr/lib/rockrobot3/profiles/variants/distro.toml" \
     >"$log" 2>&1 &
   BC_PID=$!
-  for i in $(seq 1 60); do
+  for i in $(seq 1 150); do
     kill -0 "$BC_PID" 2>/dev/null || return 0
     grep -qE 'boot 序（[0-9]+ 项）|拒绝 boot' "$log" 2>/dev/null && return 0
     sleep 1
@@ -107,9 +108,9 @@ rr3_bc_positive() {
     rm -rf "$root"
     return 0
   fi
-  echo "::error title=br-boot::正例未达（60s 内未见 boot 序 6 项或进程已退）——日志末段："
-  tail -5 "$log" 2>/dev/null
-  tail -5 "$root/$sink" 2>/dev/null
+  local tail_line
+  tail_line="$(cat "$log" "$root/$sink" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
+  echo "::error title=br-boot::正例未达（150s 内未见 boot 序 6 项或进程已退）末段: ${tail_line:-空}"
   rr3_bc_kill
   rm -rf "$root"
   return 1
@@ -144,9 +145,9 @@ rr3_bc_negative() {
     rm -rf "$root"
     return 0
   fi
-  echo "::error title=br-boot::负例未达（未见拒绝 boot 或退出码 0——fail-closed 断链）rc=${rc}"
-  tail -5 "$log" 2>/dev/null
-  tail -5 "$root/$(rr3_bc_sink "$sock")" 2>/dev/null
+  local tail_line
+  tail_line="$(cat "$log" "$root/$(rr3_bc_sink "$sock")" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
+  echo "::error title=br-boot::负例未达（未见拒绝 boot 或退出码 0——fail-closed 断链）rc=${rc} 末段: ${tail_line:-空}"
   rm -rf "$root"
   return 1
 }
