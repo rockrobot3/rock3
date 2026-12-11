@@ -144,5 +144,8 @@
 # 2026-12-11 二十九降：esp32-periph-base httpd/serve/wifi.rs 410 把底层配置
 # 手抄（WIFI_INIT_CONFIG_DEFAULT 宏展开 + SoftAP 配置）拆到 wifi/config.rs，
 # 起栈/等连/配网事务留父册，410 → 341+79，存量 5 → 4。
+# 2026-12-11 三十降：esp32-periph-base mic.rs 404 把采集分片组帧与看门狗
+# （audio_chunk_to_frame/chunk_flush/dump_watch/host_watchdog）拆到
+# mic/chunk.rs，采集线程与统计窗留父册，404 → 295+133，存量 4 → 3。
 hard_500 = 0
-warn_400 = 4
+warn_400 = 3
