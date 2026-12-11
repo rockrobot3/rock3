@@ -69,7 +69,7 @@ rr3_bc_run() {
   BC_PID=$!
   for i in $(seq 1 150); do
     kill -0 "$BC_PID" 2>/dev/null || return 0
-    grep -qE 'boot 序（[0-9]+ 项）|拒绝 boot' "$log" 2>/dev/null && return 0
+    grep -qE 'boot 序（[0-9]+ 项）|拒绝 boot|拒绝启动' "$log" 2>/dev/null && return 0
     sleep 1
   done
   return 0
@@ -144,9 +144,9 @@ rr3_bc_negative() {
   rr3_bc_run "$root" "$sock" "$log"
   kill -0 "${BC_PID:-0}" 2>/dev/null && rr3_bc_kill
   wait "${BC_PID:-0}" 2>/dev/null || rc=$?
-  if grep -q '拒绝 boot' "$log" "$root/$(rr3_bc_sink "$sock")" 2>/dev/null \
+  if grep -q '拒绝启动' "$log" "$root/$(rr3_bc_sink "$sock")" 2>/dev/null \
     && [ "${rc:-1}" -ne 0 ]; then
-    echo "PASS  负例：坏接线档装载门拒起（拒绝 boot 点名，退出码非 0）"
+    echo "PASS  负例：坏接线档装载门拒起（拒绝启动点名，退出码非 0）"
     rm -rf "$root"
     return 0
   fi
