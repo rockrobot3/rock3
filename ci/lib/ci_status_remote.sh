@@ -187,6 +187,10 @@ rr3_mirror_head() { # <url> <branch>
 # 成立），伞仓自身走 rr3_remote_sync 三远端判据。单端缺头（远端无该分支/触网失败）
 # 按未定，不武断判红。
 rr3_mirror_pins() { # <伞仓根> <branch>
+  # 范围口径（批956 用户裁定）：只对**顶层七叶**做 atomgit↔github 镜像核对——
+  # rock3-modules 下的七件嵌套叶（rr3-act/brain/connect/interact/power/sdk/sense）
+  # 保持仅 atomgit 主仓（CI 检出走 atomgit 匿名 HTTPS 已验证；镜像面最小化），
+  # 嵌套 .gitmodules 有意不入本核对。
   local root=$1 branch=$2 name path sub aurl gorg ha hg
   local total=0 okc=0 stale="" unk=""
   local mods="$root/.gitmodules"
