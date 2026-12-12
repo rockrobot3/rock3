@@ -1,25 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
-"""GitHub 流水线结构审计规则核：并发组 / job 超时 / action 版本矩阵 / 权限与失败显形 /
-五芯片覆盖。
+"""GitHub 流水线结构审计·步表对表核：五芯片覆盖 / 判据入口钉住 / 双向防漏，
+以及全 workflow 的判据调度（workflow_problems）与入口（audit）。
 
 判据（文本扫描，不做 YAML 解析——workflow 由本仓独占维护，形状稳定）：
-- 每个 workflow 必须有顶层 `concurrency:`（同 ref 重复跑互相踩是历史事故源）；
-- 每个 job 必须有 `timeout-minutes:`（挂死不能烧满 6 小时默认额度）；
-- `uses:` 的第三方 action 必须落在 ACTION_MATRIX 登记的引用上——版本升级
-  走显式提交改本表，与 rust-toolchain 钉版同一纪律；本地 action（`./`）不查。
-- 每个 workflow 必须有顶层 `permissions:`（最小权限显式化）：含
-  `contents: read`，不得 `write-all`；job 级额外授权另写，不在本门范围。
-- 任何 `continue-on-error` 非 false 即红：失败必须显形，不能把红掩成绿
-  （漂红巡检与门禁都靠退出码，掩码等于把治理面掏空）。
 - platforms.yml 的五芯片矩阵腿（英特尔/AMD x86_64、瑞芯微 aarch64、进迭时空
   riscv64、esp32、esp32s3）缺任一即红，腿内验证脚本缺一即红；riscv-image
   构建门（腿 + 脚本）同样钉住：覆盖缩水不能只靠评审记得。
-- publish.yml 的发布面完整性（五腿 / merge 三架构 / 固件与 distro 资产集）与 buildroot.yml
-  的正式制品托管面，判据在 [`workflow_release.py`](workflow_release.py)——只在
-  tag 暴露，独立成篇。
-- ESP 工具链消费者（`uses: ./.github/actions/esp-toolchain`）必须显式钉
-  `runs-on: ubuntu-24.04`：IDF v5.2.2 的 Python 依赖面固定在 ≤3.12，ubuntu-latest
-  已漂到 3.14（2026-12-02 真红，先漏了 integration.matrix，靠护栏才抓到）。
+- 判据入口按名钉住（门禁主线 / 集成腿 / 覆盖率 / buildroot 镜像面）：入口被
+  换成 echo 时 job 名与超时全在、流水线照样绿——名存实亡的空转形态。
+- 双向防漏（批945/947）：防删之外还要防加——活行脚本调用的 token 必须已入
+  步表（GATE_STEPS / INTEGRATION_STEPS / CHIP_MATRIX+JOB_STEPS），批942 补的
+  四条漏册与 matrix 腿即"加了步忘了登记，被删无人知"的实证。
+- 每个 workflow 必须有顶层 `concurrency:`（同 ref 重复跑互相踩是历史事故源）；
+  每个 job 必须有 `timeout-minutes:`（挂死不能烧满 6 小时默认额度）。
+- publish.yml 的发布面完整性（五腿 / merge 三架构 / 固件与 distro 资产集）与
+  buildroot.yml 的正式制品托管面，判据在 [`workflow_release.py`](workflow_release.py)
+  ——只在 tag 暴露，独立成篇。
+- 触发范围 / action 版本矩阵 / 工具链与缓存参数 / ESP 镜像钉版 / 权限与失败
+  显形，判据在 [`workflow_policy.py`](workflow_policy.py)（批947 按职责拆出）。
 
 入口：`workflows_audit.py`（CLI）与 `workflows_audit_selftest.py`（自检）。
 锚定数据（action 矩阵 / 芯片矩阵 / 各 job 判据入口）住 `workflow_catalog.py`，
@@ -30,8 +28,16 @@ import re
 
 import image_scope
 import windows_scope
-from workflow_common import has_key, jobs_of, live_needle, step_block, top_block, trigger_block
+from workflow_common import jobs_of, live_needle
 from workflow_graph import graph_problems
+from workflow_policy import (
+    esp_image_problems,
+    paths_ignore_problems,
+    policy_problems,
+    step_problems,
+    trigger_problems,
+    uses_problems,
+)
 from workflow_release import (
     REQUIRED_JOBS,
     anon_problems,
@@ -41,158 +47,16 @@ from workflow_release import (
 )
 
 from workflow_catalog import (
-    ACTION_MATRIX,
-    CACHE_ALL_JOBS,
     CHIP_MATRIX,
     COVERAGE_STEPS,
-    ESP_ACTION,
-    ESP_IMAGE,
     GATE_STEPS,
     INTEGRATION_STEPS,
     JOB_STEPS,
     MAX_JOBS,
-    TOOLCHAIN,
 )
 
-USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
-STEP_USES = re.compile(r"^\s*-\s*uses:\s*(\S+)")
-
-def step_problems(rel, jobs):
-    """工具链钉版与缓存参数：缺参即红（新结构政策）。"""
-    bad = []
-    for name, block in jobs:
-        for i, line in enumerate(block):
-            m = STEP_USES.match(line)
-            if not m:
-                continue
-            ref = m.group(1)
-            if ref.startswith("dtolnay/rust-toolchain") and not has_key(
-                step_block(block, i), "toolchain", TOOLCHAIN
-            ):
-                bad.append(f"{rel} job {name} 工具链未显式钉 {TOOLCHAIN}（with.toolchain 缺失或漂移）")
-            if ref.startswith("Swatinem/rust-cache"):
-                sb = step_block(block, i)
-                if not has_key(sb, "workspaces"):
-                    bad.append(f"{rel} job {name} rust-cache 缺 workspaces（扫仓库根=空转）")
-                if name in CACHE_ALL_JOBS and not has_key(sb, "cache-all-crates", "true"):
-                    bad.append(f"{rel} job {name} 跨清单构建缺 cache-all-crates: \"true\"")
-    return bad
-
-
-def esp_image_problems(text, rel):
-    """ESP 工具链消费者必须钉受支持镜像（批574）。
-
-    只认活行（注释掉的 `uses` 不算消费）；缺 runs-on 或值不是 ESP_IMAGE 都红
-    （fail-closed）：`${{ matrix.os }}` 之类间接写法无法在文本扫描里证明落在受
-    支持镜像，按漂移处理。
-    """
-    bad = []
-    for name, block in jobs_of(text):
-        if not live_needle(block, ESP_ACTION):
-            continue
-        runs = [l for l in block
-                if re.match(r"^\s{4}runs-on:", l) and not l.lstrip().startswith("#")]
-        if not runs:
-            bad.append(f"{rel} job {name} 用 esp-toolchain 但缺 runs-on（镜像不可判）")
-            continue
-        value = runs[0].split(":", 1)[1].strip().strip('"').strip("'")
-        if value != ESP_IMAGE:
-            bad.append(
-                f"{rel} job {name} 用 esp-toolchain 但 runs-on: {value}"
-                f"（须钉 {ESP_IMAGE}；ubuntu-latest 已漂到 Python 3.14，"
-                "IDF v5.2.2 构建会红在 esp-idf-sys）"
-            )
-    return bad
-
-
-def paths_ignore_problems(text, rel):
-    """integration/platforms/hosts 的 push/PR 必须跳过纯文档（文档门在 gate）。
-
-    hosts 批518 从 platforms 拆出时漏进本表（批524）：拆分只搬了 job，没搬"纯文档
-    不拉起宿主腿"这条约束——删掉它的 paths-ignore 不会有任何判据报警，只会让每次
-    文档提交白等一轮 macOS 执行位。
-    """
-    if rel.name not in ("integration.yml", "platforms.yml", "hosts.yml"):
-        return []
-    lines = text.splitlines()
-    bad = []
-    for trig in ("push", "pull_request"):
-        idx = next((i for i, l in enumerate(lines) if l.rstrip() == f"  {trig}:"), None)
-        if idx is None:
-            bad.append(f"{rel} 缺 {trig} 触发")
-            continue
-        block = trigger_block(lines, idx)
-        missing = [k for k in ("paths-ignore", "rock3-docs/**", "**.md")
-                   if not live_needle(block, k)]
-        if missing:
-            bad.append(f"{rel} {trig} 触发缺 {', '.join(missing)}（纯文档应跳过）")
-    return bad
-
-
-def uses_problems(text, where):
-    """逐行核对 action 引用（本地 action 跳过）。"""
-    bad = []
-    for i, line in enumerate(text.splitlines(), 1):
-        m = USES.match(line)
-        if not m or m.group(1).startswith(("./", "docker://")):
-            continue
-        ref = m.group(1)
-        if "@" not in ref:
-            bad.append(f"{where}:{i} action 未钉版本: {ref}")
-            continue
-        name, ver = ref.rsplit("@", 1)
-        allowed = ACTION_MATRIX.get(name)
-        if allowed is None:
-            bad.append(f"{where}:{i} action 未在矩阵登记: {ref}")
-        elif ver not in allowed:
-            bad.append(f"{where}:{i} action 版本漂移: {ref}（允许 {'/'.join(sorted(allowed))}）")
-    return bad
-
-
-def trigger_problems(text, rel):
-    """触发面：必须有 on:；push 必须收窄到 branches/tags；publish 必须吃 tag。"""
-    bad = []
-    if not re.search(r"^on:\s*$", text, re.M):
-        bad.append(f"{rel} 缺顶层 on: 触发面")
-        return bad
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        if line.rstrip() != "  push:":
-            continue
-        block = trigger_block(lines, i)
-        if not any(re.match(r"^\s+(branches|tags):", b) for b in block):
-            bad.append(f"{rel} push 触发缺 branches/tags 范围（全分支推送会白烧 CI）")
-        if rel.name == "publish.yml" and not any(
-            re.match(r"^\s+tags:", b) for b in block
-        ):
-            bad.append(f"{rel} 发布面必须由 tag 触发（push.tags 缺失）")
-    return bad
-
-
-CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
-
-
-def policy_problems(text, rel):
-    """权限与失败显形：最小权限面 + 不得掩码失败。"""
-    bad = []
-    for i, line in enumerate(text.splitlines(), 1):
-        m = CONTINUE_ON_ERROR.match(line)
-        if not m:
-            continue
-        value = m.group(1).strip().strip('"').strip("'").lower()
-        if value != "false":
-            bad.append(
-                f"{rel}:{i} continue-on-error 掩盖失败（{m.group(1).strip() or '空值'}）——红必须显形"
-            )
-    if not re.search(r"^permissions:\s*$", text, re.M):
-        bad.append(f"{rel} 缺顶层 permissions（最小权限面必须显式）")
-        return bad
-    joined = "\n".join(top_block(text.splitlines(), "permissions"))
-    if "write-all" in joined:
-        bad.append(f"{rel} permissions 不得 write-all（按需最小授权）")
-    if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
-        bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
-    return bad
+SELFTEST_RUN = re.compile(r"(\S+\.(?:py|sh))\s+--self-test")
+BASH_RUN = re.compile(r"(?:^|\s)bash\s+(\S+\.(?:sh|py))")
 
 
 def _missing(block, rel, job, needles, kind, note):
@@ -234,11 +98,32 @@ def _chip_steps(jobs, rel):
     return bad
 
 
+def _unreg_platform(pairs, rel):
+    """platforms 全部 job 的活行 bash 调用须入步表（批947 反向防漏）：
+    加腿忘了登记即同批942 形态（被删无人知）。"""
+    anchors = {
+        a
+        for table in (CHIP_MATRIX, JOB_STEPS)
+        for toks in table.values()
+        for a in toks
+    }
+    bad = []
+    for job, block in pairs:
+        bad.extend(_unreg_steps(
+            block, BASH_RUN, anchors,
+            f"{rel} job {job} 验证步 {{t}} 未入步表"
+            "（批491 纪律：新增判据步须同批登记，否则被删无人知）",
+        ))
+    return bad
+
+
 def chip_problems(text, rel):
     """五芯片验证面：矩阵腿缺一条即红，腿内验证步骤缺一即红。
 
     JOB_STEPS 的遍历面必须覆盖全部键（批493 根因）：宿主等价面/自治/对拍腿不在
     CHIP_MATRIX 里，此前只按 CHIP_MATRIX 遍历 ⇒ 给它们补的表永远不被检查。
+    批947 反向防漏（platforms）：全部 job 的活行 bash 调用须入步表。hosts 不做
+    反向：其 bash 调用是依赖预取管道（fetch.sh），判据是已入册的 cargo test。
     """
     if rel.name == "hosts.yml":
         # 宿主两腿已独立成册（批518）：判据入口不能因为"job 不在 platforms.yml"而失去
@@ -255,7 +140,7 @@ def chip_problems(text, rel):
     jobs = dict(jobs_of(text))
     bad = _chip_matrix(jobs, rel)
     bad.extend(_chip_steps(jobs, rel))
-    return bad
+    return bad + _unreg_platform(jobs_of(text), rel)
 
 
 def _entry_problems(text, rel, table, kind, note):
@@ -272,15 +157,21 @@ def _entry_problems(text, rel, table, kind, note):
     return bad
 
 
-def _unreg_selftests(block, anchors, prefix):
-    """scripts 里含 --self-test 的 run 行，抽出未入册的脚本 token 并带点名
-    文案（批945 防漏面；文案内聚使 gate_problems 判定密度贴线）。"""
-    toks = set(re.findall(r"(\S+\.(?:py|sh))\s+--self-test", "\n".join(block)))
+def _unreg_steps(block, pattern, anchors, msg_tpl):
+    """活行脚本调用的 token 未入册即点名（批945 防漏面，批947 推广到平台/集成
+    腿）；注释行不算调用（只认活行）。锚匹配容差：token 是锚本身或锚在 token
+    上带参（如 `ipct003.sh --strict`）。"""
+    toks = set()
+    for line in block:
+        if line.lstrip().startswith("#"):
+            continue
+        m = pattern.search(line)
+        if m:
+            toks.add(m.group(1))
     return [
-        f"{prefix} 自检步 {t} 未入 GATE_STEPS（批491 纪律：新增判据自检须同批"
-        "登记，否则被删无人知）"
+        msg_tpl.format(t=t)
         for t in sorted(toks)
-        if not any(a.endswith(t) or a == t for a in anchors)
+        if not any(t.endswith(a) or a.startswith(t) for a in anchors)
     ]
 
 
@@ -290,7 +181,7 @@ def gate_problems(text, rel):
     批945 双向对表：原判据只防删（清单锚必须在 yml）；反向防漏——scripts 里
     每个 `--self-test` 步的脚本 token 必须已入 GATE_STEPS（批942 补的四条
     漏册即此形态：加了步忘了登记，被删时无人知）。actionlint 等非 self-test
-    锚只受防删约束。防漏提取住 _unreg_selftests（保持本函数判定密度贴线）。
+    锚只受防删约束。防漏提取住 _unreg_steps（保持本函数判定密度贴线）。
     """
     if rel.name != "gate.yml":
         return []
@@ -298,7 +189,11 @@ def gate_problems(text, rel):
     block = dict(jobs_of(text)).get("scripts")
     if block is None:
         return bad
-    return bad + _unreg_selftests(block, set(GATE_STEPS["scripts"]), f"{rel} job scripts")
+    return bad + _unreg_steps(
+        block, SELFTEST_RUN, set(GATE_STEPS["scripts"]),
+        f"{rel} job scripts 自检步 {{t}} 未入 GATE_STEPS"
+        "（批491 纪律：新增判据自检须同批登记，否则被删无人知）",
+    )
 
 
 def coverage_problems(text, rel):
@@ -308,11 +203,29 @@ def coverage_problems(text, rel):
     return _entry_problems(text, rel, COVERAGE_STEPS, "覆盖率入口", "数据静默消失")
 
 
+def _unreg_integration(text, rel):
+    """integration 全部 job 的活行 bash 调用须入 INTEGRATION_STEPS（批947
+    反向防漏：matrix 腿的 matrix.sh 即此实证）。"""
+    anchors = {a for toks in INTEGRATION_STEPS.values() for a in toks}
+    bad = []
+    for job, block in jobs_of(text):
+        bad.extend(_unreg_steps(
+            block, BASH_RUN, anchors,
+            f"{rel} job {job} 验证步 {{t}} 未入 INTEGRATION_STEPS"
+            "（批491 纪律：新增判据步须同批登记，否则被删无人知）",
+        ))
+    return bad
+
+
 def integration_problems(text, rel):
-    """集成腿验证脚本按名钉住（缺 job 由 REQUIRED_JOBS 点名，这里只核腿内判据）。"""
+    """集成腿验证脚本按名钉住（缺 job 由 REQUIRED_JOBS 点名，这里只核腿内判据）。
+
+    批947 反向防漏见 _unreg_integration。
+    """
     if rel.name != "integration.yml":
         return []
-    return _entry_problems(text, rel, INTEGRATION_STEPS, "验证脚本", "腿名存实亡")
+    bad = _entry_problems(text, rel, INTEGRATION_STEPS, "验证脚本", "腿名存实亡")
+    return bad + _unreg_integration(text, rel)
 
 
 def workflow_problems(path, root):

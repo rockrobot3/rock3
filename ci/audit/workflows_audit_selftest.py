@@ -8,17 +8,14 @@ import pathlib
 import windows_scope
 from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
-from workflow_rules import (
-    audit,
-    chip_problems,
-    esp_image_problems,
-    paths_ignore_problems,
-)
+from workflow_policy import esp_image_problems, paths_ignore_problems
+from workflow_rules import audit, chip_problems
 from workflows_audit_fixtures import (
     _chip_leg,
     _gate_cov_bads,
     _image_platform_bads,
     _tag_anon_sched_bads,
+    _unreg_bads,
     _write_bad,
     _write_flows,
     _write_good,
@@ -73,11 +70,10 @@ def _cases(bad):
 
 
 def _extra_cases(bads):
-    """bad2..bad9 的追加断言（批284–493）：每条负例必须被点名，好例不得误报。
-
-    表驱动（批748）：(见 bads 的键, 名字, 必现子串元组)；反向判据（"不得出现"）
-    单列在表尾。原实现 13 条逐条展开的 `any(...)` 是 Python CC 次高点（16）。
-    """
+    """bad2..bad11 的追加断言（批284–493、批947）：每条负例必须被点名，
+    好例不得误报。表驱动（批748）：(见 bads 的键, 名字, 必现子串元组)；
+    反向判据（"不得出现"）单列在表尾。原实现 13 条逐条展开的 `any(...)`
+    是 Python CC 次高点（16）。"""
     rows = [
         ("tags", "制品标签漏 v 被抓", ("标签必须 v<VER>",)),
         ("anon", "匿名回读丢签名被抓", ("缺 --with-signature",)),
@@ -104,6 +100,11 @@ def _extra_cases(bads):
         # 平台腿判据入口（批493）：只点名被换掉的那条，其余三腿入口正确不误报。
         ("plat", "平台腿判据入口被削被抓",
          ("job autonomy-face 缺验证步骤 ci/platform/autonomy-face.sh",)),
+        # 平台/集成腿反向防漏（批947）：加验证步忘了登记，被删/被换时无人知。
+        ("integ_unreg", "集成腿未登记验证步被抓",
+         ("未入 INTEGRATION_STEPS", "ghost-smoke.sh")),
+        ("plat_unreg", "平台腿未登记验证步被抓",
+         ("未入步表", "ghost-check.sh")),
     ]
     cases = [
         (name, any(all(s in b for s in must) for b in bads[key]))
@@ -229,6 +230,7 @@ def self_test():
         bad2, bad3, bad4 = _tag_anon_sched_bads(root, wf)
         bad5, bad6, bad6b = _gate_cov_bads(root, wf)
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
+        bad10, bad11 = _unreg_bads(root, wf)
         bads = {
             "tags": bad2,
             "anon": bad3,
@@ -240,6 +242,8 @@ def self_test():
             "image_alias": bad7b,
             "refs": bad8,
             "plat": bad9,
+            "integ_unreg": bad10,
+            "plat_unreg": bad11,
         }
 
     cases = _cases(bad)

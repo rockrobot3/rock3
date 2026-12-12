@@ -349,3 +349,27 @@ def _image_platform_bads(root, wf):
     )
     bad9 = audit(root)
     return bad7, bad7b, bad8, bad9
+
+
+def _unreg_bads(root, wf):
+    """bad10/bad11：平台/集成腿反向防漏负例（批947）——加验证步忘了登记，
+    被删/被换时无人知（matrix 腿与 pack-bundle 即此实证）。"""
+    (wf / "integration.yml").write_text(
+        "name: integ\non:\n  push:\n    branches: [main]\n"
+        "permissions:\n  contents: read\n"
+        "concurrency:\n  group: i\njobs:\n"
+        "  ghost-leg:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    steps:\n      - run: bash ci/platform/ghost-smoke.sh\n",
+        encoding="utf-8",
+    )
+    bad10 = audit(root)
+    (wf / "platforms.yml").write_text(
+        "name: platforms\non:\n  push:\n    branches: [main]\n"
+        "permissions:\n  contents: read\n"
+        "concurrency:\n  group: p\njobs:\n"
+        "  ghost-chip:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    steps:\n      - run: bash ci/platform/ghost-check.sh\n",
+        encoding="utf-8",
+    )
+    bad11 = audit(root)
+    return bad10, bad11

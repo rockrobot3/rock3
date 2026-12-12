@@ -61,6 +61,9 @@ INTEGRATION_STEPS = {
     "buildroot-assembly": ["buildroot-assembly-smoke.sh"],
     "sim-assemble": ["sim-assemble.sh"],
     "sim-chain": ["sim-chain.sh"],
+    # 点验矩阵出数（批947）：job 名在 REQUIRED_JOBS，但验证步此前无步级钉——
+    # 步被换成 echo 时 job 依旧绿，五列矩阵的出数回执静默消失。
+    "matrix": ["matrix.sh"],
 }
 # 门禁主线各 job 的判据入口（批291）：conventions 若不再跑 check.sh、scripts 若不再
 # 跑三个审计，job 名与超时全在而门禁整体静默——这是比单腿失效更彻底的空转形态。
@@ -122,6 +125,9 @@ JOB_STEPS = {
         "rock3-contracts/wire/golden/event-header-128.hex",
         "bundle-contract.sh",
         "install-bundle.sh",
+        # 包生产端（批947）：此前只钉契约断言端，生产步靠断言运行时失败传递保护——
+        # 显式入册使生产/断言两端自足，删任一步即点名。
+        "pack-bundle.sh",
         "用法: rrd",
         "name: artifacts-${{ matrix.triple }}",
     ],
