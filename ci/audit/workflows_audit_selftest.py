@@ -8,7 +8,7 @@ import pathlib
 import windows_scope
 from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
-from workflow_policy import esp_image_problems, paths_ignore_problems
+from workflow_policy import esp_image_problems, skip_doc_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_fixtures import (
     _chip_leg,
@@ -158,7 +158,7 @@ def _live_line_cases():
         "    # paths-ignore: [\"rock3-docs/**\", \"**.md\"]\n"
         "  pull_request:\n    # paths-ignore: [\"rock3-docs/**\", \"**.md\"]\n"
     )
-    perr = paths_ignore_problems(trig, pathlib.Path("hosts.yml"))
+    perr = skip_doc_problems(trig, pathlib.Path("hosts.yml"))
     cases.append(("注释掉的 paths-ignore 不算跳过面",
                   any("push 触发缺 paths-ignore" in b for b in perr)))
     blk = [

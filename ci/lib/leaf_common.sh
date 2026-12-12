@@ -94,7 +94,7 @@ rr3_leaf_hygiene() {
   fi
   if [ "$shell" = "shell" ]; then
     feat="$feat/无展开截断"
-    hy_out="$(rr3_leaf_shell_var_scan)"
+    hy_out="$(rr3_leaf_var_scan)"
     if [ -n "$hy_out" ]; then
       echo "FAIL  ${leaf} 仓 shell 变量展开后紧跟非 ASCII（bash 3.2 下 unbound，须写 \${name}）:"
       printf '%s\n' "$hy_out"
@@ -118,7 +118,7 @@ rr3_leaf_spdx_scan() {
 
 # shell 变量展开后紧跟非 ASCII 的扫描（bash 3.2 把 $var 后紧跟的多字节字符并入
 # 变量名，展开即 unbound）。逐文件走 awk，保持与旧骨架同一判据、同一取前 5 条。
-rr3_leaf_shell_var_scan() {
+rr3_leaf_var_scan() {
   git -C "$root" -c core.quotepath=false ls-files '*.sh' | while IFS= read -r f; do
     LC_ALL=C awk -v F="$f" '
       { line=$0; sub(/^[ \t]+/,"",line); if (line ~ /^#/) next }

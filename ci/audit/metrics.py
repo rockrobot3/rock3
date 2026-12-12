@@ -10,6 +10,7 @@ from metrics_core import (
     FN_LINES_MAX,
     FN_NEXT_MAX,
     FN_TIGHT_MAX,
+    FFI_PREFIXES,
     LONG_SLEEP_MS,
     NAME_MAX,
     WINDOW,
@@ -89,6 +90,11 @@ def _selftest_files():
         "        pass\n"
         "    return 1 if a else 2\n"
     )
+    # Python 长名（批971）：与 Rust 同值（NAME_MAX），脚本面实况清零后钉防回涨。
+    files["rock3-tools/longname.py"] = (
+        "def this_name_is_way_too_long_for_gate():\n"
+        "    return 1\n"
+    )
     return files
 
 
@@ -120,6 +126,7 @@ def self_test():
         (total, dup_lines, ccs, long_names, unwrap_sites, unwrap_locs, long_sleeps,
          fn_over, fn_over60, fn_over50, dup_occ) = measure(td)
         py_rows = measure_py(td)
+        py_long = py_long_names(py_rows)
         all_ccs = measure_all_cc(td)
 
     checks = [
@@ -134,8 +141,10 @@ def self_test():
         (f"生产函数>{FN_NEXT_MAX} 行=3（实得 {len(fn_over50)}）", len(fn_over50) == 3),
         (f"重复行={4 * WINDOW}（含脚本面成对；实得 {dup_lines}）", dup_lines == 4 * WINDOW),
         (f"函数数=7（实得 {len(ccs)}）", len(ccs) == 7),
-        (f"Python 档取到 1 个函数（实得 {len(py_rows)}）", len(py_rows) == 1
+        (f"Python 档取到 2 个函数（实得 {len(py_rows)}）", len(py_rows) == 2
          and py_rows[0][2] == 7),
+        (f"Python 长名=1（实得 {len(py_long)}）",
+         py_long == [("rock3-tools/longname.py", "this_name_is_way_too_long_for_gate")]),
         (f"全源面 CC 计入测试面（实得 {len(all_ccs)} > 生产 {len(ccs)}）",
          len(all_ccs) > len(ccs)),
         (f"有效行>0（实得 {total}）", total > 0),
@@ -193,6 +202,25 @@ def check_py_cc(rows, base):
     worst = sorted(rows, key=lambda r: -r[2])[:3]
     print(f"FAIL  ⑫ Python 圈复杂度回归：均值 {mean}（基线 {cap_m:.2f}）、"
           f"最大 {top}（基线 {cap_f}）；最热 {worst}", file=sys.stderr)
+    return False
+
+
+def py_long_names(rows):
+    """Python 面超长函数名（批971）：[(文件, 名)]；与 Rust 同值同豁免。"""
+    return [(rel, name) for rel, name, _ in rows
+            if len(name.encode()) > NAME_MAX and not name.startswith(FFI_PREFIXES)]
+
+
+def check_py_names(rows, base):
+    """Python 面函数名长度档（批971）：脚本面实况清零后钉防回涨，只降不升。"""
+    long_names = py_long_names(rows)
+    cap = base["py_long_names_max"]
+    if len(long_names) <= cap:
+        print(f"PASS  ⑫ Python 超长函数名 {len(long_names)} ≤ 基线 {cap}"
+              f"（>{NAME_MAX}B；sh 面无解析器不在档，实况另批核）")
+        return True
+    print(f"FAIL  ⑫ Python 超长函数名 {len(long_names)} > 基线 {cap}："
+          f"{sorted(long_names, key=lambda x: -len(x[1].encode()))[:8]}", file=sys.stderr)
     return False
 
 
@@ -256,10 +284,12 @@ def main():
     if total == 0 or not ccs:
         print("FAIL  ⑫ 度量面为空（git ls-files 无生产 Rust 行）", file=sys.stderr)
         return 1
+    py_rows = measure_py(root)
     results = [
         check_dup(total, dup_lines, base),
         check_cc(ccs, base),
-        check_py_cc(measure_py(root), base),
+        check_py_cc(py_rows, base),
+        check_py_names(py_rows, base),
         check_fn_tier(fn_over, base, "fn_over_max", FN_LINES_MAX,
                       "测试面不计；目标逐档降到 0"),
         check_fn_tier(fn_over60, base, "fn_over60_max", FN_TIGHT_MAX,

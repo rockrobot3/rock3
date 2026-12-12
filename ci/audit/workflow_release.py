@@ -274,7 +274,7 @@ BUILDROOT_STEPS = {
 }
 
 
-def buildroot_steps_problems(text, rel):
+def br_steps_problems(text, rel):
     """buildroot 三条 job 的判据入口按名钉住：入口被换掉 = 镜像面判据空转。"""
     if rel.name != "buildroot.yml":
         return []
@@ -308,7 +308,7 @@ def anon_problems(text, rel):
     return bad
 
 
-def release_artifacts_problems(text, rel):
+def artifacts_problems(text, rel):
     """正式制品托管面：OTA 与 buildroot 镜像必须由 tag 门作业推 ghcr。"""
     spec = GHCR_ARTIFACTS.get(rel.name)
     if spec is None:

@@ -92,7 +92,7 @@ def esp_image_problems(text, rel):
     return bad
 
 
-def paths_ignore_problems(text, rel):
+def skip_doc_problems(text, rel):
     """integration/platforms/hosts 的 push/PR 必须跳过纯文档（文档门在 gate）。
 
     hosts 批518 从 platforms 拆出时漏进本表（批524）：拆分只搬了 job，没搬"纯文档

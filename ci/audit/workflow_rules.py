@@ -32,7 +32,7 @@ from workflow_common import jobs_of, live_needle
 from workflow_graph import graph_problems
 from workflow_policy import (
     esp_image_problems,
-    paths_ignore_problems,
+    skip_doc_problems,
     policy_problems,
     step_problems,
     trigger_problems,
@@ -41,8 +41,8 @@ from workflow_policy import (
 from workflow_release import (
     REQUIRED_JOBS,
     anon_problems,
-    buildroot_steps_problems,
-    release_artifacts_problems,
+    br_steps_problems,
+    artifacts_problems,
     release_problems,
 )
 
@@ -233,10 +233,10 @@ def workflow_problems(path, root):
     rel = path.relative_to(root)
     bad = uses_problems(text, str(rel))
     bad.extend(trigger_problems(text, rel))
-    bad.extend(paths_ignore_problems(text, rel))
+    bad.extend(skip_doc_problems(text, rel))
     bad.extend(chip_problems(text, rel))
     bad.extend(release_problems(text, rel))
-    bad.extend(release_artifacts_problems(text, rel))
+    bad.extend(artifacts_problems(text, rel))
     bad.extend(anon_problems(text, rel))
     bad.extend(integration_problems(text, rel))
     bad.extend(gate_problems(text, rel))
@@ -266,7 +266,7 @@ def workflow_problems(path, root):
         # "改了镜像面却没跑镜像"静默复发——判据住 image_scope.py。
         bad.extend(image_scope.problems(root))
         # 三条 job 的判据入口按名钉住（批492）：入口换成 echo 时 job 仍绿。
-        bad.extend(buildroot_steps_problems(text, rel))
+        bad.extend(br_steps_problems(text, rel))
     return bad
 
 

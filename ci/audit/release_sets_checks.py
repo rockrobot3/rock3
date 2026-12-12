@@ -151,7 +151,7 @@ def profile_modules(root):
     return mods
 
 
-def check_buildroot_image(text, profile, policy):
+def check_br_image(text, profile, policy):
     """Buildroot 镜像装配集 = distro 装配单 = 发布策略（批320 立，批356 改判据）。
 
     批320 时镜像装配靠字面量循环 + brain 专属步，本检查把该循环与装配单对齐；
@@ -216,7 +216,7 @@ def check(root):
     if buildroot is None:
         bad.append(".github/workflows/buildroot.yml 不存在（rock3 镜像装配面被删）")
     else:
-        bad.extend(check_buildroot_image(buildroot, profile, policy))
+        bad.extend(check_br_image(buildroot, profile, policy))
     return bad
 
 
