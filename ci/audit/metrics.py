@@ -300,4 +300,13 @@ def _top_dup_arg(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except OSError as e:
+        # 扫面瞬时失败（批962 实证：git 并发锁致 ls-files 偶发失败，traceback
+        # 形态只有堆栈没有归因）——顶层兜底打清晰红，重跑即恢复不算漂红。
+        print(
+            f"FAIL  ⑫ 扫面失败（并发 git 操作持锁等瞬态，重跑即恢复）: {e}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
