@@ -310,3 +310,13 @@ if __name__ == "__main__":
             file=sys.stderr,
         )
         sys.exit(1)
+    except Exception as e:  # noqa: BLE001 —— 瞬态自报面（批967）：两次 rc=1
+        # 瞬态（复合命令偶发、隔离与 fetch 紧邻序列均不复现）疑似外部 git
+        # 竞争；任何非预期异常也要全归因落地（类型 + 消息），下次发生即可
+        # 定性，fail-closed 不变。
+        print(
+            f"FAIL  ⑫ 扫面异常 {type(e).__name__}: {e}"
+            "（瞬态取证：重跑恢复则记录，连发两拍则按根因修）",
+            file=sys.stderr,
+        )
+        sys.exit(1)
