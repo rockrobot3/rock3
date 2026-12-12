@@ -11,6 +11,8 @@
 # S99rrd 参数面同形已由镜像锚（buildroot-image-check-init.sh）钉住。
 # 判据与自检分离：真跑归 buildroot image job（小时级），形状级自检挂 gate
 # scripts（每次 push 防判据腐化）。
+# 工具链对表注记（批936）：qemu 真跑面随镜像 job 每拍执法，宿主工具链升级
+# （1.100.0 → 1.100.1）不影响 qemu-aarch64 目标根判据——真跑回执随全量镜像拍刷新。
 # 用法：buildroot-boot-check.sh <镜像目录> <宿主工具目录> | --self-test
 # 退出码：0 = 全过；1 = 任一判据红（注解标题 br-boot-*）；2 = 用法错。
 set -uo pipefail
