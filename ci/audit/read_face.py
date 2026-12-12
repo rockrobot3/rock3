@@ -141,27 +141,16 @@ def self_test():
 
 
 def main():
-    if "--self-test" in sys.argv[1:]:
-        return self_test()
-    root = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    total, hits = scan_root(root)
-    if not total:
-        print("FAIL  ⑨-aa 扫面打空（生产源为零，门禁失效）", file=sys.stderr)
-        return 1
-    if hits:
-        for rel, line in hits:
-            print(
-                f"FAIL  ⑨-aa 生产面整读点 {rel}:{line}"
-                "（改用带帽入口；测试面请放 tests/ 或 cfg(test) 块）",
-                file=sys.stderr,
-            )
-        return 1
-    print(
-        f"PASS  ⑨-aa 生产面整读点 0（{total} 份生产源，read_to_string/read 零命中）"
+    from gate_entry import audit_entry
+
+    return audit_entry(
+        scan_root,
+        self_test,
+        "⑨-aa",
+        "生产面整读点",
+        "改用带帽入口；测试面请放 tests/ 或 cfg(test) 块",
+        "read_to_string/read 零命中",
     )
-    return 0
 
 
 if __name__ == "__main__":
