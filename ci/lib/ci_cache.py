@@ -158,16 +158,8 @@ def render(s):
     return out
 
 
-def _self_test():
-    """纯判据自检：分族、告警线、坏时间戳、空表四例（不触网）。"""
-    now = datetime(2026, 12, 6, tzinfo=timezone.utc)
-    ok = 0
-
-    def check(name, cond):
-        nonlocal ok
-        print(("PASS  " if cond else "FAIL  ") + "ci_cache/" + name)
-        ok += 0 if cond else 1
-
+def _selftest_docs():
+    """六份夹具 doc（不触网）：常态/目标线/静默/换代写窗/分页截断/族隔离。"""
     big = {
         "total_count": 3,
         "actions_caches": [
@@ -179,15 +171,6 @@ def _self_test():
              "last_accessed_at": "2026-12-04T00:00:00Z"},
         ],
     }
-    s = summarize(big, now=now)
-    check("分族与总计", abs(s["total"] - 3.6) < 1e-6 and s["families"][0][0] == "esp")
-    check("最旧项取最早访问", s["oldest_days"] == 4 and "v0-rust-gate" in s["oldest_key"])
-    check("常态不告警", len(render(s)) == 1)
-    hot = dict(big, actions_caches=[dict(c, size_in_bytes=5_000_000_000) for c in big["actions_caches"]])
-    warn = render(summarize(hot, now=now))
-    check("越线告警", len(warn) == 2 and "静默驱逐" in warn[1])
-    check("告警带驱逐预计", "3 天后释放 5.00 GB" in warn[1])
-    check("越线不叠余量行", all("余量" not in line for line in warn))
     # 管理目标线（方案 P0「<85%」）：86% 该出"该清了"，但措辞不得冒充 90% 的
     # "写不进去"。8 条 1.075 GB 摊开，余量 1.4 GB > 最大单键 1.075 GB，排除余量行干扰。
     tgt = {
@@ -196,9 +179,6 @@ def _self_test():
              "last_accessed_at": "2026-12-05T00:00:00Z"} for i in range(8)
         ]
     }
-    tout = render(summarize(tgt, now=now))
-    check("管理目标线 86% 出提示", len(tout) == 2 and "管理目标 85%" in tout[1])
-    check("目标线不冒充硬告警", "静默驱逐" not in tout[1] and "余量" not in tout[1])
     # 84%：同一形状但未到目标线——只出一行（不许提前喊狼）。
     calm = {
         "actions_caches": [
@@ -206,7 +186,6 @@ def _self_test():
              "last_accessed_at": "2026-12-05T00:00:00Z"} for i in range(8)
         ]
     }
-    check("目标线以下静默", len(render(summarize(calm, now=now))) == 1)
     # 换代写窗口（批783）：总量未越 90%，但余量 1.74 GB 小于最大单键 2.96 GB。
     near = {
         "actions_caches": [
@@ -228,11 +207,6 @@ def _self_test():
              "last_accessed_at": "2026-12-05T00:00:00Z"},
         ]
     }
-    n = summarize(near, now=now)
-    near_out = render(n)
-    check("余量小于换代键告警", len(near_out) == 2
-          and "余量 1.74 GB < 最大单键 2.96 GB（esp：esp-ubuntu24-esp32s3" in near_out[1])
-    check("换代告警点名 LRU 误伤", "LRU" in near_out[1] and "esp-ubuntu24-esp32s3" in near_out[1])
     # 分页截断（批792）：只取到前 100 条时总量/余量都是下界，不能因"看着没越线"
     # 就沉默——越线判据可能恰好被截掉的那部分打穿。
     trunc = {
@@ -242,10 +216,6 @@ def _self_test():
              "last_accessed_at": "2026-12-05T00:00:00Z"} for i in range(100)
         ],
     }
-    t = summarize(trunc, now=now)
-    tout = render(t)
-    check("截断按总量下界告警", t["truncated"] and len(tout) == 2
-          and "仅统计前 100 条（共 150 条）" in tout[1] and "下界" in tout[1])
     mixed = {
         "actions_caches": [
             {"key": "cargo-esp-Linux-x", "size_in_bytes": 30_000_000,
@@ -258,6 +228,44 @@ def _self_test():
              "last_accessed_at": "2026-12-02T00:00:00Z"},
         ]
     }
+    return big, tgt, calm, near, trunc, mixed
+
+
+def _cases_budget(check, now, big):
+    """预算族四例：分族总计/最旧项/常态静默/越线告警（含驱逐预计与不叠余量）。"""
+    s = summarize(big, now=now)
+    check("分族与总计", abs(s["total"] - 3.6) < 1e-6 and s["families"][0][0] == "esp")
+    check("最旧项取最早访问", s["oldest_days"] == 4 and "v0-rust-gate" in s["oldest_key"])
+    check("常态不告警", len(render(s)) == 1)
+    hot = dict(big, actions_caches=[dict(c, size_in_bytes=5_000_000_000) for c in big["actions_caches"]])
+    warn = render(summarize(hot, now=now))
+    check("越线告警", len(warn) == 2 and "静默驱逐" in warn[1])
+    check("告警带驱逐预计", "3 天后释放 5.00 GB" in warn[1])
+    check("越线不叠余量行", all("余量" not in line for line in warn))
+
+
+def _cases_target(check, now, tgt, calm):
+    """管理目标线族三例：86% 出提示/不冒充硬告警/84% 以下静默。"""
+    tout = render(summarize(tgt, now=now))
+    check("管理目标线 86% 出提示", len(tout) == 2 and "管理目标 85%" in tout[1])
+    check("目标线不冒充硬告警", "静默驱逐" not in tout[1] and "余量" not in tout[1])
+    check("目标线以下静默", len(render(summarize(calm, now=now))) == 1)
+
+
+def _cases_resize(check, now, near, trunc):
+    """换代与截断族三例：余量小于换代键/点名 LRU 误伤/分页下界告警。"""
+    near_out = render(summarize(near, now=now))
+    check("余量小于换代键告警", len(near_out) == 2
+          and "余量 1.74 GB < 最大单键 2.96 GB（esp：esp-ubuntu24-esp32s3" in near_out[1])
+    check("换代告警点名 LRU 误伤", "LRU" in near_out[1] and "esp-ubuntu24-esp32s3" in near_out[1])
+    t = summarize(trunc, now=now)
+    tout = render(t)
+    check("截断按总量下界告警", t["truncated"] and len(tout) == 2
+          and "仅统计前 100 条（共 150 条）" in tout[1] and "下界" in tout[1])
+
+
+def _cases_families(check, now, mixed):
+    """族隔离与退化族四例：cargo 不混族/坏时间戳/空表（kernel/br-dl 成族同批）。"""
     m = summarize(mixed, now=now)
     fam = dict(m["families"])
     check("cargo 不混入 esp 族", abs(fam["esp"] - 2.7) < 1e-6 and abs(fam["cargo"] - 0.03) < 1e-6)
@@ -267,6 +275,23 @@ def _self_test():
     check("坏时间戳不猜", bad["oldest_days"] is None and len(render(bad)) == 1)
     empty = summarize({"total_count": 0, "actions_caches": []}, now=now)
     check("空表明说", "无缓存条目" in render(empty)[0])
+
+
+def _self_test():
+    """纯判据自检：夹具与判例分件（分族/目标线/换代截断/族隔离四族），编排留本函数。"""
+    now = datetime(2026, 12, 6, tzinfo=timezone.utc)
+    ok = 0
+
+    def check(name, cond):
+        nonlocal ok
+        print(("PASS  " if cond else "FAIL  ") + "ci_cache/" + name)
+        ok += 0 if cond else 1
+
+    big, tgt, calm, near, trunc, mixed = _selftest_docs()
+    _cases_budget(check, now, big)
+    _cases_target(check, now, tgt, calm)
+    _cases_resize(check, now, near, trunc)
+    _cases_families(check, now, mixed)
     return 0 if ok == 0 else 1
 
 
