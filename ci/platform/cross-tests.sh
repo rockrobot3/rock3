@@ -35,6 +35,11 @@ case "$target" in
 *musl*) export RUSTFLAGS="-C linker=rust-lld" ;;
 esac
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/rr3-build}"
+# 失败面回溯证据链（批958）：panic 行只有"文件:行"（批952 注解面），调用栈在
+# 默认输出里被省略——红拍日志无回溯，跨 ABI 失败的定位要靠猜。设 RUST_BACKTRACE
+# 让 rust panic 钩子在失败时打印调用栈（绿拍零开销）；容器内 env 不继承宿主，
+# musl 腿单独 -e 注入。
+export RUST_BACKTRACE=1
 cd "$root"
 
 json="/tmp/rr3-cross-tests-${target}.jsonl"
@@ -95,6 +100,7 @@ run_one() {
   native) "$1" ;;
   musl)
     docker run --rm --platform "$platform" \
+      -e RUST_BACKTRACE=1 \
       -v "$root:$root:ro" \
       -v "$CARGO_TARGET_DIR:$CARGO_TARGET_DIR:ro" \
       -w "$root" alpine:3.20 "$1"
