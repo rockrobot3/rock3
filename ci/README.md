@@ -549,7 +549,7 @@ scope 侧的正则分组（`release-(tag|verify)\.sh`）先展开成字面量再
 ## 平台覆盖矩阵（2026-11-17 首立，按 workflow 事实源抄录）
 
 "每个芯片平台都在流水线里验证"的对照表（**结构真源** =
-[`rock3-docs/process/ci-workflows.md`](../rock3-docs/docs-closed/process/ci-workflows.md)；本表只映射"哪个平台
+[`rock3-docs/docs-closed/process/ci-workflows.md`](../rock3-docs/docs-closed/process/ci-workflows.md)；本表只映射"哪个平台
 被哪条腿覆盖"）。**编译腿**只证明目标 ISA 能构建，**执行腿**才证明产物在目标环境
 跑得起来；两者都缺的格子必须如实留空。
 

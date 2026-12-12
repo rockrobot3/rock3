@@ -4,7 +4,7 @@
 这些表是"哪条腿、哪个 job、哪条步骤必须存在"的契约数据：改表 = 结构性评审，
 规则核（workflow_rules.py）只消费、不自带第二份。消费方：workflow_rules（结构
 判据）、workflows_audit_selftest（自检钉数）、workflows_audit_fixtures（上限夹具）。
-真源叙述见 rock3-docs/process/ci-workflows.md。
+真源叙述见 rock3-docs/docs-closed/process/ci-workflows.md。
 """
 
 # action 引用矩阵（升级 = 显式提交改本表；值 = 允许的完整引用）
@@ -24,7 +24,7 @@ ACTION_MATRIX = {
     "sigstore/cosign-installer": {"v3"},
 }
 
-# 工具链基线与作业上限（结构真源 = rock3-docs/process/ci-workflows.md；升级走显式提交）
+# 工具链基线与作业上限（结构真源 = rock3-docs/docs-closed/process/ci-workflows.md；升级走显式提交）
 # 2026-12-12 批936：1.100.0 → 1.100.1（stable patch，2026-11-25；全 yml 同批对表）。
 TOOLCHAIN = "1.100.1"
 MAX_JOBS = 10

@@ -3,7 +3,7 @@
 # IPC-T-003 跨架构对拍：x86 与 aarch64 字节布局一致（ADR-0006 后果项）。
 #
 # **不在门禁步序内**（check.sh 不调它）：它依赖平台条件（Docker / aarch64 交叉目标），
-# 塞进门禁等于让无容器环境的机器永远红。登记与步序见 rock3-docs/process/conventions.md §2。
+# 塞进门禁等于让无容器环境的机器永远红。登记与步序见 rock3-docs/docs-closed/process/conventions.md §2。
 #
 # 做五件事：
 #   1. 宿主跑 `ipct003_dump`，header 行对 `rock3-contracts/wire/golden/event-header-128.hex`；

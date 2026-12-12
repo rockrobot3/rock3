@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """规则正文/回执的本机路径窄扫：剥代码块与行内代码后，仍命中的行逐条点名。
 
-为什么单独一件：`rock3-docs/process/conventions.md` 与
-`rock3-docs/process/conventions-receipts.md` 要在反例书写里引用被禁模式
+为什么单独一件：`rock3-docs/docs-closed/process/conventions.md` 与
+`rock3-docs/docs-closed/process/conventions-receipts.md` 要在反例书写里引用被禁模式
 （`/Users/<名>/`、`trae_projects`、`C:\\Users\\`），此前整文件排除在 ⑬ 本机路径
 扫描之外——真实本机路径写进这两份文件即静默放过（批447）。剥码语义是**单点**
 `md_prose.py`（围栏代码块整段、行内代码按等长反引号配对、可跨行）：逐字符开关会在
