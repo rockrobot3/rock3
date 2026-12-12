@@ -46,7 +46,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
         with:
@@ -117,7 +117,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           components: llvm-tools-preview
       - uses: Swatinem/rust-cache@v2
         with:

@@ -244,7 +244,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           # musl：五件静态产物；gnu：brain 用 Buildroot 自带 glibc 工具链交叉构建
           # （批320——宿主 apt gcc 的 glibc 比镜像新，产出的 brain 会 GLIBC_2.x 拒启）。
           targets: aarch64-unknown-linux-musl, aarch64-unknown-linux-gnu
@@ -643,7 +643,7 @@ jobs:
           sha256sum -c checksums.txt
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
       - name: 构建 rr3-ota-ctl（宿主机）
         run: |
           set -o pipefail

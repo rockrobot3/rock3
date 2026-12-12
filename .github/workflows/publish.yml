@@ -61,7 +61,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@v2
         with:
           # 十件产物跨九个清单（runtime + 六模块 + rrctl + ota-ctl + rr3-pack）
@@ -150,7 +150,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           targets: riscv64gc-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
         with:
@@ -312,7 +312,7 @@ jobs:
         run: bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
       - uses: ./.github/actions/esp-toolchain
         with:
           targets: esp32,esp32s3
@@ -485,7 +485,7 @@ jobs:
           "${{ github.ref_name }}" "${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           targets: aarch64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
         with:

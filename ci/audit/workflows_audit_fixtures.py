@@ -18,7 +18,7 @@ def _write_good(wf):
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
         "    steps:\n      - uses: actions/checkout@v7\n"
         "      - uses: dtolnay/rust-toolchain@stable\n"
-        '        with:\n          toolchain: "1.100.0"\n'
+        '        with:\n          toolchain: "1.100.1"\n'
         "      - uses: Swatinem/rust-cache@v2\n"
         "        with:\n          workspaces: rock3-base/runtime\n",
         encoding="utf-8",

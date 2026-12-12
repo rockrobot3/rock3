@@ -83,7 +83,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           targets: ${{ matrix.triple }}
       - uses: Swatinem/rust-cache@v2
         with:
@@ -273,7 +273,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           targets: riscv64gc-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
         with:
@@ -317,7 +317,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           targets: aarch64-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
         with:
@@ -384,7 +384,7 @@ jobs:
           restore-keys: cargo-esp-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
       - uses: ./.github/actions/esp-toolchain
         with:
           # 每腿只装自己芯片的工具链：S3 腿不再为 classic 工具链付时间，反之亦然。
@@ -534,7 +534,7 @@ jobs:
           restore-keys: cargo-esp-${{ runner.os }}-
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
       - uses: ./.github/actions/esp-toolchain
         with:
           targets: esp32
@@ -579,7 +579,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
       - name: 自治健康面集成（真跑）
         run: bash ci/platform/autonomy-face.sh
 
@@ -598,7 +598,7 @@ jobs:
           submodules: recursive
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.100.0"
+          toolchain: "1.100.1"
           targets: |
             aarch64-unknown-linux-gnu
             riscv64gc-unknown-linux-gnu

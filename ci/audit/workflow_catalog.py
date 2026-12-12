@@ -25,7 +25,8 @@ ACTION_MATRIX = {
 }
 
 # 工具链基线与作业上限（结构真源 = rock3-docs/process/ci-workflows.md；升级走显式提交）
-TOOLCHAIN = "1.100.0"
+# 2026-12-12 批936：1.100.0 → 1.100.1（stable patch，2026-11-25；全 yml 同批对表）。
+TOOLCHAIN = "1.100.1"
 MAX_JOBS = 10
 # ESP 工具链消费者的镜像钉版（批574）：esp-toolchain 装 espup + ESP-IDF v5.2.2，
 # Python 依赖面固定在 ≤3.12；ubuntu-latest 已漂到 3.14，漂移会让构建红在
