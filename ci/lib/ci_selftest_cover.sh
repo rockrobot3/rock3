@@ -308,3 +308,69 @@ st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
     st_fail=1
   fi
 }
+
+# 镜像钉（批944）：atomgit 主仓 ↔ github 镜像的叶分支头同哈希三态。取数层
+# mock 掉（批661 口径——自检不触网）：rr3_mirror_head 被临时覆盖，按"远端
+# 名字@分支"查夹具表返回哈希。夹具复用叶钉段的伞仓结构（.gitmodules 单叶）。
+st_mirror_cases() { # <repo_root>（叶钉夹具的伞仓）
+  local u="$repo_root" out
+  # 叶钉夹具的 .gitmodules 没有 url 行（叶钉判据不读它）——用 git config 写进
+  # leaf 节（append 到文件尾会归到最后一个节，2026-12-12 自检实测失明根因一）；
+  # 夹具伞仓也没有 github 远端（叶钉判据不读它）——补上供 org 提取（失明根因二）。
+  # url 只需形似 atomgit/github 以供 mock 匹配。
+  git -C "$u" remote add github git@github.com:rockrobot3/leaf-hub.git 2>/dev/null || true
+  git -C "$u" config -f .gitmodules submodule.leaf.url \
+    "git@atomgit.com:rockrobot3/leaf.git"
+  rr3_mirror_head() { # <url> <branch> —— mock：按远端名字@叶名查夹具表
+    case "$1" in
+    *atomgit*leaf*) echo aaaaaaaa ;;
+    *github*leaf*) echo bbbbbbbb ;;
+    *) echo "" ;;
+    esac
+  }
+  out=$(rr3_mirror_pins "$u" dev)
+  if [ "${out%%:*}" = stale ] && printf '%s' "${out#*:}" | grep -q 'leaf'; then
+    printf 'PASS  self-test/镜像落后点名\n'
+  else
+    printf 'FAIL  self-test/镜像落后点名（%s）\n' "$out"
+    st_fail=1
+  fi
+  local note
+  note=$(rr3_mirror_note "$out")
+  if printf '%s' "$note" | grep -q 'push github'; then
+    printf 'PASS  self-test/镜像落后文案给补法\n'
+  else
+    printf 'FAIL  self-test/镜像落后文案给补法（%s）\n' "$note"
+    st_fail=1
+  fi
+  # 同步放行：github 头追平 atomgit。
+  rr3_mirror_head() { # <url> <branch>
+    case "$1" in
+    *atomgit*leaf*) echo aaaaaaaa ;;
+    *github*leaf*) echo aaaaaaaa ;;
+    *) echo "" ;;
+    esac
+  }
+  out=$(rr3_mirror_pins "$u" dev)
+  if [ "${out%%:*}" = ok ]; then
+    printf 'PASS  self-test/镜像同步放行\n'
+  else
+    printf 'FAIL  self-test/镜像同步放行（%s）\n' "$out"
+    st_fail=1
+  fi
+  # 单端缺头按未定：github 端无该分支（远端缺镜像）。
+  rr3_mirror_head() { # <url> <branch>
+    case "$1" in
+    *atomgit*leaf*) echo aaaaaaaa ;;
+    *) echo "" ;;
+    esac
+  }
+  out=$(rr3_mirror_pins "$u" dev)
+  if [ "${out%%:*}" = unknown ] && printf '%s' "${out#*:}" | grep -q 'leaf'; then
+    printf 'PASS  self-test/镜像单端缺按未定\n'
+  else
+    printf 'FAIL  self-test/镜像单端缺按未定（%s）\n' "$out"
+    st_fail=1
+  fi
+  unset -f rr3_mirror_head
+}

@@ -174,3 +174,90 @@ rr3_pins_note() { # <rr3_leaf_pins 输出>
     ;;
   esac
 }
+
+# 单端分支头哈希（批944）：ls-remote 走 git 协议，不耗 GitHub REST 限额。
+rr3_mirror_head() { # <url> <branch>
+  git ls-remote "$1" "refs/heads/$2" 2>/dev/null | awk '{print substr($1,1,8)}'
+}
+
+# 镜像钉（批943/944）：atomgit 主仓与 github 镜像的叶分支头必须同哈希。叶仓只推
+# origin 的历史习惯曾让四叶镜像落后（批943 fast-forward 修复），本判据防回潮——
+# 叶钉判据只答"任一远端可达"，镜像不同步它看不见。镜像 URL 由伞仓 github 远端
+# 派生 org（rockrobot3）+ 叶名；docs-closed 闭源叶不在一级 .gitmodules（豁免天然
+# 成立），伞仓自身走 rr3_remote_sync 三远端判据。单端缺头（远端无该分支/触网失败）
+# 按未定，不武断判红。
+rr3_mirror_pins() { # <伞仓根> <branch>
+  local root=$1 branch=$2 name path sub aurl gorg ha hg
+  local total=0 okc=0 stale="" unk=""
+  local mods="$root/.gitmodules"
+  [ -f "$mods" ] || {
+    printf 'none:0/0'
+    return 0
+  }
+  gorg=$(git -C "$root" remote get-url github 2>/dev/null)
+  # 纯 bash 提取 org（不依赖 sed 的 PATH）：…github.com[:/]rockrobot3/<仓>.git
+  gorg=${gorg#*github.com:}
+  gorg=${gorg#*github.com/}
+  gorg=${gorg%.git}
+  gorg=${gorg%%/*}
+  if [ -z "$gorg" ]; then
+    printf 'unknown:0/0'
+    return 0
+  fi
+  for sub in $(git -C "$root" config -f .gitmodules --name-only --get-regexp \
+    '^submodule\..*\.path$' 2>/dev/null); do
+    path=$(git -C "$root" config -f .gitmodules --get "$sub")
+    # 名字 = path（与 rr3_pin_rows 同构：仓内顶层目录名与远程仓名一致，批466）。
+    name=$path
+    [ -n "$name" ] && [ -n "$path" ] || continue
+    aurl=$(git -C "$root" config -f .gitmodules --get "${sub%.path}.url" 2>/dev/null)
+    [ -n "$aurl" ] || continue
+    # 每叶自己的分支（批943 复核口径：dev/hubs-01×5 + main×2——用伞仓巡检分支
+    # 查 dev 叶会"远端无该分支"误入未定，2026-12-12 首跑实测）。
+    lbr=$(git -C "$root" config -f .gitmodules --get "${sub%.path}.branch" 2>/dev/null)
+    [ -n "$lbr" ] || lbr=main
+    ha=$(rr3_mirror_head "$aurl" "$lbr")
+    hg=$(rr3_mirror_head "git@github.com:$gorg/$name.git" "$lbr")
+    if [ -z "$ha" ] || [ -z "$hg" ]; then
+      unk="$unk $name"
+      continue
+    fi
+    total=$((total + 1))
+    if [ "$ha" = "$hg" ]; then
+      okc=$((okc + 1))
+    else
+      stale="$stale $name"
+    fi
+  done
+  if [ -n "$stale" ]; then
+    printf 'stale:%d/%d:%s' "$okc" "$total" "${stale# }"
+  elif [ -n "$unk" ]; then
+    printf 'unknown:%d/%d:%s' "$okc" "$total" "${unk# }"
+  else
+    printf 'ok:%d/%d' "$okc" "$total"
+  fi
+  return 0
+}
+
+# 镜像钉渲染（批944）：ok 给"几叶已同步"；落后逐名点名（同批 push github）；
+# 单端缺头按未定（远端无分支/触网失败，不冒充红）。与叶钉同口径——它答
+# "镜像跟没跟上主仓"，不判流水线结论。
+rr3_mirror_note() { # <rr3_mirror_pins 输出>
+  local out=$1 state rest cnt names
+  state=${out%%:*}
+  rest=${out#*:}
+  cnt=${rest%%:*}
+  names=${rest#*:}
+  case "$state" in
+  none) printf 'MIRROR  无可核镜像钉（.gitmodules 缺席）——跳过\n' ;;
+  ok) printf 'MIRROR  镜像钉 %s 已同步（atomgit 主仓与 github 镜像的叶分支头同哈希）\n' "$cnt" ;;
+  stale)
+    printf 'MIRROR  镜像落后：%s（github 镜像头 ≠ atomgit 主仓头；同批 push github 补同步）\n' \
+      "${names// /,}"
+    ;;
+  *)
+    printf 'MIRROR  镜像钉 %s 可判（未定：%s；远端无该分支或触网失败，不按落后计）\n' \
+      "$cnt" "${names// /,}"
+    ;;
+  esac
+}

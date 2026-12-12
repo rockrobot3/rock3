@@ -315,5 +315,13 @@ rr3_pins_note "$pins"
 if [ "${pins%%:*}" = ahead ] && [ "$head_state" = pushed ] && [ "$rc" -eq 0 ]; then
   rc=2
 fi
+# 镜像钉（批944）：atomgit 主仓与 github 镜像的叶分支头必须同哈希（批943 架构
+# 口径：atomgit 主仓 / github 镜像）。镜像落后不阻塞流水线（检出走主仓），但
+# 是公开面职责缺口——提到未定；单端缺头只点名不提 rc（与叶钉"未定"同口径）。
+mir=$(rr3_mirror_pins "$repo_root" "$branch")
+rr3_mirror_note "$mir"
+if [ "${mir%%:*}" = stale ] && [ "$rc" -eq 0 ]; then
+  rc=2
+fi
 rr3_ok=1
 exit "$rc"
