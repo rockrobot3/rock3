@@ -62,6 +62,12 @@ def _cases(bad):
         ("制品面缺齐套巡检被抓", ("未接 release-verify.sh",)),
         ("制品面缺名被抓", ("未推 rockrobot3-buildroot",)),
         ("集成腿缺验证脚本被抓", ("缺验证脚本 distro-smoke.sh",)),
+        # 发布面反向对表收官（批948）：判据单点与生产端此前只活在 workflow 文本里。
+        ("固件判据单点被抓", ("缺 fw-set.sh",)),
+        ("整片装配端被抓", ("缺 image-esp32.sh",)),
+        ("发布腿版本同源被抓", ("缺版本同源入口 release-tag.sh",)),
+        ("distro 生产端被抓", ("distro-bundle 缺 cross-artifacts.sh",)),
+        ("镜像面 ota 入口被抓", ("job release 缺判据入口 ota-bundle.sh",)),
     ]
     cases = [(name, any(all(s in b for s in must) for b in bad))
              for name, must in rows]

@@ -3,6 +3,10 @@
 
 五腿完整性、merge 三架构、固件与 distro 资产集、ghcr 托管、job 覆盖契约——这些判据
 只在 tag/main 暴露，故与结构面分开成篇，改动聚焦发布策略。
+批948 反向对表收官：全 workflow 脚本调用逐一对表后，补钉四处此前只活在
+workflow 文本里的判据/生产端（fw-set 三道判据 / 五腿版本同源 / 整片装配端 /
+cross-artifacts 两处生产端 + buildroot release 的 ota-bundle）；log-digest/fetch
+为管道伴生步（删除即断判据或仅为鲁棒性），有意不入册（理由见批948 计划册）。
 """
 
 import re
@@ -43,6 +47,21 @@ def runtime_problems(block, rel):
     return bad
 
 
+# 版本口径同源的五条发布腿（批948）：meta 步必须走 release-tag.sh——任一腿
+# 换成硬编码版本 = 同一次发布里镜像/固件/distro 版本漂移。执法点单点在
+# release-tag.sh（自检在 gate scripts job），逐腿钉住。
+TAG_LEGS = ("build", "build-riscv64", "merge", "firmware", "distro-bundle")
+
+
+def _tag_source_problems(jobs, rel):
+    """五条发布腿的版本口径单点（批948）：缺 release-tag.sh 即版本漂移形态。"""
+    return [
+        f"{rel} job {job} 缺版本同源入口 release-tag.sh（发布腿版本口径漂移）"
+        for job in TAG_LEGS
+        if job in jobs and not live_needle(jobs[job], "release-tag.sh")
+    ]
+
+
 def release_problems(text, rel):
     """发布面完整性：五腿齐；逐腿判据分给下方小函数（单函数 <50 行）。"""
     if rel.name != "publish.yml":
@@ -52,6 +71,7 @@ def release_problems(text, rel):
     for job in ("build", "build-riscv64", "merge", "firmware", "distro-bundle", "release-verify"):
         if job not in jobs:
             bad.append(f"{rel} 缺发布 job {job}（发布面被削）")
+    bad.extend(_tag_source_problems(jobs, rel))
     for name, check in (
         ("build", build_problems),
         ("build-riscv64", riscv_problems),
@@ -123,6 +143,12 @@ def firmware_problems(block, rel):
         bad.append(f"{rel} firmware 未构建 S3 目标（双芯片覆盖缺失）")
     if not live_needle(block, "MCU=esp32s3") or not live_needle(block, "--features esp32s3"):
         bad.append(f"{rel} firmware S3 档缺 MCU/feature（芯片档漂移）")
+    # 判据单点与生产端（批948）：fw-set.sh 装配发布集并带三道判据（ELF 齐 /
+    # 分区表含 spool / bootloader magic e9）；image-esp32.sh 是整片烧录镜像的
+    # 生产端（与逐推验证面同源）。换 echo 时资产名单仍在而判据静默消失。
+    for needle in ("fw-set.sh", "image-esp32.sh"):
+        if not live_needle(block, needle):
+            bad.append(f"{rel} firmware 缺 {needle}（发布集装配/判据单点被削）")
     # 资产契约（2026-11-22）：ELF 不内嵌 bootloader/分区表，espflash 自带的引导
     # 镜像与 app 的 IDF 版本不保证一致——发布集缺一即红。
     for asset in (
@@ -163,6 +189,10 @@ def distro_problems(block, rel):
     for needle in ("pack-bundle.sh", "bundle-contract.sh"):
         if not live_needle(block, needle):
             bad.append(f"{rel} distro-bundle 缺 {needle}（发布包未按 A10 契约验证）")
+    # 交叉构建生产端（批948）：distro 包内 aarch64 运行件由它产出，此前只靠
+    # bundle-contract 传递保护——显式入册使生产/断言两端自足（pack-bundle 同例）。
+    if not live_needle(block, "cross-artifacts.sh"):
+        bad.append(f"{rel} distro-bundle 缺 cross-artifacts.sh（distro 运行件生产端被削）")
     if not live_needle(block, "rockrobot3-distro"):
         bad.append(f"{rel} distro-bundle 未推 rockrobot3-distro（正式制品必须进 ghcr）")
     if not live_needle(block, "oras push"):
@@ -228,11 +258,18 @@ GHCR_ARTIFACTS = {
 # `bash ` 前缀与参数锚到命令形状；注释行由 `live_needle` 统一排除（批541）。
 BUILDROOT_STEPS = {
     "scope": ("buildroot-scope.sh --self-test", "buildroot-scope.sh --base"),
-    "image": ("bash ci/platform/buildroot-image-check.sh",),
+    "image": (
+        "bash ci/platform/buildroot-image-check.sh",
+        # 交叉构建生产端（批948）：镜像内嵌的 aarch64 运行件由它产出，此前只靠
+        # buildroot-image-check 的内容断言传递保护——显式入册使两端自足。
+        "cross-artifacts.sh",
+    ),
     "release": (
         "bash ci/lib/release-tag.sh",
         "oras push",
         "bash ci/lib/release-verify.sh --tag",
+        # OTA 包发布端（批948）：镜像面的 OTA 载体由它推 ghcr，缺它 = 载体缺类。
+        "ota-bundle.sh",
     ),
 }
 
