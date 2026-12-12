@@ -73,7 +73,8 @@ GATE_STEPS = {
     "scripts": [
         # 逐件自检入口（批491 补全）：原先只钉四个主审计，其余自检被删后 job 依旧
         # 绿——删一条 `--self-test` 步骤 = 该判据件从此无人守，与本清单目的相反。
-        # 新增判据自检须同批登记（README 台账同纪律）。
+        # 新增判据自检须同批登记（README 台账同纪律）。批942 对称补课：此表
+        # 只防删不防加——批557/923/926 加步时漏登记四条，补齐防删保护。
         "ci/audit/workflows_audit.py",
         "ci/audit/metrics.py",
         "ci/audit/release_sets.py",
@@ -92,6 +93,10 @@ GATE_STEPS = {
         "ci/platform/docs_gate_selftest.sh",
         "ci/platform/bundle-contract.sh",
         "ci/platform/manifest-platforms.py",
+        "ci/platform/buildroot-scope.sh",
+        "ci/platform/buildroot-boot-check.sh",
+        "rock3-tools/deploy/boot-verify.sh",
+        "actionlint",
         "rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh",
     ],
 }
