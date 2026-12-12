@@ -10,6 +10,7 @@ esp-Linux-esp32-v0.17.1-idf5.2.2 | 批573 起键改为 esp-${ImageOS}-<targets>-
 # 世代保留（2026-12-10 加）：同身份的键留最新 N 个，旧世代只占预算。
 # 身份 = 去掉末尾 strip 段；restore-keys 由最新键承接，删旧世代不影响命中。
 retain br-dl-2024.02.11- strip=1 keep=1 | Buildroot 下载缓存按 defconfig 哈希换代：restore-keys 前缀回落最新键（2026-12-09 实测 2 键各 1.05 GB）
+retain br-ccache-2024.02.11- strip=1 keep=1 | 编译缓存（批939）按 defconfig 哈希换代，restore-keys 前缀回落最新键；CCACHE_MAXSIZE=2G 流水线侧限体积
 retain cargo-esp- strip=1 keep=2 | esp 工具链 cargo 缓存按源哈希换代，留两代够回落；更早只占预算
 retain v0-rust- strip=2 keep=1 | rust-cache 每作业键 = <作业>-<OS>-<arch>-<配置哈希>-<运行哈希>：后两段是世代，留最新一代（配置哈希再变时首次冷编，一次性代价）
 retain esp-tools- strip=1 keep=1 | esp 工具链缓存只含不可变工具目录（2026-12-10 收窄）；同目标按版本留最新一份

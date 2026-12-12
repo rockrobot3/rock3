@@ -45,6 +45,7 @@ FAMILIES = (
     ("apt", "apt"),
     ("linux-", "kernel"),
     ("br-dl-", "br-dl"),
+    ("br-ccache-", "br-ccache"),
     ("docker.io", "docker"),
 )
 
