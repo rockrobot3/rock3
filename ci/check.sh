@@ -6,6 +6,13 @@
 # 根定位：本脚本是**伞仓**判据（步骤体读 rock3-base/、rock3-modules/、rock3-docs/ 等固定挂载点），
 # 叶子仓的独立门禁集中在 ci/leaves/，由本入口聚合执行；tools 叶子自检
 # 走 ci/leaves/rock3-tools.sh。
+#
+# pipefail 全程开（批974 系统性修复）：run_audit / run_tests 的 rc 判据走
+# `命令 | tee` 管道——无 pipefail 时 bash 取管道末命令（tee）的退出码，
+# 判据脚本的红被 tee 吞成 0，FAIL 行只在日志里"显示红"而 fail 变量不置位
+# （⑪ 豁免账自批960 起实际红 13 拍而 CI/本地判定恒绿的实证根因）。fail-closed
+# 的门禁语义必须以 rc 为准，本行一处修复全部 runner 的判定通路。
+set -o pipefail
 find_rock3_root() {
   local dir="$1"
   while [ "$dir" != "/" ] && [ -n "$dir" ]; do
