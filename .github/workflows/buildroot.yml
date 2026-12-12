@@ -282,6 +282,19 @@ jobs:
           restore-keys: |
             br-dl-2024.02.11-
 
+      # 编译缓存（批939）：ccache 只缓存 .o 中间产物，输出树仍不缓存（防半成品
+      # 假绿）。CCACHE_MAXSIZE=2G 由 make 传给 ccache，保公开仓 10GB 总预算
+      # （5.69 在用，批729 否决缓存的预算前提已失效）；restore-keys 前缀回落
+      # 同版本缓存，defconfig 变更后旧键仍命中不变的包。首拍冷启动（命中 0），
+      # 次拍起全量 make 面跨拍命中。
+      - name: 恢复 Buildroot 编译缓存
+        uses: actions/cache@v5
+        with:
+          path: /tmp/br-ccache
+          key: br-ccache-2024.02.11-${{ hashFiles('rock3-base/os/buildroot/configs/rock3_zero3_defconfig') }}
+          restore-keys: |
+            br-ccache-2024.02.11-
+
       # 交叉构建失败极少是环境问题，多是本仓代码/特性组合问题：日志归因交给
       # ci/lib/log-digest.sh 的单点口径（与 br-* 各步同一套噪音过滤）。
       - name: 交叉构建注入产物（aarch64-musl 静态）
@@ -333,7 +346,7 @@ jobs:
           set -o pipefail
           # BR2_DL_DIR 显式钉到缓存目录：O= 输出树下的默认 dl 路径与预置点
           # 不一致时，Buildroot 会重下（2026-11-16 实测）。
-          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl \
+          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl BR2_CCACHE_DIR=/tmp/br-ccache CCACHE_MAXSIZE=2G \
               rock3_zero3_defconfig > /tmp/br-defconfig.log 2>&1; then
             bash ci/lib/log-digest.sh --title br-defconfig --log /tmp/br-defconfig.log --tail 8
             exit 1
@@ -347,7 +360,7 @@ jobs:
           set -o pipefail
           # -j 必须带上：单线程跑 host-python/host-dtc/ATF/U-Boot 要小时级，
           # 诊断拍的价值就在"快失败"。
-          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl \
+          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl BR2_CCACHE_DIR=/tmp/br-ccache CCACHE_MAXSIZE=2G \
               -j"$(nproc)" uboot > /tmp/br-uboot.log 2>&1; then
             # dtc 版本是 scripts_dtc 失败的第一现场：缺文件/版本过旧都在这里现形。
             dtc_v=$([ -x /tmp/br-out/host/bin/dtc ] && /tmp/br-out/host/bin/dtc -v 2>&1 | head -1 || echo MISSING)
@@ -366,7 +379,7 @@ jobs:
       - name: 预构建 Buildroot 工具链（brain 交叉前件）
         run: |
           set -o pipefail
-          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl \
+          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl BR2_CCACHE_DIR=/tmp/br-ccache CCACHE_MAXSIZE=2G \
               -j"$(nproc)" toolchain > /tmp/br-toolchain.log 2>&1; then
             bash ci/lib/log-digest.sh --title br-toolchain --log /tmp/br-toolchain.log --tail 30
             exit 1
@@ -411,7 +424,7 @@ jobs:
           RR3_REPO_ROOT: ${{ github.workspace }}
         run: |
           set -o pipefail
-          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl \
+          if ! make -C /tmp/buildroot O=/tmp/br-out BR2_DL_DIR=/tmp/buildroot/dl BR2_CCACHE_DIR=/tmp/br-ccache CCACHE_MAXSIZE=2G \
               -j"$(nproc)" > /tmp/br-build.log 2>&1; then
             # 阶段推进（末 3 条 `>>>`）与信号行一起进注解；genimage/post-image
             # 的失败只报 target-post-image Error 1，真因在末段，故回显 40 行。
