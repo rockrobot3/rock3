@@ -19,6 +19,7 @@ from metrics_core import (
     measure,
     measure_all_cc,
     measure_py,
+    measure_sh_names,
     repo_root,
 )
 
@@ -95,6 +96,14 @@ def _selftest_files():
         "def this_name_is_way_too_long_for_gate():\n"
         "    return 1\n"
     )
+    # sh 长名（批973）：折注释/串后行级匹配；字符串里的 awk 伪定义必须放行。
+    files["rock3-tools/longname.sh"] = (
+        "#!/usr/bin/env bash\n"
+        "definitely_way_too_long_fn_name() {\n"
+        "    return 1\n"
+        "}\n"
+        "awk 'function very_long_awk_inner_fn() { body }'\n"
+    )
     return files
 
 
@@ -127,6 +136,7 @@ def self_test():
          fn_over, fn_over60, fn_over50, dup_occ) = measure(td)
         py_rows = measure_py(td)
         py_long = py_long_names(py_rows)
+        sh_long = measure_sh_names(td)
         all_ccs = measure_all_cc(td)
 
     checks = [
@@ -145,6 +155,8 @@ def self_test():
          and py_rows[0][2] == 7),
         (f"Python 长名=1（实得 {len(py_long)}）",
          py_long == [("rock3-tools/longname.py", "this_name_is_way_too_long_for_gate")]),
+        (f"sh 长名=1（awk 内嵌伪定义放行；实得 {sh_long}）",
+         sh_long == [("rock3-tools/longname.sh", "definitely_way_too_long_fn_name")]),
         (f"全源面 CC 计入测试面（实得 {len(all_ccs)} > 生产 {len(ccs)}）",
          len(all_ccs) > len(ccs)),
         (f"有效行>0（实得 {total}）", total > 0),
@@ -217,10 +229,22 @@ def check_py_names(rows, base):
     cap = base["py_long_names_max"]
     if len(long_names) <= cap:
         print(f"PASS  ⑫ Python 超长函数名 {len(long_names)} ≤ 基线 {cap}"
-              f"（>{NAME_MAX}B；sh 面无解析器不在档，实况另批核）")
+              f"（>{NAME_MAX}B；sh 面同值另列一档，批973）")
         return True
     print(f"FAIL  ⑫ Python 超长函数名 {len(long_names)} > 基线 {cap}："
           f"{sorted(long_names, key=lambda x: -len(x[1].encode()))[:8]}", file=sys.stderr)
+    return False
+
+
+def check_sh_names(rows, base):
+    """sh 面函数名长度档（批973）：把批971 的抽查面升级为执法面，只降不升。"""
+    cap = base["sh_long_names_max"]
+    if len(rows) <= cap:
+        print(f"PASS  ⑫ sh 超长函数名 {len(rows)} ≤ 基线 {cap}"
+              f"（>{NAME_MAX}B；折注释/串后行级匹配，awk 内嵌形态放行）")
+        return True
+    worst = sorted(rows, key=lambda x: -len(x[1].encode()))[:8]
+    print(f"FAIL  ⑫ sh 超长函数名 {len(rows)} > 基线 {cap}：{worst}", file=sys.stderr)
     return False
 
 
@@ -290,6 +314,7 @@ def main():
         check_cc(ccs, base),
         check_py_cc(py_rows, base),
         check_py_names(py_rows, base),
+        check_sh_names(measure_sh_names(root), base),
         check_fn_tier(fn_over, base, "fn_over_max", FN_LINES_MAX,
                       "测试面不计；目标逐档降到 0"),
         check_fn_tier(fn_over60, base, "fn_over60_max", FN_TIGHT_MAX,

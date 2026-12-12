@@ -13,8 +13,9 @@
 #   的注释与引号内容按同族纪律折掉（`metrics_scan.script_lines`），但不做语法解析；
 #   CC / panic / 函数体量三项仍是 Rust 口径，脚本面尚未有同族判据。**函数名长度
 #   2026-12-13 批971 起 `.py` 面接入**（`py_functions` 解析器现成，同值 NAME_MAX、
-#   同 FFI 豁免，独立基线 `py_long_names_max`）；`.sh` 面无解析器，长名不在档
-#   （实况由收口审计抽查面另核）。
+#   同 FFI 豁免，独立基线 `py_long_names_max`）；**批973 起 `.sh` 面接入**
+#   （script_lines 折注释/引号内容后行级匹配两种定义形态，行尾 `{` 锚让 awk 等
+#   内嵌单行函数自然放行，独立基线 `sh_long_names_max`）。
 # - 圈复杂度：均值与单函数最大值按 `ci/baseline/metrics-baseline.json` **钉基线、
 #   只降不升**（与仓内红账基线门同款纪律）。目标均值 2.5，当前 2.49 已达标；
 #   基线只能随重构下调，上调须在评审里说明理由。
@@ -97,15 +98,55 @@ def rust_files(root):
 
 
 def script_files(root):
-    """脚本面（.py/.sh）：只进**重复率**扫面（批695）。
+    """脚本面（.py/.sh）：进重复率扫面（批695）与 sh 长名档（批973）。
 
-    CC / panic / 函数体量 / 长名四项是 Rust 口径（语法级），脚本面尚未有同族判据；
+    CC / panic / 函数体量三项是 Rust 口径（语法级），脚本面尚未有同族判据；
     把文本级重复率先扩过来，是因为它不依赖语言解析、成本为零，而拷贝粘贴在脚本面
-    同样是真缺陷。CC 面的普查读数见 check.sh ⑫ 的文档与计划册批695 条目。
+    同样是真缺陷。函数名长度：`.py` 批971 起、`.sh` 批973 起接入 ⑫（同值 NAME_MAX）。
 
     P4 起同样跨挂载点枚举（`.py/.sh` 多在 tools 叶）。
     """
     return iter_files(root, ("*.py", "*.sh"))
+
+
+# sh 函数定义行两种形态（批973）：`name() {` 与 bash 扩展 `function name {`。
+# 折注释/字符串后行级匹配；行尾锚 `\{\s*$` 让 awk 等内嵌单行函数（`function f() { body }`）
+# 自然放行——它们不是 shell 函数，且形态本身带函数体。
+SH_FN_PAREN = re.compile(r"^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*\{\s*$")
+SH_FN_BARE = re.compile(r"^function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{\s*$")
+
+
+def sh_functions(src):
+    """sh 面函数定义名（批973）：script_lines 折注释/引号内容后逐行匹配。
+
+    heredoc 不识别（script_lines 同口径）：heredoc 内的伪定义行会被计入——
+    实测全仓 466 行命中三抽样零误报，当前无此形态；出现时按 FAIL 点名人工判，
+    不静默放行。
+    """
+    names = []
+    for line in script_lines(src):
+        s = line.strip()
+        m = SH_FN_PAREN.match(s) or SH_FN_BARE.match(s)
+        if m:
+            names.append(m.group(1))
+    return names
+
+
+def measure_sh_names(root):
+    """sh 面超长函数名落点（批973）：[(相对路径, 名)]。"""
+    rows = []
+    for rel in script_files(root):
+        if not rel.endswith(".sh"):
+            continue
+        try:
+            src = open(os.path.join(root, rel), encoding="utf-8", errors="ignore").read()
+        except OSError as e:
+            print(f"FAIL  ⑫ 读取失败 {rel}: {e}", file=sys.stderr)
+            sys.exit(1)
+        for name in sh_functions(src):
+            if len(name.encode()) > NAME_MAX and not name.startswith(FFI_PREFIXES):
+                rows.append((rel, name))
+    return rows
 
 
 def _src_of(root, rel):
