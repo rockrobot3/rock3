@@ -110,9 +110,14 @@ for b in $bins; do
   if run_one "$b" >/tmp/rr3-cross-test-one.log 2>&1; then
     echo "PASS  $(basename "$b") 在 $target 执行通过"
   else
+    # 失败归因双段（批952）：panic 行（文件:行 + 断言文案）是诊断锚，cargo 的
+    # "failures:/test result" 汇总在 panic 之后——只取 tail 会把定位行截掉
+    # （批951 K1 腿 bind_stale_socket 红拍实证：注解只见测试名不见断言）。
+    pans="$(grep -E 'panicked at|assertion|cannot|error:' /tmp/rr3-cross-test-one.log \
+      | head -4 | tr '\n' ' ' | tr -s ' ')"
     errs="$(tail -8 /tmp/rr3-cross-test-one.log | tr '\n' ' ' | tr -s ' ')"
-    echo "FAIL  $(basename "$b") 在 $target 执行失败: ${errs:0:600}" >&2
-    echo "::error title=isa-tests::$(basename "$b") 在 ${target} 失败: ${errs:0:800}"
+    echo "FAIL  $(basename "$b") 在 $target 执行失败: ${pans:0:400} ${errs:0:400}" >&2
+    echo "::error title=isa-tests::$(basename "$b") 在 ${target} 失败: ${pans:0:400} | ${errs:0:400}"
     fail=1
   fi
 done
