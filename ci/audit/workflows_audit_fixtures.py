@@ -262,7 +262,19 @@ def _gate_cov_bads(root, wf):
         encoding="utf-8",
     )
     bad6 = audit(root)
-    return bad5, bad6
+    # 防漏负例（批945）：scripts 里加了含 --self-test 的步但未入 GATE_STEPS
+    # ——双向对表反向必须点名（批942 补的四条漏册即此形态）。
+    (wf / "gate.yml").write_text(
+        "name: g\non:\n  push:\n    branches: [main]\n"
+        "permissions:\n  contents: read\nconcurrency:\n  group: g\njobs:\n"
+        "  scripts:\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n"
+        "    steps:\n"
+        "      - run: bash ci/audit/workflows_audit.py --self-test\n"
+        "      - run: bash ci/fake-selftest.sh --self-test\n",
+        encoding="utf-8",
+    )
+    bad6b = audit(root)
+    return bad5, bad6, bad6b
 
 
 def _image_platform_bads(root, wf):

@@ -85,6 +85,8 @@ def _extra_cases(bads):
         ("anon", "匿名回读固定 tag 被抓", ("必须 --tag auto",)),
         ("sched", "匿名回读缺周程被抓", ("缺 schedule",)),
         ("gate", "门禁主线入口被削被抓", ("缺判据入口 ci/check.sh",)),
+        ("unreg", "自检步未入册被抓",
+         ("未入 GATE_STEPS", "fake-selftest")),
         ("cov", "覆盖率入口被削被抓",
          ("缺覆盖率入口 cargo llvm-cov --locked --workspace",)),
         ("image", "镜像面 paths 多于 scope 被抓", ("镜像面清单失配", "未覆盖")),
@@ -225,7 +227,7 @@ def self_test():
         _write_platforms(wf, root)
         bad = audit(root)
         bad2, bad3, bad4 = _tag_anon_sched_bads(root, wf)
-        bad5, bad6 = _gate_cov_bads(root, wf)
+        bad5, bad6, bad6b = _gate_cov_bads(root, wf)
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bads = {
             "tags": bad2,
@@ -233,6 +235,7 @@ def self_test():
             "sched": bad4,
             "gate": bad5,
             "cov": bad6,
+            "unreg": bad6b,
             "image": bad7,
             "image_alias": bad7b,
             "refs": bad8,

@@ -272,11 +272,33 @@ def _entry_problems(text, rel, table, kind, note):
     return bad
 
 
+def _unreg_selftests(block, anchors, prefix):
+    """scripts 里含 --self-test 的 run 行，抽出未入册的脚本 token 并带点名
+    文案（批945 防漏面；文案内聚使 gate_problems 判定密度贴线）。"""
+    toks = set(re.findall(r"(\S+\.(?:py|sh))\s+--self-test", "\n".join(block)))
+    return [
+        f"{prefix} 自检步 {t} 未入 GATE_STEPS（批491 纪律：新增判据自检须同批"
+        "登记，否则被删无人知）"
+        for t in sorted(toks)
+        if not any(a.endswith(t) or a == t for a in anchors)
+    ]
+
+
 def gate_problems(text, rel):
-    """门禁主线判据入口按名钉住：入口被换掉 = 整套门禁空转。"""
+    """门禁主线判据入口按名钉住：入口被换掉 = 整套门禁空转。
+
+    批945 双向对表：原判据只防删（清单锚必须在 yml）；反向防漏——scripts 里
+    每个 `--self-test` 步的脚本 token 必须已入 GATE_STEPS（批942 补的四条
+    漏册即此形态：加了步忘了登记，被删时无人知）。actionlint 等非 self-test
+    锚只受防删约束。防漏提取住 _unreg_selftests（保持本函数判定密度贴线）。
+    """
     if rel.name != "gate.yml":
         return []
-    return _entry_problems(text, rel, GATE_STEPS, "判据入口", "门禁空转")
+    bad = _entry_problems(text, rel, GATE_STEPS, "判据入口", "门禁空转")
+    block = dict(jobs_of(text)).get("scripts")
+    if block is None:
+        return bad
+    return bad + _unreg_selftests(block, set(GATE_STEPS["scripts"]), f"{rel} job scripts")
 
 
 def coverage_problems(text, rel):
