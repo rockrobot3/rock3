@@ -83,12 +83,21 @@ def self_test():
 
 
 def check_dup(total, dup_lines, base):
-    """重复率：窗口行占有效行的比例。"""
+    """重复率：窗口行占有效行的比例；绝对行数另钉棘轮（批988，只降不升）。
+
+    比例门防分母稀释（仓库变大时同量重复被摊薄），行数棘轮钉绝对量——
+    批984 去伪后本数只含可去重重复，新克隆必须被看见。"""
     pct = dup_lines / total * 100
-    if pct <= base["dup_max_pct"]:
+    lines_max = base["dup_lines_max"]
+    if pct <= base["dup_max_pct"] and dup_lines <= lines_max:
         print(f"PASS  ⑫ 重复率 {pct:.2f}% ≤ 门槛 {base['dup_max_pct']:.2f}%"
-              f"（有效行 {total}，重复 {dup_lines}，W={WINDOW}）")
+              f"（有效行 {total}，重复 {dup_lines} ≤ 棘轮 {lines_max}，W={WINDOW}）")
         return True
+    if dup_lines > lines_max:
+        print(f"FAIL  ⑫ 重复行 {dup_lines} > 棘轮 {lines_max}（有效行 {total}，"
+              f"比例 {pct:.2f}%；去伪后此数只含可去重重复——合公共件或评审上调）",
+              file=sys.stderr)
+        return False
     print(f"FAIL  ⑫ 重复率 {pct:.2f}% > 门槛 {base['dup_max_pct']:.2f}%"
           f"（有效行 {total}，重复 {dup_lines}；先合公共件，别复制粘贴）",
           file=sys.stderr)

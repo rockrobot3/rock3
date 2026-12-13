@@ -1,5 +1,6 @@
 {
   "dup_max_pct": 3.0,
+  "dup_lines_max": 190,
   "cc_mean_max": 2.48,
   "cc_max_fn": 8,
   "fn_over_max": 0,
