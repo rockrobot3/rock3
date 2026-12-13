@@ -76,13 +76,9 @@ def self_test():
             0,
         ),
     ]
-    ok = True
-    for name, src, want in cases:
-        got = len(scan_src(src))
-        good = got == want
-        ok = ok and good
-        print(f"{'PASS' if good else 'FAIL'}  ⑨-ab 自检：{name}（应 {want}，实得 {got}）")
-    return 0 if ok else 1
+    from gate_entry import run_scan_cases
+
+    return run_scan_cases(scan_src, cases, "⑨-ab")
 
 
 def main():

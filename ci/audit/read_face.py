@@ -131,13 +131,9 @@ def self_test():
         ("组导入含 read 必红", "use std::fs::{read, write};\nfn h() {}\n", 1),
         ("组导入无关必放行", "use std::fs::{File, OpenOptions};\nfn i() {}\n", 0),
     ]
-    ok = True
-    for name, src, want in cases:
-        got = len(scan_src(src))
-        good = got == want
-        ok = ok and good
-        print(f"{'PASS' if good else 'FAIL'}  ⑨-aa 自检：{name}（应 {want}，实得 {got}）")
-    return 0 if ok else 1
+    from gate_entry import run_scan_cases
+
+    return run_scan_cases(scan_src, cases, "⑨-aa")
 
 
 def main():
