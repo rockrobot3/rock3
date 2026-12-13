@@ -127,8 +127,39 @@ sys.exit(0 if r.get("status") == "completed" and r.get("conclusion") == "success
 # 是否判结论：每拍门禁腿（GATE_WORKFLOWS）的最新 run 已由漂红判据逐拍判定，周程面
 # 只判活性——否则推送触发的在跑 run 会被渲染成"周程未收口"（真跑抓到过）；只有
 # 巡检不逐拍覆盖的周程（coverage/release-anon 等）才需要在这里补结论判定。
+build_sched_fetch() { # 缓存取数相位（批1032 拆相位）：<name> <本地件> <缓存件>
+  local name=$1 f=$2 cf=$3 age ttl
+  age=-1
+  ttl=$SCHED_TTL
+    ttl=$SCHED_TTL
+    if [ -f "$cf" ]; then
+      age=$(python3 -c 'import os,sys,time
+print(int(time.time()-os.path.getmtime(sys.argv[1])))' "$cf")
+      # 负缓存短 TTL（批758）：缓存里最新 run 不是 success 时只信 SCHED_NEG_TTL
+      # 秒——周程恢复绿后不必再等满 30 分钟；绿结果仍按 SCHED_TTL 省匿名配额。
+      if [ "$age" -lt "$SCHED_TTL" ] && ! rr3_runs_ok_now "$cf"; then
+        ttl=$SCHED_NEG_TTL
+      fi
+    fi
+    if [ -f "$cf" ] && [ "$age" -ge 0 ] && [ "$age" -lt "$ttl" ] && rr3_runs_ok "$cf"; then
+      cp "$cf" "$f"
+    else
+      fetch_json \
+        "https://api.github.com/repos/${repo}/actions/workflows/${name}.yml/runs?per_page=1" \
+        "$f" "${name}周程"
+      # 缓存落盘靠 rename 原子替换（批425）：直接 cp 到目标时，写入中断会留下
+      # 半截 JSON，下一拍读缓存即"响应不可解析"——缓存设施不该制造新的未定。
+      # 写前先验形（批552）：错误体不进缓存，坏缓存同时清掉。
+      if rr3_runs_ok "$f" && cp "$f" "$cf.tmp" 2>/dev/null; then
+        mv "$cf.tmp" "$cf" 2>/dev/null || true
+      else
+        rm -f "$cf"
+      fi
+    fi
+}
+
 build_sched_spec() { # <out>
-  local out=$1 name f added first=1 judge_conc age ttl
+  local out=$1 name f added first=1 judge_conc
   : >"$out"
   if [ -z "${SCHEDULED// /}" ]; then
     echo "ci-status: 周程清单打空（schedule 探测失效，fail-closed）" >&2
@@ -139,34 +170,7 @@ build_sched_spec() { # <out>
   for name in $SCHEDULED; do
     f="$tmpd/${name}.json"
     cf="$sched_cache/${repo//\//_}-${name}.json"
-    if [ ! -f "$f" ]; then
-      age=-1
-      ttl=$SCHED_TTL
-      if [ -f "$cf" ]; then
-        age=$(python3 -c 'import os,sys,time
-print(int(time.time()-os.path.getmtime(sys.argv[1])))' "$cf")
-        # 负缓存短 TTL（批758）：缓存里最新 run 不是 success 时只信 SCHED_NEG_TTL
-        # 秒——周程恢复绿后不必再等满 30 分钟；绿结果仍按 SCHED_TTL 省匿名配额。
-        if [ "$age" -lt "$SCHED_TTL" ] && ! rr3_runs_ok_now "$cf"; then
-          ttl=$SCHED_NEG_TTL
-        fi
-      fi
-      if [ -f "$cf" ] && [ "$age" -ge 0 ] && [ "$age" -lt "$ttl" ] && rr3_runs_ok "$cf"; then
-        cp "$cf" "$f"
-      else
-        fetch_json \
-          "https://api.github.com/repos/${repo}/actions/workflows/${name}.yml/runs?per_page=1" \
-          "$f" "${name}周程"
-        # 缓存落盘靠 rename 原子替换（批425）：直接 cp 到目标时，写入中断会留下
-        # 半截 JSON，下一拍读缓存即"响应不可解析"——缓存设施不该制造新的未定。
-        # 写前先验形（批552）：错误体不进缓存，坏缓存同时清掉。
-        if rr3_runs_ok "$f" && cp "$f" "$cf.tmp" 2>/dev/null; then
-          mv "$cf.tmp" "$cf" 2>/dev/null || true
-        else
-          rm -f "$cf"
-        fi
-      fi
-    fi
+    [ -f "$f" ] || build_sched_fetch "$name" "$f" "$cf"
     added=$(git -C "$repo_root" log --diff-filter=A --format=%cI -1 -- \
       ".github/workflows/${name}.yml" | tail -1)
     judge_conc=1

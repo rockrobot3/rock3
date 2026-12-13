@@ -46,6 +46,11 @@ rr3_br_s99() {
   # 语法门（批360/批364）：字符串断言看不见语法错——板上 BusyBox ash 遇到语法错会
   # 整脚本拒跑，rrd 根本不启，而"含某字符串"仍全绿。先宿主 `sh -n` 判 POSIX 大致面，
   # 再交目标根 BusyBox ash 复判（宿主解释器不是目标解释器，语法子集不同）。
+  rr3_br_s99_syntax "$s99"
+}
+
+rr3_br_s99_syntax() { # 语法门相位（批1032 拆相位）：<S99rrd 内容>——宿主 sh -n + 目标根 ash 复判
+  local s99=$1 tmp_s99
   tmp_s99=$(mktemp "${TMPDIR:-/tmp}/rr3-s99.XXXXXX")
   printf '%s\n' "$s99" >"$tmp_s99"
   if ! sh -n "$tmp_s99" 2>/tmp/rr3-s99-syntax.log; then

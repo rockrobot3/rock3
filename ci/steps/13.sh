@@ -27,16 +27,8 @@ hyg_doc_scan() {
   esac
 }
 
-hyg_paths() {
-  local self hy_path hy_rc hy_doc hy_doc_rc
-  # 步骤体自身与检测器必须排除（它们持有模式串本身）。BASH_SOURCE 在 zsh
-  # source 时为空——曾因此把排除面变成"排除全部"而本地恒绿（2026-11-25 实证），
-  # 故空值回落到固定路径，宁可点名也不静默放行。
-  # ci/leaves/ 与 ci/lib/leaf_common.sh 同属"叶门禁骨架"：路径判据本体住在那两处
-  # （批851 把十一份骨架收进 leaf_common.sh，排除面随判据走）。
-  self="${BASH_SOURCE[0]:-ci/steps/13.sh}"
-  [ -n "$self" ] || self=ci/steps/13.sh
-  case "$self" in "$root"/*) self="${self#"$root"/}" ;; esac
+hyg_repo_scan() { # 代码面扫描相位（批1032 拆相位）：git grep + rc 分诊 + 管道级豁免过滤
+  local hy_rc
   # --recurse-submodules（批1010 缺口修复，同 ⑨-e 批1009）：嵌套叶 rr3-* 七件与
   # 基座五叶是真生产码面，伞仓 git grep 默认不下钻子模块——硬编码本机路径落在
   # 叶仓将假绿。豁免走**管道级文件过滤**：recurse 下 pathspec exclude 对子模块
@@ -56,12 +48,25 @@ hyg_paths() {
       printf 'FAIL  ⑬ 本机路径扫描器执行失败（git grep 退出码 %s）:\n%s\n' \
         "$hy_rc" "$(printf '%s\n' "$hy_path" | head -3)"
       hyg_fail=1
-      return
+      return 1
       ;;
   esac
   hy_path="$(printf '%s\n' "$hy_path" | grep -vE \
     '^rock3-docs/docs-closed/process/(conventions|conventions-receipts)\.md:|^rock3-docs/docs-closed/leak-rules\.toml:|^ci/steps/13\.sh:|^ci/audit/(commit_msg_audit|path_scan)\.py:|^ci/leaves/|^ci/lib/leaf_common\.sh:')"
   hy_path="$(printf '%s\n' "$hy_path" | grep -v '^$' | head -5)"
+}
+
+hyg_paths() {
+  local self hy_path hy_doc hy_doc_rc
+  # 步骤体自身与检测器必须排除（它们持有模式串本身）。BASH_SOURCE 在 zsh
+  # source 时为空——曾因此把排除面变成"排除全部"而本地恒绿（2026-11-25 实证），
+  # 故空值回落到固定路径，宁可点名也不静默放行。
+  # ci/leaves/ 与 ci/lib/leaf_common.sh 同属"叶门禁骨架"：路径判据本体住在那两处
+  # （批851 把十一份骨架收进 leaf_common.sh，排除面随判据走）。
+  self="${BASH_SOURCE[0]:-ci/steps/13.sh}"
+  [ -n "$self" ] || self=ci/steps/13.sh
+  case "$self" in "$root"/*) self="${self#"$root"/}" ;; esac
+  hyg_repo_scan || return
   hy_doc="$(hyg_doc_scan)"
   hy_doc_rc=$?
   if [ "$hy_doc_rc" -eq 3 ]; then
