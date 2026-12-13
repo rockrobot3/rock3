@@ -55,8 +55,9 @@ gd_cov_export() {
     awk '/pub\(crate\) const RR3_BOARD_ROUTES/{f=1} f{print} f && /^\];/{exit}' \
       rock3-tools/firmware/esp32-periph-base/src/httpd.rs; } \
     | grep -oE '"[^"/][^"]*/[^"]*"' | tr -d '"' > "$gd_cov_raw"
-  awk '/pub const RR3_PANEL_COVER_SETS/{f=1} f{print} f && /\];/{exit}' \
-    rock3-modules/rr3-interact/src/adapters/panel/server.rs | grep -oE '"[^"]+"' | tr -d '"' | sort -u > "$gd_sets"
+  # 词表真值 = 契约文件（批997 自 panel/server.rs 迁入，Rust 侧无消费点）。
+  awk '/^cover_sets = /{f=1} f{print} f && /^$/{exit}' \
+    rock3-contracts/capability/panel-coverage.toml | grep -oE '"[^"]+"' | tr -d '"' | sort -u > "$gd_sets"
 }
 
 # 扫面前件（键集导出打空属门禁失效，fail-closed，⑨-a 同款）。
@@ -91,7 +92,7 @@ gd_cov_shape() {
     esac
     grep -qxF "$gd_set" "$gd_sets" || gd_bad=1   # 集合不在词表
     if [ "$gd_bad" -ne 0 ]; then
-      printf 'X  covers 形制乱写: %s（应为 <RR3_PANEL_COVER_SETS 词表集合>/<单段字段>）\n' "$c"
+      printf 'X  covers 形制乱写: %s（应为 <cover_sets 词表集合>/<单段字段>，词表真值 = capability/panel-coverage.toml）\n' "$c"
       gd_cov_bad=$((gd_cov_bad + 1))
     else
       printf '%s\n' "$c" >> "$gd_cov"
@@ -101,14 +102,14 @@ gd_cov_shape() {
 }
 
 # applies 申报面导出（I-20，批N4 件四，全案 §19.3 判据 1）：第四列（生效路径）
-# 非空须在 RR3_PANEL_APPLY_MODES 三态词表内；写口（非 GET）动了可配置集
+# 非空须在 apply_modes 三态词表内（真值 = 契约文件，批997 迁入）；写口（非 GET）动了可配置集
 # （covers 非空）则必填——缺失即红。行解析按引号段计：段数 n = 3 +
 # covers 元素数（method/path/applies 三段打底），解析出怪行 = 表形制坏，
 # fail-closed 当场红。
 gd_apply_export() {
   gd_apply_sets="$gd_dir/apply_sets"; gd_apply_rows="$gd_dir/apply_rows"
-  awk '/pub const RR3_PANEL_APPLY_MODES/{f=1} f{print} f && /\];/{exit}' \
-    rock3-modules/rr3-interact/src/adapters/panel/server.rs | grep -oE '"[^"]+"' | tr -d '"' | sort -u > "$gd_apply_sets"
+  awk '/^apply_modes = /{f=1} f{print} f && /^$/{exit}' \
+    rock3-contracts/capability/panel-coverage.toml | grep -oE '"[^"]+"' | tr -d '"' | sort -u > "$gd_apply_sets"
   awk '/pub const RR3_PANEL_ROUTES/{f=1;next} f && /^\];/{exit} f {
     n = 0; line = $0
     while (match(line, /"[^"]*"/)) {
@@ -126,7 +127,7 @@ gd_apply_export() {
 gd_apply_judge() {
   local r gd_m gd_rest gd_p gd_cn gd_a
   if [ "$gd_apply_sets_n" -eq 0 ]; then
-    printf 'X  applies 词表打空（RR3_PANEL_APPLY_MODES 读不到属门禁失效，不放行）\n'
+    printf 'X  applies 词表打空（capability/panel-coverage.toml 的 apply_modes 读不到属门禁失效，不放行）\n'
     gd_apply_bad=$((gd_apply_bad + 1))
   fi
   while IFS= read -r r; do
@@ -142,7 +143,7 @@ gd_apply_judge() {
       if grep -qxF "$gd_a" "$gd_apply_sets"; then
         gd_apply_declared=$((gd_apply_declared + 1))
       else
-        printf 'X  applies 词表外: %s %s -> %s（词表真值 = RR3_PANEL_APPLY_MODES 单真值点）\n' \
+        printf 'X  applies 词表外: %s %s -> %s（词表真值 = capability/panel-coverage.toml 的 apply_modes 单真值点）\n' \
           "$gd_m" "$gd_p" "$gd_a"
         gd_apply_bad=$((gd_apply_bad + 1))
       fi

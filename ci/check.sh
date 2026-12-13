@@ -287,10 +287,11 @@ rr3_step_9ab
 #                        按契约族拆进 src/ 子模块，扫描面随内容走、不钉单文件名）。
 #       分子 = ∪ 每端点 covers 申报（panel/server.rs RR3_PANEL_ROUTES 第三列 ＋
 #       板侧 httpd.rs RR3_BOARD_ROUTES 第三列，批N13 件二扩入两源同扫），
-#       元素形制 = <集合>/<单段字段>、集合词表自 RR3_PANEL_COVER_SETS 导出——未申报
+#       元素形制 = <集合>/<单段字段>、集合词表自契约 capability/panel-coverage.toml
+#       的 cover_sets 导出（批997 迁入）——未申报
 #       不计分子（申报制，不是"默认全算"；词表外/缺斜杠/多段 = 申报面错，硬红不进基线）。
 #       同表第四列 = applies 生效路径申报（I-20，批N4 件四，全案 §19.3 判据 1）：
-#       非空须在 RR3_PANEL_APPLY_MODES 词表（live|reboot|reflash）内；写口（非 GET）
+#       非空须在同文件 apply_modes 词表（live|reboot|reflash）内；写口（非 GET）
 #       动了可配置集（covers 非空）则必填——缺失即红（申报面校验不进红账口径，
 #       账 = covers 差集一路；词表外/缺失/行形制坏硬红同 covers）。
 #     门 d 数学：置红 = |分母 − 分子|，差集逐条打印（"D "行 = 机器可读红账，

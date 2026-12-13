@@ -26,6 +26,7 @@ bad += rr3_required(root, (
     "capability/roles.toml",
     "capability/slots.toml",
     "capability/face-expressions.toml",
+    "capability/panel-coverage.toml",
     "messaging/topics.toml",
     "wire/envelope.schema.json",
     "wire/golden/event-header-128.hex",
