@@ -210,11 +210,18 @@ PY
 
 # 周程缓存负结果短 TTL（批758）：红缓存超过 SCHED_NEG_TTL 即重取，绿缓存沿用
 # SCHED_TTL。假 curl 只回绿体并计数，不触网。
-st_sched_cache_cases() { # <夹具目录>
-  local d=$1 sd="$d/sched-cache" bin="$d/bin-sched" cnt="$d/sched-calls" \
-    spec="$d/spec-cache.json" old_tmpd="${tmpd:-}" old_sched="$SCHEDULED" \
-    old_gate="$GATE_WORKFLOWS" old_cache="$sched_cache" old_repo="$repo" \
-    cf calls
+st_sched_cache_env() { # 布景：临时目录 + 假 curl + 环境改写（批1028 拆档）
+  d="$1"
+  sd="$d/sched-cache"
+  bin="$d/bin-sched"
+  cnt="$d/sched-calls"
+  spec="$d/spec-cache.json"
+  cf="$sd/o_r-coverage.json"
+  old_tmpd="${tmpd:-}"
+  old_sched="$SCHEDULED"
+  old_gate="$GATE_WORKFLOWS"
+  old_cache="$sched_cache"
+  old_repo="$repo"
   mkdir -p "$sd" "$bin"
   tmpd="$d"
   sched_cache="$sd"
@@ -225,6 +232,11 @@ st_sched_cache_cases() { # <夹具目录>
   printf '#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do\n  case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac\ndone\necho x >>"%s"\n[ -n "$out" ] && printf %%s \x27{"workflow_runs":[{"status":"completed","conclusion":"success","created_at":"2026-12-07T00:00:00Z"}]}\x27 >"$out"\nprintf 200\n' \
     "$cnt" >"$bin/curl"
   chmod +x "$bin/curl"
+}
+
+st_sched_cache_cases() { # <夹具目录>——编排（批1028 拆档）
+  local calls
+  st_sched_cache_env "$1"
 
   # ① 红缓存、年龄 0：负缓存窗口内复用，不取数
   printf '{"workflow_runs":[{"status":"completed","conclusion":"failure"}]}' >"$cf"

@@ -220,8 +220,9 @@ st_push_cases() { # 复用 st_gap_repo 的仓与头
 # 未推点名、无跟踪引用按未定；渲染行同样断言（未推文案必须点出"先推叶仓"）。
 # 夹具复用 st_gap_repo 的伞仓：在其下建真叶仓，登记 .gitmodules 并把叶头钉成
 # gitlink（160000），叶仓这边用 refs/remotes/origin/dev 模拟推送结果。
-st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
-  local u="$repo_root" leaf="$repo_root/leaf" p1 p2 out note
+st_pin_setup() { # 外层叶布景（复用 st_gap_repo 的伞仓 repo_root；批1028 拆档）
+  u="$repo_root"
+  leaf="$repo_root/leaf"
   git init -q "$leaf"
   git -C "$leaf" config user.email gate@test
   git -C "$leaf" config user.name gate
@@ -235,6 +236,10 @@ st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
   printf '[submodule "leaf"]\n\tpath = leaf\n\tbranch = dev\n' >"$u/.gitmodules"
   git -C "$u" add .gitmodules && git -C "$u" commit -qm pin-leaf
   git -C "$leaf" update-ref refs/remotes/origin/dev "$p1"
+}
+
+st_pin_outer_cases() { # 外层叶钉四态断言（未推/文案/已推/无跟踪）
+  local out note
   out=$(rr3_leaf_pins "$u")
   if [ "${out%%:*}" = ahead ] && printf '%s' "${out#*:}" | grep -q 'leaf'; then
     printf 'PASS  self-test/叶钉未推点名\n'
@@ -265,9 +270,10 @@ st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
     printf 'FAIL  self-test/叶无跟踪引用按未定（%s）\n' "$out"
     st_fail=1
   fi
-  # 嵌套叶（批882）：外层叶自带 .gitmodules 时再核一层。外层已推不得掩盖嵌套钉未推，
-  # 嵌套名字须带父前缀；三种关系各断言一次（总数 2 = 外层 leaf + 嵌套 leaf/nest）。
-  local nest="$leaf/nest" n1 n2 p3
+}
+
+st_pin_nested_setup() { # 嵌套叶布景（批882）：外层叶自带 .gitmodules 时再核一层
+  nest="$leaf/nest"
   git init -q "$nest"
   git -C "$nest" config user.email gate@test
   git -C "$nest" config user.name gate
@@ -284,6 +290,10 @@ st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
   p3=$(git -C "$leaf" rev-parse HEAD)
   git -C "$leaf" update-ref refs/remotes/origin/dev "$p3"
   git -C "$nest" update-ref refs/remotes/origin/dev "$n1"
+}
+
+st_pin_nested_cases() { # 嵌套叶钉三态断言（未推/已推/无跟踪；名字带父前缀）
+  local out
   out=$(rr3_leaf_pins "$u")
   if [ "$out" = "ahead:1/2:leaf/nest" ]; then
     printf 'PASS  self-test/嵌套叶钉未推点名\n'
@@ -307,6 +317,13 @@ st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）
     printf 'FAIL  self-test/嵌套叶无跟踪引用按未定（%s）\n' "$out"
     st_fail=1
   fi
+}
+
+st_pin_cases() { # 复用 st_gap_repo 的伞仓（repo_root）——编排（批1028 拆档）
+  st_pin_setup
+  st_pin_outer_cases
+  st_pin_nested_setup
+  st_pin_nested_cases
 }
 
 # 镜像钉（批944）：atomgit 主仓 ↔ github 镜像的叶分支头同哈希三态。取数层
