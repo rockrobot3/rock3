@@ -39,32 +39,29 @@ hyg_paths() {
   case "$self" in "$root"/*) self="${self#"$root"/}" ;; esac
   # --recurse-submodules（批1010 缺口修复，同 ⑨-e 批1009）：嵌套叶 rr3-* 七件与
   # 基座五叶是真生产码面，伞仓 git grep 默认不下钻子模块——硬编码本机路径落在
-  # 叶仓将假绿；排除面里 rock3-docs 两份规则文档此前是死排除（从未被搜到），
-  # recurse 后才真正生效。
-  hy_path="$(git grep -IE -n --recurse-submodules \
+  # 叶仓将假绿。豁免走**管道级文件过滤**：recurse 下 pathspec exclude 对子模块
+  # 内文件的匹配不可靠（实测同命令两次结果不一致），文件级 grep -v 确定性单点。
+  # core.quotepath=false：中文文件名保持可读（八进制转义会破坏读者定位）。
+  # 规则正文/回执册/泄漏规则表 = 规则叙述与历史账（引用被禁模式串属合法）；
+  # 检测器/骨架 = 模式词形本体；余皆自净（叙述禁抄字面量）。
+  hy_path="$(git -c core.quotepath=false grep -IE -n --recurse-submodules \
     -e '/Users/[A-Za-z0-9._-]+/' \
     -e 'trae_projects' \
     -e 'C:\\\\Users\\\\' \
-    -- . ':(exclude)'"$self" \
-        ':(exclude)rock3-docs/docs-closed/process/conventions.md' \
-        ':(exclude)rock3-docs/docs-closed/process/conventions-receipts.md' \
-        ':(exclude)rock3-docs/docs-closed/leak-rules.toml' \
-        ':(exclude)ci/audit/commit_msg_audit.py' \
-        ':(exclude)ci/audit/path_scan.py' \
-        ':(exclude)ci/leaves/' \
-        ':(exclude)ci/lib/leaf_common.sh' \
-    2>&1)"
+    -- . 2>&1)"
   hy_rc=$?
   case "$hy_rc" in
-    0|1) [ "$hy_rc" -eq 0 ] || hy_path="" ;;
+    0|1) ;;
     *)
-      # 工具错误不得当"无命中"放行（fail-closed：门自己坏掉也是红）
       printf 'FAIL  ⑬ 本机路径扫描器执行失败（git grep 退出码 %s）:\n%s\n' \
         "$hy_rc" "$(printf '%s\n' "$hy_path" | head -3)"
       hyg_fail=1
       return
       ;;
   esac
+  hy_path="$(printf '%s\n' "$hy_path" | grep -vE \
+    '^rock3-docs/docs-closed/process/(conventions|conventions-receipts)\.md:|^rock3-docs/docs-closed/leak-rules\.toml:|^ci/steps/13\.sh:|^ci/audit/(commit_msg_audit|path_scan)\.py:|^ci/leaves/|^ci/lib/leaf_common\.sh:')"
+  hy_path="$(printf '%s\n' "$hy_path" | grep -v '^$' | head -5)"
   hy_doc="$(hyg_doc_scan)"
   hy_doc_rc=$?
   if [ "$hy_doc_rc" -eq 3 ]; then
