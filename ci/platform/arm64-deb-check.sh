@@ -24,6 +24,10 @@ DEB=""
 # 模块清单取仓内真值（不存在即失败），不抄六件名字。
 . ci/lib/runtime-members.sh
 MODULES=$(rr3_modules .)
+# 前置命令判据单点（批1026）。
+. ci/lib/cmd-require.sh
+# 注入载荷装配单点（批1026；两轨同源约定 rr3-modules/<name>/{bin,manifest.toml}）。
+. ci/lib/payload-assembly.sh
 
 die() { echo "FAIL  $*" >&2; exit 1; }
 # 意外退出必须可归因（批305）：裸命令失败不经过 die，只剩退出码。
@@ -31,12 +35,10 @@ trap 'echo "FAIL  意外退出：${BASH_COMMAND}（行 ${LINENO}）" >&2' ERR
 
 # 宿主前置：交叉 C 工具链（ring/alsa 需要）、dpkg-deb、cargo。
 preflight() {
-  command -v aarch64-linux-gnu-gcc >/dev/null \
-    || die "缺 aarch64-linux-gnu-gcc（apt 包 gcc-aarch64-linux-gnu）"
-  command -v aarch64-linux-gnu-ar >/dev/null \
-    || die "缺 aarch64-linux-gnu-ar（apt 包 gcc-aarch64-linux-gnu）"
-  command -v dpkg-deb >/dev/null || die "缺 dpkg-deb"
-  command -v cargo >/dev/null || die "缺 cargo"
+  rr3_require_cmd aarch64-linux-gnu-gcc "apt 包 gcc-aarch64-linux-gnu"
+  rr3_require_cmd aarch64-linux-gnu-ar "apt 包 gcc-aarch64-linux-gnu"
+  rr3_require_cmd dpkg-deb ""
+  rr3_require_cmd cargo ""
 }
 
 # 十件产物：rrd + 六模块 + 两工具走 cross-artifacts 单点；rr3-pack 按宿主架构
@@ -49,17 +51,9 @@ build_all() {
   cargo build -q --locked --release --manifest-path rock3-tools/cli/rr3-pack/Cargo.toml
 }
 
-# 注入载荷（两轨同源约定：rr3-modules/<name>/{bin,manifest.toml}）。
+# 注入载荷（两轨同源约定：rr3-modules/<name>/{bin,manifest.toml}）——装配机制单点。
 make_payload() {
-  local m
-  rm -rf "$WORK/payload"
-  mkdir -p "$WORK/payload/rr3-modules"
-  cp "$REL/rrd" "$REL/rr3-ctl" "$REL/rr3-ota-ctl" "$WORK/payload/"
-  for m in $MODULES; do
-    mkdir -p "$WORK/payload/rr3-modules/rr3-$m"
-    cp "$REL/rr3-$m" "$WORK/payload/rr3-modules/rr3-$m/bin"
-    cp "rock3-modules/rr3-$m/module.toml" "$WORK/payload/rr3-modules/rr3-$m/manifest.toml"
-  done
+  rr3_payload_assemble "$WORK/payload" "$REL" "$MODULES"
 }
 
 # 出 deb：版本与仓根 VERSION 同源，架构钉 arm64（不是宿主 amd64）。

@@ -26,6 +26,8 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   REL=$CARGO_TARGET_DIR/release
   # 模块清单取仓内真值（不存在/ls 打空即失败），不再在脚本里抄六件名字。
   . ci/lib/runtime-members.sh
+  # 注入载荷装配单点（批1026；两轨同源约定 rr3-modules/<name>/{bin,manifest.toml}）。
+  . ci/lib/payload-assembly.sh
   MODS=$(rr3_modules .)
   MODN=$(printf "%s\n" "$MODS" | wc -l | tr -d " ")
 
@@ -43,14 +45,7 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
 
   echo "== ③ 组装注入产物（两轨同源约定：rr3-modules/<name>/{bin,manifest.toml}）=="
   PAY=/tmp/rr3-payload
-  rm -rf "$PAY"
-  mkdir -p "$PAY/rr3-modules"
-  cp "$REL/rrd" "$REL/rr3-ctl" "$REL/rr3-ota-ctl" "$PAY/"
-  for m in $MODS; do
-    mkdir -p "$PAY/rr3-modules/rr3-$m"
-    cp "$REL/rr3-$m" "$PAY/rr3-modules/rr3-$m/bin"
-    cp "rock3-modules/rr3-$m/module.toml" "$PAY/rr3-modules/rr3-$m/manifest.toml"
-  done
+  rr3_payload_assemble "$PAY" "$REL" "$MODS"
 
   echo "== ④ rr3-pack 出 deb 并安装 =="
   ARCH=$(dpkg --print-architecture)

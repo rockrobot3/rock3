@@ -12,6 +12,11 @@ die() {
   exit 1
 }
 
+# 前置命令判据单点（批1026）：die 由本册提供（source 时已定义，动态作用域）。
+. ci/lib/cmd-require.sh
+# 注入载荷装配单点（批1026；两轨同源约定 rr3-modules/<name>/{bin,manifest.toml}）。
+. ci/lib/payload-assembly.sh
+
 # root 直跑或免密 sudo 二选一：CI runner 是非 root + sudo，root 面（容器/真板）直接执行。
 as_root() {
   if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo -n "$@"; fi
@@ -50,7 +55,7 @@ systemd_gate() {
   local st
   [ -d /run/systemd/system ] \
     || die "本机无运行中的 systemd（/run/systemd/system 缺席）：本检查只跑在带 systemd 的宿主/runner"
-  command -v systemctl >/dev/null || die "缺 systemctl（systemd 宿主才有 unit 面）"
+  rr3_require_cmd systemctl "systemd 宿主才有 unit 面"
   st=$(systemctl is-system-running 2>&1 || true)
   case "$st" in
     offline | unknown | "")
@@ -63,10 +68,10 @@ systemd_gate() {
 # 宿主前置：systemd 可管理 unit + 打包器 + 构建面 + 提权面。
 preflight() {
   systemd_gate
-  command -v dpkg-deb >/dev/null || die "缺 dpkg-deb（发行版打包器出不了 deb）"
-  command -v cargo >/dev/null || die "缺 cargo（本检查自建原生产物）"
+  rr3_require_cmd dpkg-deb "发行版打包器出不了 deb"
+  rr3_require_cmd cargo "本检查自建原生产物"
   if [ "$(id -u)" -ne 0 ]; then
-    command -v sudo >/dev/null || die "非 root 且无 sudo：装机器无法落位"
+    rr3_require_cmd sudo "非 root 且无 sudo：装机器无法落位"
     sudo -n true 2>/dev/null || die "sudo 需免密（CI runner 面）；交互式 sudo 不做"
   fi
 }
@@ -89,17 +94,9 @@ build_all() {
     --manifest-path rock3-tools/cli/rr3-pack/Cargo.toml
 }
 
-# 注入载荷（两轨同源约定：rr3-modules/<name>/{bin,manifest.toml}）。
+# 注入载荷（两轨同源约定：rr3-modules/<name>/{bin,manifest.toml}）——装配机制单点。
 make_payload() {
-  local m
-  rm -rf "$WORK/payload"
-  mkdir -p "$WORK/payload/rr3-modules"
-  cp "$REL/rrd" "$REL/rr3-ctl" "$REL/rr3-ota-ctl" "$WORK/payload/"
-  for m in $MODULES; do
-    mkdir -p "$WORK/payload/rr3-modules/rr3-$m"
-    cp "$REL/rr3-$m" "$WORK/payload/rr3-modules/rr3-$m/bin"
-    cp "rock3-modules/rr3-$m/module.toml" "$WORK/payload/rr3-modules/rr3-$m/manifest.toml"
-  done
+  rr3_payload_assemble "$WORK/payload" "$REL" "$MODULES"
 }
 
 # 真 deb 装机：postinst 建数据目录、装 unit、enable（不 --now，起停归 systemd）。
