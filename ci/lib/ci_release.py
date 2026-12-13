@@ -19,6 +19,8 @@ import json
 import sys
 from datetime import datetime, timezone
 
+from case_ring import run_raise_cases
+
 # 与 ci_verdict.RED / ci_sched.RED 同口径。
 RED = {"failure", "timed_out", "action_required", "stale"}
 
@@ -128,18 +130,13 @@ def self_test():
         ("无 run 按未定", {"workflow_runs": []}, 2),
         ("缺 workflow_runs 即拒", {"message": "API rate limit exceeded"}, "raise"),
     ]
-    ok = True
     now = parse_iso("2026-12-02T00:00:00Z")
-    for name, doc, expect in cases:
-        path = fixture(doc)
-        try:
-            got, _lines = judge(path, now)
-        except ValueError:
-            got = "raise"
-        passed = got == expect
-        ok = ok and passed
-        print(("PASS  " if passed else "FAIL  ") + "发布面判据自检：" + name)
-    return 0 if ok else 1
+
+    def call(doc):
+        got, _lines = judge(fixture(doc), now)
+        return got
+
+    return run_raise_cases(call, cases, "发布面判据自检")
 
 
 def main(argv):

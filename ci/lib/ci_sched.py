@@ -34,6 +34,7 @@ import json
 import sys
 from datetime import datetime, timezone
 
+from case_ring import run_raise_cases
 from ci_runs import run_order
 
 # 与 ci_verdict.RED 同口径：这四个结论是"确证红"，不是未定。
@@ -191,16 +192,11 @@ def self_test():
     f.close()
     cases.append(("同秒先绿后红按id判红", [{"name": "a", "runs": f.name}], 3))
 
-    ok = True
-    for name, items, expect in cases:
-        try:
-            _lines, got = judge(items, now, 14)
-        except ValueError:
-            got = "raise"
-        passed = got == expect
-        ok = ok and passed
-        print(("PASS  " if passed else "FAIL  ") + "周程判据自检：" + name)
-    return 0 if ok else 1
+    def call(items):
+        _lines, got = judge(items, now, 14)
+        return got
+
+    return run_raise_cases(call, cases, "周程判据自检")
 
 
 def main(argv):
