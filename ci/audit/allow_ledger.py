@@ -14,8 +14,9 @@
   编译（非 unix 目标上字段不可达），不是死码，不进账。
 - `todo` 类按**独立词**匹配 `TODO` / `FIXME` / `XXX`：`mktemp … XXXXXX`、
   `@XXX_SIZE@`、`usbserial-XXXX` 里的 XXX 与相邻字词粘连，是占位符不是待办标记。
-- 扫面排除文档面（`rock3-docs/**`、`*.md`）与本工具/账本自身：它们按名字引用这些标记
-  （计划册里就写着本门的名字），扫面会把"提到"判成"欠账"。
+- 扫面排除文档面（`rock3-docs/**`、`*.md`）与判据词形本体件（本工具/账本自身、
+  `stub_scan.py`）：它们按名字引用这些标记——计划册写着本门的名字、桩标记门的
+  `todo!(` 是扫描正则与自检夹具的本体词形（批991）——扫面会把"引用"判成"欠账"。
 - 账在 `ci/baseline/allow-ledger.txt`，行形
   `<文件> <kind> <条数> | <理由> | <解除条件>`，kind ∈ `dead_code` /
   `unused_imports` / `todo`；理由与解除条件都不许空。
@@ -42,8 +43,15 @@ PATTERNS = {
 CFG = re.compile(r"cfg_attr\([^)]*allow\(")
 # 待办标记（批706）：独立词才算。词边界同时排除全部常见占位符写法。
 TODO_MARK = re.compile(r"\b(?:TODO|FIXME|XXX)\b")
-# 元数据面：本工具与账本按名字引用标记；文档面按同一理由整类排除。
-TODO_SKIP = ("rock3-docs/", "ci/audit/allow_ledger.py", LEDGER)
+# 元数据面：本工具与账本按名字引用标记；stub_scan.py 的 todo!/FIXME 是判据
+# 词形本体（⑨-ab 扫描正则与自检夹具，批991 排除——豁免账同步删行）；文档面按
+# 同一理由整类排除。
+TODO_SKIP = (
+    "rock3-docs/",
+    "ci/audit/allow_ledger.py",
+    "ci/audit/stub_scan.py",
+    LEDGER,
+)
 ROW = re.compile(
     r"^(\S+)\s+(dead_code|unused_imports|todo)\s+(\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*$"
 )
@@ -207,6 +215,9 @@ def _self_test():
          led_ok, True)
     case("文档面不算待办",
          {**src, "rock3-docs/x.md": "TODO 待办标记\n", "README.md": "TODO\n"},
+         led_ok, True)
+    case("判据词形本体不算待办",
+         {**src, "ci/audit/stub_scan.py": 'todo!("x")\n// FIXME 词形说明\n'},
          led_ok, True)
     return 0 if ok == 0 else 1
 

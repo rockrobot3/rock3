@@ -83,7 +83,7 @@
 |---|---|---|
 | ⑨-w 依赖面 | `steps/9w.sh` ＋ `audit/cargo_deps.py` | 批435：板侧 `[dependencies.rr-hal]` 段、单元 `[dependencies.rr-bus]` 段均 exit 1；批464：解析自检四例接入 gate `scripts` |
 | ⑩ 门 d 面板覆盖 | `steps/10.sh` | 批436：covers 注入 `ops/not_a_field` → 越界 1 笔、fail=1 |
-| ⑪ 死码豁免账 | `audit/allow_ledger.py` | 批699 立门：账实 12 处/5 文件一致即 PASS；自检五例（账实一致 / 源码多出 / 账本多余 / 行形坏 / `cfg_attr` 不进账），实跑曾抓出内层 `#![allow(dead_code)]` 漏计一例；批974：管账口径扩 todo 后首例真执法——stub_scan.py 的判据词形 4 处入账（理由=⑨-ab 扫描正则本体词形+自检夹具样例），现 22 处/7 项 PASS（此前 13 拍实红被 runner 吞红，见 lib/ 行注） |
+| ⑪ 死码豁免账 | `audit/allow_ledger.py` | 批699 立门：账实 12 处/5 文件一致即 PASS；自检五例（账实一致 / 源码多出 / 账本多余 / 行形坏 / `cfg_attr` 不进账），实跑曾抓出内层 `#![allow(dead_code)]` 漏计一例；批974：管账口径扩 todo 后首例真执法——stub_scan.py 的判据词形 4 处入账（此前 13 拍实红被 runner 吞红，见 lib/ 行注）；批991：⑪ 扫描口径把判据词形本体件排除（stub_scan.py，与 allow_ledger 自身排除同构），该账同步删除，账面数值只读 `baseline/allow-ledger.txt` 不复述 |
 | ⑭ 装载门体量 | `steps/14.sh` | 批436：锚函数注入读表行 20>19、失锚、扫面打空/计数为 0 均红（后两例同批修） |
 | ⑮ 锁内 I/O | `audit/lockio_audit.py` | 批436：R1 临时件与 R3 跨行链（修前曾 PASS）均红；自检四负例 |
 | ⑯ 源文件行数 | `steps/16.sh` | 批439：`git add -N` 造 500 行件 → 硬线 1>0 并点名文件；批872：400 管理档负例（临时把 `warn_400` 调 10 → `400 档新增` 逐件点名、fail=1），还原后 33=33 转绿 |
