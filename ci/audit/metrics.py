@@ -79,6 +79,15 @@ def _selftest_files():
     note = "".join(f"# 同一段注释第 {i} 行\n" for i in range(WINDOW))
     files["rock3-tools/note_a.sh"] = note
     files["rock3-tools/note_b.py"] = note
+    # 表行连续区不是克隆（批984）：每行字符串不同、引号折叠后同形，窗窗相叠成
+    # 一条连续区——数据表本身就是去重终点，一个窗口都不计。
+    table = "".join(f'("GET", "/p{i}", &[], ""),\n' for i in range(20))
+    files["rock3-base/src/table_run.rs"] = table
+    # 同文件两段相离的克隆仍是热点（批984）：间距 ≥ WINDOW 的两个组件互为
+    # 归并对象，计成 (A, A) 自重复对。
+    twin = "".join(f"static S{i}: u8 = {i};\n" for i in range(WINDOW))
+    mid = "".join(f"const U{i}: u8 = {i};\n" for i in range(WINDOW))
+    files["rock3-base/src/dup_self.rs"] = twin + mid + twin
     # Python 档 CC（批698）：1 + if + 两个布尔短路符 + for + except + 三元 = 7。
     files["rock3-tools/cc.py"] = (
         "def f(a, b):\n"
@@ -149,7 +158,8 @@ def self_test():
         (f"生产函数>{FN_LINES_MAX} 行=1（实得 {len(fn_over)}）", len(fn_over) == 1),
         (f"生产函数>{FN_TIGHT_MAX} 行=2（实得 {len(fn_over60)}）", len(fn_over60) == 2),
         (f"生产函数>{FN_NEXT_MAX} 行=3（实得 {len(fn_over50)}）", len(fn_over50) == 3),
-        (f"重复行={4 * WINDOW}（含脚本面成对；实得 {dup_lines}）", dup_lines == 4 * WINDOW),
+        (f"重复行={6 * WINDOW}（跨件两对＋同件相离一对；表行连续区不计；实得 {dup_lines}）",
+         dup_lines == 6 * WINDOW),
         (f"函数数=7（实得 {len(ccs)}）", len(ccs) == 7),
         (f"Python 档取到 2 个函数（实得 {len(py_rows)}）", len(py_rows) == 2
          and py_rows[0][2] == 7),
@@ -160,10 +170,14 @@ def self_test():
         (f"全源面 CC 计入测试面（实得 {len(all_ccs)} > 生产 {len(ccs)}）",
          len(all_ccs) > len(ccs)),
         (f"有效行>0（实得 {total}）", total > 0),
-        (f"热点对取到两对（实得 {dup_pairs(dup_occ)}）",
+        (f"热点对取到三对（实得 {dup_pairs(dup_occ)}）",
          {(a, b) for (a, b), _ in dup_pairs(dup_occ)}
          == {("rock3-base/src/dup_a.rs", "rock3-base/src/dup_b.rs"),
-             ("rock3-tools/dup_a.sh", "rock3-tools/dup_b.py")}),
+             ("rock3-tools/dup_a.sh", "rock3-tools/dup_b.py"),
+             ("rock3-base/src/dup_self.rs", "rock3-base/src/dup_self.rs")}),
+        ("表行连续区不入热点（形制非克隆，批984）",
+         ("rock3-base/src/table_run.rs", "rock3-base/src/table_run.rs")
+         not in {(a, b) for (a, b), _ in dup_pairs(dup_occ)}),
         ("热点 top=1 只回最热一对", len(dup_pairs(dup_occ, top=1)) == 1),
     ]
     for name, ok in checks:
@@ -330,7 +344,8 @@ def main():
     # 门禁只报总数时，每次整改都得另写临时脚本重扫一遍。
     top = _top_dup_arg(sys.argv[1:])
     if top:
-        print(f"热点  重复窗口按对聚合（前 {top}，W={WINDOW}；同一文件内计为 A ↔ A）：")
+        print(f"热点  重复窗口按对聚合（前 {top}，W={WINDOW}；同文件计 A ↔ A，"
+              "相邻滑窗连续区＝表行不计）：")
         for (a, b), n in dup_pairs(dup_occ, top=top):
             print(f"      {n:4d} 窗口  {a} ↔ {b}")
     # 全源面对账（批873）：⑫ 门面是生产面；"CC 均值 ≤2.40"这类跨面目标若不标口径

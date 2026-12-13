@@ -4,7 +4,10 @@
 #
 # 判据与口径（真值单点在本文件，check.sh 只调它，不重复实现）：
 # - 重复率：**硬门槛 3%**。相邻 W=10 条"有效行"滑窗取哈希，出现 ≥2 次的窗口
-#   所覆盖行计为重复行；有效行 = 去注释、字符串/字符字面量内容折占位符、去纯
+#   所覆盖行计为重复行；同文件互相重叠（出现间距 < W）的出现连成一条连续区，
+#   全部出现同属一条连续区的窗口不计——断言表/路由表的行在引号折叠后同形、
+#   窗窗相叠，是数据表（去重终点）不是克隆（批984）。有效行 = 去注释、字符串/
+#   字符字面量内容折占位符、去纯
 #   标点行后的非空行。生成物（文件头 @generated/自动生成）与测试面（tests/ 目录、
 #   `tests.rs` 测试模块文件、cfg(test) 门 mod 块之后的尾部）不参与——它们是夹具/
 #   生成数据，不是可复用缺陷。测试面判定：cfg 谓词**测试专用**（`test` 裸项/
@@ -17,7 +20,7 @@
 #   （script_lines 折注释/引号内容后行级匹配两种定义形态，行尾 `{` 锚让 awk 等
 #   内嵌单行函数自然放行，独立基线 `sh_long_names_max`）。
 # - 圈复杂度：均值与单函数最大值按 `ci/baseline/metrics-baseline.json` **钉基线、
-#   只降不升**（与仓内红账基线门同款纪律）。目标均值 2.5，当前 2.49 已达标；
+#   只降不升**（与仓内红账基线门同款纪律）。目标均值 2.5，已达标；
 #   基线只能随重构下调，上调须在评审里说明理由。
 # - 生产函数体量：单函数 >80 行计红（测试面不计——表驱动用例允许更长）；>60 与 >50
 #   两档按基线只降不升，目标逐批拆到 0（即 <50 行）。阈值是本文件常量，**存量计数
@@ -191,11 +194,38 @@ def _scan_file(rel, src):
     return unwrap_locs, long_sleeps, ccs, long_names, over, over60, over50, lines
 
 
+def _occ_components(occ):
+    """出现坐标按"同文件且滑窗互相重叠（间距 < WINDOW）"连成组件。
+
+    同文件相邻偏移的重复窗口首尾相接，是一条**连续自相似区**——断言表/路由表
+    的行在引号折叠后同形、窗窗相叠，但每行是不同数据：表本身就是去重的终点，
+    不是起点（批984）。跨文件或同文件间距 ≥ WINDOW 的出现才可能互相归并。
+    """
+    comps = []
+    by_rel = {}
+    for coord in occ:
+        by_rel.setdefault(coord[0], []).append(coord)
+    for coords in by_rel.values():
+        coords.sort(key=lambda c: c[1])
+        cur = [coords[0]]
+        for c in coords[1:]:
+            if c[1] - cur[-1][1] < WINDOW:
+                cur.append(c)
+            else:
+                comps.append(cur)
+                cur = [c]
+        comps.append(cur)
+    return comps
+
+
 def _dup_hits(dup_occ):
-    """重复窗口命中的行坐标集合（同一窗口出现多次即全记）。"""
+    """重复窗口命中的行坐标集合（同一窗口出现多次即全记）。
+
+    全部出现同属一条连续区的窗口不计（批984）：那是数据表行的形制，不是克隆。
+    """
     dup = set()
     for occ in dup_occ.values():
-        if len(occ) > 1:
+        if len(occ) > 1 and len(_occ_components(occ)) > 1:
             for rel, i in occ:
                 for k in range(WINDOW):
                     dup.add((rel, i + k))
@@ -207,17 +237,23 @@ def dup_pairs(dup_occ, top=0):
 
     门禁只报总数（`重复 398 行`），读者看得到"有多少"看不到"在哪"——每次要
     整改都得另写临时脚本重扫一遍。本函数把同一张窗口表按对聚合，`top=0` 即全量。
-    同一文件内的重复计成 (A, A) 一行（自重复与跨件重复的修法不同）。
+    同一文件内的重复计成 (A, A) 一行（自重复与跨件重复的修法不同）；同一文件
+    相邻偏移的连续区（单组件，批984）不入热点——窗窗相叠不可归并。
     """
     counts = {}
     for occ in dup_occ.values():
         if len(occ) < 2:
             continue
-        for x in range(len(occ)):
-            for y in range(x + 1, len(occ)):
-                a, b = occ[x][0], occ[y][0]
-                key = (a, b) if a <= b else (b, a)
-                counts[key] = counts.get(key, 0) + 1
+        comps = _occ_components(occ)
+        if len(comps) < 2:
+            continue
+        for x in range(len(comps)):
+            for y in range(x + 1, len(comps)):
+                for a in comps[x]:
+                    for b in comps[y]:
+                        ra, rb = a[0], b[0]
+                        key = (ra, rb) if ra <= rb else (rb, ra)
+                        counts[key] = counts.get(key, 0) + 1
     rows = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     return rows if top <= 0 else rows[:top]
 
