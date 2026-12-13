@@ -10,9 +10,13 @@ rr3_step_9e() {
   # 扫描面 = 仓内跟踪文件（git grep）：未跟踪的本地草稿/历史档案不属仓面。
   # 用 grep -r 扫工作区会让本门在本地假红、在 CI 假绿（CI 检出里没有该文件），
   # 同一判据必须在同一面上判。路径排除与 -I（跳二进制）语义不变。
-  git grep -n -I \
+  # --recurse-submodules（批1009 缺口修复）：嵌套叶 rr3-* 七件与基座叶是真生产
+  # 码面，伞仓 git grep 默认不下钻子模块——旧行程字面量回流嵌套叶会假绿（注入
+  # 实锤：boot.rs 探针修复前零命中）。排除面 rock3-docs = 历史档案语义（status/
+  # conventions/全案/ADR 是历史账不改史；主仓 docs 防御性保留）。
+  git grep -n -I --recurse-submodules \
        -e 'angle_limit_deg' -e 'AXIS_CENTER_DEG' -e 'PAN_LIMIT_DEG' -e 'TILT_LIMIT_DEG' \
-       -- . ':(exclude)docs' ':(exclude)target' ':(exclude).embuild' \
+       -- . ':(exclude)docs' ':(exclude)rock3-docs' ':(exclude)target' ':(exclude).embuild' \
        ":(exclude)ci/steps/${self}" > "$travel_hits" 2>/dev/null || true
   if [ -s "$travel_hits" ]; then
     cat "$travel_hits"
