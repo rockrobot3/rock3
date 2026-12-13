@@ -37,13 +37,18 @@ hyg_paths() {
   self="${BASH_SOURCE[0]:-ci/steps/13.sh}"
   [ -n "$self" ] || self=ci/steps/13.sh
   case "$self" in "$root"/*) self="${self#"$root"/}" ;; esac
-  hy_path="$(git grep -IE -n \
+  # --recurse-submodules（批1010 缺口修复，同 ⑨-e 批1009）：嵌套叶 rr3-* 七件与
+  # 基座五叶是真生产码面，伞仓 git grep 默认不下钻子模块——硬编码本机路径落在
+  # 叶仓将假绿；排除面里 rock3-docs 两份规则文档此前是死排除（从未被搜到），
+  # recurse 后才真正生效。
+  hy_path="$(git grep -IE -n --recurse-submodules \
     -e '/Users/[A-Za-z0-9._-]+/' \
     -e 'trae_projects' \
     -e 'C:\\\\Users\\\\' \
     -- . ':(exclude)'"$self" \
         ':(exclude)rock3-docs/docs-closed/process/conventions.md' \
         ':(exclude)rock3-docs/docs-closed/process/conventions-receipts.md' \
+        ':(exclude)rock3-docs/docs-closed/leak-rules.toml' \
         ':(exclude)ci/audit/commit_msg_audit.py' \
         ':(exclude)ci/audit/path_scan.py' \
         ':(exclude)ci/leaves/' \

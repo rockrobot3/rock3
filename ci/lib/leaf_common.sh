@@ -41,8 +41,11 @@ rr3_leaf_need_py() {
 # `"${a[@]}"` 会触发 set -u 报错，故用 `${x:+word}` 逐条展开（仓内路径无空格）。
 rr3_leaf_abs() {
   local leaf="$1" ex1="${2:-}" ex2="${3:-}" ex3="${4:-}" ex4="${5:-}" hit
+  # 模式三件与伞仓 ⑬ hyg_paths 同表（批1010 对齐：trae_projects 之前只有伞仓有，
+  # 叶面漏判——同一禁令两面必须同一模式集）。
   git -C "$root" grep -IE -n \
     -e '/Users/[A-Za-z0-9._-]+/' \
+    -e 'trae_projects' \
     -e 'C:\\Users\\' \
     -- . \
     ${ex1:+":(exclude)$ex1"} ${ex2:+":(exclude)$ex2"} \
