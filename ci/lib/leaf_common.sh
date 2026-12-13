@@ -6,7 +6,9 @@
 # 用法（调用方 `set -uo pipefail` 后 source）：
 #   rr3_leaf_init <leaf> <rel-root>      # 建立 rock3_root/root/fail
 #   rr3_leaf_need_py <leaf>              # python3 缺位即退（无 tomllib 无从判 TOML）
-#   rr3_leaf_git <leaf> [shell]          # 追踪面绝对路径 + 仓面卫生（shell 档多判展开截断）
+#   rr3_leaf_git_ok <leaf>               # 不在 git 工作树内即红（无法核对的面不放行）
+#   rr3_leaf_abs <leaf> [排除面...]      # 追踪面无本机绝对路径（三模式与伞仓 ⑬ 同表）
+#   rr3_leaf_hygiene <leaf> [shell]      # 仓面卫生（shell 档多判展开截断）
 #   rr3_leaf_cargo <leaf> <dir> [ws]     # cargo check --locked（ws 档带 --workspace）
 #   rr3_leaf_done <leaf>                 # PASS/FAIL 汇总并 exit
 # 判据只读写 $root/$fail 两个全局；失败一律 FAIL 行 + fail=1，不中途 exit。
