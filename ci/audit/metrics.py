@@ -18,9 +18,9 @@ from metrics_core import (
     measure,
     measure_all_cc,
     measure_py,
-    measure_sh_names,
     repo_root,
 )
+from metrics_sh import measure_sh_names
 from metrics_fixtures import _selftest_repo
 
 

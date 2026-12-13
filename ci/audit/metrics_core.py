@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # 质量度量核（B11，规约门第 ⑫ 步）：重复率 / 圈复杂度 / 生产 panic 落点 / 函数名长度。
-# 入口 = ci/audit/metrics.py（CLI + 自检）；本文件只放测量口径与报告编排（扫描原语见 metrics_scan.py）。
+# 入口 = ci/audit/metrics.py（CLI + 自检）；本文件放测量口径真值与 Rust 面测量
+# （扫描原语见 metrics_scan.py，py/sh 档见 metrics_py.py / metrics_sh.py，
+# 自检夹具见 metrics_fixtures.py）。
 #
 # 判据与口径（真值单点在本文件，check.sh 只调它，不重复实现）：
 # - 重复率：**硬门槛 3%**。相邻 W=10 条"有效行"滑窗取哈希，出现 ≥2 次的窗口
@@ -110,46 +112,6 @@ def script_files(root):
     P4 起同样跨挂载点枚举（`.py/.sh` 多在 tools 叶）。
     """
     return iter_files(root, ("*.py", "*.sh"))
-
-
-# sh 函数定义行两种形态（批973）：`name() {` 与 bash 扩展 `function name {`。
-# 折注释/字符串后行级匹配；行尾锚 `\{\s*$` 让 awk 等内嵌单行函数（`function f() { body }`）
-# 自然放行——它们不是 shell 函数，且形态本身带函数体。
-SH_FN_PAREN = re.compile(r"^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\)\s*\{\s*$")
-SH_FN_BARE = re.compile(r"^function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{\s*$")
-
-
-def sh_functions(src):
-    """sh 面函数定义名（批973）：script_lines 折注释/引号内容后逐行匹配。
-
-    heredoc 不识别（script_lines 同口径）：heredoc 内的伪定义行会被计入——
-    实测全仓 466 行命中三抽样零误报，当前无此形态；出现时按 FAIL 点名人工判，
-    不静默放行。
-    """
-    names = []
-    for line in script_lines(src):
-        s = line.strip()
-        m = SH_FN_PAREN.match(s) or SH_FN_BARE.match(s)
-        if m:
-            names.append(m.group(1))
-    return names
-
-
-def measure_sh_names(root):
-    """sh 面超长函数名落点（批973）：[(相对路径, 名)]。"""
-    rows = []
-    for rel in script_files(root):
-        if not rel.endswith(".sh"):
-            continue
-        try:
-            src = open(os.path.join(root, rel), encoding="utf-8", errors="ignore").read()
-        except OSError as e:
-            print(f"FAIL  ⑫ 读取失败 {rel}: {e}", file=sys.stderr)
-            sys.exit(1)
-        for name in sh_functions(src):
-            if len(name.encode()) > NAME_MAX and not name.startswith(FFI_PREFIXES):
-                rows.append((rel, name))
-    return rows
 
 
 def _src_of(root, rel):
