@@ -92,12 +92,23 @@ def _selftest_files():
         "    return 1\n"
     )
     # sh 长名（批973）：折注释/串后行级匹配；字符串里的 awk 伪定义必须放行。
+    # sh 体量三档（批1028）：81/61/51 行三函数逐档命中——>80 计 1、>60 计 2、
+    # >50 计 3；行数口径 = 头到尾原文行（真解析器边界锚 `}`）。
     files["rock3-tools/longname.sh"] = (
         "#!/usr/bin/env bash\n"
         "definitely_way_too_long_fn_name() {\n"
         "    return 1\n"
         "}\n"
         "awk 'function very_long_awk_inner_fn() { body }'\n"
+        + "sh_fn_80() {\n"
+        + "".join(f"    v{i}={i}\n" for i in range(79))
+        + "}\n"
+        + "sh_fn_60() {\n"
+        + "".join(f"    w{i}={i}\n" for i in range(59))
+        + "}\n"
+        + "sh_fn_50() {\n"
+        + "".join(f"    t{i}={i}\n" for i in range(49))
+        + "}\n"
     )
     return files
 

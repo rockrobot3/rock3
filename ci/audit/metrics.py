@@ -20,7 +20,7 @@ from metrics_core import (
     measure_py,
     repo_root,
 )
-from metrics_sh import measure_sh_names
+from metrics_sh import measure_sh_bodies, measure_sh_names
 from metrics_fixtures import _selftest_repo
 
 
@@ -43,6 +43,7 @@ def self_test():
         py_rows = measure_py(td)
         py_long = py_long_names(py_rows)
         sh_long = measure_sh_names(td)
+        sh_over, sh_over60, sh_over50 = measure_sh_bodies(td)
         all_ccs = measure_all_cc(td)
 
     checks = [
@@ -64,6 +65,13 @@ def self_test():
          py_long == [("rock3-tools/longname.py", "this_name_is_way_too_long_for_gate")]),
         (f"sh 长名=1（awk 内嵌伪定义放行；实得 {sh_long}）",
          sh_long == [("rock3-tools/longname.sh", "definitely_way_too_long_fn_name")]),
+        (f"sh 体量三档落点 1/2/3（81/61/51 行三函数；实得 "
+         f"{len(sh_over)}/{len(sh_over60)}/{len(sh_over50)}）",
+         len(sh_over) == 1
+         and sh_over[0][1] == "sh_fn_80"
+         and sh_over[0][2] == FN_LINES_MAX + 1
+         and len(sh_over60) == 2
+         and len(sh_over50) == 3),
         (f"全源面 CC 计入测试面（实得 {len(all_ccs)} > 生产 {len(ccs)}）",
          len(all_ccs) > len(ccs)),
         (f"有效行>0（实得 {total}）", total > 0),
@@ -229,6 +237,7 @@ def main():
         print("FAIL  ⑫ 度量面为空（git ls-files 无生产 Rust 行）", file=sys.stderr)
         return 1
     py_rows = measure_py(root)
+    sh_over, sh_over60, sh_over50 = measure_sh_bodies(root)
     results = [
         check_dup(total, dup_lines, base),
         check_cc(ccs, base),
@@ -242,6 +251,12 @@ def main():
         check_fn_tier(fn_over50, base, "fn_over50_max", FN_NEXT_MAX,
                       f"目标档；只降不升{worst_row(fn_over50)}，"
                       f"逐批拆到 0 = <{FN_NEXT_MAX} 行"),
+        check_fn_tier(sh_over, base, "sh_fn_over_max", FN_LINES_MAX,
+                      "sh 面真解析器接入（批1028）；原文行同量纲，只降不升"),
+        check_fn_tier(sh_over60, base, "sh_fn_over60_max", FN_TIGHT_MAX,
+                      f"sh 面；只降不升{worst_row(sh_over60)}"),
+        check_fn_tier(sh_over50, base, "sh_fn_over50_max", FN_NEXT_MAX,
+                      f"sh 面；目标档{worst_row(sh_over50)}，逐批拆到 0"),
         check_unwrap(unwrap_sites, unwrap_locs, base),
         check_names(long_names, base),
         check_sleep(long_sleeps, base),

@@ -12,5 +12,8 @@
   "py_cc_mean_max": 4.62,
   "py_cc_max_fn": 15,
   "py_long_names_max": 0,
-  "sh_long_names_max": 0
+  "sh_long_names_max": 0,
+  "sh_fn_over_max": 1,
+  "sh_fn_over60_max": 5,
+  "sh_fn_over50_max": 11
 }
