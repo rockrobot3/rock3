@@ -10,7 +10,7 @@
   "long_sleep_max": 0,
   "unwrap_max": 0,
   "py_cc_mean_max": 4.62,
-  "py_cc_max_fn": 15,
+  "py_cc_max_fn": 14,
   "py_long_names_max": 0,
   "sh_long_names_max": 0,
   "sh_fn_over_max": 0,

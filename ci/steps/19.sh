@@ -37,6 +37,10 @@ rr3_step_19() {
     # 板上探针公共件自检（批863）：帧边界/残尾保留/坏长度/轮转守卫四条合成流判据。
     # 探针本身只在板侧真跑，但"同一段流谁能解"这条判据是纯 Python，门禁可验。
     run_audit "⑲ 探针公共件自检" python3 rock3-tools/probes/pi-periph-probe/probe_common.py --self-test
+    # DoA 探针判据自检（批1054）：judge 映射/验收输出快照/计分表——批916 拆 probe_tty
+    # 丢 import sys 的实证教训（十探针 import 即崩、A 轨挂起未暴露），探针判据面
+    # 从此接周期执法，拆件损伤不再静默。
+    run_audit "⑲ DoA 探针判据自检" python3 rock3-tools/probes/pi-periph-probe/doa_probe_selftest.py
   else
     printf 'SKIP  ⑲ python3 缺位——流水线结构审计不执行（CI runner 自带 python3）\n'
   fi
