@@ -167,28 +167,46 @@ def _skip_char(src, i, n, out):
     return j
 
 
+def _line_comment_at(src, i, n):
+    return i + 1 < n and src[i] == "/" and src[i + 1] == "/"
+
+
+def _block_comment_at(src, i, n):
+    return i + 1 < n and src[i] == "/" and src[i + 1] == "*"
+
+
+def _str_lit_at(src, i):
+    """字符串态入口：双引号或生字符串开头（终止符 `"` + 等量 `#`，不认转义）。"""
+    return src[i] == '"' or bool(_raw_string_at(src, i))
+
+
+def _char_lit_at(src, i, n):
+    """字符字面量判据（引号后形制消歧）：`'x'`/`'\\''` 是字面量（折 `''`），
+    `'a`/`'static`/`'label:` 是生命周期（单引号直通）——不消歧则
+    `.strip_prefix('"')` 这类内嵌双引号的字面量会让字符串态翻转级联，整段
+    生产代码被当字符串内容吞掉（实测 evidence.rs 测试 mod 因此漏截断）。"""
+    return src[i] == "'" and (
+        i + 2 < n and src[i + 2] == "'" or i + 1 < n and src[i + 1] == "\\"
+    )
+
+
 def strip_code(src):
     """去注释；字符串/字符字面量/生字符串内容折占位符，保留换行与代码行结构。
 
-    字符字面量与生命周期用"引号后形制"消歧：`'x'`/`'\\''` 是字面量（折
-    `''`），`'a`/`'static`/`'label:` 是生命周期（单引号直通）——不消歧则
-    `.strip_prefix('"')` 这类内嵌双引号的字面量会让字符串态翻转级联，整段
-    生产代码被当字符串内容吞掉（实测 evidence.rs 测试 mod 因此漏截断）。
-    生字符串终止符是 `"` + 等量 `#`，不认转义。"""
+    四态 dispatch：态判据各住一个谓词（批1047），跳转与折占位在 _skip_* 各态。"""
     out = []
     i, n = 0, len(src)
     while i < n:
-        c = src[i]
-        if c == "/" and i + 1 < n and src[i + 1] == "/":
+        if _line_comment_at(src, i, n):
             i = _skip_line_comment(src, i, n)
-        elif c == "/" and i + 1 < n and src[i + 1] == "*":
+        elif _block_comment_at(src, i, n):
             i = _skip_block_comment(src, i, n, out)
-        elif c == '"' or _raw_string_at(src, i):
+        elif _str_lit_at(src, i):
             i = _skip_string(src, i, n, out)
-        elif c == "'" and (i + 2 < n and src[i + 2] == "'" or i + 1 < n and src[i + 1] == "\\"):
+        elif _char_lit_at(src, i, n):
             i = _skip_char(src, i, n, out)
         else:
-            out.append(c)
+            out.append(src[i])
             i += 1
     return "".join(out)
 

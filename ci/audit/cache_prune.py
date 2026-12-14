@@ -48,6 +48,25 @@ def parse_rules(text):
     return rules
 
 
+def _retain_fields(no, head):
+    """retain 行头 → (前缀, 参数字典)；token 数/参数形/值域坏即 ValueError。"""
+    toks = head.split()
+    if len(toks) != 4:
+        raise ValueError(
+            f"{LIST}:{no} retain 行形不合（应为 "
+            "retain <前缀> strip=N keep=K | <理由>）"
+        )
+    prefix, vals = toks[1], {}
+    for tok in toks[2:]:
+        key, sep, val = tok.partition("=")
+        if not sep or key not in ("strip", "keep") or not val.isdigit():
+            raise ValueError(f"{LIST}:{no} retain 参数坏：{tok}（只认 strip=N keep=K）")
+        vals[key] = int(val)
+    if not prefix or vals.get("strip", 0) < 1 or vals.get("keep", 0) < 1:
+        raise ValueError(f"{LIST}:{no} retain 前缀空或 strip/keep < 1")
+    return prefix, vals
+
+
 def parse_retain(text):
     """清单文本 → [(前缀, strip, keep, 理由)]；形制坏即 ValueError。"""
     out, seen = [], set()
@@ -56,20 +75,12 @@ def parse_retain(text):
         if not line.startswith("retain "):
             continue
         parts = [p.strip() for p in line.split("|", 1)]
-        toks = parts[0].split()
-        if len(parts) != 2 or not parts[1] or len(toks) != 4:
+        if len(parts) != 2 or not parts[1]:
             raise ValueError(
                 f"{LIST}:{no} retain 行形不合（应为 "
                 "retain <前缀> strip=N keep=K | <理由>）"
             )
-        prefix, vals = toks[1], {}
-        for tok in toks[2:]:
-            key, sep, val = tok.partition("=")
-            if not sep or key not in ("strip", "keep") or not val.isdigit():
-                raise ValueError(f"{LIST}:{no} retain 参数坏：{tok}（只认 strip=N keep=K）")
-            vals[key] = int(val)
-        if not prefix or vals.get("strip", 0) < 1 or vals.get("keep", 0) < 1:
-            raise ValueError(f"{LIST}:{no} retain 前缀空或 strip/keep < 1")
+        prefix, vals = _retain_fields(no, parts[0])
         if prefix in seen:
             raise ValueError(f"{LIST}:{no} 重复 retain 前缀 {prefix}")
         seen.add(prefix)
