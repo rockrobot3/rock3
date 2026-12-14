@@ -370,8 +370,8 @@ rr3_step_20
 
 step "汇总"
 if [ "$fail" -eq 0 ]; then
-  echo "所有规约检查通过"
+  echo "所有规约检查通过（总耗时 ${SECONDS}s）"
 else
-  echo "存在失败项（见上方 FAIL）"
+  echo "存在失败项（见上方 FAIL；总耗时 ${SECONDS}s）"
 fi
 exit "$fail"

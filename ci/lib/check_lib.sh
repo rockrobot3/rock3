@@ -10,6 +10,11 @@ step() {
     printf 'FAIL  上一步置红：%s\n' "${step_label:-入口段（叶子门禁等）}"
   fi
   fail_mark=${fail:-0}
+  # 每步耗时（批1044）：上段收口即落一行，慢步/卡点从日志直读，不靠整体 time
+  # 推断；step_t0 未置时从 shell 启动起算（首段 = 叶子门禁等入口耗时）。
+  local now=$SECONDS
+  printf '耗时 %ss：%s\n' "$((now - ${step_t0:-0}))" "${step_label:-入口段（叶子门禁等）}"
+  step_t0=$now
   step_label="$1"
   printf '\n=== %s ===\n' "$1"
 }
