@@ -183,7 +183,7 @@ workflow 增删改名单，本文件不抄）
 批575）、取数/收口助手住 [lib/ci_status_flow.sh](lib/ci_status_flow.sh)（补取记忆、
 文档面与 workflow 触发面、逐 workflow 覆盖缺口、异常退出映射，批603）、自检夹具住
 [lib/ci_selftest.sh](lib/ci_selftest.sh)（自检入口与域用例编排）、
-[lib/ci_selftest_assert.sh](lib/ci_selftest_assert.sh)（通用断言助手，批604）与 [lib/ci_selftest_cover.sh](lib/ci_selftest_cover.sh)（按判据域拆分）、判据住 `lib/ci_verdict.py`（runs 面）／
+[lib/ci_selftest_assert.sh](lib/ci_selftest_assert.sh)（通用断言助手，批604）、[lib/ci_selftest_cover.sh](lib/ci_selftest_cover.sh)（按判据域拆分）与 [lib/ci_selftest_pins.sh](lib/ci_selftest_pins.sh)（钉面域：叶钉与镜像钉，批1069）、判据住 `lib/ci_verdict.py`（runs 面）／
 `lib/ci_jobs.py`（作业面，批575）／`lib/ci_sched.py`，
 主文件只留扩展余量）：**两级取数**——先取目标分支最近 20 条 run（1 次请求），每拍必跑的五条门禁流水线
 （gate/integration/platforms/buildroot/hosts）若不在窗口里，再按 workflow 各补一条

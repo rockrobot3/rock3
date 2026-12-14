@@ -110,6 +110,9 @@ done
 # 覆盖域自检（批546 按判据拆分，守 500 行硬线）：改动面 / 逐 workflow 缺口 /
 # 未推送识别三族。编排仍在 ci_selftest.sh 的 self_test。
 . "$ci_dir/lib/ci_selftest_cover.sh"
+# 钉面域自检（批1069 自 cover 按判据拆出，守 ⑯ 管理档）：叶钉可达与镜像钉两族；
+# 夹具复用 cover 域的伞仓，用例顺序在 orbit。
+. "$ci_dir/lib/ci_selftest_pins.sh"
 # 取数域自检（批564 按判据拆分，守 500 行硬线）：限额余量/重置时刻、软取数失败
 # 原因、硬取数限流归因、runs 响应形状四族。
 . "$ci_dir/lib/ci_selftest_fetch.sh"
