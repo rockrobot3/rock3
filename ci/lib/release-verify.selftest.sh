@@ -244,7 +244,7 @@ rr3_rv_self_test() {
 	rv_sig_case 无匹配签名红 1 RR3_COSIGN_FAIL "--with-signature" "签名验证失败" || fail=1
 	rv_sig_case 缺cosign未定 2 "" "--with-signature" "cosign" rm-cosign || fail=1
 	rv_auto_case 自动取最新tag 0 "" "tag auto → v0.0.8" || fail=1
-	rv_auto_case 无正式tag报未定 2 RR3_TAGS_EMPTY "取到正式 tag" || fail=1
+	rv_auto_case 无正式tag报未定 2 RR3_TAGS_EMPTY "registry 无 v*.*.* tag" || fail=1
 	rv_digest_case || fail=1
 	rv_deep_case 深检通过 0 "" "深检：发布包过 A10 契约" || fail=1
 	rv_deep_case 深检坏包红 1 RR3_DEEP_BAD "深检：发布包不合 A10 契约" || fail=1

@@ -283,7 +283,7 @@ rr3_resolve_tag() {
 	found=$(oras repo tags "ghcr.io/${OWNER}/rock3" 2>/dev/null \
 		| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
 	if [ -z "$found" ]; then
-		echo "FAIL  --tag auto 未能从 registry 取到正式 tag（网络/可见性）" >&2
+		echo "FAIL  --tag auto 未取到正式 tag（registry 无 v*.*.* tag：正式版未发布或已被清——排除网络/可见性须另核 tags/list 可读）" >&2
 		return 2
 	fi
 	TAG="$found"
