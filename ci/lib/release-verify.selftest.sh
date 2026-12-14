@@ -4,6 +4,9 @@
 #
 # 判据：用假 oras 喂 manifest 夹具（release-verify.fixture.py 生成），逐项注入违约，
 # 核对巡检器的退出码与点名；「全齐」一例同时防误报。夹具与假件都只在临时目录里。
+#
+# 结构（批1067 热点整改）：夹具搭建（rv_fix）与收尾判定（rv_expect）是机制单点，
+# 各用例只写策略差异——变异开关、命令行参数、期望码与期望片段。
 
 rv_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rv_main="$rv_lib/release-verify.sh"
@@ -50,30 +53,47 @@ rv_stub() {
 	chmod 0755 "$dir/bin/cosign"
 }
 
+# 夹具搭建单点：假 oras/cosign 落位 + manifest 夹具生成（变异语义见 fixture.py）。
+rv_fix() { # 目录 变异
+	local d="$1"
+	mkdir -p "$d/bin"
+	rv_stub "$d"
+	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" "$2" >/dev/null
+}
+
+# 收尾判定单点：期望码精确对账 + 期望片段逐条 grep（空片段跳过）+ PASS/FAIL 文案。
+rv_expect() { # 名称 期望码 实得码 巡检输出 [片段…]
+	local name="$1" want="$2" got="$3" out="$4"
+	shift 4
+	if [ "$got" -ne "$want" ]; then
+		printf 'FAIL  self-test/%s（期望 %d 实得 %d）\n' "$name" "$want" "$got"
+		return 1
+	fi
+	local frag
+	for frag in "$@"; do
+		[ -n "$frag" ] || continue
+		if ! printf '%s' "$out" | grep -qF "$frag"; then
+			printf 'FAIL  self-test/%s（未点名：%s）\n' "$name" "$frag"
+			return 1
+		fi
+	done
+	printf 'PASS  self-test/%s（退出码 %d）\n' "$name" "$got"
+	return 0
+}
+
 # 单例：变异夹具 → 跑巡检器 → 期望码 + 期望点名片段。
 rv_case() { # 名称 期望码 变异 期望片段
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" "$3" >/dev/null || {
-		printf 'FAIL  self-test/%s（夹具生成失败）\n' "$1"
+	if ! rv_fix "$d" "$3"; then
 		rm -rf "$d"
+		printf 'FAIL  self-test/%s（夹具生成失败）\n' "$1"
 		return 1
-	}
+	fi
 	out=$(FIX="$d/fix" PATH="$d/bin:$PATH" bash "$rv_main" --tag v0.0.8 --repo test 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -ne "$2" ]; then
-		printf 'FAIL  self-test/%s（期望 %d 实得 %d）\n' "$1" "$2" "$rc"
-		return 1
-	fi
-	if [ -n "$4" ] && ! printf '%s' "$out" | grep -qF "$4"; then
-		printf 'FAIL  self-test/%s（未点名：%s）\n' "$1" "$4"
-		return 1
-	fi
-	printf 'PASS  self-test/%s（退出码 %d）\n' "$1" "$rc"
-	return 0
+	rv_expect "$1" "$2" "$rc" "$out" "$4"
 }
 
 # 类别过滤：只核 firmware 时，distro/镜像夹具缺失不应拖红——publish 与 buildroot
@@ -81,56 +101,35 @@ rv_case() { # 名称 期望码 变异 期望片段
 rv_class_case() {
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	rm -f "$d/fix/distro.json" "$d/fix/index.json"
 	out=$(FIX="$d/fix" PATH="$d/bin:$PATH" bash "$rv_main" --tag v0.0.8 --classes firmware 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'classes=firmware'; then
-		printf 'PASS  self-test/类别过滤只核所选（退出码 0）\n'
-		return 0
-	fi
-	printf 'FAIL  self-test/类别过滤只核所选（期望 0 实得 %d）\n' "$rc"
-	return 1
+	rv_expect 类别过滤只核所选 0 "$rc" "$out" 'classes=firmware'
 }
 
 # 缺件（批186）：远端明确 not found 时结论是缺件（退出 1），不是"未定"。
 rv_missing_case() {
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	rm -f "$d/fix/distro.json"
 	out=$(FIX="$d/fix" PATH="$d/bin:$PATH" bash "$rv_main" --tag v0.0.8 --classes distro 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '缺件'; then
-		printf 'PASS  self-test/远端明确不存在报缺件（退出码 1）\n'
-		return 0
-	fi
-	printf 'FAIL  self-test/远端明确不存在报缺件（期望 1/缺件 实得 %d）\n' "$rc"
-	return 1
+	rv_expect 远端明确不存在报缺件 1 "$rc" "$out" '缺件'
 }
 
 # 取数失败（批183）：401/网络错误必须报"未定"（退出 2），不能与"缺件"混成同一结论。
 rv_fetch_fail_case() {
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	out=$(RR3_ORAS_FAIL=1 FIX="$d/fix" PATH="$d/bin:$PATH" bash "$rv_main" --tag v0.0.8 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q '取数失败'; then
-		printf 'PASS  self-test/取数失败报未定（退出码 2）\n'
-		return 0
-	fi
-	printf 'FAIL  self-test/取数失败报未定（期望 2/取数失败 实得 %d）\n' "$rc"
-	return 1
+	rv_expect 取数失败报未定 2 "$rc" "$out" '取数失败'
 }
 
 # 签名面（批188）：通过 / 无匹配签名 / 缺 cosign 三条。身份约束固定 canonical 仓，
@@ -138,25 +137,14 @@ rv_fetch_fail_case() {
 rv_sig_case() { # 名称 期望码 失败开关 额外参数 期望片段 [rm-cosign]
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	[ "${6:-}" = rm-cosign ] && rm -f "$d/bin/cosign"
 	# 空开关时给一个无害变量，绕开 bash 3.2 的空数组 + set -u。
 	out=$(env "${3:-RR3_NOOP}=1" FIX="$d/fix" PATH="$d/bin:$PATH" \
 		bash "$rv_main" --tag v0.0.8 $4 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -ne "$2" ]; then
-		printf 'FAIL  self-test/%s（期望 %d 实得 %d）\n' "$1" "$2" "$rc"
-		return 1
-	fi
-	if [ -n "$5" ] && ! printf '%s' "$out" | grep -qF "$5"; then
-		printf 'FAIL  self-test/%s（未点名：%s）\n' "$1" "$5"
-		return 1
-	fi
-	printf 'PASS  self-test/%s（退出码 %d）\n' "$1" "$rc"
-	return 0
+	rv_expect "$1" "$2" "$rc" "$out" "$5"
 }
 
 # --tag auto（批189）：取 registry 最新正式 semver tag；一个正式 tag 都没有时必须报未定，
@@ -164,57 +152,35 @@ rv_sig_case() { # 名称 期望码 失败开关 额外参数 期望片段 [rm-co
 rv_auto_case() { # 名称 期望码 空tag开关 期望片段
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	out=$(env "${3:-RR3_NOOP}=1" FIX="$d/fix" PATH="$d/bin:$PATH" \
 		bash "$rv_main" --tag auto --repo test --classes firmware 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -ne "$2" ] || ! printf '%s' "$out" | grep -qF "$4"; then
-		printf 'FAIL  self-test/%s（期望 %d/「%s」实得 %d）\n' "$1" "$2" "$4" "$rc"
-		return 1
-	fi
-	printf 'PASS  self-test/%s（退出码 %d）\n' "$1" "$rc"
-	return 0
+	rv_expect "$1" "$2" "$rc" "$out" "$4"
 }
 
 # digest 汇总表（批192）：回执直接引用，必须逐类列出并带 digest（stub 固定 deadbeef）。
 rv_digest_case() {
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	out=$(FIX="$d/fix" PATH="$d/bin:$PATH" bash "$rv_main" --tag v0.0.8 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '制品 digest' \
-		&& printf '%s' "$out" | grep -q 'sha256:deadbeef'; then
-		printf 'PASS  self-test/digest汇总表（退出码 0）\n'
-		return 0
-	fi
-	printf 'FAIL  self-test/digest汇总表（期望 0/含 digest 表，实得 %d）\n' "$rc"
-	return 1
+	rv_expect digest汇总表 0 "$rc" "$out" '制品 digest' 'sha256:deadbeef'
 }
 
 # 深检（批201）：拉回 tar 过 A10 契约；坏包必须红，拉层失败按未定。
 rv_deep_case() { # 名称 期望码 开关 期望片段
 	local d out rc
 	d=$(mktemp -d)
-	mkdir -p "$d/bin"
-	rv_stub "$d"
-	python3 "$rv_lib/release-verify.fixture.py" "$d/fix" none >/dev/null
+	rv_fix "$d" none
 	out=$(env "${3:-RR3_NOOP}=1" FIX="$d/fix" PATH="$d/bin:$PATH" \
 		bash "$rv_main" --tag v0.0.8 --classes distro --deep 2>&1)
 	rc=$?
 	rm -rf "$d"
-	if [ "$rc" -ne "$2" ] || ! printf '%s' "$out" | grep -qF "$4"; then
-		printf 'FAIL  self-test/%s（期望 %d/「%s」实得 %d）\n' "$1" "$2" "$4" "$rc"
-		return 1
-	fi
-	printf 'PASS  self-test/%s（退出码 %d）\n' "$1" "$rc"
-	return 0
+	rv_expect "$1" "$2" "$rc" "$out" "$4"
 }
 
 # 用法面：非正式版 tag 必须在取数之前拒绝（退出 2）。
@@ -222,12 +188,7 @@ rv_usage_case() {
 	local rc
 	bash "$rv_main" --tag latest >/dev/null 2>&1
 	rc=$?
-	if [ "$rc" -eq 2 ]; then
-		printf 'PASS  self-test/非semver拒绝（退出码 2）\n'
-		return 0
-	fi
-	printf 'FAIL  self-test/非semver拒绝（期望 2 实得 %d）\n' "$rc"
-	return 1
+	rv_expect 非semver拒绝 2 "$rc" ""
 }
 
 rr3_rv_self_test() {
