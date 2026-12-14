@@ -105,11 +105,19 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
         run: |
-          set -euo pipefail
+          # 失败也要把判定输出打出来（批1072 根因修复）：原写法 `out="$(bash …)"`
+          # 在 rc≠0 时被 `set -e` 当场终止，脚本自己打的 ::error 补法（"补
+          # [buildroot-full] 后重推，或 workflow_dispatch 手动触发全量镜像"）从未
+          # 进入日志与注解——作业只剩裸 exit 1，人对着红拍不知道该做什么（批1068
+          # 收口拍 1d66ca4b 实证：真因是改了 rock3-base/os/buildroot/board/ 下的
+          # rrd-supervise-selftest.sh 却缺 marker，判定正确但提示全被吞）。
+          # 改法：先捕获 rc、打印输出、最后按 rc 退出；判据仍全在单点脚本里。
+          set -uo pipefail
           printf '%s' "$MSG" > /tmp/scope-msg.txt
+          rc=0
           out="$(bash ci/platform/buildroot-scope.sh --base "$BEFORE" \
             --head "$HEAD_SHA" --event "$EVENT" --ref "$REF" \
-            --msg-file /tmp/scope-msg.txt)"
+            --msg-file /tmp/scope-msg.txt)" || rc=$?
           printf '%s\n' "$out"
           case "$(printf '%s\n' "$out" | head -1)" in
             image=true) echo "image=true" >> "$GITHUB_OUTPUT" ;;
@@ -118,6 +126,10 @@ jobs:
           # 次行 dtb=：dtb 门只跟 dts 补丁面（btr-scope 单点判据），工作流不自己推。
           dtb="$(printf '%s\n' "$out" | sed -n 's/^dtb=//p' | tail -1)"
           echo "dtb=${dtb:-false}" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -ne 0 ]; then
+            echo "判定退出码 ${rc}（原因见上方 NOTE/::error 行）" >&2
+            exit "$rc"
+          fi
 
   # dtb 回移门：只跟 dts 补丁面（scope 的 dtb=true）、发布标签或手动触发——叶仓
   # 每次指针移动不再无条件烧内核构建；判据住 buildroot-scope.sh 的 dtb 面。
