@@ -165,28 +165,29 @@ st_chips_cases() { # <夹具目录>
   st_chip 五芯片腿被条件跳过判未定 2 "$d/jobs-chips-skip.json"
 }
 
-self_test() {
-  local d
-  d=$(mktemp -d)
-  ST_DIR="$d"
-  trap st_cleanup EXIT
-  st_fail=0
-  st_head=0123456789ab
-  # 取数退避置零（批1045）：断网域用例走 rr3_soft_get/fetch_json 真重试循环，
-  # 缺省退避 2s×3 次×3 组 = 18s 纯等待；判据只看重试次数与终态，间隔不是判据。
-  export RR3_FETCH_BACKOFF_S=0
+# 编排五域（批1068 拆档：编排层也守每函数 <50 行，用例顺序原样保序）。
+st_orbit_ci() { # <夹具目录> 结论/待定/覆盖/缺口/buildroot 判据域
+  local d=$1
   st_verdict_cases "$d"
   st_pending_cases "$d"
   st_cover_cases "$d"
   st_gap_cases "$d"
   st_buildroot_cases "$d"
   st_cover_note_cases
+}
+
+st_orbit_remote() { # <夹具目录> 远端/推送/叶钉/镜像钉面
+  local d=$1
   st_remote_cases
   st_push_cases
   # 叶钉可达（批870）：伞仓 gitlink 相对叶仓远端跟踪引用的三态。
   st_pin_cases
   # 镜像钉（批944）：atomgit 主仓 ↔ github 镜像的叶分支头同哈希三态（取数层 mock）。
   st_mirror_cases
+}
+
+st_orbit_gates() { # <夹具目录> 作业/注解/五芯片/限流/重试/取数/时窗判据域
+  local d=$1
   st_jobs_cases "$d"
   # 注解域（批588）：红作业 id 取数、注解根因选择与 RED-HINT 渲染。
   st_ann_cases "$d"
@@ -202,12 +203,19 @@ self_test() {
   st_runs_ok_cases "$d"
   st_runs_ok_now_cases "$d"
   st_runs_soft_cases "$d"
-  # 卡点域（批572）：未收口时长、卡点候选、在跑作业、STUCK 渲染。
+}
+
+st_orbit_stuck() { # <夹具目录> 卡点域（批572）：未收口时长/候选/在跑/渲染。
+  local d=$1
   st_age_cases "$d"
   st_stuck_cases "$d"
   st_busy_cases "$d"
   st_render_cases
   st_slow_cases "$d"
+}
+
+st_orbit_sched() { # <夹具目录> 缓存预算/周程/发布面判据域。
+  local d=$1
   # 缓存预算判据（批694）：分族/告警线/坏时间戳/空表四例，纯判据不触网。
   python3 "$cache_py" --self-test || st_fail=1
   # 周程判据自检（批421 活性；批570 补结论面）：只喂夹具、不触网。
@@ -218,6 +226,23 @@ self_test() {
   # 发布面判据（批571）：纯判据六例 + CLI 两例。
   python3 "$release_py" --self-test || st_fail=1
   st_release_cases "$d"
+}
+
+self_test() {
+  local d
+  d=$(mktemp -d)
+  ST_DIR="$d"
+  trap st_cleanup EXIT
+  st_fail=0
+  st_head=0123456789ab
+  # 取数退避置零（批1045）：断网域用例走 rr3_soft_get/fetch_json 真重试循环，
+  # 缺省退避 2s×3 次×3 组 = 18s 纯等待；判据只看重试次数与终态，间隔不是判据。
+  export RR3_FETCH_BACKOFF_S=0
+  st_orbit_ci "$d"
+  st_orbit_remote "$d"
+  st_orbit_gates "$d"
+  st_orbit_stuck "$d"
+  st_orbit_sched "$d"
   [ "$st_fail" -eq 0 ] || return 3
   return 0
 }
