@@ -26,6 +26,10 @@ rv_stub() {
 		'  exit 0' \
 		'fi' \
 		'if [ "$2" = "tags" ]; then' \
+		'  if [ "${RR3_OLD_TAG:-}" = 1 ]; then' \
+		'    case "${3:-}" in *rockrobot3) printf "edge\nv0.0.8\n";; *) echo edge;; esac' \
+		'    exit 0' \
+		'  fi' \
 		'  if [ "${RR3_TAGS_EMPTY:-}" = 1 ]; then echo edge; else printf "v0.0.7\nedge\nv0.0.8\nlatest\n"; fi' \
 		'  exit 0' \
 		'fi' \
@@ -36,11 +40,15 @@ rv_stub() {
 		'  *rockrobot3-distro:*) f=distro.json ;;' \
 		'  *rockrobot3-ota:*) f=ota.json ;;' \
 		'  *rockrobot3-buildroot:*) f=buildroot.json ;;' \
-		'  *rock3:v0.0.8-amd64) f=img-amd64.json ;;' \
-		'  *rock3:v0.0.8-arm64) f=img-arm64.json ;;' \
-		'  *rock3:v0.0.8-riscv64) f=img-riscv64.json ;;' \
 		'  *@sha256:att*) f=attest.json ;;' \
-		'  *rock3:v0.0.8) f=index.json ;;' \
+		'  *rockrobot3:v0.0.8*)' \
+		'    [ "${RR3_NO_IMG:-}" = 1 ] && { echo "404 not found $ref" >&2; exit 1; }' \
+		'    case "$ref" in *-amd64) f=img-amd64.json;; *-arm64) f=img-arm64.json;;' \
+		'      *-riscv64) f=img-riscv64.json;; *) f=index.json;; esac ;;' \
+		'  *rock3:v0.0.8*)' \
+		'    { [ "${RR3_NO_IMG:-}" = 1 ] || [ "${RR3_OLD_PKG:-}" = 1 ]; } && { echo "404 not found $ref" >&2; exit 1; }' \
+		'    case "$ref" in *-amd64) f=img-amd64.json;; *-arm64) f=img-arm64.json;;' \
+		'      *-riscv64) f=img-riscv64.json;; *) f=index.json;; esac ;;' \
 		'  *) echo "404 not found $ref" >&2; exit 1 ;;' \
 		'esac' \
 		'[ -f "$FIX/$f" ] || { echo "404 not found $ref" >&2; exit 1; }' \
@@ -132,9 +140,9 @@ rv_fetch_fail_case() {
 	rv_expect 取数失败报未定 2 "$rc" "$out" '取数失败'
 }
 
-# 签名面（批188）：通过 / 无匹配签名 / 缺 cosign 三条。身份约束固定 canonical 仓，
-# 因此这里只验"是否真调用了 cosign 并按结果分账"，不验 cosign 自身实现。
-rv_sig_case() { # 名称 期望码 失败开关 额外参数 期望片段 [rm-cosign]
+# 环境注入单例（批188 立作签名面，批1071 起兼作包名与开关族）：一个 env 赋值 +
+# 命令行参数 + 期望码与点名片段。名字不叫 sig——它已不只服务签名用例。
+rv_env_case() { # 名称 期望码 环境赋值 额外参数 期望片段 [rm-cosign]
 	local d out rc
 	d=$(mktemp -d)
 	rv_fix "$d" none
@@ -201,11 +209,14 @@ rr3_rv_self_test() {
 	rv_class_case || fail=1
 	rv_missing_case || fail=1
 	rv_fetch_fail_case || fail=1
-	rv_sig_case 签名全通过 0 "" "--with-signature" "签名验证通过" || fail=1
-	rv_sig_case 无匹配签名红 1 RR3_COSIGN_FAIL "--with-signature" "签名验证失败" || fail=1
-	rv_sig_case 缺cosign未定 2 "" "--with-signature" "cosign" rm-cosign || fail=1
+	rv_env_case 签名全通过 0 "" "--with-signature" "签名验证通过" || fail=1
+	rv_env_case 无匹配签名红 1 RR3_COSIGN_FAIL "--with-signature" "签名验证失败" || fail=1
+	rv_env_case 缺cosign未定 2 "" "--with-signature" "cosign" rm-cosign || fail=1
 	rv_auto_case 自动取最新tag 0 "" "tag auto → v0.0.8" || fail=1
-	rv_auto_case 无正式tag报未定 2 RR3_TAGS_EMPTY "registry 无 v*.*.* tag" || fail=1
+	rv_auto_case 无正式tag报未定 2 RR3_TAGS_EMPTY "均无 v*.*.* tag" || fail=1
+	rv_auto_case 旧包有正式tag仍解析 0 RR3_OLD_TAG "tag auto → v0.0.8" || fail=1
+	rv_env_case 旧名包兜底取镜像 0 RR3_OLD_PKG "--classes image" "镜像包 rockrobot3" || fail=1
+	rv_env_case 两包皆无报缺件 1 RR3_NO_IMG "--classes image" "缺件 镜像 v0.0.8" || fail=1
 	rv_digest_case || fail=1
 	rv_deep_case 深检通过 0 "" "深检：发布包过 A10 契约" || fail=1
 	rv_deep_case 深检坏包红 1 RR3_DEEP_BAD "深检：发布包不合 A10 契约" || fail=1

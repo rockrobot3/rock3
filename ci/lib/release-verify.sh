@@ -24,9 +24,11 @@ TAG=""
 OWNER="rockrobot3"
 CLASSES="image,firmware,distro,ota,buildroot"
 # 签名身份约束与 runbook B.1 同源（只认 publish.yml 在正式 semver tag 上的 keyless 身份）。
+# 双仓交替（批1071）：v0.0.8 制品由改名前的 `rockrobot3/rockrobot3` 工作流身份签发，
+# 新制品由 `rock3` 签发——身份仍锁 publish.yml 与正式 tag 形态，只放宽仓名这一段。
 SIGN=0
 DEEP=0
-SIG_ID_RE='^https://github\.com/rockrobot3/rock3/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+SIG_ID_RE='^https://github\.com/rockrobot3/(rock3|rockrobot3)/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
 SIG_ISSUER='https://token.actions.githubusercontent.com'
 WORK=""
 FAILS=0
@@ -89,6 +91,53 @@ fetch() { # <ref> <out>
 }
 
 
+# 运行镜像包名候选表（批1071，机制与策略分离）：判据只回答"该 tag 的制品在不在
+# registry"，包名是策略。仓由 rockrobot3 更名为 rock3 后，**ghcr 包不随仓迁移**——
+# v0.0.8 及更早的镜像仍住在旧名包 `rockrobot3`，新制品落新名包 `rock3`。钉死任一
+# 单名都会让判据面对另一半失明（批1070 实锤：新名包只有 edge 族，旧名包 10 tag 完整）。
+# 顺序即优先级：同名 tag 两包都在时取前一个（新制品优先，避免旧包同名残留劫持）。
+IMAGE_PKGS="rock3 rockrobot3"
+
+# 包名解析：按候选顺序找承载该 tag 的镜像包，manifest 落入 <out>，成功回显包名。
+# 返回码沿用 fetch() 的两分法——1 = 全部候选明确不存在（缺件，退 1）；
+# 2 = 至少一处取数失败（401/403/网络，未定，退 2）。诊断串由调用方打印。
+rr3_pick_img() { # <tag> <out>
+	local tag="$1" out="$2" p err last errs="" allmiss=1
+	for p in $IMAGE_PKGS; do
+		if err=$(oras manifest fetch "ghcr.io/${OWNER}/${p}:${tag}" 2>&1 >"$out") \
+			&& [ -s "$out" ]; then
+			printf '%s' "$p"
+			return 0
+		fi
+		last=$(printf '%s' "$err" | head -n 1)
+		errs="${errs}${errs:+；}${p}: ${last}"
+		printf '%s' "$last" | grep -qiE 'not found|manifest unknown|404' || allmiss=0
+	done
+	printf '%s' "$errs" >&2
+	[ "$allmiss" -eq 1 ] && return 1
+	return 2
+}
+
+# 打开镜像（批1071）：解析承载 tag 的包、点名、记 digest，成功置 IMG_REF。
+# 与 check_image 分家守 ⑫ 50 行线——取数失败与缺件的分账只住这里一处。
+rr3_open_image() { # <tag>
+	local tag="$1" d="$WORK/index.json" pkg rc=0
+	pkg=$(rr3_pick_img "$tag" "$d"); rc=$?
+	if [ "$rc" -eq 1 ]; then
+		bad "缺件 镜像 ${tag}（候选包名 ${IMAGE_PKGS// / } 均无该 tag）"
+		return 1
+	fi
+	if [ "$rc" -eq 2 ]; then
+		FETCH_FAILS=$((FETCH_FAILS + 1))
+		printf 'FAIL  取数失败 镜像 %s（候选包名 %s 全部未取到，原因见上）\n' \
+			"$tag" "${IMAGE_PKGS// / }"
+		return 1
+	fi
+	IMG_REF="ghcr.io/${OWNER}/${pkg}"
+	ok "镜像包 ${pkg}（承载 ${tag}）"
+	record_digest 镜像 "${IMG_REF}:${tag}" "$(ref_digest "${IMG_REF}:${tag}")"
+}
+
 # cosign keyless 验签（批188）：身份约束是安全判据，不做可配置放宽。
 # 未启用 --with-signature 时零成本跳过；启用而本机缺 cosign 由调用前 gate 拒绝。
 verify_sig() { # <标签> <仓（owner/name）> <digest>
@@ -125,11 +174,10 @@ need_titles() { # <标签> <json> <标题...>
 }
 
 # 镜像索引：三架构齐全；每条单架构清单带一条 attestation，内有两枚 in-toto 谓词。
-check_image() { # <镜像仓> <tag>
-	local img="$1" tag="$2" d="$WORK/index.json" a f dg af preds miss
-	fetch "${img}:${tag}" "$d" || return 1
-	record_digest 镜像 "${img}:${tag}" "$(ref_digest "${img}:${tag}")"
-	local archs want="amd64 arm64 riscv64" miss=""
+check_image() { # <tag>
+	local tag="$1" d="$WORK/index.json" a f dg af preds miss
+	rr3_open_image "$tag" || return 1
+	local img="$IMG_REF" archs want="amd64 arm64 riscv64" miss=""
 	archs=$(archs_of "$d")
 	for a in $want; do
 		printf '%s\n' "$archs" | grep -qx "$a" || miss="$miss $a"
@@ -139,7 +187,7 @@ check_image() { # <镜像仓> <tag>
 	else
 		ok "镜像索引三架构齐（amd64/arm64/riscv64）"
 	fi
-	verify_sig 镜像总账 "${OWNER}/rock3" "$(ref_digest "${img}:${tag}")"
+	verify_sig 镜像总账 "${IMG_REF#ghcr.io/}" "$(ref_digest "${img}:${tag}")"
 	for a in $want; do
 		f="$WORK/img-$a.json"
 		if ! fetch "${img}:${tag}-${a}" "$f"; then
@@ -254,7 +302,7 @@ check_buildroot() {
 rr3_run() {
 	WORK=$(mktemp -d)
 	trap 'rm -rf "$WORK"' EXIT
-	has_class image && check_image "ghcr.io/${OWNER}/rock3" "$TAG"
+	has_class image && check_image "$TAG"
 	has_class firmware && check_firmware
 	has_class distro && check_distro
 	has_class ota && check_ota
@@ -279,11 +327,18 @@ rr3_run() {
 # 取已发布的最新 tag 才是"公开交付面现在是什么"的正确问题。
 rr3_resolve_tag() {
 	[ "$TAG" = auto ] || return 0
-	local found
-	found=$(oras repo tags "ghcr.io/${OWNER}/rock3" 2>/dev/null \
-		| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+	local found="" p t
+	# 候选包名的 tag 取并集后再取最高（批1071）：只查单名时，改名前的正式 tag
+	# 会整片看不见，周程把"制品仍在"读成"正式版未发布"。
+	for p in $IMAGE_PKGS; do
+		t=$(oras repo tags "ghcr.io/${OWNER}/${p}" 2>/dev/null \
+			| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+		[ -n "$t" ] || continue
+		found=$(printf '%s\n%s\n' "$found" "$t" \
+			| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+	done
 	if [ -z "$found" ]; then
-		echo "FAIL  --tag auto 未取到正式 tag（registry 无 v*.*.* tag：正式版未发布或已被清——排除网络/可见性须另核 tags/list 可读）" >&2
+		echo "FAIL  --tag auto 未取到正式 tag（候选包名 ${IMAGE_PKGS// / } 均无 v*.*.* tag：正式版未发布或已被清——排除网络/可见性须另核 tags/list 可读）" >&2
 		return 2
 	fi
 	TAG="$found"

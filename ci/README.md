@@ -397,6 +397,11 @@ gate/integration/platforms 三条 run，连续几次推送就会把小时级的 
 distro 两件与 artifactType、OTA 六件（含 `keys/*.pub`）、buildroot 四件；缺件/不合规
 逐项点名并打印 digest，不发写请求。`--classes` 供两条发布流水线分账（publish 核
 image/firmware/distro，buildroot 核 ota/buildroot），默认五类给操作者做发版总检。
+**镜像包名候选表**（批1071）：仓由 `rockrobot3` 更名 `rock3` 后 ghcr 包**不随迁**——v0.0.8
+及更早的镜像仍住旧名包 `rockrobot3`，新制品落新名包 `rock3`。判据只回答"该 tag 的制品在
+不在 registry"，包名是策略（`IMAGE_PKGS="rock3 rockrobot3"`，顺序即优先级）；`--tag auto`
+取两包 tag 并集的最高正式版，签名身份正则同步放宽到同一 `publish.yml` 的两仓任一（身份
+约束的其余部分——工作流路径与正式 tag 形态——不变）。钉死任一单名都会对另一半失明。
 退出码：`0` 所选类别齐套 / `1` 缺件或不合规（远端明确 `not found` 也算缺件）/
 `2` 用法错误或取数失败（401/403/网络——"看不到"不等于"没有"，按未定处理，不与缺件
 混成同一结论）。`--with-signature` 追加 cosign keyless 验签（镜像总账/固件/distro，
@@ -406,8 +411,9 @@ image/firmware/distro，buildroot 核 ota/buildroot），默认五类给操作�
 结尾输出"制品 digest 汇总表"（逐类 ref + digest），发版回执（runbook B.2）直接引用。
 `--deep` 追加 distro 深检：从 registry 拉回 tar 再过 A10 契约（按 `any` 跳 commit 锚，
 tag 真伪由签名背书），层名对不等于内容可装。
-`--self-test` 用假 oras/manifest/cosign 夹具跑十八例（含类别过滤、缺件/未定分账、
-签名、auto 取 tag、digest 表、深检三例、拼错即拒），在 gate 的 scripts 步实跑；
+`--self-test` 用假 oras/manifest/cosign 夹具跑二十一例（含类别过滤、缺件/未定分账、
+签名、auto 取 tag（新增旧名包兜底）、镜像包名兜底与两包皆无、digest 表、深检三例、
+拼错即拒），在 gate 的 scripts 步实跑；
 公开包可匿名回读，私有包需 ghcr 凭据（runbook B）。
 
 ## 构建失败归因入口：`log-digest.sh`
