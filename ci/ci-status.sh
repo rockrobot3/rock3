@@ -117,6 +117,9 @@ done
 . "$ci_dir/lib/ci_selftest_stuck.sh"
 # 注解域自检（批588 按判据拆分）：红作业 id、注解根因选择与渲染。
 . "$ci_dir/lib/ci_selftest_ann.sh"
+# 编排层（批1068 按职责拆出，守 ⑯ 管理档）：五个判据域的用例串联；用例函数体
+# 与 self_test 入口仍在 ci_selftest.sh。
+. "$ci_dir/lib/ci_selftest_orbit.sh"
 # 辅助判据编排（批575 按职责拆分，守 500 行硬线）：卡点/周程/发布面三面的调用
 # 与合流；函数体依赖上面的全局，调用时才解析。
 . "$ci_dir/lib/ci_status_aux.sh"
