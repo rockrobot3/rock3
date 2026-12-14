@@ -41,6 +41,10 @@ rr3_step_19() {
     # 丢 import sys 的实证教训（十探针 import 即崩、A 轨挂起未暴露），探针判据面
     # 从此接周期执法，拆件损伤不再静默。
     run_audit "⑲ DoA 探针判据自检" python3 rock3-tools/probes/pi-periph-probe/doa_probe_selftest.py
+    # Python 未定义名字静态判据（批1056）：作用域感知解析（闭包链/分支赋值/推导式/
+    # Lambda 参数/星号导入），拆件丢依赖即红——同批实证抓出 probe_tty 缺 struct
+    # （macOS 高波特率分支）与 doa_probe 缺 parse_errors 初始化两个真阳性。
+    run_audit "⑲ Python 未定义名字" python3 ci/audit/py_undef.py
   else
     printf 'SKIP  ⑲ python3 缺位——流水线结构审计不执行（CI runner 自带 python3）\n'
   fi
