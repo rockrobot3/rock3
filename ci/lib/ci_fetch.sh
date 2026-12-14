@@ -13,6 +13,12 @@
 #   STALE_DAYS  周程宽限（天）
 #   repo_root   仓根（`git log -1 -- 路径` 取入册日）
 
+# 取数退避秒数（批1045）：策略值单点——机制（重试 3 次/限流不重试/fail-closed）
+# 不变，间隔可注入（自检置 0 免真等待；重试次数与终态判据不受影响）。
+rr3_fetch_backoff() {
+  printf '%s\n' "${RR3_FETCH_BACKOFF_S:-2}"
+}
+
 # 两级取数（批401）：先取一次该分支最近 20 条 run（1 次请求）；门禁流水线
 # （GATE_WORKFLOWS）若不在窗口里，再按 workflow 各补一条 per_page=1。窗口内出现
 # 的 workflow 的最新一条必在窗口内（runs 按 created_at 全局倒序），所以"窗口 +
@@ -40,7 +46,7 @@ fetch_json() { # <url> <out> <标签> [响应头文件]
   for _ in 1 2 3; do
     code=$("${cmd[@]}") && { ok=1; break; }
     err=$?
-    sleep 2
+    sleep "$(rr3_fetch_backoff)"
   done
   if [ "$ok" != 1 ]; then
     # curl rc 一起回显（批543）：23 写盘不可写、28 超时、6 DNS、7 连接——"网络或
@@ -196,8 +202,10 @@ except Exception:
 FIELDS = {"jobs": "jobs", "caches": "actions_caches"}
 if sys.argv[2] == "array":
     ok = isinstance(d, list)
-else:
+elif isinstance(d, dict):
     ok = isinstance(d.get(FIELDS.get(sys.argv[2], "jobs")), list)
+else:
+    ok = False
 sys.exit(0 if ok else 1)
 PY
 }
@@ -219,7 +227,7 @@ rr3_soft_get() { # <url> <out> <形状: jobs|array|runs>
     rc=$?
     if [ "$rc" -ne 0 ]; then
       rr3_fetch_err="curl rc=$rc"
-      sleep 2
+      sleep "$(rr3_fetch_backoff)"
       continue
     fi
     case "$http" in
@@ -232,7 +240,7 @@ rr3_soft_get() { # <url> <out> <形状: jobs|array|runs>
       return 0
     fi
     rr3_fetch_err="json"
-    sleep 2
+    sleep "$(rr3_fetch_backoff)"
   done
   return 1
 }

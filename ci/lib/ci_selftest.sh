@@ -172,6 +172,9 @@ self_test() {
   trap st_cleanup EXIT
   st_fail=0
   st_head=0123456789ab
+  # 取数退避置零（批1045）：断网域用例走 rr3_soft_get/fetch_json 真重试循环，
+  # 缺省退避 2s×3 次×3 组 = 18s 纯等待；判据只看重试次数与终态，间隔不是判据。
+  export RR3_FETCH_BACKOFF_S=0
   st_verdict_cases "$d"
   st_pending_cases "$d"
   st_cover_cases "$d"
