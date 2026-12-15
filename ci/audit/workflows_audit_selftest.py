@@ -208,6 +208,14 @@ def _live_line_cases():
     gerr = skip_doc_problems(old_list, pathlib.Path("platforms.yml"))
     cases.append(("缺 gitlink 跳过行被抓",
                   any('"rock3-docs"（子模块 gitlink' in b for b in gerr)))
+    # publish 的 push 面也收进纯文档跳过表（批1102）：tag 面不评估 paths，发版不受影响；
+    # 缺了不会让任何门变红，只会每拍白烧一轮镜像构建。
+    pub = 'on:\n  push:\n    tags: ["v*"]\n    branches: [main]\n'
+    cases.append(("publish 缺纯文档跳过被抓",
+                  any("paths-ignore" in b for b in skip_doc_problems(pub, pathlib.Path("publish.yml")))))
+    pub_ok = pub + '    paths-ignore: ["rock3-docs/**", "rock3-docs", "**.md"]\n'
+    cases.append(("publish 纯文档跳过齐备零误报",
+                  not skip_doc_problems(pub_ok, pathlib.Path("publish.yml"))))
     blk = [
         "    runs-on: ubuntu-latest",
         "    steps:",

@@ -50,6 +50,16 @@ FILTER_FLOW = re.compile(r"^\s*(paths|paths-ignore):\s*\[(.*)\]\s*(?:#.*)?$")
 FILTER_BLOCK = re.compile(r"^\s*(paths|paths-ignore):\s*$")
 FILTER_ITEM = re.compile(r"^\s*-\s+(.+?)\s*$")
 
+# 纯文档跳过面（批1102 收成策略表）：文件 → 要求跳过纯文档的触发面。
+# publish 的 push 面也收进来：main 推送只发 edge，镜像内容只由代码/脚本决定，
+# 纯文档重发同字节镜像没有验证价值；tag 推送不评估 paths（GitHub 语义），发版不受影响。
+DOC_SKIP = {
+    "integration.yml": ("push", "pull_request"),
+    "platforms.yml": ("push", "pull_request"),
+    "hosts.yml": ("push", "pull_request"),
+    "publish.yml": ("push",),
+}
+
 
 def _unquote(raw):
     return raw.strip().strip("\"'")
@@ -252,7 +262,7 @@ def esp_image_problems(text, rel):
 
 
 def skip_doc_problems(text, rel):
-    """integration/platforms/hosts 的 push/PR 必须跳过纯文档（文档门在 gate）。
+    """每拍腿的 push/PR 必须跳过纯文档（文档门在 gate）；覆盖面见 DOC_SKIP。
 
     hosts 批518 从 platforms 拆出时漏进本表（批524）：拆分只搬了 job，没搬"纯文档
     不拉起宿主腿"这条约束——删掉它的 paths-ignore 不会有任何判据报警，只会让每次
@@ -261,8 +271,10 @@ def skip_doc_problems(text, rel):
     批1097 补**子模块 gitlink 那一行**：文档自 2026-12 起住 `rock3-docs` 叶仓，
     伞仓只看得见 `rock3-docs` 这一行 gitlink——`rock3-docs/**` 匹配不到它，
     纯文档推送照样拉起 19 分钟的芯片腿（2026-12-16 实证：计划册落册头跑了五线）。
+
+    批1102 把名单收成 `DOC_SKIP` 并纳入 publish 的 push 面（tag 面不评估 paths）。
     """
-    if rel.name not in ("integration.yml", "platforms.yml", "hosts.yml"):
+    if rel.name not in DOC_SKIP:
         return []
     lines = text.splitlines()
     need = [
@@ -272,7 +284,7 @@ def skip_doc_problems(text, rel):
         ("**.md", "**.md"),
     ]
     bad = []
-    for trig in ("push", "pull_request"):
+    for trig in DOC_SKIP[rel.name]:
         idx = next((i for i, l in enumerate(lines) if l.rstrip() == f"  {trig}:"), None)
         if idx is None:
             bad.append(f"{rel} 缺 {trig} 触发")

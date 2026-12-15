@@ -14,6 +14,10 @@ on:
   push:
     tags: ["v*"]
     branches: [main]
+    # 纯文档推送跳过（批1102）：镜像内容只由代码/脚本决定，文档改动重发同字节
+    # 镜像没有验证价值（每拍白烧 5–7 分钟的构建腿）。GitHub 对 tag 推送不评估
+    # paths，发版面（v*）不受影响。
+    paths-ignore: ["rock3-docs/**", "rock3-docs", "**.md"]
   workflow_dispatch:
     inputs:
       tag:
