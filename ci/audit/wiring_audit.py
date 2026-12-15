@@ -9,6 +9,8 @@
 - 从入口做可达闭包；`NODES` 里的判据面只要不可达即红（逐条点名）。
 - 叶名册 ↔ 叶门禁：`.gitmodules` 每个子模块必须有 `ci/leaves/<名>.sh`——聚合器
   按 `*.sh` 通配执行，少配一个门禁等于那个仓的独立判据静默不跑（分母来自名册）。
+- 判据件名册 ↔ `ci/README.md`（批1081）：`ci/lib/*.sh|*.py` 每件都要按名登记——
+  实测十件漏登（全是拆件产物：拆出来就没回头入册），同型"名册漏项"盲区。
 
 为什么需要：判据脚本"没人跑"不会让任何现有门变红——它与"被判据删掉"在门禁
 输出里长得一模一样。2026-12-10 批857 就是这么找到 `ci/platform/arm64-cross-check.sh`
@@ -123,12 +125,33 @@ def rr3_leaf_gaps(root):
     ]
 
 
+def rr3_roster_gaps(root):
+    """判据件名册 ↔ 实体（批1081）：`ci/lib/*.sh|*.py` 每件都必须在
+    `ci/README.md` 里按名登记。
+
+    与"叶名册 ↔ 叶门禁"同型：名册漏项不会让任何判据变红，只让那个件在
+    文档面"不存在"——实测 10 片漏登（`case_ring.py`、`leaf_*.py` 四件、
+    `release-verify.manifest.sh` 等，全是历次拆件产物：拆出来就没回头入册）。
+    反向不判：README 可以描述别的东西，登记表只是名册的下界。
+    """
+    doc = root / "ci" / "README.md"
+    if not doc.is_file():
+        return ["缺 ci/README.md（判据件名册分母缺失，无从对表）"]
+    text = doc.read_text(encoding="utf-8", errors="replace")
+    return [
+        f"ci/lib/{p.name} 未在 ci/README.md 登记（名册漏项：判据件拆出即须同批入册）"
+        for p in sorted((root / "ci" / "lib").glob("*"))
+        if p.is_file() and p.suffix in (".sh", ".py") and p.name not in text
+    ]
+
+
 def audit(root, allow=None):
     """返回失败清单（空 = 全绿）。allow 由自检注入，生产用 ALLOW。"""
     table = ALLOW if allow is None else allow
     miss, _, seen = rr3_reach(root)
     bad = [f"入口缺失 {m}（无入口即无从接线，fail-closed）" for m in miss]
     bad.extend(rr3_leaf_gaps(root))
+    bad.extend(rr3_roster_gaps(root))
     for node in rr3_nodes(root):
         if node in seen or str(node.relative_to(root)) in table:
             continue
@@ -168,6 +191,8 @@ def self_test():
             "python3 ci/audit/good.py\nbash ci/leaves/rock3-leaf.sh\n", encoding="utf-8"
         )
         (root / "ci/audit/good.py").write_text("print(1)\n", encoding="utf-8")
+        # 判据件名册分母（批1081）：基线给一份空名册，ci/lib 此时为空 → 零缺口。
+        (root / "ci/README.md").write_text("# ci\n", encoding="utf-8")
         (root / ".gitmodules").write_text(
             '[submodule "rock3-leaf"]\n\tpath = rock3-leaf\n\turl = x\n', encoding="utf-8"
         )
@@ -184,6 +209,15 @@ def self_test():
         check(root, {}, ["叶门禁缺失 ci/leaves/rock3-leaf.sh"], "子模块缺门禁点名")
         gate.write_text("#!/bin/sh\n", encoding="utf-8")
         check(root, {}, [], "补齐门禁后转绿")
+        loose = root / "ci/lib/loose.sh"
+        loose.write_text("#!/bin/sh\n", encoding="utf-8")
+        check(root, {}, ["未在 ci/README.md 登记"], "判据件名册漏项点名")
+        (root / "ci/README.md").write_text("# ci\n\n`loose.sh`\n", encoding="utf-8")
+        got = audit(root, {})
+        roster_ok = not any("未在 ci/README.md 登记" in line for line in got)
+        print(f"{'PASS' if roster_ok else 'FAIL'}  自检：名册补齐后不再点名（命中 {len(got)} 条）")
+        ok = ok and roster_ok
+        loose.unlink()
         (root / "ci/check.sh").unlink()
         check(root, {"ci/audit/orphan.py": "临时豁免"}, ["入口缺失"], "入口缺失 fail-closed")
     return 0 if ok else 1
@@ -202,7 +236,10 @@ def main():
     if bad:
         print(f"FAIL  判据脚本接线缺口 {len(bad)} 处（修法见本文件头注）")
         return 1
-    print("PASS  判据脚本接线审计通过（入口 → 可达闭包覆盖全部判据面；叶名册逐个有叶门禁）")
+    print(
+        "PASS  判据脚本接线审计通过（入口 → 可达闭包覆盖全部判据面；"
+        "叶名册逐个有叶门禁；判据件逐件在 ci/README 登记）"
+    )
     return 0
 
 
