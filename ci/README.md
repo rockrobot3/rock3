@@ -199,12 +199,15 @@ workflow 增删改名单，本文件不抄）
 [lib/ci_selftest.sh](lib/ci_selftest.sh)（自检入口与域用例编排）、
 [lib/ci_selftest_assert.sh](lib/ci_selftest_assert.sh)（通用断言助手，批604）、[lib/ci_selftest_cover.sh](lib/ci_selftest_cover.sh)（按判据域拆分）与 [lib/ci_selftest_pins.sh](lib/ci_selftest_pins.sh)（钉面域：叶钉与镜像钉，批1069）、判据住 `lib/ci_verdict.py`（runs 面）／
 `lib/ci_jobs.py`（作业面，批575）／`lib/ci_sched.py`，
-主文件只留扩展余量）：**两级取数**——先取目标分支最近 20 条 run（1 次请求），每拍必跑的五条门禁流水线
-（gate/integration/platforms/buildroot/hosts）若不在窗口里，再按 workflow 各补一条
+主文件只留扩展余量）：**两级取数**——先取目标分支最近 20 条 run（1 次请求），每拍必跑的六条门禁流水线
+（gate/integration/platforms/buildroot/hosts/publish；publish 批1104 入册——main 推送发
+edge 也是每拍腿，不在册时"发布腿根本没跑"与"没进窗口"读不出来）若不在窗口里，再按
+workflow 各补一条
 `per_page=1`。HTTP 403/429 在取数层直接点名"限流"并退 2（不落到"响应不可解析/
 合并失败"，批551）。**逐 workflow 覆盖缺口**（批536，取代批525 的"本地头共有几条 run"）：
 每拍腿的最新 run 不在本地头时，按 `git diff <该头> <本地头>` 判改动面——全为
-`rock3-docs/**` 或 `*.md` 则缺席合法（paths-ignore 会跳过它），否则记缺口并打印
+`rock3-docs/**` 或 `*.md` 则缺席合法（paths-ignore 会跳过它；publish 自批1102 起
+同口径），否则记缺口并打印
 `COVER  本地头 … 缺 … 的 run`（rc 由 0 提为 2）；gate 无 paths-ignore，停在旧头
 永远算缺口。buildroot 是 paths 白名单（批548）：缺席是否合法按改动是否触达其
 `on.push.paths` 判（模式真值读 `.github/workflows/buildroot.yml`，不维护第二份

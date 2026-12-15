@@ -85,14 +85,17 @@ done
 # （判据"按名分组"只覆盖列出来的 workflow——漏列即静默放过；self_test 有集合比对照守）。
 WORKFLOWS="audit.yml buildroot.yml cache-prune.yml coverage.yml gate.yml hosts.yml integration.yml platforms.yml publish.yml release-anon.yml"
 # 每拍必跑的门禁流水线（显示名 = workflow 名）：窗口里缺席时必须补取，其余流水线
-# （周程/发布面）只在窗口里出现时参与判读，缺席按"本分支无新 run"处理。
+# （周程）只在窗口里出现时参与判读，缺席按"本分支无新 run"处理。
 # hosts（批518 从 platforms 分出）同样是每拍腿：纯文档头被 paths-ignore 跳过时，
 # 不补取就会把"宿主面未跑"读成绿。
-GATE_WORKFLOWS="gate integration platforms buildroot hosts"
-# 逐头覆盖面的判据集（批536）：这四条在每次非文档推送上都该留下 run——gate 无
-# paths-ignore；其余三条的 paths-ignore 只跳过 rock3-docs/** 与 **.md。buildroot 走
-# paths 白名单（只在其触发路径变更时跑），不在"每拍腿"里，不能按同一规则要求。
-PER_PUSH_WORKFLOWS="gate hosts integration platforms"
+# publish（批1104 入册）：main 推送发 edge 也是每拍腿——不在册时"发布腿根本没跑"
+# 与"跑了但没进窗口"在巡检输出里长得一样，而 edge 断更要到周程才发现。
+GATE_WORKFLOWS="gate integration platforms buildroot hosts publish"
+# 逐头覆盖面的判据集（批536）：这五条在每次非文档推送上都该留下 run——gate 无
+# paths-ignore；其余四条的 paths-ignore 只跳过 rock3-docs/**、裸 gitlink 与 **.md。
+# buildroot 走 paths 白名单（只在其触发路径变更时跑），不在"每拍腿"里，不能按同一
+# 规则要求。
+PER_PUSH_WORKFLOWS="gate hosts integration platforms publish"
 # 恢复面清单（批519）：从工作流文件派生，不维护第二份名单——批518 把 hosts 单列成
 # 册时，末行文案还硬写着"gate/integration/platforms"，新增的门禁腿就不在恢复面里。
 # DISPATCHABLE＝带 workflow_dispatch 的（dispatch 不受 paths 过滤）；

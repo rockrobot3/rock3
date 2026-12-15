@@ -65,9 +65,9 @@ st_gap_repo() { # <目录>
 
 # 逐 workflow 覆盖缺口（批536）：真 git 仓上验三种组合——纯文档跨过旧头不算缺口、
 # 跨过代码提交必须点名、无过滤的 gate 停在旧头必报缺口（paths-ignore 不适用于它）。
-st_gap_json() { # <文件> <gate 头> <其余三腿头>
-  printf '{"workflow_runs":[{"name":"gate","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"hosts","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"integration","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"platforms","status":"completed","conclusion":"success","head_sha":"%s"}]}' \
-    "$2" "$3" "$3" "$3" >"$1"
+st_gap_json() { # <文件> <gate 头> <其余四腿头>
+  printf '{"workflow_runs":[{"name":"gate","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"hosts","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"integration","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"platforms","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"publish","status":"completed","conclusion":"success","head_sha":"%s"}]}' \
+    "$2" "$3" "$3" "$3" "$3" >"$1"
 }
 
 st_gap_cases() { # <夹具目录>
@@ -85,7 +85,7 @@ st_gap_cases() { # <夹具目录>
   if rr3_cover_gaps "$d/runs-gap-code.json"; then
     printf 'FAIL  self-test/跨过代码提交报缺口（被判成无缺口）\n'
     st_fail=1
-  elif [ "${rr3_gaps# }" = "hosts integration platforms" ]; then
+  elif [ "${rr3_gaps# }" = "hosts integration platforms publish" ]; then
     printf 'PASS  self-test/跨过代码提交报缺口\n'
   else
     printf 'FAIL  self-test/跨过代码提交报缺口（实得缺口：%s）\n' "${rr3_gaps# }"
@@ -122,8 +122,8 @@ YML
   git -C "$repo" add . && git -C "$repo" commit -qm five
   st_c5=$(git -C "$repo" rev-parse HEAD)
   qlocal=$st_c4
-  printf '{"workflow_runs":[{"name":"gate","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"hosts","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"integration","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"platforms","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"buildroot","status":"completed","conclusion":"success","head_sha":"%s"}]}' \
-    "$st_c4" "$st_c4" "$st_c4" "$st_c4" "$st_c1" >"$d/runs-br-hit.json"
+  printf '{"workflow_runs":[{"name":"gate","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"hosts","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"integration","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"platforms","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"publish","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"buildroot","status":"completed","conclusion":"success","head_sha":"%s"}]}' \
+    "$st_c4" "$st_c4" "$st_c4" "$st_c4" "$st_c4" "$st_c1" >"$d/runs-br-hit.json"
   if rr3_cover_gaps "$d/runs-br-hit.json"; then
     printf 'FAIL  self-test/buildroot触达触发面报缺口（被判成无缺口）\n'
     st_fail=1
@@ -134,8 +134,8 @@ YML
     st_fail=1
   fi
   qlocal=$st_c5
-  printf '{"workflow_runs":[{"name":"gate","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"hosts","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"integration","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"platforms","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"buildroot","status":"completed","conclusion":"success","head_sha":"%s"}]}' \
-    "$st_c5" "$st_c5" "$st_c5" "$st_c5" "$st_c4" >"$d/runs-br-doc.json"
+  printf '{"workflow_runs":[{"name":"gate","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"hosts","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"integration","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"platforms","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"publish","status":"completed","conclusion":"success","head_sha":"%s"},{"name":"buildroot","status":"completed","conclusion":"success","head_sha":"%s"}]}' \
+    "$st_c5" "$st_c5" "$st_c5" "$st_c5" "$st_c4" "$st_c4" >"$d/runs-br-doc.json"
   if rr3_cover_gaps "$d/runs-br-doc.json"; then
     printf 'PASS  self-test/buildroot纯文档跨旧头不算缺口\n'
   else
