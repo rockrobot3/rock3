@@ -471,6 +471,12 @@ jobs:
         run: python3 ci/audit/cfg_readers.py --self-test
       - name: 配置键读者面（rock3-modules/*/config.toml 逐键查读者）
         run: python3 ci/audit/cfg_readers.py
+      # 文件头规范（批1090，check.sh ⑨-ad）：SPDX 标识 + 用途说明。此前只是人工
+      # 约定——新文件漏头没有任何一步会红；快反馈面先跑自检（五例夹具）。
+      - name: 文件头规范自检（规范头 / 缺 SPDX / 缺用途 / py 文档串 / 仅 shebang）
+        run: python3 ci/audit/file_head.py --self-test
+      - name: 文件头规范（SPDX 标识 + 用途说明，扫面 = 伞仓 + 已拆叶子）
+        run: python3 ci/audit/file_head.py
       # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
       # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
       # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。

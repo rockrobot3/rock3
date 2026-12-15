@@ -32,6 +32,27 @@ def run_scan_cases(scan_fn, cases, gate):
     return 0 if ok else 1
 
 
+def audit_cli(scan_root_fn, self_test_fn, empty_msg, line_fmt, ok_fmt):
+    """可自定文案的判据件入口（批1090）：逐条原因含变量时走这里。
+
+    [`audit_entry`] 只覆盖"命中即同一句修法"的形状；有的判据每条命中的原因
+    不同（配置键点名到键、文件头点名到缺哪一项），文案须由调用方给。机制
+    （自检分发 / 仓根定位 / 打空 fail-closed / 命中置 1）仍单点住本文件。
+    """
+    if "--self-test" in sys.argv[1:]:
+        return self_test_fn()
+    total, hits = scan_root_fn(repo_root())
+    if not total:
+        print(empty_msg, file=sys.stderr)
+        return 1
+    if hits:
+        for hit in hits:
+            print(line_fmt(hit), file=sys.stderr)
+        return 1
+    print(ok_fmt(total))
+    return 0
+
+
 def audit_entry(scan_root_fn, self_test_fn, gate, subject, fix_hint, detail):
     """判据件统一入口：<scan_root_fn>(root) -> (total, hits)。
 

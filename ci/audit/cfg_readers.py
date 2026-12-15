@@ -159,27 +159,18 @@ def self_test():
 
 
 def main():
-    if "--self-test" in sys.argv[1:]:
-        return self_test()
-    import subprocess
+    from gate_entry import audit_cli
 
-    root = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    total, hits = scan_root(root)
-    if not total:
-        print("FAIL  ⑨-ac 扫面打空（未找到 rock3-modules/*/config.toml，门禁失效）", file=sys.stderr)
-        return 1
-    if hits:
-        for rel, line, key in hits:
-            print(
-                f"FAIL  ⑨-ac 配置键无读者（声明未生效） {rel}:{line} key={key}"
-                "（生产源不按名取用、装配槽未点中——被读或删除，选删除）",
-                file=sys.stderr,
-            )
-        return 1
-    print(f"PASS  ⑨-ac 配置键读者面 0（{total} 份 config.toml，每个键都有生产读者或装配槽）")
-    return 0
+    return audit_cli(
+        scan_root,
+        self_test,
+        "FAIL  ⑨-ac 扫面打空（未找到 rock3-modules/*/config.toml，门禁失效）",
+        lambda h: (
+            f"FAIL  ⑨-ac 配置键无读者（声明未生效） {h[0]}:{h[1]} key={h[2]}"
+            "（生产源不按名取用、装配槽未点中——被读或删除，选删除）"
+        ),
+        lambda n: f"PASS  ⑨-ac 配置键读者面 0（{n} 份 config.toml，每个键都有生产读者或装配槽）",
+    )
 
 
 if __name__ == "__main__":

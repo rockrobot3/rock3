@@ -78,6 +78,7 @@ rr3_run_leaf_gates
 . "$root/ci/steps/9aa.sh"
 . "$root/ci/steps/9ab.sh"
 . "$root/ci/steps/9ac.sh"
+. "$root/ci/steps/9ad.sh"
 . "$root/ci/steps/9z.sh"
 . "$root/ci/steps/10.sh"
 . "$root/ci/steps/13.sh"
@@ -286,6 +287,14 @@ rr3_step_9ab
 #     不算读者（否则死键靠测试自证存活）。
 step "⑨-ac 配置键读者面门（配置键无读者 = 声明未生效）"
 rr3_step_9ac
+# ⑨-ad 文件头规范门（批1090）：`.rs/.py/.sh` 头部 5 行内须有 SPDX 标识、12 行内
+#     须有用途说明（`//`/`#`/`//!` 或 Python 模块文档串；SPDX 行与 shebang 不算）。
+#     这条此前只是人工约定：全仓实测 1019 个源文件都有 SPDX、只有一个缺用途说明
+#     （`rr-ota/src/sign/tests.rs`），但没有任何门——新文件漏头不会被抓住。
+#     扫面走 workspace_files（伞仓 + 已拆叶子 + 嵌套叶子的追踪面），未入册文件由
+#     ⑬ 另判，本门只对"已入册的源文件"执法。
+step "⑨-ad 文件头规范门（SPDX 标识 + 用途说明）"
+rr3_step_9ad
 # —— ⑩ 门 d 面板覆盖率对账·基线钉数门（当前上限 0）（基-19↔本步；interact I-19，批N4 件三；全案 §8
 #     门 d / conventions §2 拟步 ⑩）。判据（字段级分母 + covers 申报制分子）：
 #       分母 = 五路字段并集（全部自代码常量/契约表导出——单真值点，⑨-a/⑨-n 先例）：
