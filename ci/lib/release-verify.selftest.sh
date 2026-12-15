@@ -14,6 +14,22 @@ rv_main="$rv_lib/release-verify.sh"
 # 假 oras：只认 `oras manifest fetch <ref>`，按 ref 末段点名夹具文件。
 rv_stub() {
 	local dir="$1"
+	{
+		rv_stub_head
+		rv_stub_tags
+		rv_stub_case
+	} >"$dir/bin/oras"
+	chmod 0755 "$dir/bin/oras"
+	# cosign 桩（批188）：默认验签通过；RR3_COSIGN_FAIL=1 模拟无匹配签名。
+	printf '%s\n' '#!/usr/bin/env bash' \
+		'[ "${RR3_COSIGN_FAIL:-}" = 1 ] && { echo "Error: no matching signatures" >&2; exit 1; }' \
+		'echo "{\"critical\":{}}"' >"$dir/bin/cosign"
+	chmod 0755 "$dir/bin/cosign"
+}
+
+# 假 oras 三段（批1078 拆件守 ⑫ 50 行线）：头部（全局失败开关与 pull）、tags、
+# 其余 manifest 取数。
+rv_stub_head() {
 	printf '%s\n' '#!/usr/bin/env bash' \
 		'[ "${RR3_ORAS_FAIL:-}" = 1 ] && { echo "401 Unauthorized" >&2; exit 1; }' \
 		'if [ "$1" = "pull" ]; then' \
@@ -24,15 +40,30 @@ rv_stub() {
 		'  t=rockrobot3-distro-0.0.8-aarch64.tar.gz' \
 		'  if [ "${RR3_DEEP_BAD:-}" = 1 ]; then echo bad >"$dir/$t"; else cp "$FIX/$t" "$dir/"; fi' \
 		'  exit 0' \
-		'fi' \
+		'fi'
+}
+
+# tags 分支：RR3_TAGS_404 = 首包 404（另一包带正式 tag）；RR3_OLD_TAG = 旧名包
+# 带 tag；RR3_TAGS_EMPTY = 全包无正式 tag。
+rv_stub_tags() {
+	printf '%s\n' \
 		'if [ "$2" = "tags" ]; then' \
+		'  if [ "${RR3_TAGS_404:-}" = 1 ]; then' \
+		'    case "${3:-}" in *rockrobot3) printf "edge\nv0.0.8\n";; *) echo "404 not found" >&2; exit 1;; esac' \
+		'    exit 0' \
+		'  fi' \
 		'  if [ "${RR3_OLD_TAG:-}" = 1 ]; then' \
 		'    case "${3:-}" in *rockrobot3) printf "edge\nv0.0.8\n";; *) echo edge;; esac' \
 		'    exit 0' \
 		'  fi' \
 		'  if [ "${RR3_TAGS_EMPTY:-}" = 1 ]; then echo edge; else printf "v0.0.7\nedge\nv0.0.8\nlatest\n"; fi' \
 		'  exit 0' \
-		'fi' \
+		'fi'
+}
+
+# manifest 取数：按 ref 末段点名夹具文件；404 族与缺夹具都按"明确不存在"。
+rv_stub_case() {
+	printf '%s\n' \
 		'if [ "$3" = "--descriptor" ]; then echo "{\"digest\":\"sha256:deadbeef\"}"; exit 0; fi' \
 		'ref="${3:-}"' \
 		'case "$ref" in' \
@@ -52,13 +83,7 @@ rv_stub() {
 		'  *) echo "404 not found $ref" >&2; exit 1 ;;' \
 		'esac' \
 		'[ -f "$FIX/$f" ] || { echo "404 not found $ref" >&2; exit 1; }' \
-		'cat "$FIX/$f"' >"$dir/bin/oras"
-	chmod 0755 "$dir/bin/oras"
-	# cosign 桩（批188）：默认验签通过；RR3_COSIGN_FAIL=1 模拟无匹配签名。
-	printf '%s\n' '#!/usr/bin/env bash' \
-		'[ "${RR3_COSIGN_FAIL:-}" = 1 ] && { echo "Error: no matching signatures" >&2; exit 1; }' \
-		'echo "{\"critical\":{}}"' >"$dir/bin/cosign"
-	chmod 0755 "$dir/bin/cosign"
+		'cat "$FIX/$f"'
 }
 
 # 夹具搭建单点：假 oras/cosign 落位 + manifest 夹具生成（变异语义见 fixture.py）。
@@ -215,6 +240,10 @@ rr3_rv_self_test() {
 	rv_auto_case 自动取最新tag 0 "" "tag auto → v0.0.8" || fail=1
 	rv_auto_case 无正式tag报未定 2 RR3_TAGS_EMPTY "均无 v*.*.* tag" || fail=1
 	rv_auto_case 旧包有正式tag仍解析 0 RR3_OLD_TAG "tag auto → v0.0.8" || fail=1
+	# 取数失败与"没有"两分（批1078）：tags 查询 401/网络失败必须走"未定 + 取数失败"
+	# 话术，不许读成"正式版未发布"；首包 404 只算该候选不存在，不中断解析。
+	rv_auto_case tags取数失败报未定 2 RR3_ORAS_FAIL "取数失败" || fail=1
+	rv_auto_case 首包404不中断 0 RR3_TAGS_404 "tag auto → v0.0.8" || fail=1
 	rv_env_case 旧名包兜底取镜像 0 RR3_OLD_PKG "--classes image" "镜像包 rockrobot3" || fail=1
 	rv_env_case 两包皆无报缺件 1 RR3_NO_IMG "--classes image" "缺件 镜像 v0.0.8" || fail=1
 	rv_digest_case || fail=1

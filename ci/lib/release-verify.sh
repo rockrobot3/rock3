@@ -243,23 +243,48 @@ rr3_run() {
 # 取已发布的最新 tag 才是"公开交付面现在是什么"的正确问题。
 rr3_resolve_tag() {
 	[ "$TAG" = auto ] || return 0
-	local found="" p t
+	local found="" p t out loss=0
 	# 候选包名的 tag 取并集后再取最高（批1071）：只查单名时，改名前的正式 tag
 	# 会整片看不见，周程把"制品仍在"读成"正式版未发布"。
 	for p in $IMAGE_PKGS; do
-		t=$(oras repo tags "ghcr.io/${OWNER}/${p}" 2>/dev/null \
-			| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+		if ! out=$(oras repo tags "ghcr.io/${OWNER}/${p}" 2>&1); then
+			rr3_tag_miss "$p" "$out" || loss=1
+			continue
+		fi
+		t=$(printf '%s\n' "$out" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
 		[ -n "$t" ] || continue
 		found=$(printf '%s\n%s\n' "$found" "$t" \
 			| grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
 	done
 	if [ -z "$found" ]; then
-		echo "FAIL  --tag auto 未取到正式 tag（候选包名 ${IMAGE_PKGS// / } 均无 v*.*.* tag：正式版未发布或已被清——排除网络/可见性须另核 tags/list 可读）" >&2
+		rr3_tag_empty "$loss" "$IMAGE_PKGS"
 		return 2
 	fi
 	TAG="$found"
 	ok "tag auto → ${TAG}"
 	return 0
+}
+
+# 单个候选包的取数失败分类（批1078）：`not found` 族 = 该包不存在（跳过，常态）；
+# 其余（401/403/网络）= **看不到**，记一行 NOTE 并由调用方升级成"未定"结论——
+# 与 fetch() 的两分法同一条纪律，不许把"看不到"读成"没有"。
+rr3_tag_miss() { # <包> <oras 输出>；返回 0 = 明确不存在，1 = 取数失败
+	case "$2" in
+	*"not found"* | *"manifest unknown"* | *404*) return 0 ;;
+	esac
+	printf 'NOTE  候选包 %s 的 tags 取数失败：%s（看不到 ≠ 没有，先排除凭据/网络/可见性）\n' \
+		"$1" "$(printf '%s' "$2" | head -n 1)" >&2
+	return 1
+}
+
+# 一个正式 tag 都没取到时的话术（批1078）：全包无 tag ≠ 取数失败，两种结论
+# 分开说——混成"正式版未发布"会把凭据/网络问题指错方向。
+rr3_tag_empty() { # <是否有取数失败> <候选包名串>
+	if [ "$1" = 1 ]; then
+		echo "FAIL  --tag auto 取不到正式 tag：候选包名 ${2// / } 有取数失败（凭据/网络/可见性——未定，与「没发」分开）" >&2
+		return 0
+	fi
+	echo "FAIL  --tag auto 未取到正式 tag（候选包名 ${2// / } 均无 v*.*.* tag：正式版未发布或已被清）" >&2
 }
 
 while [ $# -gt 0 ]; do
