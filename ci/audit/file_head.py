@@ -57,7 +57,7 @@ def scan_root(root):
 
 
 def self_test():
-    """五例：规范头放行 / 缺 SPDX 必红 / 缺用途必红 / py 文档串放行 / 仅 shebang 不算。"""
+    """七例：规范头放行 / 缺 SPDX / 缺用途 / py 文档串 / 仅 shebang / sh 两例。"""
     cases = [
         ("规范头放行", "// SPDX-License-Identifier: Apache-2.0\n//! 用途\n", 0),
         ("缺 SPDX 必红", "//! 用途\n", 1),
@@ -70,6 +70,16 @@ def self_test():
         (
             "仅 shebang 不算用途",
             "#!/usr/bin/env python3\n# SPDX-License-Identifier: Apache-2.0\nx = 1\n",
+            1,
+        ),
+        (
+            "sh 规范头放行",
+            "#!/usr/bin/env bash\n# SPDX-License-Identifier: Apache-2.0\n# 用途\n",
+            0,
+        ),
+        (
+            "sh 仅 SPDX 必红",
+            "#!/usr/bin/env bash\n# SPDX-License-Identifier: Apache-2.0\necho hi\n",
             1,
         ),
     ]
