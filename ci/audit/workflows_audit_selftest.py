@@ -10,12 +10,15 @@ from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
 from workflow_policy import esp_image_problems, skip_doc_problems
 from workflow_rules import audit, chip_problems
-from workflows_audit_fixtures import (
-    _chip_leg,
+from workflows_audit_bads import (
+    _doc_table_bads,
     _gate_cov_bads,
     _image_platform_bads,
     _tag_anon_sched_bads,
     _unreg_bads,
+)
+from workflows_audit_fixtures import (
+    _chip_leg,
     _write_bad,
     _write_flows,
     _write_good,
@@ -92,6 +95,8 @@ def _extra_cases(bads):
          ("push 触发缺 paths:", "ci/lib/release-verify")),
         # push 整段被删：bad3 夹具只有 schedule——判据改动退回"等周程"。
         ("anon", "匿名回读 push 触发被删被抓", ("缺 push 触发",)),
+        # 文档作业表对表（批1080）：workflow 文件在、文档缺行必须点名；补行后零误报。
+        ("doc_miss", "文档作业表缺行被抓", ("gate.yml 未在 process/ci-workflows.md",)),
         ("gate", "门禁主线入口被削被抓", ("缺判据入口 ci/check.sh",)),
         ("unreg", "自检步未入册被抓",
          ("未入 GATE_STEPS", "fake-selftest")),
@@ -124,6 +129,10 @@ def _extra_cases(bads):
     ]
     cases.append(("平台腿入口正确不误报",
                   not any("job ipct003 缺验证步骤" in b for b in bads["plat"])))
+    # 文档作业表补行后不得再点名（批1080）：否则判据是"永远红"的假门。
+    cases.append(("文档作业表补行后不误报",
+                  not any("未在 process/ci-workflows.md" in b
+                          for b in bads["doc_ok"])))
     # gitlink 别名正例零误报（结构迁移）：paths 只列 `rock3-base`、判定面列叶仓内
     # 路径，两侧必须判同源——结构修复不应被清单判等反咬。
     cases.append(("gitlink 别名不误报",
@@ -243,11 +252,14 @@ def self_test():
         bad5, bad6, bad6b = _gate_cov_bads(root, wf)
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bad10, bad11 = _unreg_bads(root, wf)
+        doc_miss, doc_ok = _doc_table_bads(root)
         bads = {
             "tags": bad2,
             "anon": bad3,
             "sched": bad4,
             "anon_push": bad_anon_push,
+            "doc_miss": doc_miss,
+            "doc_ok": doc_ok,
             "gate": bad5,
             "cov": bad6,
             "unreg": bad6b,

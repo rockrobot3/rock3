@@ -279,6 +279,29 @@ def missing_workflows(wf_dir):
     return bad
 
 
+def doc_table_problems(root, wf_dir):
+    r"""文档作业表 ↔ workflow 文件对表（批1080）：每个 `*.yml` 须在
+    `process/ci-workflows.md` 的作业表里有自己的一行。
+
+    为什么需要：2026-12-01 批489 实证过同型缺口（`release-anon.yml` 整行缺失，
+    正文却在数"七条流水线"），而结构审计只钉 `REQUIRED_JOBS` 的 job 名——
+    新增一条 workflow 忘了入册，不会有任何门变红。判据只认表格行形态
+    （竖线 + 反引号包住的文件名 + 竖线），正文顺带提及不算登记。
+    文档缺（未检出闭源叶 `docs-closed`，CI 侧检出会略过它）时返回空：
+    CLI 另打 `SKIP` 行明说，不冒充已核。
+    """
+    doc = root.joinpath("rock3-docs", "docs-closed", "process", "ci-workflows.md")
+    if not doc.is_file():
+        return []
+    text = doc.read_text(encoding="utf-8")
+    return [
+        f"{p.name} 未在 process/ci-workflows.md 的作业表登记"
+        "（新 workflow 须同批入册：见该文件作业表行形）"
+        for p in sorted(wf_dir.glob("*.yml"))
+        if not re.search(r"^\|\s*`" + re.escape(p.name) + r"`\s*\|", text, re.M)
+    ]
+
+
 def audit(root):
     bad = []
     wf_dir = root / ".github" / "workflows"
@@ -286,6 +309,7 @@ def audit(root):
     if not files:
         return ["未找到 .github/workflows/*.yml"]
     bad.extend(missing_workflows(wf_dir))
+    bad.extend(doc_table_problems(root, wf_dir))
     for p in files:
         bad.extend(workflow_problems(p, root))
     # Windows 独立工程覆盖账（批738）：每个独立工程要么真编、要么带理由排除。
