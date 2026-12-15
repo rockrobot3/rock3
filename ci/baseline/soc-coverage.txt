@@ -1,0 +1,11 @@
+# 芯片表 ↔ 流水线覆盖账（判据 ci/audit/workflow_rules.soc_ledger_problems，批1085）。
+#
+# 为什么一张账：`rock3-hardware/soc/*.toml` 是"每个芯片平台都是独立开发板"这条核心
+# 工程思想的实体面，但此前没有任何判据把"表在"与"流水线真的验它"绑起来——新增一张
+# 芯片表（或删掉某条腿）不会有门变红。判据只认本账，不按名字猜腿。
+# 行形：<平台表名> | <覆盖它的 CI 腿或豁免理由>（理由不许空；指向不存在的表即过期红）。
+esp32 | platforms：esp32-gates（classic）/ esp32-classic-aux / autonomy-face + 双芯片整片烧录镜像装配
+esp32s3 | platforms：esp32-gates（S3 腿）/ esp32s3 整片镜像；autonomy/tts 双档构建腿
+rk3566 | platforms：arm64-deb（瑞芯微 aarch64 六模块 deb 结构门）；integration：rk3566-onboard / buildroot-assembly / sim-* 快路轨
+raspberry-pi-4 | 豁免硬件腿：Pi 是宿主/板端点形态——宿主等价面由 hosts 两腿覆盖，板端点由 gate ①b 的 pi4b / pi4b-host / pi4b-solo drills 覆盖；仓内无独立芯片构建腿（不经交叉工具链）
+spacemit-k1 | platforms：cross（riscv64gc-unknown-linux-gnu，K1/K3 目标）+ riscv-image（交叉产物 → stage → QEMU 两段冒烟）；真板取证待硬件（status K1 行）

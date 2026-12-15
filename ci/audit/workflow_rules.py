@@ -302,6 +302,49 @@ def doc_table_problems(root, wf_dir):
     ]
 
 
+SOC_LEDGER = "ci/baseline/soc-coverage.txt"
+
+
+def soc_ledger_problems(root):
+    r"""芯片表 ↔ 流水线覆盖账（批1085）：`rock3-hardware/soc/*.toml` 每张平台表
+    必须在 `ci/baseline/soc-coverage.txt` 有一行"覆盖它的 CI 腿或豁免理由"。
+
+    为什么需要："每个芯片平台的环境都要在流水线里验证"是核心工程思想，而此前
+    没有任何判据：新增一张芯片表（或删掉某条腿）不会有门变红——覆盖缺口只在
+    有人去数时才看得见。判据只认台账（不按名字猜腿）：行形
+    `<芯片> | <覆盖腿或豁免理由>`，理由不许空；台账指向的表必须存在（过期行点
+    名），表缺行即红。台账缺失即门禁失效（fail-closed）。
+    """
+    soc_dir = root / "rock3-hardware" / "soc"
+    ledger = root / SOC_LEDGER
+    if not soc_dir.is_dir():
+        return []  # 夹具/叶仓没有芯片表：对表只在伞仓执行（CLI 打 SKIP 明说）
+    chips = sorted(p.stem for p in soc_dir.glob("*.toml"))
+    if not chips:
+        return ["rock3-hardware/soc/ 无平台表（芯片覆盖账的分母为空，门禁失效）"]
+    if not ledger.is_file():
+        return [f"缺 {SOC_LEDGER}（芯片覆盖账缺失：每张平台表都要登记覆盖腿或豁免理由）"]
+    bad = []
+    seen = {}
+    for i, line in enumerate(ledger.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        chip, _, why = line.partition("|")
+        chip, why = chip.strip(), why.strip()
+        if not chip or not why:
+            bad.append(f"{SOC_LEDGER}:{i} 行形须 `<芯片> | <理由>` 且理由非空")
+            continue
+        seen[chip] = why
+        if chip not in chips:
+            bad.append(f"{SOC_LEDGER}:{i} 指向不存在的平台表 {chip}.toml（过期行）")
+    bad.extend(
+        f"平台表 {c}.toml 未入芯片覆盖账（新芯片须同批登记覆盖腿或豁免理由）"
+        for c in chips
+        if c not in seen
+    )
+    return bad
+
+
 def audit(root):
     bad = []
     wf_dir = root / ".github" / "workflows"
@@ -310,6 +353,7 @@ def audit(root):
         return ["未找到 .github/workflows/*.yml"]
     bad.extend(missing_workflows(wf_dir))
     bad.extend(doc_table_problems(root, wf_dir))
+    bad.extend(soc_ledger_problems(root))
     for p in files:
         bad.extend(workflow_problems(p, root))
     # Windows 独立工程覆盖账（批738）：每个独立工程要么真编、要么带理由排除。

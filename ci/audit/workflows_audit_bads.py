@@ -7,6 +7,24 @@
 from workflow_rules import audit
 
 
+def _soc_bads(root):
+    """芯片覆盖账两例（批1085）：表在、账缺行 → 点名；补行 → 不误报。"""
+    sub = root / "soccase"
+    wf = sub / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "gate.yml").write_text("name: g\non:\n  push:\n    branches: [main]\n", encoding="utf-8")
+    soc = sub / "rock3-hardware" / "soc"
+    soc.mkdir(parents=True)
+    (soc / "demo.toml").write_text("schema_version = 1\nplatform = \"demo\"\n", encoding="utf-8")
+    base = sub / "ci" / "baseline"
+    base.mkdir(parents=True)
+    led = base / "soc-coverage.txt"
+    led.write_text("# 空账\n", encoding="utf-8")
+    miss = audit(sub)
+    led.write_text("demo | platforms：demo 腿\n", encoding="utf-8")
+    return miss, audit(sub)
+
+
 def _doc_table_bads(root):
     """文档作业表对表两例（批1080）：文档在但缺行 → 点名；补上行 → 零误报。
 

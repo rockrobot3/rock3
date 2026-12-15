@@ -23,6 +23,8 @@ def main():
         "rock3-docs", "docs-closed", "process", "ci-workflows.md"
     ).is_file():
         print("SKIP  文档作业表对表：rock3-docs/docs-closed 未检出（闭源叶在 CI 检出时略过）")
+    if not pathlib.Path(a.root).joinpath("rock3-hardware", "soc").is_dir():
+        print("SKIP  芯片覆盖账：rock3-hardware/soc 未检出（对表只在伞仓执行）")
     for b in bad:
         print("FAIL  " + b)
     if bad:
@@ -30,7 +32,8 @@ def main():
         return 1
     print(
         "PASS  流水线结构审计通过（并发组 / job 超时 / action 版本矩阵 / 权限与失败显形 / "
-        "五芯片覆盖 / 发布面完整性 / 制品托管 / 入口与命令钉住 / 文档作业表对表）"
+        "五芯片覆盖 / 发布面完整性 / 制品托管 / 入口与命令钉住 / 文档作业表对表 / "
+        "芯片表覆盖账）"
     )
     return 0
 
