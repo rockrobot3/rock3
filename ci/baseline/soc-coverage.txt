@@ -1,16 +1,20 @@
-# 芯片表 ↔ 流水线覆盖账（判据 ci/audit/workflow_rules.soc_ledger_problems，批1085 立账 / 批1086 收紧行形）。
+# 芯片表 ↔ 流水线覆盖账（判据 ci/audit/workflow_rules.soc_ledger_problems；批1085 立账，批1086 收紧行形，批1087 收口豁免）。
 #
 # 为什么一张账：`rock3-hardware/soc/*.toml` 是"每个芯片平台都是独立开发板、每平台环境
 # 都要在流水线验证"这条核心工程思想的实体面，但此前没有任何判据把"表在"与"流水线真
 # 的验它"绑起来——新增一张芯片表、或删掉某条腿，不会有门变红。
 #
-# 行形（只有两种，别的都红）：<平台表名> | jobs: <job 名>, <job 名>
-#                           <平台表名> | exempt: <豁免理由>
-# `jobs:` 的每条腿逐名在 .github/workflows/*.yml 的 job 里验在场（腿删了/改名了，
-# 台账就过期，门立刻红）；`exempt:` 是显式豁免，理由不许留白。自由文本不再是合法
-# 行形：写了什么都验不了，等于自证清白。
+# 行形（唯一一种）：<平台表名> | jobs: <job 名>, <job 名>
+# 每条腿逐名在 .github/workflows/*.yml 的 job 里验在场（腿删了/改名了，台账即过期，门
+# 立刻红）。**没有"豁免"行形**（批1087 收口）：`exempt: <理由>` 只认"理由非空"，写了
+# 根本不存在的钻取也照过——本仓真实事故：Pi 行曾写"gate ①b 的 pi4b / pi4b-host /
+# pi4b-solo drills"，`ci/` 下并无此物。豁免只能写成"谁在验"，说不清就是没覆盖。
 esp32 | jobs: esp32-gates, esp32-classic-aux, autonomy-face, firmware
 esp32s3 | jobs: esp32-gates, firmware
 rk3566 | jobs: arm64-deb, rk3566-onboard, buildroot-assembly, sim-chain
-raspberry-pi-4 | exempt: 宿主/板端点形态，不经交叉工具链、仓内无独立芯片构建腿；宿主等价面归 hosts（host-windows/host-macos），板端点归 gate ①b 的 pi4b / pi4b-host / pi4b-solo drills
+# Pi 是宿主/板端点形态：不经交叉工具链、仓内无独立芯片构建腿（真板取证待硬件）。
+# 本行指"验这张表"的作业——gate 的 conventions 跑 ①b 全量测试，其中 rrd 装载期
+# 用例走真仓平台册（profile/tests/surgery_pins.rs 的 pi_adc_set_rej 按
+# raspberry-pi-4.toml 判）。
+raspberry-pi-4 | jobs: conventions
 spacemit-k1 | jobs: cross-artifacts, riscv-image
