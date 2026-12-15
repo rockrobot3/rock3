@@ -170,7 +170,7 @@ chip_doc_skip() {
   fi
   if [ -n "$base" ] && git -C "$repo_root" -c core.quotepath=false diff --name-only \
     "$base" "$qlocal" 2>/dev/null | rr3_only_docs; then
-    printf 'CHIPS  纯文档推送（platforms 按 paths-ignore 跳过；按缺口记，不是缺腿）\n'
+    printf 'CHIPS  纯文档推送（platforms/publish 按 paths-ignore 跳过；按缺口记，不是缺腿）\n'
     return 0
   fi
   printf 'CHIPS  未见 platforms run（未定）\n'
