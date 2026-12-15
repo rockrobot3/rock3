@@ -11,7 +11,7 @@
 # 每次失败都在注解里可见；job 级 env（`GIT_CONFIG_*` 的 atomgit→HTTPS 改写、
 # `submodule.docs-closed.update=none`）对 composite action 的步骤同样生效。
 name: submodules
-description: 子模块检出（有界重试 3 次，间隔 20s；失败逐次留注解）
+description: 子模块检出（有界重试 3 次，间隔 20s；每次强制检出工作树；失败逐次留注解）
 
 runs:
   using: composite
@@ -20,8 +20,15 @@ runs:
       shell: bash
       run: |
         set -o pipefail
+        # `--force` 是根因修复（批1108）：第一次尝试网络中断会留下"gitdir 在、HEAD 对、
+        # 工作树文件没检完"的半截子模块；git 只按 HEAD 判"已就绪"，后续重试以 0 退出
+        # 却不补文件——2026-12-16 gate 的 scripts 腿真实红在这里（`sh: cannot open
+        # rock3-base/.../rrd-supervise.sh`），注解里只有一条"第 1/3 次失败"的警告，
+        # 恢复尝试却"成功"了。`--force` 按 pin 重检工作树（本动作只在 CI 用，丢弃子仓
+        # 里的本地改动是正确取舍）。本地复现：清掉子仓工作树文件后，无 force 不恢复、
+        # 有 force 恢复。
         for i in 1 2 3; do
-          if git submodule update --init --recursive; then
+          if git submodule update --init --force --recursive; then
             echo "子模块检出完成（第 ${i} 次尝试）"
             exit 0
           fi
