@@ -223,7 +223,20 @@ def _tag_anon_sched_bads(root, wf):
         encoding="utf-8",
     )
     bad4 = audit(root)
-    return bad2, bad3, bad4
+    # push 触发面负例（批1077）：周程在、push 也在，但 paths 未覆盖判据单点——
+    # 判据脚本改坏照旧只能等周程（12-11 改钉 → 12-14 周程红的实证形态）。
+    (wf / "release-anon.yml").write_text(
+        "name: release-anon\non:\n  schedule:\n    - cron: \"0 3 * * 1\"\n"
+        "  push:\n    branches: [main]\n"
+        "permissions:\n  contents: read\nconcurrency:\n  group: a\n"
+        "  cancel-in-progress: true\njobs:\n"
+        "  anon:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    steps:\n      - run: bash ci/lib/release-verify.sh --tag auto "
+        "--with-signature --classes image,firmware\n",
+        encoding="utf-8",
+    )
+    bad5 = audit(root)
+    return bad2, bad3, bad4, bad5
 
 
 def _gate_cov_bads(root, wf):

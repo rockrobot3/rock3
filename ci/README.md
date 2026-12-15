@@ -112,7 +112,9 @@
 | 多架构清单 | `platform/manifest-platforms.py` | 批464：自检三例接入 gate `scripts`；缺架构与非 index 均按预期拒绝（退 1） |
 
 **尚未负例取证（排期）**：⑥ 测试接线与 ①b/④ 编译面（由真实红暴露，无独立
-负例，本地不许构建）、release-verify 实跑（需 tag 与凭据窗口，归批345 发布窗）。
+负例，本地不许构建）、release-verify 实跑（需 tag 与凭据窗口，归批345 发布窗；
+**批1077 起"实跑面"不再只等发布窗**——release-anon 增加判据单点 push 触发，
+改判据脚本的那一拍就在真网真跑一遍，缺件/签名这类**负例**仍待发布窗）。
 
 **基线只降不升审计（`baselines_audit.py`，gate `scripts` job）**：把 `ci/baseline/*-baseline.*`
 与 base ref 的同名文件逐键比对——已存在的键上调即红；新键/缺键告警；未登记基线文件即红。

@@ -11,7 +11,7 @@ cross-artifacts 两处生产端 + buildroot release 的 ota-bundle）；log-dige
 
 import re
 
-from workflow_common import jobs_of, live_needle
+from workflow_common import jobs_of, live_needle, trigger_block
 from workflow_graph import needs_of
 
 # 发布运行面十件（rrd + 六模块 + 三工具）：镜像根按名装这十件，少编任何一件
@@ -305,6 +305,22 @@ def anon_problems(text, rel):
         bad.append(f"{rel} 缺 schedule（周程失效只剩手动，公开面无人周期核）")
     elif not re.search(r"^\s*-\s*cron:\s*[\"'][^\"']+[\"']", text, re.M):
         bad.append(f"{rel} schedule 缺合法 cron 行")
+    # 判据脚本改动同拍真跑（批1077）：release-verify 一族只在周程上跑时，判据
+    # 自己改坏要等下一个周一才红（2026-12-11 批910 改钉 → 12-14 周程红，实证）。
+    # push 触发面与判据单点两段都钉——删掉任一段，判据改动就退回"周程序列"。
+    idx = next((i for i, l in enumerate(lines) if l.rstrip() == "  push:"), None)
+    if idx is None:
+        bad.append(
+            f"{rel} 缺 push 触发（判据脚本改坏要等周程才红，不许等一周）"
+        )
+    else:
+        block = trigger_block(lines, idx)
+        missing = [k for k in ("paths:", "ci/lib/release-verify") if not live_needle(block, k)]
+        if missing:
+            bad.append(
+                f"{rel} push 触发缺 {', '.join(missing)}"
+                "（判据脚本改动须同拍真跑：release-verify 单点在触发面缺席）"
+            )
     return bad
 
 

@@ -8,11 +8,26 @@ on:
   schedule:
     # UTC 周一 03:00 = 北京周一 11:00：与 platforms（周日 18:00）、buildroot 错峰。
     - cron: "0 3 * * 1"
+  # 判据脚本改动同拍真跑（批1077）：release-verify 一族此前只在周程上跑，
+  # 2026-12-11 批910 改钉后要等到 12-14 的周程才红——判据自己坏了，却要
+  # 一周才有人知道"公开交付面到底还齐不齐"。paths 只列判据单点（一族四件
+  # 与入口脚本），其余改动仍由周程覆盖，不扩大触发面。
+  push:
+    branches: [main]
+    paths:
+      - "ci/lib/release-verify.sh"
+      - "ci/lib/release-verify.image.sh"
+      - "ci/lib/release-verify.manifest.sh"
+      - "ci/lib/release-verify.selftest.sh"
+      - ".github/workflows/release-anon.yml"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: release-anon-${{ github.ref }}
+  # push 与周程的 github.ref 同为 refs/heads/main：组里带 event_name 让两条
+  # 触发面各跑各的（否则推送会把在跑的周程一并取消，周度回执丢失）；
+  # 同一触发面的连续推送仍按"后到取消前到"。
+  group: release-anon-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 # 伞仓子模块检出（结构迁移后补）：.gitmodules 用 atomgit SSH 地址，GitHub runner
 # 没有该私钥，checkout 的 submodules 会克隆失败。用 git 的 url.insteadOf 在 runner

@@ -86,6 +86,12 @@ def _extra_cases(bads):
         ("anon", "匿名回读类别被削被抓", ("类别必须 image,firmware",)),
         ("anon", "匿名回读固定 tag 被抓", ("必须 --tag auto",)),
         ("sched", "匿名回读缺周程被抓", ("缺 schedule",)),
+        # push 触发面（批1077）：push 在但 paths 未覆盖判据单点——判据改坏只等
+        # 周程的形态必须被点名（另一支"push 整段被删"由 bad3/bad4 夹具覆盖）。
+        ("anon_push", "匿名回读 push 面未覆盖判据单点被抓",
+         ("push 触发缺 paths:", "ci/lib/release-verify")),
+        # push 整段被删：bad3 夹具只有 schedule——判据改动退回"等周程"。
+        ("anon", "匿名回读 push 触发被删被抓", ("缺 push 触发",)),
         ("gate", "门禁主线入口被削被抓", ("缺判据入口 ci/check.sh",)),
         ("unreg", "自检步未入册被抓",
          ("未入 GATE_STEPS", "fake-selftest")),
@@ -233,7 +239,7 @@ def self_test():
         _write_limits(wf)
         _write_platforms(wf, root)
         bad = audit(root)
-        bad2, bad3, bad4 = _tag_anon_sched_bads(root, wf)
+        bad2, bad3, bad4, bad_anon_push = _tag_anon_sched_bads(root, wf)
         bad5, bad6, bad6b = _gate_cov_bads(root, wf)
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bad10, bad11 = _unreg_bads(root, wf)
@@ -241,6 +247,7 @@ def self_test():
             "tags": bad2,
             "anon": bad3,
             "sched": bad4,
+            "anon_push": bad_anon_push,
             "gate": bad5,
             "cov": bad6,
             "unreg": bad6b,
