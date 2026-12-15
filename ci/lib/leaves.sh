@@ -2,7 +2,29 @@
 # 叶子仓门禁统一聚合（由 check.sh source 后调用）。全部叶子的独立门禁集中在
 # ci/leaves/，叶子仓自身不再保留 ci/。逐件执行、任一失败整门失败；目录打空即
 # 门禁失效，不放行。读入口全局 root/fail。
+# 仓面形状执法（ADR-0032 裁定 6 追记的机器半边）：叶内重现 ci/ 或 .github 即红
+# ——判据集中是用户裁定，"写了不执法"等于条款不存在（L-24 同型）。
+rr3_leaf_shape_check() {
+  local leaf leaf_bad=0 out
+  for leaf in "$root"/rock3-* "$root"/rock3-modules/rr3-* "$root"/rock3-docs/docs-*; do
+    [ -d "$leaf" ] || continue
+    out=""
+    [ -e "$leaf/ci" ] && out="$out ci/"
+    [ -e "$leaf/.github" ] && out="$out .github/"
+    if [ -n "$out" ]; then
+      printf 'FAIL  叶子仓 %s 内出现门禁目录（%s ）——判据已集中伞仓 ci/leaves，ADR-0032 裁定 6 追记禁止\n' \
+        "${leaf#"$root"/}" "$out"
+      leaf_bad=1
+    fi
+  done
+  if [ "$leaf_bad" -eq 0 ]; then
+    echo "PASS  叶子仓仓面形状（全部叶无 ci/ 与 .github，判据集中纪律在位）"
+  else
+    fail=1
+  fi
+}
 rr3_run_leaf_gates() {
+  rr3_leaf_shape_check
   local leaves_dir="$root/ci/leaves" leaf_gate leaf_gates
   if [ ! -d "$leaves_dir" ]; then
     echo "ERROR: $leaves_dir 不存在——叶子门禁缺失，拒绝执行。" >&2
