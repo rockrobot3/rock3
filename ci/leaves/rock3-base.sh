@@ -39,8 +39,36 @@ try:
 except Exception as exc:  # noqa: BLE001 —— 缺件已在上面点名
     bad.append(f"layers.toml 读取失败: {exc}")
 
+# 依赖秩执法（layers.toml [deps]）：workspace 内 rr-* 成员的 path 依赖边逐条
+# 对秩表——只准依赖秩号严格更小的 crate；同秩、向上、名册外 rr-* 即点名。
+# 名册外 crate（rrd-testkit 等测试支持件）跳过并注记，不静默放行向上一侧。
+try:
+    deps = tomllib.loads((root / "layers.toml").read_text(encoding="utf-8")).get("deps", {})
+    if not deps:
+        bad.append("layers.toml 无 [deps] 秩表（依赖秩执法面打空即门禁失效）")
+    for cargo in sorted((root / "runtime").glob("*/*/Cargo.toml")):
+        crate = cargo.parent.name
+        my_rank = deps.get(crate)
+        if my_rank is None:
+            continue  # 名册外（tests/support 等）不在执法面
+        try:
+            manifest = tomllib.loads(cargo.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            bad.append(f"{crate}: Cargo.toml 读取失败: {exc}")
+            continue
+        for dep in manifest.get("dependencies", {}):
+            if not dep.startswith("rr") and dep != "rrd":
+                continue
+            their_rank = deps.get(dep)
+            if their_rank is None:
+                bad.append(f"{crate} → {dep}: 依赖对象不在 [deps] 秩表（名册外 rr-* 须登记或豁免）")
+            elif their_rank >= my_rank:
+                bad.append(f"{crate}(秩{my_rank}) → {dep}(秩{their_rank}): 非向下依赖（同秩/向上即红）")
+except Exception as exc:  # noqa: BLE001
+    bad.append(f"layers.toml [deps] 执法失败: {exc}")
+
 rr3_report(bad)
-print("PASS  rock3-base 仓 TOML/JSON 可解析，必需件在位，分层名册与目录一致")
+print("PASS  rock3-base 仓 TOML/JSON 可解析，必需件在位，分层名册与目录一致，依赖秩逐边合规")
 PY
 then
   :
