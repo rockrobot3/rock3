@@ -4,8 +4,8 @@
 # workflow 触发面、逐 workflow 覆盖缺口与异常退出映射。source 引入，不单独执行。
 #
 # 依赖主脚本的全局：repo_root、RETRY_TTL、qlocal（参数解析后）、verdict_py、
-# PER_PUSH_WORKFLOWS；函数体在调用时才解析这些名字。定义须在参数解析之前
-# （`--self-test` 会直接调用它们）。
+# wf_judge（触达判据件，按 ci_dir 定位）、PER_PUSH_WORKFLOWS；函数体在调用时才
+# 解析这些名字。定义须在参数解析之前（`--self-test` 会直接调用它们）。
 
 # 补取记忆（批529）：标记文件 mtime 在 RETRY_TTL 内即"刚复核过、仍无 run"。
 # 定义在参数解析之前——`--self-test` 会直接调用它，定义滞后会让自检拿到未定义命令。
@@ -37,52 +37,17 @@ rr3_only_docs() {
 # `on.push.paths`，不维护第二份名单（改名/增删自动跟随，与 SCHEDULED 同法）。0 =
 # 触达或不可判（fail-closed：宁可要求一条 run，不把覆盖读成绿）；1 = 确定不触达。
 rr3_touch_wf() { # <workflow.yml> <from> <to>
-  local wf=$1 from=$2 to=$3 files pf rc
+  local wf=$1 from=$2 to=$3 files
   # core.quotepath=false：默认 git 会给非 ASCII 路径加引号并转义（"rock3-docs/…\346…"），
   # 下游按 rock3-docs/* 判文档会失配——中文文档被当成代码（批565 真跑抓到）。
   files=$(git -C "$repo_root" -c core.quotepath=false diff --name-only "$from" "$to" 2>/dev/null) || return 0
   [ -n "$files" ] || return 1
-  pf=$(mktemp "${TMPDIR:-/tmp}/rr3-wfpaths.XXXXXX") || return 0
-  if ! python3 - "$wf" >"$pf" <<'PY'
-import re, sys
-pats = []
-inside = False
-with open(sys.argv[1], encoding="utf-8") as f:
-    for line in f:
-        s = line.rstrip("\n")
-        if re.match(r"^\s{4}paths:\s*$", s):
-            inside = True
-            continue
-        if not inside:
-            continue
-        m = re.match(r'^\s{6}-\s+"?([^"#]+?)"?\s*$', s)
-        if m:
-            pats.append(m.group(1).strip())
-            continue
-        if not s.strip() or s.lstrip().startswith("#"):
-            continue
-        if not re.match(r"^\s{6,}", s):
-            break
-print("\n".join(pats))
-PY
-  then
-    rm -f "$pf"
-    return 0
-  fi
-  # 空模式集 = 没有 paths 过滤（每次推送都该跑）→ 需要覆盖。
-  if [ ! -s "$pf" ]; then
-    rm -f "$pf"
-    return 0
-  fi
-  printf '%s\n' "$files" | python3 -c '
-import fnmatch, sys
-pats = [l.strip() for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
-files = [l.strip() for l in sys.stdin if l.strip()]
-sys.exit(0 if any(fnmatch.fnmatchcase(f, p) for f in files for p in pats) else 1)
-' "$pf"
-  rc=$?
-  rm -f "$pf"
-  return "$rc"
+  # 解析与触达判据住在 audit 侧单点（批1100）：本处曾自写一份只认"4 空格块列表"
+  # 的解析，工作流改写行内流式后它会静默判成"无过滤"——永远要求一条 run（噪音），
+  # 反过来写错方向就是假绿。判据件按 ci_dir 定位（wf_judge，自检重指 repo_root 也不
+  # 影响）；判据件缺失时按触达处理（fail-closed）。
+  [ -f "${wf_judge:-}" ] || return 0
+  printf '%s\n' "$files" | python3 "$wf_judge" --touch "$wf" push
 }
 
 # 逐 workflow 的本地头覆盖缺口（批536）：最新 run 不在本地头时，只有"自该头到本地头

@@ -21,7 +21,9 @@
 行数门（400 管理档只降不升）要求规则核保持小文件。
 """
 
+import pathlib
 import re
+import sys
 
 from workflow_common import (
     has_key,
@@ -137,6 +139,44 @@ def filter_problems(root, wf_dir):
     return bad
 
 
+def trigger_lines(text, trigger):
+    """`on.<trigger>:` 块的正文行（块止于下一个缩进 <4 的键）。"""
+    lines = text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if re.match(rf"^  {trigger}:\s*$", line):
+            start = i
+            continue
+        if start is None:
+            continue
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and len(line) - len(line.lstrip()) < 4:
+            return lines[start + 1:i]
+    return lines[start + 1:] if start is not None else []
+
+
+def trigger_paths(text, trigger):
+    """该触发面的 `paths:` 模式集（块列表与流式两种写法都认）。"""
+    block = "\n".join(trigger_lines(text, trigger))
+    return [pat for _, key, pat in filter_rows(block) if key == "paths"]
+
+
+def touch_exit(wf, trigger, files):
+    """0 = 触达/不可判（fail-closed：宁可要一条 run）；1 = 确定不触达。
+
+    与 `ci-status` 的 `rr3_touch_wf` 同一判据，本函数是唯一实现（批1100）：
+    shell 侧曾自写第二份解析，只认 4 空格块列表——工作流改写流式后它会
+    静默判"无过滤"（永远要求 run，噪音）；反过来若判据写反就是假绿。
+    """
+    try:
+        pats = trigger_paths(pathlib.Path(wf).read_text(encoding="utf-8"), trigger)
+    except OSError:
+        return 0
+    if not pats:
+        return 0
+    return 0 if any(glob_rx(p).fullmatch(f) for f in files for p in pats) else 1
+
+
 def filter_cases():
     """自检（批1099）：命中文件 / 等于 gitlink / `**` 跨目录 / 零命中必红 / 流式写法。"""
     files = ["rock3-base/os/buildroot/board/a", "rock3-docs/README.md", "README.md"]
@@ -145,6 +185,8 @@ def filter_cases():
     miss = [(3, "paths", "rock3-bse/**")]
     flow = filter_rows('    paths-ignore: ["rock3-docs", "**.md"]\n')
     flow_dead = filter_rows('  push:\n    paths: ["rock3-bse/**"]\n')
+    sample = ('on:\n  push:\n    paths: ["rock3-base/**"]\n  pull_request:\n'
+              '    paths:\n      - "rock3-docs/**"\n  workflow_dispatch:\n')
     return [
         ("路径滤器活性：文件与 gitlink 均放行", not filter_hits(ok_row, files, subs, "w")),
         ("路径滤器活性：** 跨目录命中", not filter_hits([(1, "paths", "**.md")], files, subs, "w")),
@@ -155,6 +197,9 @@ def filter_cases():
         ("路径滤器活性：流式列表也认", len(flow) == 2 and not filter_hits(flow, files, subs, "w")),
         ("路径滤器活性：流式零命中必红",
          any("死滤器" in b for b in filter_hits(flow_dead, files, subs, "w"))),
+        ("路径滤器活性：触发面各取各的",
+         trigger_paths(sample, "push") == ["rock3-base/**"]
+         and trigger_paths(sample, "pull_request") == ["rock3-docs/**"]),
     ]
 
 
@@ -305,3 +350,19 @@ def policy_problems(text, rel):
     if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
         bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
     return bad
+
+
+def main(argv):
+    """CLI：`--touch <workflow.yml> <trigger>`，文件列表走 stdin（触达判据单点）。"""
+    if len(argv) == 3 and argv[0] == "--touch":
+        files = [line.strip() for line in sys.stdin if line.strip()]
+        return touch_exit(argv[1], argv[2], files)
+    print(
+        "用法：workflow_policy.py --touch <workflow.yml> <push|pull_request>（文件列表走 stdin）",
+        file=sys.stderr,
+    )
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

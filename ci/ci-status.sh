@@ -51,6 +51,9 @@ sched_py="$ci_dir/lib/ci_sched.py"
 release_py="$ci_dir/lib/ci_release.py"
 busy_py="$ci_dir/lib/ci_busy.py"
 cache_py="$ci_dir/lib/ci_cache.py"
+# 触达判据件（批1100）：按脚本自身目录定位，不跟 repo_root——自检把 repo_root
+# 重指到夹具仓，判据件仍须是可复核的那一份（否则触达判定退化成"恒触达"）。
+wf_judge="$ci_dir/audit/workflow_policy.py"
 repo_root=$(cd "$ci_dir/.." && pwd)
 # 周程宽限：两倍周期间隔（周一 cron + 实测 5–6h 调度延迟）；入册日也按此宽限，
 # 防"刚入册还没到第一个周期"误报（批421）。

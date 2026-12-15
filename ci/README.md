@@ -199,7 +199,10 @@ workflow 增删改名单，本文件不抄）
 `COVER  本地头 … 缺 … 的 run`（rc 由 0 提为 2）；gate 无 paths-ignore，停在旧头
 永远算缺口。buildroot 是 paths 白名单（批548）：缺席是否合法按改动是否触达其
 `on.push.paths` 判（模式真值读 `.github/workflows/buildroot.yml`，不维护第二份
-名单）——触达且停在旧头才记缺口，纯文档或不相关改动跨过旧头不算；`COVER` 文案
+名单；解析与匹配由 `workflow_policy.py --touch <wf> push` 单点提供，stdin 吃文件
+列表、0=触达/不可判、1=不触达——批1100 收口：shell 侧曾自写一份只认"4 空格块
+列表"的解析，工作流改写行内流式后会静默判成"无过滤"）——触达且停在旧头才记缺口，
+纯文档或不相关改动跨过旧头不算；`COVER` 文案
 按族分述（buildroot 说触发面，每拍腿说文档过滤，批549）。提交 30 分钟内
 且有缺口时先按 workflow 各补一条并重新合并（打印
 `RETRY  本地头 … 覆盖不全（缺 …）`）——索引按 workflow 分别滞后，只数总数会把半覆盖
