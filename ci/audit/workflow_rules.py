@@ -34,6 +34,7 @@ from workflow_graph import graph_problems
 from workflow_filter import (
     filter_problems,
     gate_full_problems,
+    self_path_problems,
     skip_doc_problems,
 )
 from workflow_policy import (
@@ -240,6 +241,7 @@ def workflow_problems(path, root):
     bad.extend(trigger_problems(text, rel))
     bad.extend(skip_doc_problems(text, rel))
     bad.extend(gate_full_problems(text, rel))
+    bad.extend(self_path_problems(text, rel))
     bad.extend(chip_problems(text, rel))
     bad.extend(release_problems(text, rel))
     bad.extend(artifacts_problems(text, rel))

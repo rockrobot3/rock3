@@ -8,7 +8,12 @@ import pathlib
 import windows_scope
 from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
-from workflow_filter import filter_cases, gate_full_problems, skip_doc_problems
+from workflow_filter import (
+    filter_cases,
+    gate_full_problems,
+    self_path_problems,
+    skip_doc_problems,
+)
 from workflow_policy import esp_image_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
@@ -225,6 +230,14 @@ def _live_line_cases():
     gate_ok = 'on:\n  push:\n    branches: [main]\n  pull_request:\n'
     cases.append(("gate 全量零误报",
                   not gate_full_problems(gate_ok, pathlib.Path("gate.yml"))))
+    # 路径白名单流水线必须列自身（批1107）：改了定义没人跑 = 判据改坏要等下次才验证。
+    wf_miss = 'on:\n  push:\n    paths:\n      - "rock3-base"\n'
+    cases.append(("路径白名单缺自身被抓",
+                  any("未含自身" in b
+                      for b in self_path_problems(wf_miss, pathlib.Path("buildroot.yml")))))
+    wf_ok = 'on:\n  push:\n    paths: ["rock3-base", ".github/workflows/buildroot.yml"]\n'
+    cases.append(("路径白名单含自身零误报",
+                  not self_path_problems(wf_ok, pathlib.Path("buildroot.yml"))))
     blk = [
         "    runs-on: ubuntu-latest",
         "    steps:",

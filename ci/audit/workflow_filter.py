@@ -221,6 +221,25 @@ def skip_doc_problems(text, rel):
     return bad
 
 
+def self_path_problems(text, rel):
+    """路径白名单触发的 workflow 必须把自己列进 `push.paths`（批1107）。
+
+    改 workflow 定义本身不会触达它的业务路径——不列自身，改坏的判据要等下一次
+    别的改动才验证；"改了定义没人跑"是本类流水线最该防的假绿（无 paths 的流水线
+    每次推送都跑，不在此列）。
+    """
+    pats = trigger_paths(text, "push")
+    if not pats:
+        return []
+    own = f".github/workflows/{rel.name}"
+    if own in pats:
+        return []
+    return [
+        f"{rel} push.paths 未含自身 {own}"
+        "（改本文件不会触发本线：定义改坏了要等别的改动才验证）"
+    ]
+
+
 def filter_cases():
     """自检（批1099/1100）：活性四例 + 流式两例 + 触发面各取各的一例。"""
     files = ["rock3-base/os/buildroot/board/a", "rock3-docs/README.md", "README.md"]
