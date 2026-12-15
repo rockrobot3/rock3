@@ -13,6 +13,25 @@ from workflow_common import jobs_of
 
 SOC_LEDGER = "ci/baseline/soc-coverage.txt"
 
+# 通用面作业（批1088）：它们在流水线里真跑，但**不验具体芯片**——宿主等价面、
+# 装配演练、健康面集成、跨架构对拍都属于这一类。芯片行的语义是"谁在逐芯片
+# 验它"，把通用面写进来看着像有覆盖，实际把账说假了（本仓真实事故：账上曾把
+# autonomy-face / sim-chain / buildroot-assembly 记到 esp32 / rk3566 名下）。
+# 判据只拦这张表里的名字：语义是否切题无法机器判定，但"哪些是通用面"可以。
+SOC_GENERIC = {
+    "host-windows": "宿主等价面（Windows），不是芯片",
+    "host-macos": "宿主等价面（macOS），不是芯片",
+    "autonomy-face": "自治健康面集成（宿主 x86_64），不按芯片归属",
+    "ipct003": "跨架构对拍（宿主条件 + QEMU），不按芯片归属",
+    "sim-assemble": "装配演练（宿主），不验芯片",
+    "sim-chain": "全链闭环演练（宿主），不验芯片",
+    "buildroot-assembly": "rr3-pack 装配冒烟（宿主），不验芯片",
+    "matrix": "点验矩阵出数（人工搬运），不是判据",
+    "distro-smoke": "发行版冒烟（宿主容器），不按芯片归属",
+    "install-smoke": "装机冒烟（宿主 arm64 容器），不按芯片归属",
+    "ota-sign": "OTA 签名冒烟（宿主编排），不按芯片归属",
+}
+
 
 def soc_job_names(root):
     """全部 workflow 的 job 名集合：台账里的覆盖腿按名字在此验在场。"""
@@ -28,8 +47,9 @@ def soc_spec_problems(where, spec, jobs):
     `where` 是 `账:行号`（文案要能直接跳到出错那一行）；`jobs` 是全流水线 job 名
     集合。批1087 收口 `exempt:` 那一路：它只认"理由非空"，写了不存在的钻取也
     照过（本仓真实事故：Pi 行曾写"gate ①b 的 pi4b / pi4b-host / pi4b-solo
-    drills"，`ci/` 下根本没有这三样）。豁免只能是"指名谁真的在验"——例如 Pi
-    表由 gate 的 `conventions` 作业经 rrd 装载期用例（真仓平台册）验。
+    drills"，`ci/` 下根本没有这三样）。批1088 再收口"通用面冒充芯片覆盖"：
+    [`SOC_GENERIC`] 里的作业真跑但不验芯片，写进芯片行就是把账说假（事故：
+    autonomy-face / sim-chain / buildroot-assembly 曾被记到 esp32 / rk3566 名下）。
     """
     kind, _, rest = spec.partition(":")
     kind, rest = kind.strip(), rest.strip()
@@ -41,11 +61,17 @@ def soc_spec_problems(where, spec, jobs):
     legs = [s.strip() for s in rest.split(",") if s.strip()]
     if not legs:
         return [f"{where} `jobs:` 后须至少列一条覆盖腿"]
-    return [
+    bad = [
         f"{where} 覆盖腿 {l} 在流水线里不存在（job 已删或改名，台账过期）"
         for l in legs
         if l not in jobs
     ]
+    bad.extend(
+        f"{where} 覆盖腿 {l} 是通用面（{SOC_GENERIC[l]}），不构成芯片覆盖"
+        for l in legs
+        if l in SOC_GENERIC
+    )
+    return bad
 
 
 def soc_ledger_problems(root):

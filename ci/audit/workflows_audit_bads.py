@@ -8,9 +8,9 @@ from workflow_rules import audit
 
 
 def _soc_bads(root):
-    """芯片覆盖账四例（批1085 立账，批1086 收紧行形，批1087 收口豁免）：账缺行
-    → 点名；腿名不存在 → 点名（自由文本时代这条抓不到）；旧 `exempt:` 行形 →
-    判非法（豁免必须指名谁在验）；补成合法行 → 不误报。"""
+    """芯片覆盖账五例（批1085 立账，1086 收紧行形，1087 收口豁免，1088 收口通用
+    面）：账缺行 → 点名；腿名不存在 → 点名（自由文本时代抓不到）；旧 `exempt:`
+    行形 → 判非法；通用面作业（host-macos）→ 判非芯片覆盖；补成合法行 → 不误报。"""
     sub = root / "soccase"
     wf = sub / ".github" / "workflows"
     wf.mkdir(parents=True)
@@ -18,6 +18,8 @@ def _soc_bads(root):
         "name: g\non:\n  push:\n    branches: [main]\n"
         "concurrency:\n  group: g\njobs:\n"
         "  demo-leg:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    steps:\n      - run: echo hi\n"
+        "  host-macos:\n    runs-on: macos-latest\n    timeout-minutes: 5\n"
         "    steps:\n      - run: echo hi\n",
         encoding="utf-8",
     )
@@ -33,8 +35,10 @@ def _soc_bads(root):
     stale = audit(sub)
     led.write_text("demo | exempt: 某理由（写了不存在的钻取也照过）\n", encoding="utf-8")
     ex = audit(sub)
+    led.write_text("demo | jobs: host-macos\n", encoding="utf-8")
+    gen = audit(sub)
     led.write_text("demo | jobs: demo-leg\n", encoding="utf-8")
-    return miss, stale, ex, audit(sub)
+    return miss, stale, ex, gen, audit(sub)
 
 
 def _doc_table_bads(root):

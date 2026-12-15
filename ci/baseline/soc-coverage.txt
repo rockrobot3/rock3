@@ -1,4 +1,4 @@
-# 芯片表 ↔ 流水线覆盖账（判据 ci/audit/workflow_rules.soc_ledger_problems；批1085 立账，批1086 收紧行形，批1087 收口豁免）。
+# 芯片表 ↔ 流水线覆盖账（判据 ci/audit/soc_ledger.py；批1085 立账，1086 收紧行形，1087 收口豁免，1088 收口"通用面冒充芯片覆盖"）。
 #
 # 为什么一张账：`rock3-hardware/soc/*.toml` 是"每个芯片平台都是独立开发板、每平台环境
 # 都要在流水线验证"这条核心工程思想的实体面，但此前没有任何判据把"表在"与"流水线真
@@ -8,13 +8,19 @@
 # 每条腿逐名在 .github/workflows/*.yml 的 job 里验在场（腿删了/改名了，台账即过期，门
 # 立刻红）。**没有"豁免"行形**（批1087 收口）：`exempt: <理由>` 只认"理由非空"，写了
 # 根本不存在的钻取也照过——本仓真实事故：Pi 行曾写"gate ①b 的 pi4b / pi4b-host /
-# pi4b-solo drills"，`ci/` 下并无此物。豁免只能写成"谁在验"，说不清就是没覆盖。
-esp32 | jobs: esp32-gates, esp32-classic-aux, autonomy-face, firmware
+# pi4b-solo drills"，`ci/` 下并无此物。
+#
+# 行内只列**逐芯片验它的腿**（批1088 收口）：宿主等价面（host-windows/host-macos）、
+# 装配与演练面（sim-assemble/sim-chain/buildroot-assembly）、健康面集成（autonomy-face）、
+# 跨架构对拍（ipct003）、装机/发行/签名冒烟（install-smoke/distro-smoke/ota-sign）与
+# 出数矩阵（matrix）都真跑，但**不验具体芯片**——写进芯片行会把账说假（事故：这三样
+# 曾被记到 esp32 / rk3566 名下）。通用面清单见判据件 `SOC_GENERIC`。
+esp32 | jobs: esp32-gates, esp32-classic-aux, firmware
 esp32s3 | jobs: esp32-gates, firmware
-rk3566 | jobs: arm64-deb, rk3566-onboard, buildroot-assembly, sim-chain
+rk3566 | jobs: arm64-deb, rk3566-onboard
 # Pi 是宿主/板端点形态：不经交叉工具链、仓内无独立芯片构建腿（真板取证待硬件）。
 # 本行指"验这张表"的作业——gate 的 conventions 跑 ①b 全量测试，其中 rrd 装载期
 # 用例走真仓平台册（profile/tests/surgery_pins.rs 的 pi_adc_set_rej 按
-# raspberry-pi-4.toml 判）。
+# raspberry-pi-4.toml 判）。aarch64 构建面另有 arm64-deb，但不是 Pi 专属腿。
 raspberry-pi-4 | jobs: conventions
 spacemit-k1 | jobs: cross-artifacts, riscv-image

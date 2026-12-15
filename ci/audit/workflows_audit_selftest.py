@@ -105,6 +105,8 @@ def _extra_cases(bads):
          ("覆盖腿 no-such-leg 在流水线里不存在（job 已删或改名，台账过期）",)),
         ("soc_blank", "旧豁免行形被判非法被抓",
          ("行形须 `<芯片> | jobs:", "豁免不写自由文本")),
+        ("soc_gen", "通用面作业冒充芯片覆盖被抓",
+         ("覆盖腿 host-macos 是通用面", "不构成芯片覆盖")),
         ("gate", "门禁主线入口被削被抓", ("缺判据入口 ci/check.sh",)),
         ("unreg", "自检步未入册被抓",
          ("未入 GATE_STEPS", "fake-selftest")),
@@ -267,7 +269,7 @@ def self_test():
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bad10, bad11 = _unreg_bads(root, wf)
         doc_miss, doc_ok = _doc_table_bads(root)
-        soc_miss, soc_leg, soc_blank, soc_ok = _soc_bads(root)
+        soc_miss, soc_leg, soc_blank, soc_gen, soc_ok = _soc_bads(root)
         bads = {
             "tags": bad2,
             "anon": bad3,
@@ -277,6 +279,7 @@ def self_test():
             "soc_miss": soc_miss,
             "soc_leg": soc_leg,
             "soc_blank": soc_blank,
+            "soc_gen": soc_gen,
             "soc_ok": soc_ok,
             "doc_ok": doc_ok,
             "gate": bad5,
