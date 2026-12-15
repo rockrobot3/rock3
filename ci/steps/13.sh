@@ -181,6 +181,14 @@ hyg_includes() {
   fi
 }
 
+hyg_syntax() { # 脚本语法门（批1110）：全部追踪 .sh（含叶仓）bash -n，单点在平台脚本
+  local out rc
+  out="$(bash ci/platform/sh-syntax.sh 2>&1)"
+  rc=$?
+  printf '%s\n' "$out"
+  [ "$rc" -eq 0 ] || hyg_fail=1
+}
+
 rr3_step_13() {
   hyg_fail=0
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -190,6 +198,7 @@ rr3_step_13() {
     hyg_expansion
     hyg_commits
     hyg_includes
+    hyg_syntax
   else
     printf 'SKIP  ⑬ 非 git 工作树——仓面卫生门不执行\n'
   fi

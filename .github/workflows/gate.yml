@@ -285,13 +285,11 @@ jobs:
       - name: 取 base ref（基线审计比对点）
         if: github.event_name == 'pull_request'
         run: git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
-      - name: bash 语法检查（全部追踪 .sh）
-        run: |
-          fail=0
-          while IFS= read -r f; do
-            bash -n "$f" || { echo "SYNTAX FAIL $f"; fail=1; }
-          done < <(git -c core.quotepath=false ls-files '*.sh')
-          [ "$fail" -eq 0 ] && echo "全部脚本语法通过"
+      - name: bash 语法检查（全部追踪 .sh，含叶仓）
+        # 枚举单点 `ci/platform/sh-syntax.sh`（批1110）：原内联 `git ls-files '*.sh'`
+        # 只是伞仓索引，拆叶仓后的叶脚本（rock3-tools/deploy、rock3-base/os 等）
+        # 根本不在扫面里——写坏了只能等"跑到它"才炸。本地 ⑬ 调同一脚本。
+        run: bash ci/platform/sh-syntax.sh
       # 出厂轨守护壳自检（批475）：重启/退出/日志/控制台都是行为面，宿主可跑。
       # 放快反馈面：判据漂移不必等小时级镜像才显形（批474 首次红即此例漏在镜像侧）。
       # 外层时限（批669）：自检起子进程，真挂死时曾把整个 scripts 作业拖到 10min
