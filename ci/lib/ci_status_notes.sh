@@ -158,13 +158,32 @@ rr3_verdict_report() { # <merged.json> <sha> [audit]
 # 五芯片具名腿实测校验（批479）：run 绿只证明"跑过的都绿"，不证明"该跑的腿都
 # 跑了"——腿被 `if:` 或改名静默跳过时 platforms 仍可 success。按显示名前缀配对
 # （判据住 ci_verdict.chip_legs），缺一条即未定。取数失败同样未定，绝不读成绿。
+# 纯文档推送的 platforms 缺席合法判定（批1098）：文档住叶仓后伞仓只多一行
+# `rock3-docs` gitlink，platforms 的 paths-ignore 会合法跳过整条腿——这不是
+# "覆盖未定"，是"本拍没有该跑的平台面"。判据只认头本身（父提交差分全为文档
+# 面）；多提交推送或差分不可读时仍按未定（fail-closed）。抽成函数守住 ⑫ 的
+# "生产函数 ≤50 行"（chip_note 加这段后到 56 行被当场抓红）。
+chip_doc_skip() {
+  local base=""
+  if [ -n "$qlocal" ]; then
+    base=$(git -C "$repo_root" rev-parse -q --verify "${qlocal}^" 2>/dev/null || true)
+  fi
+  if [ -n "$base" ] && git -C "$repo_root" -c core.quotepath=false diff --name-only \
+    "$base" "$qlocal" 2>/dev/null | rr3_only_docs; then
+    printf 'CHIPS  纯文档推送（platforms 按 paths-ignore 跳过；按缺口记，不是缺腿）\n'
+    return 0
+  fi
+  printf 'CHIPS  未见 platforms run（未定）\n'
+  return 2
+}
+
 chip_note() { # <merged.json>；缺腿/取不到数返回 2
   local merged=$1 rid out st crc=0 phead caveat=""
   rid=$(python3 "$verdict_py" --latest-id platforms "$merged" 2>/dev/null)
   st=$(python3 "$verdict_py" --latest-status platforms "$merged" 2>/dev/null)
   if [ -z "$rid" ]; then
-    printf 'CHIPS  未见 platforms run（未定）\n'
-    return 2
+    chip_doc_skip
+    return $?
   fi
   if ! fetch_json_soft \
     "https://api.github.com/repos/${repo}/actions/runs/${rid}/jobs?per_page=50" \

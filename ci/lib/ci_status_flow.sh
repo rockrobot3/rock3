@@ -26,7 +26,7 @@ rr3_only_docs() {
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     case "$f" in
-      rock3-docs/*|*.md) ;;
+      rock3-docs|rock3-docs/*|*.md) ;;
       *) return 1 ;;
     esac
   done

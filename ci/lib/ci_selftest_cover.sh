@@ -23,6 +23,15 @@ st_cover_cases() { # <夹具目录>
     printf 'FAIL  self-test/纯文档改动缺席合法（非文档判定）\n'
     st_fail=1
   fi
+  # 子模块 gitlink（批1098）：文档住叶仓后伞仓的文档改动只有这一行，漏认即
+  # 纯文档推送被当成"覆盖未定"。
+  printf 'rock3-docs\n' >"$d/files-gitlink.txt"
+  if rr3_only_docs <"$d/files-gitlink.txt"; then
+    printf 'PASS  self-test/文档 gitlink 行缺席合法\n'
+  else
+    printf 'FAIL  self-test/文档 gitlink 行缺席合法（裸 rock3-docs 未认）\n'
+    st_fail=1
+  fi
   if rr3_only_docs <"$d/files-code.txt"; then
     printf 'FAIL  self-test/非文档改动要求该腿有 run（被判成纯文档）\n'
     st_fail=1
