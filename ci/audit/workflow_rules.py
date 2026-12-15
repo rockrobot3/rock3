@@ -281,13 +281,16 @@ def missing_workflows(wf_dir):
 
 
 def doc_table_problems(root, wf_dir):
-    r"""文档作业表 ↔ workflow 文件对表（批1080）：每个 `*.yml` 须在
-    `process/ci-workflows.md` 的作业表里有自己的一行。
+    r"""文档作业表 ↔ workflow 文件双向对表（批1080 立表向，批1091 补反向）：
+    每个 `*.yml` 须在 `process/ci-workflows.md` 的作业表里有自己的一行，且文档
+    表里每一行的 `*.yml` 都必须真有对应文件。
 
     为什么需要：2026-12-01 批489 实证过同型缺口（`release-anon.yml` 整行缺失，
     正文却在数"七条流水线"），而结构审计只钉 `REQUIRED_JOBS` 的 job 名——
-    新增一条 workflow 忘了入册，不会有任何门变红。判据只认表格行形态
-    （竖线 + 反引号包住的文件名 + 竖线），正文顺带提及不算登记。
+    新增一条 workflow 忘了入册，不会有任何门变红。反向同样会漂：workflow 删了
+    或改名了，文档里那一行还在，读者照着文档去找一个不存在的文件（批1080 首版
+    只做表向，是单向门）。判据只认表格行形态（竖线 + 反引号包住的文件名 +
+    竖线），正文顺带提及不算登记。
     文档缺（未检出闭源叶 `docs-closed`，CI 侧检出会略过它）时返回空：
     CLI 另打 `SKIP` 行明说，不冒充已核。
     """
@@ -295,12 +298,22 @@ def doc_table_problems(root, wf_dir):
     if not doc.is_file():
         return []
     text = doc.read_text(encoding="utf-8")
-    return [
-        f"{p.name} 未在 process/ci-workflows.md 的作业表登记"
+    files = sorted(p.name for p in wf_dir.glob("*.yml"))
+    bad = [
+        f"{p} 未在 process/ci-workflows.md 的作业表登记"
         "（新 workflow 须同批入册：见该文件作业表行形）"
-        for p in sorted(wf_dir.glob("*.yml"))
-        if not re.search(r"^\|\s*`" + re.escape(p.name) + r"`\s*\|", text, re.M)
+        for p in files
+        if not re.search(r"^\|\s*`" + re.escape(p) + r"`\s*\|", text, re.M)
     ]
+    known = set(files)
+    for i, line in enumerate(text.splitlines(), 1):
+        m = re.match(r"^\|\s*`([A-Za-z0-9_.-]+\.yml)`\s*\|", line)
+        if m and m.group(1) not in known:
+            bad.append(
+                f"process/ci-workflows.md:{i} 行 `{m.group(1)}` 在 .github/workflows/ "
+                "不存在（过期行：删行或补文件，别让文档指着空气）"
+            )
+    return bad
 
 
 def audit(root):
