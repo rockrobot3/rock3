@@ -98,10 +98,20 @@ def skip_doc_problems(text, rel):
     hosts 批518 从 platforms 拆出时漏进本表（批524）：拆分只搬了 job，没搬"纯文档
     不拉起宿主腿"这条约束——删掉它的 paths-ignore 不会有任何判据报警，只会让每次
     文档提交白等一轮 macOS 执行位。
+
+    批1097 补**子模块 gitlink 那一行**：文档自 2026-12 起住 `rock3-docs` 叶仓，
+    伞仓只看得见 `rock3-docs` 这一行 gitlink——`rock3-docs/**` 匹配不到它，
+    纯文档推送照样拉起 19 分钟的芯片腿（2026-12-16 实证：计划册落册头跑了五线）。
     """
     if rel.name not in ("integration.yml", "platforms.yml", "hosts.yml"):
         return []
     lines = text.splitlines()
+    need = [
+        ("paths-ignore", "paths-ignore"),
+        ("rock3-docs/**", "rock3-docs/**"),
+        ('"rock3-docs"', '"rock3-docs"（子模块 gitlink：文档改动在伞仓只表现为这一行）'),
+        ("**.md", "**.md"),
+    ]
     bad = []
     for trig in ("push", "pull_request"):
         idx = next((i for i, l in enumerate(lines) if l.rstrip() == f"  {trig}:"), None)
@@ -109,8 +119,7 @@ def skip_doc_problems(text, rel):
             bad.append(f"{rel} 缺 {trig} 触发")
             continue
         block = trigger_block(lines, idx)
-        missing = [k for k in ("paths-ignore", "rock3-docs/**", "**.md")
-                   if not live_needle(block, k)]
+        missing = [label for needle, label in need if not live_needle(block, needle)]
         if missing:
             bad.append(f"{rel} {trig} 触发缺 {', '.join(missing)}（纯文档应跳过）")
     return bad

@@ -197,6 +197,17 @@ def _live_line_cases():
     perr = skip_doc_problems(trig, pathlib.Path("hosts.yml"))
     cases.append(("注释掉的 paths-ignore 不算跳过面",
                   any("push 触发缺 paths-ignore" in b for b in perr)))
+    # 子模块化后的新洞（批1097）：只有 `rock3-docs/**` 而缺裸 gitlink 行时，
+    # 纯文档推送会照样拉起 19 分钟芯片腿——必须点名。
+    old_list = (
+        "on:\n  push:\n"
+        '    paths-ignore: ["rock3-docs/**", "**.md"]\n'
+        "  pull_request:\n"
+        '    paths-ignore: ["rock3-docs/**", "**.md"]\n'
+    )
+    gerr = skip_doc_problems(old_list, pathlib.Path("platforms.yml"))
+    cases.append(("缺 gitlink 跳过行被抓",
+                  any('"rock3-docs"（子模块 gitlink' in b for b in gerr)))
     blk = [
         "    runs-on: ubuntu-latest",
         "    steps:",

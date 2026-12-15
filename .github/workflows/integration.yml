@@ -7,9 +7,9 @@ on:
     branches: [main, "dev/**"]
     # 纯文档改动跳过集成面：文档门 ⑤ 在 gate；sim/distro/matrix 对 rock3-docs/** 与
     # *.md 零敏感，全量跑是白烧（2026-11-17 结构治理）。
-    paths-ignore: ["rock3-docs/**", "**.md"]
+    paths-ignore: ["rock3-docs/**", "rock3-docs", "**.md"]
   pull_request:
-    paths-ignore: ["rock3-docs/**", "**.md"]
+    paths-ignore: ["rock3-docs/**", "rock3-docs", "**.md"]
   workflow_dispatch:
 permissions:
   contents: read
