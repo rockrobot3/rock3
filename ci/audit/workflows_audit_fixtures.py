@@ -30,6 +30,7 @@ def _write_bad(wf):
         "name: bad\non:\n  push:\njobs:\n  b:\n    runs-on: ubuntu-latest\n"
         "    needs: [nope]\n"
         "    steps:\n      - uses: actions/checkout@v5\n"
+        "        with:\n          submodules: recursive\n"
         "      - uses: dtolnay/rust-toolchain@stable\n"
         "      - uses: Swatinem/rust-cache@v2\n"
         "      - run: echo hi\n        continue-on-error: true\n",

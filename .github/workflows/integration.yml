@@ -40,7 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       # 构建全程在 rust:bookworm 容器内（distro-smoke.sh 用镜像自带 rustc + 容器内
       # /tmp/rr3-target），宿主侧不编一行 Rust——不装宿主工具链、不挂 rust-cache
       #（2026-11-17 治理：宿主钉版与缓存对容器内构建零命中，纯烧起步时间）。
@@ -65,7 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -87,7 +89,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -118,7 +121,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - name: 静态点验（默认非 strict）
         uses: ./.github/actions/guarded-run
         with:
@@ -134,7 +138,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -162,7 +167,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -188,7 +194,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -219,7 +226,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"

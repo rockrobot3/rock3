@@ -48,7 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: oras-project/setup-oras@v2
       # 签名面匿名可读（.sig 是公开仓的普通 tag）：把"签了没验"补上；身份约束固定
       # canonical 仓（ci/lib/release-verify.sh 的 SIG_ID_RE），不在工作流放宽。

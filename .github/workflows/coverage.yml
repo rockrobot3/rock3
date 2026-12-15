@@ -43,7 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -114,7 +115,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"

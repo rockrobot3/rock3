@@ -39,8 +39,9 @@ jobs:
       # 豁免表会整体判失效而误红）。其余作业保持缺省深度以省时间。
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
           fetch-depth: 0
+      - uses: ./.github/actions/submodules
       # 工具链显式钉版 1.100.1（编译器基线，不依赖 runner 镜像预装版本）；
       # components 显式声明，不依赖 runner 镜像预装的 clippy/rustfmt。
       - uses: dtolnay/rust-toolchain@stable
@@ -107,7 +108,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -137,7 +139,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -166,7 +169,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -206,7 +210,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -272,9 +277,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
           # 基线审计要读 base ref 的同名文件；浅克隆会让 git show 失败。
           fetch-depth: 0
+      - uses: ./.github/actions/submodules
       # PR 的 base ref 默认不在 checkout 的 refs 里；显式取一次，供审计比对。
       - name: 取 base ref（基线审计比对点）
         if: github.event_name == 'pull_request'

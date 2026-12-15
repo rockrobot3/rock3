@@ -47,7 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       # 基线门（与 check.sh ⑨ 同脚本同基线）：漏注释的 unsafe 在周程再红一次，
       # 不依赖"最后一次推送恰好跑过门禁"。
       - name: unsafe 基线门（生产面每处 unsafe 必须有 SAFETY 前言）

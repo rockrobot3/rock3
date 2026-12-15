@@ -157,9 +157,14 @@ def trigger_problems(text, rel):
 
 
 def policy_problems(text, rel):
-    """权限与失败显形：最小权限面 + 不得掩码失败。"""
+    """权限与失败显形：最小权限面 + 不得掩码失败 + 子模块检出须走重试动作。"""
     bad = []
     for i, line in enumerate(text.splitlines(), 1):
+        if re.match(r"^\s*submodules:\s*recursive\s*$", line):
+            bad.append(
+                f"{rel}:{i} submodules: recursive（外部可达性无重试：一次超时整腿即死）"
+                "——改用 `submodules: false` + `- uses: ./.github/actions/submodules`（批1094/1095）"
+            )
         m = CONTINUE_ON_ERROR.match(line)
         if not m:
             continue

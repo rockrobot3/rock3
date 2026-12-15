@@ -75,6 +75,9 @@ def _cases(bad):
     ]
     cases = [(name, any(all(s in b for s in must) for b in bad))
              for name, must in rows]
+    # 子模块检出必须走重试动作（批1095）：recursive 一次超时就把整腿判死。
+    cases.append(("子模块递归检出被抓",
+                  any("submodules: recursive" in b and "actions/submodules" in b for b in bad)))
     cases.append(("好例零误报", not any("good.yml" in b for b in bad)))
     return cases
 

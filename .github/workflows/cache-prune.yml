@@ -54,7 +54,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - name: 按无生产者键清单出清缓存
         env:
           GITHUB_TOKEN: ${{ github.token }}

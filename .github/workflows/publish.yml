@@ -58,7 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -147,7 +148,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
@@ -209,7 +211,8 @@ jobs:
       # 合并腿从未在 main 面被执行过）。
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta
         run: >-
@@ -302,7 +305,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       # 版本门（2026-11-27 批142 补齐）：本 job 与 build 腿并行且只判 refs/tags/v，
       # 若不在这里调版本门，一个与 VERSION 不同源/未指向 release 提交的 v* 标签
       # 会让 build 腿红、firmware 腿照推——发布面版本纪律被绕开。同一单点
@@ -477,7 +481,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - name: 版本门 + 发布标签（tag 与 VERSION 同源且指向 release 提交）
         id: meta
         run: >-
@@ -573,7 +578,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      - uses: ./.github/actions/submodules
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
