@@ -31,10 +31,13 @@ import windows_scope
 from soc_ledger import soc_ledger_problems
 from workflow_common import jobs_of, live_needle
 from workflow_graph import graph_problems
+from workflow_filter import (
+    filter_problems,
+    gate_full_problems,
+    skip_doc_problems,
+)
 from workflow_policy import (
     esp_image_problems,
-    filter_problems,
-    skip_doc_problems,
     policy_problems,
     step_problems,
     trigger_problems,
@@ -236,6 +239,7 @@ def workflow_problems(path, root):
     bad = uses_problems(text, str(rel))
     bad.extend(trigger_problems(text, rel))
     bad.extend(skip_doc_problems(text, rel))
+    bad.extend(gate_full_problems(text, rel))
     bad.extend(chip_problems(text, rel))
     bad.extend(release_problems(text, rel))
     bad.extend(artifacts_problems(text, rel))

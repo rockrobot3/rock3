@@ -42,10 +42,10 @@ rr3_touch_wf() { # <workflow.yml> <from> <to>
   # 下游按 rock3-docs/* 判文档会失配——中文文档被当成代码（批565 真跑抓到）。
   files=$(git -C "$repo_root" -c core.quotepath=false diff --name-only "$from" "$to" 2>/dev/null) || return 0
   [ -n "$files" ] || return 1
-  # 解析与触达判据住在 audit 侧单点（批1100）：本处曾自写一份只认"4 空格块列表"
-  # 的解析，工作流改写行内流式后它会静默判成"无过滤"——永远要求一条 run（噪音），
-  # 反过来写错方向就是假绿。判据件按 ci_dir 定位（wf_judge，自检重指 repo_root 也不
-  # 影响）；判据件缺失时按触达处理（fail-closed）。
+  # 解析与触达判据住在 audit 侧单点（批1100；批1106 拆到 workflow_filter.py）：本处
+  # 曾自写一份只认"4 空格块列表"的解析，工作流改写行内流式后它会静默判成"无过滤"——
+  # 永远要求一条 run（噪音），反过来写错方向就是假绿。判据件按 ci_dir 定位（wf_judge，
+  # 自检重指 repo_root 也不影响）；判据件缺失时按触达处理（fail-closed）。
   [ -f "${wf_judge:-}" ] || return 0
   printf '%s\n' "$files" | python3 "$wf_judge" --touch "$wf" push
 }

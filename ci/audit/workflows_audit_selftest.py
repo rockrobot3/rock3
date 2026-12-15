@@ -8,7 +8,8 @@ import pathlib
 import windows_scope
 from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
-from workflow_policy import esp_image_problems, filter_cases, skip_doc_problems
+from workflow_filter import filter_cases, gate_full_problems, skip_doc_problems
+from workflow_policy import esp_image_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
     _doc_table_bads,
@@ -216,6 +217,14 @@ def _live_line_cases():
     pub_ok = pub + '    paths-ignore: ["rock3-docs/**", "rock3-docs", "**.md"]\n'
     cases.append(("publish 纯文档跳过齐备零误报",
                   not skip_doc_problems(pub_ok, pathlib.Path("publish.yml"))))
+    # gate 的相反方向（批1106）：跳过关在别的流水线是省时，在 gate 是文档门失守。
+    gate_bad = 'on:\n  push:\n    branches: [main]\n    paths-ignore: ["**.md"]\n'
+    cases.append(("gate 设路径过滤被抓",
+                  any("不得设 paths-ignore" in b
+                      for b in gate_full_problems(gate_bad, pathlib.Path("gate.yml")))))
+    gate_ok = 'on:\n  push:\n    branches: [main]\n  pull_request:\n'
+    cases.append(("gate 全量零误报",
+                  not gate_full_problems(gate_ok, pathlib.Path("gate.yml"))))
     blk = [
         "    runs-on: ubuntu-latest",
         "    steps:",
