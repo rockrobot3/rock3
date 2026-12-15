@@ -80,6 +80,11 @@ jobs:
   # 信息缺 [buildroot-full] 时本 job 红并点名补法（机制住 ci/platform/buildroot-scope.sh，
   # 自检在 gate 的 scripts 腿每次跑；判据脚本自身不在触发面，批557）。伞仓只按
   # `rock3-base` gitlink 触发，叶仓内容由判定脚本展开差集。
+  #
+  # 本文件自身属镜像面（判据 `\.github/workflows/buildroot\.yml$`）：**改它就要带
+  # `[buildroot-full]`**——2026-12-16 批1095 把子模块检出改成有界重试动作时漏标记，
+  # scope 当场红并给出补法，属守卫按设计生效（不是漂移）。改检出机制虽不改变镜像
+  # 字节，但工作流能改镜像的构建步骤，策略上仍按"触及"对待。
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
