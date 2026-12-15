@@ -26,6 +26,7 @@
 """
 
 import argparse
+import fnmatch
 import pathlib
 import re
 import sys
@@ -126,22 +127,30 @@ def rr3_leaf_gaps(root):
 
 
 def rr3_roster_gaps(root):
-    """判据件名册 ↔ 实体（批1081）：`ci/lib/*.sh|*.py` 每件都必须在
-    `ci/README.md` 里按名登记。
+    """判据件名册 ↔ 实体（批1081 立 `ci/lib`，批1082 扩 `ci/audit`）：
+    两片的判据件都要在 `ci/README.md` 里可查——按名，或按 `前缀*.py` 归族登记。
 
     与"叶名册 ↔ 叶门禁"同型：名册漏项不会让任何判据变红，只让那个件在
-    文档面"不存在"——实测 10 片漏登（`case_ring.py`、`leaf_*.py` 四件、
-    `release-verify.manifest.sh` 等，全是历次拆件产物：拆出来就没回头入册）。
-    反向不判：README 可以描述别的东西，登记表只是名册的下界。
+    文档面"不存在"——实测 `ci/lib` 漏登十件、`ci/audit` 漏登六件，共同形态
+    都是**拆件产物**（拆出来就没回头入册）。归族登记（`metrics*.py`）是
+    既定写法，故通配 token 也认；反向不判：README 可以描述别的东西。
     """
     doc = root / "ci" / "README.md"
     if not doc.is_file():
         return ["缺 ci/README.md（判据件名册分母缺失，无从对表）"]
     text = doc.read_text(encoding="utf-8", errors="replace")
-    return [
-        f"ci/lib/{p.name} 未在 ci/README.md 登记（名册漏项：判据件拆出即须同批入册）"
+    wild = [t for t in re.findall(r"`([A-Za-z0-9_.*-]+\.(?:sh|py))`", text) if "*" in t]
+    files = [
+        p
         for p in sorted((root / "ci" / "lib").glob("*"))
-        if p.is_file() and p.suffix in (".sh", ".py") and p.name not in text
+        if p.is_file() and p.suffix in (".sh", ".py")
+    ]
+    files += [p for p in sorted((root / "ci" / "audit").glob("*.py")) if p.is_file()]
+    return [
+        f"{p.relative_to(root)} 未在 ci/README.md 登记"
+        "（名册漏项：判据件拆出即须同批入册，或用 `前缀*.py` 归族登记）"
+        for p in files
+        if p.name not in text and not any(fnmatch.fnmatch(p.name, w) for w in wild)
     ]
 
 
@@ -191,8 +200,8 @@ def self_test():
             "python3 ci/audit/good.py\nbash ci/leaves/rock3-leaf.sh\n", encoding="utf-8"
         )
         (root / "ci/audit/good.py").write_text("print(1)\n", encoding="utf-8")
-        # 判据件名册分母（批1081）：基线给一份空名册，ci/lib 此时为空 → 零缺口。
-        (root / "ci/README.md").write_text("# ci\n", encoding="utf-8")
+        # 判据件名册分母（批1081/1082）：基线名册登记好夹具件，两片此时无缺口。
+        (root / "ci/README.md").write_text("# ci\n\n`good.py`\n", encoding="utf-8")
         (root / ".gitmodules").write_text(
             '[submodule "rock3-leaf"]\n\tpath = rock3-leaf\n\turl = x\n', encoding="utf-8"
         )
@@ -212,12 +221,24 @@ def self_test():
         loose = root / "ci/lib/loose.sh"
         loose.write_text("#!/bin/sh\n", encoding="utf-8")
         check(root, {}, ["未在 ci/README.md 登记"], "判据件名册漏项点名")
-        (root / "ci/README.md").write_text("# ci\n\n`loose.sh`\n", encoding="utf-8")
+        (root / "ci/README.md").write_text("# ci\n\n`good.py`\n`loose.sh`\n", encoding="utf-8")
         got = audit(root, {})
         roster_ok = not any("未在 ci/README.md 登记" in line for line in got)
         print(f"{'PASS' if roster_ok else 'FAIL'}  自检：名册补齐后不再点名（命中 {len(got)} 条）")
         ok = ok and roster_ok
         loose.unlink()
+        # 审计片同判（批1082）+ 归族登记：`probe*.py` 覆盖 probe_a.py
+        probe = root / "ci/audit/probe_a.py"
+        probe.write_text("print(3)\n", encoding="utf-8")
+        check(root, {}, ["ci/audit/probe_a.py 未在 ci/README.md 登记"], "审计件名册漏项点名")
+        (root / "ci/README.md").write_text(
+            "# ci\n\n`good.py`\n\n`probe*.py`\n", encoding="utf-8"
+        )
+        got = audit(root, {})
+        glob_ok = not any("未在 ci/README.md 登记" in line for line in got)
+        print(f"{'PASS' if glob_ok else 'FAIL'}  自检：归族登记放行（命中 {len(got)} 条）")
+        ok = ok and glob_ok
+        probe.unlink()
         (root / "ci/check.sh").unlink()
         check(root, {"ci/audit/orphan.py": "临时豁免"}, ["入口缺失"], "入口缺失 fail-closed")
     return 0 if ok else 1
