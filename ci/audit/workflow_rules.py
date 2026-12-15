@@ -38,6 +38,7 @@ from workflow_filter import (
     skip_doc_problems,
 )
 from workflow_policy import (
+    dispatch_problems,
     esp_image_problems,
     policy_problems,
     step_problems,
@@ -242,6 +243,7 @@ def workflow_problems(path, root):
     bad.extend(skip_doc_problems(text, rel))
     bad.extend(gate_full_problems(text, rel))
     bad.extend(self_path_problems(text, rel))
+    bad.extend(dispatch_problems(text, rel))
     bad.extend(chip_problems(text, rel))
     bad.extend(release_problems(text, rel))
     bad.extend(artifacts_problems(text, rel))

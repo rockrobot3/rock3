@@ -9,9 +9,9 @@ from workflow_catalog import MAX_JOBS
 
 
 def _write_good(wf):
-    """写入 good.yml 零误报夹具。"""
+    """写入 good.yml 零误报夹具（含 workflow_dispatch：门禁腿须可手动补拍，批1109）。"""
     (wf / "good.yml").write_text(
-        "name: good\non:\n  push:\n    branches: [main]\n"
+        "name: good\non:\n  push:\n    branches: [main]\n  workflow_dispatch:\n"
         "permissions:\n  contents: read\n"
         "concurrency:\n  group: g\njobs:\n"
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"

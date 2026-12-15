@@ -371,7 +371,7 @@ rr3_step_18
 # 发布面 / 制品托管）此前只在 CI 跑——本地改 workflow 时 check.sh 全绿、推送后
 # 才红，治理面本地与 CI 不同源。判据与 CI 逐字同源（同一脚本、同两步，不抄规则）；
 # python3 缺位按 SKIP 明说（同 ⑮ 纪律）。
-step "⑲ 流水线结构审计（自检 + 结构：并发组/超时/action 矩阵/五芯片/发布面）"
+step "⑲ 流水线结构审计（自检 + 结构：并发组/超时/action 矩阵/权限/滤器活性/跳过面+gate 全量/白名单含自身/dispatch 可补拍/五芯片/发布面）"
 rr3_step_19
 
 step "⑳ 供应链审计（许可证/公告/来源白名单；cargo-deny 缺位 SKIP，CI --strict）"

@@ -14,7 +14,7 @@ from workflow_filter import (
     self_path_problems,
     skip_doc_problems,
 )
-from workflow_policy import esp_image_problems
+from workflow_policy import dispatch_problems, esp_image_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
     _doc_table_bads,
@@ -238,6 +238,14 @@ def _live_line_cases():
     wf_ok = 'on:\n  push:\n    paths: ["rock3-base", ".github/workflows/buildroot.yml"]\n'
     cases.append(("路径白名单含自身零误报",
                   not self_path_problems(wf_ok, pathlib.Path("buildroot.yml"))))
+    # 手动 dispatch 是恢复面唯一人工入口（批1109）：少了它，取消恢复指引与补拍都失效。
+    no_dispatch = 'on:\n  push:\n    branches: [main]\n'
+    cases.append(("缺 workflow_dispatch 被抓",
+                  any("dispatch" in b
+                      for b in dispatch_problems(no_dispatch, pathlib.Path("x.yml")))))
+    with_dispatch = no_dispatch + '  workflow_dispatch:\n'
+    cases.append(("有 workflow_dispatch 零误报",
+                  not dispatch_problems(with_dispatch, pathlib.Path("x.yml"))))
     blk = [
         "    runs-on: ubuntu-latest",
         "    steps:",

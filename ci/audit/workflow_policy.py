@@ -132,6 +132,24 @@ def trigger_problems(text, rel):
     return bad
 
 
+def dispatch_problems(text, rel):
+    """每条流水线必须可手动 dispatch（批1109）：抢修与复验的唯一人工入口。
+
+    `ci-status` 的取消恢复面（"对下面点名的流水线手动 dispatch"）与人工补拍都依赖
+    它；删掉不会有任何门变红，只会让恢复指引少一条腿——或让整条流水线只能等下一次
+    触碰其路径。
+    """
+    block = top_block(text.splitlines(), "on")
+    if not block:
+        return [f"{rel} 缺顶层 on: 触发面"]
+    if live_needle(block, "workflow_dispatch:"):
+        return []
+    return [
+        f"{rel} 缺 workflow_dispatch（门禁腿必须可手动 dispatch："
+        "ci-status 的取消恢复面与人工补拍都靠它）"
+    ]
+
+
 def policy_problems(text, rel):
     """权限与失败显形：最小权限面 + 不得掩码失败 + 子模块检出须走重试动作。"""
     bad = []
