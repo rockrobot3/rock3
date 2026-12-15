@@ -29,7 +29,31 @@ PRINTF = re.compile(r"^\s*printf '\\n=== (.*) ===\\n'\s*$")
 GATE_ID = re.compile("^([①-⑳][^ ]*)")
 MANIFEST = "ci/baseline/gate_steps.txt"
 SCRIPT = "ci/check.sh"
+DOC = "ci/README.md"
 SUMMARY = "汇总"
+DOC_ROW = re.compile(r"^\|\s*([①-⑳][^ |]*)")
+
+
+def doc_gaps(manifest, doc_text):
+    """双向文档对表（批1101）：门在跑而 README 没写 / README 写了而门没有。
+
+    为什么需要：文档/判据对表在别处都有人判（作业表双向批1080/1091、芯片覆盖账
+    批1085），唯独**门步清单**没有——`gate_steps.txt` 一改，README 的步表不会
+    有任何门变红（批780 的"门在跑、表没写"是人工发现的）。判据只认"提到"与
+    "表格行首门号"两种可机器判的形态，不判文字是否准确（那是评审面）。
+    """
+    tokens = [line.split()[0] for line in manifest]
+    fails = [
+        f"门步 {tok} 在 {DOC} 无登记（门在跑、表没写）"
+        for tok in tokens
+        if not re.search(re.escape(tok) + r"(?![0-9A-Za-z\-])", doc_text)
+    ]
+    known = set(tokens)
+    for lineno, line in enumerate(doc_text.splitlines(), 1):
+        m = DOC_ROW.match(line)
+        if m and m.group(1) not in known:
+            fails.append(f"{DOC}:{lineno} 门号 {m.group(1)} 不在步骤清单（表在跑、门没有）")
+    return fails
 
 
 def parse_steps(text):
@@ -112,6 +136,10 @@ def self_test():
         ("门号重复即红", compare(parse_steps('step "① a"\nstep "① c"\n'), ["① a", "① c"]), True),
         ("子号不同不误伤", compare(parse_steps('step "① a"\nstep "①b a"\n'), ["① a", "①b a"]), False),
         ("两侧打空即红", compare([], []), True),
+        ("文档对表：两步齐放行", doc_gaps(["① a", "② b"], "| ① | x |\n| ② | y |\n"), False),
+        ("文档对表：门在跑表没写", doc_gaps(["① a"], "| ② | y |\n"), True),
+        ("文档对表：表在跑门没有", doc_gaps(["① a"], "| ① | x |\n| ③ | z |\n"), True),
+        ("文档对表：子号不串台", doc_gaps(["① a"], "| ①b | x |\n"), True),
     ]
     ok = True
     for name, fails, expect_fail in cases:
@@ -131,10 +159,11 @@ def main():
     try:
         parsed = parse_steps((root / SCRIPT).read_text(encoding="utf-8"))
         manifest = load_manifest(root / MANIFEST)
+        doc_text = (root / DOC).read_text(encoding="utf-8")
     except OSError as e:
         print(f"FAIL  步骤审计：读取失败 {e}", file=sys.stderr)
         return 1
-    fails = compare(parsed, manifest)
+    fails = compare(parsed, manifest) + doc_gaps(manifest, doc_text)
     for line in fails:
         print(f"FAIL  {line}", file=sys.stderr)
     if fails:
