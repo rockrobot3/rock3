@@ -89,6 +89,7 @@ GATE_STEPS = {
         "ci/audit/lockio_audit.py",
         "ci/audit/cfg_readers.py",
         "ci/audit/file_head.py",
+        "ci/audit/machine_map.py",
         "ci/audit/cargo_deps.py",
         "ci/lib/skip.sh",
         "ci/lib/release-tag.sh",

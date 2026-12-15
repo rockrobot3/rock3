@@ -477,6 +477,12 @@ jobs:
         run: python3 ci/audit/file_head.py --self-test
       - name: 文件头规范（SPDX 标识 + 用途说明，扫面 = 伞仓 + 已拆叶子）
         run: python3 ci/audit/file_head.py
+      # 机型 ↔ 装配单三方对表（批1093，check.sh ⑨-ae）：机器无装配单 = 这块板装
+      # 不起来；跨仓（hardware ↔ profiles）这一层此前无人判。先自检（四例夹具）。
+      - name: 机型对表自检（一致放行 / 机无单 / 指向未登记机 / stem 不一致）
+        run: python3 ci/audit/machine_map.py --self-test
+      - name: 机型对表（hardware 机名 ↔ 装配单 ↔ stem）
+        run: python3 ci/audit/machine_map.py
       # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
       # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
       # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。
