@@ -369,7 +369,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      # 子模块检出（批1094）：recursive 拉取曾整腿死在外部可达性上（atomgit 136s
+      # 连不上），重试有界 3 次——外部抖动不再直接记成产品红。
+      - uses: ./.github/actions/submodules
       # crates 注册表缓存（2026-11-24）：ESP 腿此前每次全量重下依赖，rsproxy 504
       # 一次就整腿红。只缓存注册表与 git 检出面；target 树（ESP-IDF 产物）不在此处，
       # 体积大且与工具链缓存面分开治理。锁文件变即换键，旧键经 restore-keys 兜底。
@@ -520,7 +523,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: false
+      # 子模块检出（批1094）：本条腿 2026-12-16 红在 checkout 的 recursive 上
+      # （`atomgit.com:443` 136s 连不上），14 min 的腿在检出阶段就死——有界重试。
+      - uses: ./.github/actions/submodules
       # 与 esp32-gates 同一份缓存口径（key/restore-keys 逐字同源）：两腿并行时
       # 先跑完的那条写缓存、另一条命中或退旧键，不因拆腿变成两套键。
       - name: 缓存 crates 注册表（ESP 腿）
