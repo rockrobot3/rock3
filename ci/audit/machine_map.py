@@ -23,14 +23,53 @@ import sys
 import tomllib
 from pathlib import Path
 
-HW_INDEX = ("rock3-hardware", "index.toml")
+HW_DIR = "rock3-hardware"
+HW_INDEX = (HW_DIR, "index.toml")
 PROFILES = ("rock3-profiles", "*.toml")
 
 
+def hw_index(root):
+    """hardware/index.toml 解析结果（缺文件抛 OSError，由调用方点名）。"""
+    return tomllib.loads((Path(root).joinpath(*HW_INDEX)).read_text(encoding="utf-8"))
+
+
 def hw_machines(root):
-    """hardware/index.toml 的机名集合（缺文件抛 OSError，由调用方点名）。"""
-    doc = tomllib.loads((Path(root).joinpath(*HW_INDEX)).read_text(encoding="utf-8"))
-    return {r.get("name") for r in doc.get("machine", []) if r.get("name")}
+    """hardware/index.toml 的机名集合。"""
+    return {r.get("name") for r in hw_index(root).get("machine", []) if r.get("name")}
+
+
+def index_gaps(root, doc):
+    """index.toml 外键必须可解析（批1105）：芯片表文件在位、板→芯片、机型→板/接线档。
+
+    为什么需要：`[[machine]]` 的 `board`/`harness` 与 `[[board]]` 的 `soc` 是装载面
+    按外键取事实的入口——外键悬空时 rrd 读不到板/接线档，症状是"这块板起不来"而
+    四门全绿。三面各自只守本仓：hardware 索引内部引用此前无人判。
+    """
+    socs = [r for r in doc.get("soc", []) if r.get("name")]
+    names = {r["name"] for r in socs}
+    boards = {r.get("name") for r in doc.get("board", [])}
+    harn = {r.get("name") for r in doc.get("harness", [])}
+    bad = [
+        (f"芯片表 {r['name']}", f"file={r.get('file')} 不存在（索引登记了没有事实表的芯片）")
+        for r in socs
+        if not (Path(root) / HW_DIR / str(r.get("file"))).is_file()
+    ]
+    bad += [
+        (f"板 {r.get('name')}", f"soc={r.get('soc')} 未在 [[soc]] 登记（这块板没有芯片事实表）")
+        for r in doc.get("board", [])
+        if r.get("soc") not in names
+    ]
+    bad += [
+        (f"机型 {r.get('name')}", f"board={r.get('board')} 未在 [[board]] 登记（装配面取不到板事实）")
+        for r in doc.get("machine", [])
+        if r.get("board") not in boards
+    ]
+    bad += [
+        (f"机型 {r.get('name')}", f"harness={r.get('harness')} 未在 [[harness]] 登记")
+        for r in doc.get("machine", [])
+        if r.get("harness") not in harn
+    ]
+    return bad
 
 
 def profiles_of(root):
@@ -49,11 +88,12 @@ def profiles_of(root):
 def scan_root(root):
     """返回 (装配单份数, [(相对路径或机名, 原因)])。"""
     try:
-        machines = hw_machines(root)
+        doc = hw_index(root)
     except (OSError, tomllib.TOMLDecodeError) as exc:
         return 0, [(str(Path(*HW_INDEX)), f"读取失败（{exc}）——本门只在伞仓有意义")]
+    machines = {r.get("name") for r in doc.get("machine", []) if r.get("name")}
     profs = profiles_of(root)
-    hits = []
+    hits = index_gaps(root, doc)
     have = set()
     for rel, stem, m in profs:
         if m is None:
@@ -71,11 +111,23 @@ def scan_root(root):
     return len(profs), hits
 
 
-def _case(base, machines, profs):
+def _case(base, machines, profs, board_soc="s0", machine_board="b0", machine_harness="h0"):
+    """夹具：芯片表 s0 + 板 b0 + 接线档 h0 + 机型条目（外键可按用例打歪）。"""
     hw = base / "rock3-hardware"
-    hw.mkdir(parents=True, exist_ok=True)
-    body = "".join(f'[[machine]]\nname = "{m}"\nkind = "reference"\nmode = "host"\nfile = "machines/{m}.toml"\n\n' for m in machines)
-    (hw / "index.toml").write_text(body, encoding="utf-8")
+    (hw / "soc").mkdir(parents=True, exist_ok=True)
+    (hw / "soc" / "s0.toml").write_text("schema = 1\n", encoding="utf-8")
+    head = (
+        '[[soc]]\nname = "s0"\nfile = "soc/s0.toml"\n\n'
+        f'[[board]]\nname = "b0"\nsoc = "{board_soc}"\nfile = "boards/b0.toml"\n\n'
+        '[[harness]]\nname = "h0"\nmachine = "x"\nfile = "harnesses/h0.toml"\n\n'
+    )
+    body = "".join(
+        f'[[machine]]\nname = "{m}"\nkind = "reference"\nmode = "host"\n'
+        f'board = "{machine_board}"\nharness = "{machine_harness}"\n'
+        f'file = "machines/{m}.toml"\n\n'
+        for m in machines
+    )
+    (hw / "index.toml").write_text(head + body, encoding="utf-8")
     for stem, machine in profs:
         d = base / "rock3-profiles" / "reference"
         d.mkdir(parents=True, exist_ok=True)
@@ -84,20 +136,23 @@ def _case(base, machines, profs):
 
 
 def self_test():
-    """四例：三向一致放行 / 机无装配单必红 / 指向未登记机必红 / stem≠machine 必红。"""
+    """七例：三向一致 / 机无单 / 指向未登记机 / stem 不一致 / 板↔芯片 / 机型↔板 / 机型↔接线档。"""
     import tempfile
 
     cases = [
-        ("三向一致放行", ["a"], [("a", "a")], []),
-        ("机型无装配单必红", ["a", "b"], [("a", "a")], ["机型无装配单"]),
-        ("装配单指向未登记机必红", ["a"], [("a", "a"), ("ghost", "ghost")], ["未在 rock3-hardware"]),
-        ("stem 与 machine 不一致必红", ["a"], [("a", "other")], ["与文件名 stem"]),
+        ("三向一致放行", ["a"], [("a", "a")], {}, []),
+        ("机型无装配单必红", ["a", "b"], [("a", "a")], {}, ["机型无装配单"]),
+        ("装配单指向未登记机必红", ["a"], [("a", "a"), ("ghost", "ghost")], {}, ["未在 rock3-hardware"]),
+        ("stem 与 machine 不一致必红", ["a"], [("a", "other")], {}, ["与文件名 stem"]),
+        ("板指向未登记芯片必红", ["a"], [("a", "a")], {"board_soc": "ghost"}, ["未在 [[soc]] 登记"]),
+        ("机型 board 未登记必红", ["a"], [("a", "a")], {"machine_board": "ghost"}, ["未在 [[board]] 登记"]),
+        ("机型 harness 未登记必红", ["a"], [("a", "a")], {"machine_harness": "ghost"}, ["未在 [[harness]] 登记"]),
     ]
     ok = True
-    for name, machines, profs, want in cases:
+    for name, machines, profs, kw, want in cases:
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
-            _case(base, machines, profs)
+            _case(base, machines, profs, **kw)
             _, hits = scan_root(base)
             got = [w for _, why in hits for w in want if w in why]
             good = len(got) == len(want)
@@ -114,7 +169,7 @@ def main():
         self_test,
         "FAIL  ⑨-ae 扫面打空（未读到装配单或 hardware 名册，门禁失效）",
         lambda h: f"FAIL  ⑨-ae 机型/装配单对表 {h[0]}（{h[1]}）",
-        lambda n: f"PASS  ⑨-ae 机型↔装配单三方一致 0（{n} 份装配单，机名/stem/machine 逐一对上）",
+        lambda n: f"PASS  ⑨-ae 机型↔装配单三方一致 + index 外键 0（{n} 份装配单，机名/stem/machine 与 板/芯片/接线档 逐一对上）",
     )
 
 
