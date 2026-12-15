@@ -465,6 +465,12 @@ jobs:
         run: python3 ci/audit/lockio_audit.py --self-test
       - name: 锁内 I/O 审计（lock·log 同行 / 条件位 guard / 直调 reg 日志方法）
         run: python3 ci/audit/lockio_audit.py
+      # 配置键读者面（批1089，check.sh ⑨-ac）：配置键无读者 = 声明未生效。
+      # 快反馈面先跑自检（生产读者放行 / 仅夹具读者必红 / 装配槽引用放行 / 行号点名）。
+      - name: 配置键读者面自检（四例夹具）
+        run: python3 ci/audit/cfg_readers.py --self-test
+      - name: 配置键读者面（rock3-modules/*/config.toml 逐键查读者）
+        run: python3 ci/audit/cfg_readers.py
       # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
       # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
       # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。

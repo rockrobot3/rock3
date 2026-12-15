@@ -87,6 +87,7 @@ GATE_STEPS = {
         "ci/audit/commit_msg_audit.py",
         "ci/audit/path_scan.py",
         "ci/audit/lockio_audit.py",
+        "ci/audit/cfg_readers.py",
         "ci/audit/cargo_deps.py",
         "ci/lib/skip.sh",
         "ci/lib/release-tag.sh",

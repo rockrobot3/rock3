@@ -77,6 +77,7 @@ rr3_run_leaf_gates
 . "$root/ci/steps/9y.sh"
 . "$root/ci/steps/9aa.sh"
 . "$root/ci/steps/9ab.sh"
+. "$root/ci/steps/9ac.sh"
 . "$root/ci/steps/9z.sh"
 . "$root/ci/steps/10.sh"
 . "$root/ci/steps/13.sh"
@@ -276,6 +277,15 @@ step "⑨-aa 生产面整读点门（运行时/模块面 fs::read_to_string 零�
 rr3_step_9aa
 step "⑨-ab 生产面桩标记门（todo!/unimplemented! 零命中，严禁桩实现）"
 rr3_step_9ab
+# ⑨-ac 配置键读者面门（批1089）：`rock3-modules/*/config.toml` 的每个键，要么被
+#     模块生产源按名取用（字面量读者），要么被装配槽 `src_key` 点中；两者皆无 =
+#     **声明未生效**（配置里摆着"看起来能调"的旋钮，改了没反应）。真实缺陷：
+#     `rr3-brain/config.toml` 的 `[rr3-brain] log_level` 自 0.0.5 起无读者（同批
+#     rr3-power 的同名键已按"被读或删除，选删除"删除，brain 这行漏了）。
+#     读者面与 ⑨-ab 同源口径：测试路径与 `#[cfg(test)]` 块裁除——夹具里提到键名
+#     不算读者（否则死键靠测试自证存活）。
+step "⑨-ac 配置键读者面门（配置键无读者 = 声明未生效）"
+rr3_step_9ac
 # —— ⑩ 门 d 面板覆盖率对账·基线钉数门（当前上限 0）（基-19↔本步；interact I-19，批N4 件三；全案 §8
 #     门 d / conventions §2 拟步 ⑩）。判据（字段级分母 + covers 申报制分子）：
 #       分母 = 五路字段并集（全部自代码常量/契约表导出——单真值点，⑨-a/⑨-n 先例）：
