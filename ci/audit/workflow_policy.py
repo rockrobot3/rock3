@@ -43,6 +43,120 @@ USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 STEP_USES = re.compile(r"^\s*-\s*uses:\s*(\S+)")
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
 
+FILTER_KEYS = ("paths", "paths-ignore")
+FILTER_FLOW = re.compile(r"^\s*(paths|paths-ignore):\s*\[(.*)\]\s*(?:#.*)?$")
+FILTER_BLOCK = re.compile(r"^\s*(paths|paths-ignore):\s*$")
+FILTER_ITEM = re.compile(r"^\s*-\s+(.+?)\s*$")
+
+
+def _unquote(raw):
+    return raw.strip().strip("\"'")
+
+
+def _flow_items(body):
+    return [_unquote(x) for x in body.split(",") if x.strip()]
+
+
+def filter_rows(text):
+    """[(行号, 键, 模式)]——`paths:` / `paths-ignore:` 的模式（去引号）。
+
+    两种写法都认：块列表（`key:` 换行 `- pat`）与行内流式（`key: ["a", "b"]`）。
+    只认块列表曾让本判据在真仓全瞎——hosts/platforms/integration 的 paths-ignore
+    都是流式（2026-12-16 失效注入实测：把 `**.md` 改成 `**.mdd` 仍全绿）。
+    `tags:`/`branches:` 不在本判据面（它们不是路径）。
+    """
+    rows, cur = [], None
+    for i, line in enumerate(text.splitlines(), 1):
+        flow = FILTER_FLOW.match(line)
+        if flow:
+            rows.extend((i, flow.group(1), p) for p in _flow_items(flow.group(2)))
+            cur = None
+            continue
+        block = FILTER_BLOCK.match(line)
+        if block:
+            cur = block.group(1)
+            continue
+        if cur:
+            item = FILTER_ITEM.match(line)
+            if item:
+                rows.append((i, cur, _unquote(item.group(1))))
+            elif line.strip() and not line.lstrip().startswith("#"):
+                cur = None
+    return rows
+
+
+def glob_rx(pat):
+    """git pathspec 近似：`**` 跨目录、`*` 不跨。"""
+    rx = re.escape(pat).replace(r"\*\*/", "(.+/)?")
+    return re.compile(rx.replace(r"\*\*", ".*").replace(r"\*", "[^/]*"))
+
+
+def filter_hits(rows, files, subs, rel):
+    """死滤器点名（批1099）：模式既不匹配任何追踪文件，也不等于子仓 gitlink 路径。
+
+    为什么需要：结构迁移（拆叶仓）会静默废掉按旧路径写的滤器——`paths` 指向已
+    搬走的目录、`paths-ignore` 拼错一个字母，都不会有任何门变红，只会让该跑的
+    腿不跑（假绿）或让纯文档推送白跑（浪费）。gitlink 单独认：子仓在伞仓索引里
+    只是一行 160000，`iter_files` 不会列出它，但 GitHub 的滤器**认它**。
+    """
+    out, cache = [], {}
+    for line, kind, pat in rows:
+        if pat in subs:
+            continue
+        m = cache.setdefault(pat, glob_rx(pat))
+        if not any(m.fullmatch(f) for f in files):
+            out.append(
+                f"{rel}:{line} {kind} `{pat}` 不匹配任何追踪文件或子仓 gitlink"
+                "（死滤器：迁移后失效或拼错——该跑的不跑=假绿，或纯文档白跑）"
+            )
+    return out
+
+
+def filter_problems(root, wf_dir):
+    """全 workflow 的 paths / paths-ignore 逐项活性（真仓入口）。
+
+    非 git 根（自检夹具）没有索引可对，活性无从判——跳过而不是按空面报错：
+    本判据的证据源就是"追踪文件集"，夹具里不存在这个面。真仓/流水线里 `.git`
+    恒在（checkout 产物），枚举失败仍由 `iter_files` 抛出，不在此吞掉。
+    """
+    if not (root / ".git").exists():
+        return []
+    from workspace_files import iter_files
+
+    files = iter_files(root)
+    gm = root / ".gitmodules"
+    subs = set()
+    if gm.is_file():
+        subs = {
+            m.group(1).strip()
+            for m in re.finditer(r"^\s*path\s*=\s*(.+)$", gm.read_text(encoding="utf-8"), re.M)
+        }
+    bad = []
+    for p in sorted(wf_dir.glob("*.yml")):
+        bad.extend(filter_hits(filter_rows(p.read_text(encoding="utf-8")), files, subs, p.name))
+    return bad
+
+
+def filter_cases():
+    """自检（批1099）：命中文件 / 等于 gitlink / `**` 跨目录 / 零命中必红 / 流式写法。"""
+    files = ["rock3-base/os/buildroot/board/a", "rock3-docs/README.md", "README.md"]
+    subs = {"rock3-base", "rock3-docs"}
+    ok_row = [(1, "paths", "rock3-base/os/buildroot/**"), (2, "paths-ignore", "rock3-docs")]
+    miss = [(3, "paths", "rock3-bse/**")]
+    flow = filter_rows('    paths-ignore: ["rock3-docs", "**.md"]\n')
+    flow_dead = filter_rows('  push:\n    paths: ["rock3-bse/**"]\n')
+    return [
+        ("路径滤器活性：文件与 gitlink 均放行", not filter_hits(ok_row, files, subs, "w")),
+        ("路径滤器活性：** 跨目录命中", not filter_hits([(1, "paths", "**.md")], files, subs, "w")),
+        ("路径滤器活性：零命中必红",
+         any("死滤器" in b for b in filter_hits(miss, files, subs, "w"))),
+        ("路径滤器活性：gitlink 行算活",
+         not filter_hits([(1, "paths", "rock3-base")], files, subs, "w")),
+        ("路径滤器活性：流式列表也认", len(flow) == 2 and not filter_hits(flow, files, subs, "w")),
+        ("路径滤器活性：流式零命中必红",
+         any("死滤器" in b for b in filter_hits(flow_dead, files, subs, "w"))),
+    ]
+
 
 def step_problems(rel, jobs):
     """工具链钉版与缓存参数：缺参即红（新结构政策）。"""

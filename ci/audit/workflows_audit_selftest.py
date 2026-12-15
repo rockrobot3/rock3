@@ -8,7 +8,7 @@ import pathlib
 import windows_scope
 from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
-from workflow_policy import esp_image_problems, skip_doc_problems
+from workflow_policy import esp_image_problems, filter_cases, skip_doc_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
     _doc_table_bads,
@@ -315,6 +315,7 @@ def self_test():
     cases += _live_line_cases()
     cases += _esp_image_cases()
     cases += windows_scope.selftest_cases()
+    cases += filter_cases()
     for name, ok in cases:
         print(("PASS  " if ok else "FAIL  ") + name)
     return 0 if all(ok for _, ok in cases) else 1

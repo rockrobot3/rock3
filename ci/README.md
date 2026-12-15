@@ -495,8 +495,13 @@ qemu v3 残留并修复）。**触发与依赖图**：`push:` 必须收窄到 `b
 不存在的 job、不得成环。**新结构政策**（真源 = [ci-workflows.md](../rock3-docs/docs-closed/process/ci-workflows.md)）：
 `dtolnay/rust-toolchain` 必须 `with.toolchain: "1.100.0"`；`Swatinem/rust-cache`
 必须带 `workspaces`，跨清单构建作业另须 `cache-all-crates: "true"`；每条 workflow
-job 定义 ≤10；integration/platforms/hosts 的 push/PR 必须 `paths-ignore` 含 `rock3-docs/**`
-与 `**.md`；publish 必须 `cancel-in-progress: false`。**五芯片覆盖**：platforms.yml
+job 定义 ≤10；integration/platforms/hosts 的 push/PR 必须 `paths-ignore` 含 `rock3-docs/**`、
+`"rock3-docs"`（子模块 gitlink）与 `**.md`；publish 必须 `cancel-in-progress: false`。
+**路径滤器活性**：`paths` / `paths-ignore` 的每一项（块列表与行内流式两种写法都认）
+必须命中至少一个追踪文件或子仓 gitlink，零命中即点名"死滤器"——结构迁移（拆叶仓）
+会把按旧路径写的滤器静默废掉：该跑的腿不跑（假绿）或纯文档推送白跑；子仓在伞仓索引
+里只是一行 gitlink，`iter_files` 不列它，但 GitHub 的滤器认它，故按 `.gitmodules`
+的 `path=` 单独放行。**五芯片覆盖**：platforms.yml
 的 `cross-artifacts` 必须含英特尔/AMD `x86_64-unknown-linux-gnu`、瑞芯微
 `aarch64-unknown-linux-musl`、进迭时空 `riscv64gc-unknown-linux-gnu` 三条腿，
 `esp32-gates` 必须含 `esp32`/`esp32s3` 两腿；每腿的验证脚本（`periph-base-check.sh`
@@ -505,7 +510,8 @@ job 定义 ≤10；integration/platforms/hosts 的 push/PR 必须 `paths-ignore`
 `permissions:` 必须存在、含 `contents: read`、不得 `write-all`；任何
 `continue-on-error` 非 `false` 即红（掩码会把漂红巡检变成假绿）。`--self-test` 给
 好例 + 缺并发/缺超时/版本漂移/needs 悬空/needs 成环/push 无范围/工具链未钉版/
-缓存缺参/paths-ignore 缺失/publish 可取消/job 超限/continue-on-error/缺 permissions/
+缓存缺参/paths-ignore 缺失/路径滤器零命中/流式滤器漏认/publish 可取消/job 超限/
+continue-on-error/缺 permissions/
 芯片矩阵缩水/芯片 job 缺失/芯片验证步骤缺失/riscv 镜像腿缺失/发布面缺腿/发布矩阵缺 arm64/
 发布镜像冒烟缺失/门禁 job 缩水/固件缺 S3/制品面缺名/制品标签漏 v/匿名回读命令与周程被削/集成与门禁入口空转/覆盖率入口被削等断言族（条数以 `--self-test` 输出为准），gate 的 `scripts` job
 先自检后执法。

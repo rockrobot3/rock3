@@ -33,6 +33,7 @@ from workflow_common import jobs_of, live_needle
 from workflow_graph import graph_problems
 from workflow_policy import (
     esp_image_problems,
+    filter_problems,
     skip_doc_problems,
     policy_problems,
     step_problems,
@@ -325,6 +326,7 @@ def audit(root):
     bad.extend(missing_workflows(wf_dir))
     bad.extend(doc_table_problems(root, wf_dir))
     bad.extend(soc_ledger_problems(root))
+    bad.extend(filter_problems(root, wf_dir))
     for p in files:
         bad.extend(workflow_problems(p, root))
     # Windows 独立工程覆盖账（批738）：每个独立工程要么真编、要么带理由排除。
