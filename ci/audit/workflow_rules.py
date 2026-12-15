@@ -305,15 +305,49 @@ def doc_table_problems(root, wf_dir):
 SOC_LEDGER = "ci/baseline/soc-coverage.txt"
 
 
+def soc_job_names(root):
+    """全部 workflow 的 job 名集合：台账里的覆盖腿按名字在此验在场。"""
+    names = set()
+    for p in sorted((root / ".github" / "workflows").glob("*.yml")):
+        names.update(n for n, _ in jobs_of(p.read_text(encoding="utf-8")))
+    return names
+
+
+def soc_spec_problems(where, spec, jobs):
+    """台账一行的覆盖声明：`jobs: a, b` 逐腿验在场 / `exempt: 理由` 理由非空。
+
+    `where` 是 `账:行号`（文案要能直接跳到出错那一行）；`jobs` 是全流水线 job 名
+    集合。自由文本不再是合法行形——理由写什么都验不了，等于自证清白。
+    """
+    kind, _, rest = spec.partition(":")
+    kind, rest = kind.strip(), rest.strip()
+    if kind == "jobs":
+        legs = [s.strip() for s in rest.split(",") if s.strip()]
+        if not legs:
+            return [f"{where} `jobs:` 后须至少列一条覆盖腿"]
+        return [
+            f"{where} 覆盖腿 {l} 在流水线里不存在（job 已删或改名，台账过期）"
+            for l in legs
+            if l not in jobs
+        ]
+    if kind == "exempt":
+        if rest:
+            return []
+        return [f"{where} `exempt:` 须写豁免理由（豁免是账目项，不是留白）"]
+    return [f"{where} 行形须 `<芯片> | jobs: a, b` 或 `<芯片> | exempt: <理由>`"]
+
+
 def soc_ledger_problems(root):
-    r"""芯片表 ↔ 流水线覆盖账（批1085）：`rock3-hardware/soc/*.toml` 每张平台表
-    必须在 `ci/baseline/soc-coverage.txt` 有一行"覆盖它的 CI 腿或豁免理由"。
+    r"""芯片表 ↔ 流水线覆盖账（批1085 立账，批1086 收紧行形）：`rock3-hardware/soc/*.toml`
+    每张平台表必须在 `ci/baseline/soc-coverage.txt` 有一行**可验的**覆盖声明。
 
     为什么需要："每个芯片平台的环境都要在流水线里验证"是核心工程思想，而此前
     没有任何判据：新增一张芯片表（或删掉某条腿）不会有门变红——覆盖缺口只在
-    有人去数时才看得见。判据只认台账（不按名字猜腿）：行形
-    `<芯片> | <覆盖腿或豁免理由>`，理由不许空；台账指向的表必须存在（过期行点
-    名），表缺行即红。台账缺失即门禁失效（fail-closed）。
+    有人去数时才看得见。批1085 立账时行形是自由文本（写了什么都能过），
+    那样的账自证清白：腿被删掉，字还在，门照绿。故行形收紧为两种——
+    `jobs: <job 名列表>`（逐腿在真流水线里验在场）与 `exempt: <理由>`
+    （豁免也须写明，留白不算）。台账指向的表必须存在（过期行点名），表缺
+    行即红；台账缺失即门禁失效（fail-closed）。
     """
     soc_dir = root / "rock3-hardware" / "soc"
     ledger = root / SOC_LEDGER
@@ -324,19 +358,21 @@ def soc_ledger_problems(root):
         return ["rock3-hardware/soc/ 无平台表（芯片覆盖账的分母为空，门禁失效）"]
     if not ledger.is_file():
         return [f"缺 {SOC_LEDGER}（芯片覆盖账缺失：每张平台表都要登记覆盖腿或豁免理由）"]
-    bad = []
-    seen = {}
+    jobs = soc_job_names(root)
+    bad, seen = [], set()
     for i, line in enumerate(ledger.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        chip, _, why = line.partition("|")
-        chip, why = chip.strip(), why.strip()
-        if not chip or not why:
-            bad.append(f"{SOC_LEDGER}:{i} 行形须 `<芯片> | <理由>` 且理由非空")
+        chip, _, spec = line.partition("|")
+        chip, spec = chip.strip(), spec.strip()
+        where = f"{SOC_LEDGER}:{i}"
+        if not chip or not spec:
+            bad.append(f"{where} 行形须 `<芯片> | jobs: a, b` 或 `<芯片> | exempt: <理由>`")
             continue
-        seen[chip] = why
+        seen.add(chip)
+        bad.extend(soc_spec_problems(where, spec, jobs))
         if chip not in chips:
-            bad.append(f"{SOC_LEDGER}:{i} 指向不存在的平台表 {chip}.toml（过期行）")
+            bad.append(f"{where} 指向不存在的平台表 {chip}.toml（过期行）")
     bad.extend(
         f"平台表 {c}.toml 未入芯片覆盖账（新芯片须同批登记覆盖腿或豁免理由）"
         for c in chips

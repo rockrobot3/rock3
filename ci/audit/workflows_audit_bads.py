@@ -8,11 +8,18 @@ from workflow_rules import audit
 
 
 def _soc_bads(root):
-    """芯片覆盖账两例（批1085）：表在、账缺行 → 点名；补行 → 不误报。"""
+    """芯片覆盖账四例（批1085 立账，批1086 收紧行形）：账缺行 → 点名；腿名不存在
+    → 点名（自由文本时代这条抓不到）；豁免缺理由 → 点名；补成合法行 → 不误报。"""
     sub = root / "soccase"
     wf = sub / ".github" / "workflows"
     wf.mkdir(parents=True)
-    (wf / "gate.yml").write_text("name: g\non:\n  push:\n    branches: [main]\n", encoding="utf-8")
+    (wf / "gate.yml").write_text(
+        "name: g\non:\n  push:\n    branches: [main]\n"
+        "concurrency:\n  group: g\njobs:\n"
+        "  demo-leg:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    steps:\n      - run: echo hi\n",
+        encoding="utf-8",
+    )
     soc = sub / "rock3-hardware" / "soc"
     soc.mkdir(parents=True)
     (soc / "demo.toml").write_text("schema_version = 1\nplatform = \"demo\"\n", encoding="utf-8")
@@ -21,8 +28,12 @@ def _soc_bads(root):
     led = base / "soc-coverage.txt"
     led.write_text("# 空账\n", encoding="utf-8")
     miss = audit(sub)
-    led.write_text("demo | platforms：demo 腿\n", encoding="utf-8")
-    return miss, audit(sub)
+    led.write_text("demo | jobs: no-such-leg\n", encoding="utf-8")
+    stale = audit(sub)
+    led.write_text("demo | exempt: \n", encoding="utf-8")
+    blank = audit(sub)
+    led.write_text("demo | jobs: demo-leg\n", encoding="utf-8")
+    return miss, stale, blank, audit(sub)
 
 
 def _doc_table_bads(root):

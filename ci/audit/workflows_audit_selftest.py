@@ -100,6 +100,10 @@ def _extra_cases(bads):
         ("doc_miss", "文档作业表缺行被抓", ("gate.yml 未在 process/ci-workflows.md",)),
         # 芯片覆盖账（批1085）：平台表在、账缺行必须点名；补行后零误报。
         ("soc_miss", "芯片表未入覆盖账被抓", ("demo.toml 未入芯片覆盖账",)),
+        # 行形收紧（批1086）：腿名不存在 / 豁免留白都必须点名——自由文本时代抓不到。
+        ("soc_leg", "覆盖腿不存在被抓",
+         ("覆盖腿 no-such-leg 在流水线里不存在（job 已删或改名，台账过期）",)),
+        ("soc_blank", "豁免行缺理由被抓", ("`exempt:` 须写豁免理由",)),
         ("gate", "门禁主线入口被削被抓", ("缺判据入口 ci/check.sh",)),
         ("unreg", "自检步未入册被抓",
          ("未入 GATE_STEPS", "fake-selftest")),
@@ -132,9 +136,13 @@ def _extra_cases(bads):
     ]
     cases.append(("平台腿入口正确不误报",
                   not any("job ipct003 缺验证步骤" in b for b in bads["plat"])))
-    # 文档作业表补行后不得再点名（批1080）：否则判据是"永远红"的假门。
+    # 芯片覆盖账补成合法行后不得再点名（批1085/1086）：否则判据是"永远红"的假门。
     cases.append(("芯片覆盖账补行后不误报",
-                  not any("未入芯片覆盖账" in b for b in bads["soc_ok"])))
+                  not any(
+                      ("未入芯片覆盖账" in b) or ("覆盖腿" in b) or ("exempt:" in b)
+                      for b in bads["soc_ok"]
+                  )))
+    # 文档作业表补行后不得再点名（批1080）。
     cases.append(("文档作业表补行后不误报",
                   not any("未在 process/ci-workflows.md" in b
                           for b in bads["doc_ok"])))
@@ -258,7 +266,7 @@ def self_test():
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bad10, bad11 = _unreg_bads(root, wf)
         doc_miss, doc_ok = _doc_table_bads(root)
-        soc_miss, soc_ok = _soc_bads(root)
+        soc_miss, soc_leg, soc_blank, soc_ok = _soc_bads(root)
         bads = {
             "tags": bad2,
             "anon": bad3,
@@ -266,6 +274,8 @@ def self_test():
             "anon_push": bad_anon_push,
             "doc_miss": doc_miss,
             "soc_miss": soc_miss,
+            "soc_leg": soc_leg,
+            "soc_blank": soc_blank,
             "soc_ok": soc_ok,
             "doc_ok": doc_ok,
             "gate": bad5,
