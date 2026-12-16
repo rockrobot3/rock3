@@ -65,6 +65,9 @@ env:
   CARGO_TERM_COLOR: never
   LINUX_VER: "6.6"
   PATCH: rock3-base/os/buildroot/board/radxa-zero3/patches/0001-arm64-dts-rockchip-add-radxa-zero-3.patch
+  # 子模块检出与远端改写（atomgit→匿名 HTTPS、一级叶走 GitHub 镜像）住在复合动作
+  # `./.github/actions/submodules`（批1145 机制单点）：本册不再自带 GIT_CONFIG_*，
+  # 改策略只改那一处，十册同时生效。
 
 jobs:
   # 镜像面准入（批351）：输出 image=true|false 与 dtb=true|false；触及镜像面而提交
