@@ -560,7 +560,10 @@ release-anon 的 job 名全部按 `REQUIRED_JOBS` 钉住（删名即红、整文
 数据静默消失）；**产物面缺件策略从文本派生**（`upload_problems`，批1143）：每条
 `upload-artifact` 必须显式 `if-no-files-found: error`（只有 `if: failure()` 的诊断上传可
 `ignore`），download 点名的产物须有同文件生产端 upload——新加的腿不写策略时 action
-缺省 `warn`，没产出也绿、发布件静默消失；gate 主线各 job 的**判据入口**也按名钉住（conventions→`check.sh`、
+缺省 `warn`，没产出也绿、发布件静默消失；**凡触及 `.github/workflows/buildroot.yml` 的
+提交都必须带 `[buildroot-full]`**（该册本身在镜像面准入清单内：改流水线定义同样算"动了
+镜像面"，缺 marker 时 scope 直接红——这条已两次踩中，注释/超时/缓存这类不改字节的编辑
+也要带，或者把编辑并进一次本来就带 marker 的提交）；gate 主线各 job 的**判据入口**也按名钉住（conventions→`check.sh`、
 supply→`supply-audit.sh --strict`、ota-bundle→`ota-bundle.sh`、scripts→逐件自检（`GATE_STEPS` 表）、
 release/alsa 的 cargo 判据——入口被换掉即红，整套门禁不得空转）；集成腿的**验证脚本**按名钉住（distro-smoke / install-smoke / ota-sign /
 rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain——step 换成 echo 即红）；`release-anon` 的**命令**也按判据钉住（必须复用 `release-verify.sh`、带
