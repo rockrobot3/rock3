@@ -7,7 +7,7 @@
 `tests/fixtures.rs`，7 处 testdata 与 1 处 contracts 路径落空，gate/integration
 与两条 host 腿同拍红。本门把"搬完文件忘改路径"在推送前的 ⑬ 步显形。
 
-判据：`git ls-files '*.rs'` 逐个扫纯字符串字面量的 include 引用，按所在文件目录
+判据：`workspace_files` 枚举的 `*.rs`（伞仓 + 已拆叶 + 嵌套叶）逐个扫纯字符串字面量的 include 引用，按所在文件目录
 解析；缺件即红并逐条点名。宏拼接形态（含 `concat!`/变量）不进入扫面——那不是
 静态路径。扫面打空按 fail-closed 红。
 

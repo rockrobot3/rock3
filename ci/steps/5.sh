@@ -129,6 +129,11 @@ check_docs() {
     printf 'FAIL  ⑤ md 列表打空（枚举无结果属门禁失效，不放行）\n'
     rm -f "$list" "$bad"; return 1
   fi
+  # 闭源叶缺席是环境事实（CI 检出略过 docs-closed）：本步只覆盖在检出的文档，
+  # 其链接面要本机跑才有。明说一句，避免读者把"CI 绿"读成"闭源叶文档也验过"。
+  if [ ! -f rock3-docs/docs-closed/README.md ]; then
+    printf 'SKIP  ⑤ 闭源叶 docs-closed 未检出——其文档的断链/导航只在本机门禁覆盖\n'
+  fi
   docs_links "$list" "$bad"
   docs_nav "$list" "$bad" || { rm -f "$list" "$bad"; return 1; }
   docs_scatter "$list" "$bad"
