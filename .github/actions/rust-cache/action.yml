@@ -80,10 +80,16 @@ runs:
           n="$(du -s --block-size=1M "${d}" 2>/dev/null | cut -f1 || true)"
           mb=$(( mb + ${n:-0} ))
         done
-        # 判读口径：本步在构建之前，体积是**还原**后的读数。冷编（hit=false、0MB）
-        # 是正常首拍，只留 notice；命中却不足 300MB 才是"缓存了空目录"的真信号。
+        # 判读口径：本步在构建之前，体积是**还原**后的读数。三种状态分开写，
+        # 都不升级成 warning——它每拍每腿都会出现，刷成黄色只会淹没真红：
+        #   hit=false            → 首拍/键变，冷编正常；
+        #   hit=true 且 ≥300MB   → 真缓存了 target；
+        #   hit=true 且 <300MB   → 命中的只是 Cargo 惰性面（registry/git 索引），
+        #                          要连 target 一起缓存须给 extra-dirs（批1115 实测：
+        #                          无 extra-dirs 的 15 处腿全是 0MB，加了的
+        #                          conventions 2485MB / publish build 383MB）。
         if [ "${hit}" = "true" ] && [ "${mb}" -lt 300 ]; then
-          printf '::warning title=cache-probe::hit=true size=%sMB dirs=%s（命中却过小：缓存的不是真落点，补 extra-dirs）\n' \
+          printf '::notice title=cache-probe::hit=true size=%sMB dirs=%s（仅 Cargo 惰性面，无 target：要缓存 target 须给 extra-dirs）\n' \
             "${mb}" "${probe_dirs}"
         else
           printf '::notice title=cache-probe::hit=%s size=%sMB dirs=%s\n' "${hit}" "${mb}" "${probe_dirs}"
