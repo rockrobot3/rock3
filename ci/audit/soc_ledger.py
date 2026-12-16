@@ -18,6 +18,9 @@ SOC_LEDGER = "ci/baseline/soc-coverage.txt"
 # 验它"，把通用面写进来看着像有覆盖，实际把账说假了（本仓真实事故：账上曾把
 # autonomy-face / sim-chain / buildroot-assembly 记到 esp32 / rk3566 名下）。
 # 判据只拦这张表里的名字：语义是否切题无法机器判定，但"哪些是通用面"可以。
+# 理由文字须与真实现场一致（批1158 对表：install-smoke 曾写"宿主 arm64 容器"，
+# 实为 ubuntu-latest 的 x86_64 真 systemd＋dpkg 装机器）——写错的理由口径会在
+# 下一次排覆盖时误导判断，与假账同害。
 SOC_GENERIC = {
     "host-windows": "宿主等价面（Windows），不是芯片",
     "host-macos": "宿主等价面（macOS），不是芯片",
@@ -28,7 +31,7 @@ SOC_GENERIC = {
     "buildroot-assembly": "rr3-pack 装配冒烟（宿主），不验芯片",
     "matrix": "点验矩阵出数（人工搬运），不是判据",
     "distro-smoke": "发行版冒烟（宿主容器），不按芯片归属",
-    "install-smoke": "装机冒烟（宿主 arm64 容器），不按芯片归属",
+    "install-smoke": "装机冒烟（宿主 x86_64＋真 systemd＋dpkg），不按芯片归属",
     "ota-sign": "OTA 签名冒烟（宿主编排），不按芯片归属",
 }
 

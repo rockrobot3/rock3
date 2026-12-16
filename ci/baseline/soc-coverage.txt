@@ -17,7 +17,14 @@
 # 曾被记到 esp32 / rk3566 名下）。通用面清单见判据件 `SOC_GENERIC`。
 esp32 | jobs: esp32-gates, esp32-classic-aux, firmware
 esp32s3 | jobs: esp32-gates, firmware
-rk3566 | jobs: arm64-deb, rk3566-onboard
+# rk3566 的三面分工（批1158 对表补记）：`arm64-deb` 只验包结构（脚本头明写"不冒充
+# 安装"）、`rk3566-onboard` 是到货前静态点验——**两条都不跑 rrd**。运行面在 `publish`
+# 的 `build` 腿：矩阵的 arm64 项跑在 ubuntu-24.04-arm 原生 runner 上，真起镜像并由
+# `image-smoke.sh run` 断言六模块 spawn + 零拒绝（run 49823029218 实测该步 1s 绿）。
+# 补记前账上只有结构面，"谁在验运行面"缺席；补记后该腿改名/删除由本账点名（发布面
+# 另有 `workflow_release` 的 `arch: arm64` / `image-smoke.sh run` 两针执法，分工不同：
+# 那边管"发布腿有没有跑冒烟"，本账管"这张表由谁验"）。
+rk3566 | jobs: arm64-deb, rk3566-onboard, build
 # Pi 是宿主/板端点形态：不经交叉工具链、仓内无独立芯片构建腿（真板取证待硬件）。
 # 本行指"验这张表"的作业——gate 的 conventions 跑 ①b 全量测试，其中 rrd 装载期
 # 用例走真仓平台册（profile/tests/surgery_pins.rs 的 pi_adc_set_rej 按
