@@ -6,6 +6,13 @@
 命中集合必须与 ci/baseline/commit-msg-allow.txt 逐条相等——
 新增命中即红（豁免表不许追加），表内哈希不再命中亦红（历史重写须重锚）。
 
+扫面 = 伞仓 + 全部（含嵌套）子模块的工作树索引（批1118）：原实现只在伞仓根跑
+`git log`，而结构迁移后真生产码面在 15 个叶仓里——叶仓提交信息写出本机路径
+不会红，是"索引盲区"的第八处（前七处：⑨-e 批1009、⑬ 批1010、语法门 批1110、
+文档门⑤ 批1111、展开截断 批1116、构建目录 批1117、未入册源码 批1118）。
+未初始化/缺席的叶（CI 匿名检出略过 docs-closed）按"不存在"跳过——它没有提交面
+可审，不是判据失效；任一在册仓是浅克隆则按环境错误退 2（假绿比红更坏）。
+
 退出码：0 干净 / 1 红 / 2 环境错误 / 3 非 git 仓库（调用方按 SKIP 处理）。
 """
 
@@ -67,20 +74,48 @@ def _judge(hits: set[str], allow: set[str]) -> int:
     return 1
 
 
-def _git_log() -> list[str]:
+def _git_log(repo: Path) -> list[str]:
     out = subprocess.run(
         ["git", "log", "-z", f"--format={FMT}"],
+        cwd=repo,
         capture_output=True,
         check=False,
     )
     if out.returncode != 0:
-        raise RuntimeError(f"git log 失败（退出码 {out.returncode}）")
-    return out.stdout.decode("utf-8", "replace").split("\x00")
+        raise RuntimeError(f"git log 失败于 {repo}（退出码 {out.returncode}）")
+    return [r for r in out.stdout.decode("utf-8", "replace").split("\x00") if r]
 
 
-def _is_shallow() -> bool:
+def _repos(root: Path) -> list[tuple[str, Path]]:
+    """(相对路径, 工作树) 清单：伞仓在前，其余按 `submodule status --recursive`。
+
+    只收实际存在的目录：未初始化的叶没有提交面，跳过不是放行。
+    """
     out = subprocess.run(
-        ["git", "rev-parse", "--is-shallow-repository"], capture_output=True, check=False
+        ["git", "submodule", "status", "--recursive"],
+        cwd=root,
+        capture_output=True,
+        check=False,
+    )
+    if out.returncode != 0:
+        raise RuntimeError(f"git submodule status 失败（退出码 {out.returncode}）")
+    repos = [(".", root)]
+    for line in out.stdout.decode("utf-8", "replace").splitlines():
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        path = root / parts[1]
+        if path.is_dir():
+            repos.append((parts[1], path))
+    return repos
+
+
+def _is_shallow(repo: Path) -> bool:
+    out = subprocess.run(
+        ["git", "rev-parse", "--is-shallow-repository"],
+        cwd=repo,
+        capture_output=True,
+        check=False,
     )
     return out.stdout.decode().strip() == "true"
 
@@ -125,10 +160,18 @@ def main(argv: list[str]) -> int:
         return _self_test()
     try:
         root = _repo_root()
-        if _is_shallow():
-            print("浅克隆无法校验提交面（actions/checkout 须 fetch-depth: 0）", file=sys.stderr)
+        repos = _repos(root)
+        shallow = [rel for rel, path in repos if _is_shallow(path)]
+        if shallow:
+            print(
+                "浅克隆无法校验提交面（须 fetch-depth: 0）："
+                + "、".join(shallow[:5]),
+                file=sys.stderr,
+            )
             return 2
-        payload = _git_log()
+        payload = []
+        for _rel, path in repos:
+            payload.extend(_git_log(path))
     except SystemExit:
         raise
     except RuntimeError as e:

@@ -120,22 +120,36 @@ hyg_build_dirs() {
 # 不进度量、也不进构建——白名单策略下它连 `git status` 都不显眼，属静默漏面。
 # 这里只点源码类扩展名，忽略目录（.trae/ 等）不误报）。
 hyg_unregistered() {
-  local hy_new hy_rc
-  hy_new="$(git status --porcelain --untracked-files=normal -- \
-    '*.rs' '*.toml' '*.py' '*.html' '*.sh' 2>&1)"
-  hy_rc=$?
-  if [ "$hy_rc" -ne 0 ]; then
-    printf 'FAIL  ⑬ 未入册源码扫描器执行失败（git status 退出码 %s）:\n%s\n' \
-      "$hy_rc" "$(printf '%s\n' "$hy_new" | head -3)"
-    hyg_fail=1
-    return
-  fi
-  hy_new="$(printf '%s\n' "$hy_new" | grep '^??' | head -5)"
-  if [ -n "$hy_new" ]; then
-    printf 'FAIL  ⑬ 源码未入册（度量/构建会漏，先 git add）:\n%s\n' "$hy_new"
+  local hy_new hy_rc hy_repo hy_pref hy_bad=0
+  # 叶仓覆盖（批1118）：原只在伞仓根跑 `git status`——子模块的脏状态在父仓只是一个
+  # ` m <path>`，**不展开内部未追踪文件**，于是 16 个工作树里新写没 add 的源码全部
+  # 静默漏面。这条门的职责恰恰是拦这种"写了没入册"（不进度量、不进构建、白名单
+  # 策略下连 `git status` 都不显眼），却在主代码面上空转——索引盲区第七处。
+  while IFS= read -r hy_repo; do
+    if [ -n "$hy_repo" ] && [ ! -d "$hy_repo" ]; then
+      continue # 未初始化的叶（CI 匿名检出略过 docs-closed）：不存在即跳过
+    fi
+    hy_pref=""
+    [ -n "$hy_repo" ] && hy_pref="$hy_repo/"
+    hy_new="$(git -C "${hy_repo:-.}" status --porcelain --untracked-files=normal -- \
+      '*.rs' '*.toml' '*.py' '*.html' '*.sh' 2>&1)"
+    hy_rc=$?
+    if [ "$hy_rc" -ne 0 ]; then
+      printf 'FAIL  ⑬ 未入册源码扫描器执行失败（%s，git status 退出码 %s）:\n%s\n' \
+        "$hy_pref" "$hy_rc" "$(printf '%s\n' "$hy_new" | head -3)"
+      hyg_fail=1
+      return
+    fi
+    hy_new="$(printf '%s\n' "$hy_new" | grep '^??' | sed "s|^?? |${hy_pref}|" | head -5)"
+    if [ -n "$hy_new" ]; then
+      printf 'FAIL  ⑬ 源码未入册（度量/构建会漏，先 git add）：\n%s\n' "$hy_new"
+      hy_bad=1
+    fi
+  done < <(printf '\n'; git submodule status --recursive 2>/dev/null | awk '{print $2}')
+  if [ "$hy_bad" -ne 0 ]; then
     hyg_fail=1
   else
-    printf 'PASS  ⑬ 源码面无非入册新件（rs/toml/py/html/sh）\n'
+    printf 'PASS  ⑬ 源码面无非入册新件（rs/toml/py/html/sh；含叶仓与嵌套叶）\n'
   fi
 }
 
