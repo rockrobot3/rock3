@@ -66,6 +66,11 @@ TARGETS = (
     ("主镜像", ("rock3", "rockrobot3"), ("v{ver}",), ("amd64", "arm64", "riscv64")),
     ("firmware", ("rockrobot3-firmware",), ("v{ver}",), ()),
     ("ota", ("rockrobot3-ota",), ("{ver}", "v{ver}"), ()),
+    # buildroot（批1161）：RK3566 完整镜像（4.3GB，四层）由 buildroot.yml 的 release
+    # 腿以 oras 推 ghcr，首发 0.0.8 同样是裸版本号命名。此前只有周程匿名回读看它，
+    # 每拍巡检看不见——tag 被误删要等一周。distro 暂不纳入：v0.0.8 时该包尚未入
+    # 发布面，纳入即在本版期常显"缺"（误读为丢件），待其首次随 `v*` 发布后再加。
+    ("buildroot", ("rockrobot3-buildroot",), ("{ver}", "v{ver}"), ()),
 )
 
 #: 滚动通道（批1155）：`publish` 在 main 每拍推 `edge`（含三架构 tag），它是"当前主干
@@ -130,6 +135,7 @@ def _self_test():
         "rock3": {"v1.0.0", "v1.0.0-amd64", "v1.0.0-arm64", "v1.0.0-riscv64"},
         "rockrobot3-firmware": {"v1.0.0"},
         "rockrobot3-ota": {"1.0.0"},
+        "rockrobot3-buildroot": {"1.0.0"},
     }
 
     def fake(tags):
@@ -148,7 +154,7 @@ def _self_test():
     def idx_bad(_pkg, _tag):
         raise OSError("manifest 不可读")
 
-    case("三产物齐判在位", check("1.0.0", fake(full), index=idx_ok)[0] == "在位")
+    case("四产物齐判在位", check("1.0.0", fake(full), index=idx_ok)[0] == "在位")
     case(
         "主镜像缺一架构判缺失",
         check("1.0.0", fake({**full, "rock3": full["rock3"] - {"v1.0.0-riscv64"}}),
@@ -168,6 +174,24 @@ def _self_test():
     case(
         "firmware 缺判缺失",
         check("1.0.0", fake({**full, "rockrobot3-firmware": set()}), index=idx_ok)[0]
+        == "缺失",
+    )
+    # buildroot（批1161）：前两例钉"裸版本号（历史命名）"与"未来 v 前缀"两侧都放行，
+    # 第三例钉缺件——它此前只由周程匿名回读看，每拍巡检失明。
+    case(
+        "buildroot 裸版本号命中",
+        "buildroot：在位（rockrobot3-buildroot:1.0.0）"
+        in check("1.0.0", fake(full), index=idx_ok)[1],
+    )
+    case(
+        "buildroot v 前缀命中",
+        "buildroot：在位"
+        in check("1.0.0", fake({**full, "rockrobot3-buildroot": {"v1.0.0"}}),
+                 index=idx_ok)[1],
+    )
+    case(
+        "buildroot 缺判缺失",
+        check("1.0.0", fake({**full, "rockrobot3-buildroot": set()}), index=idx_ok)[0]
         == "缺失",
     )
     case("取数失败判未定", check("1.0.0", bad, index=idx_ok)[0] == "未定")
