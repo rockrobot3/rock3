@@ -87,13 +87,32 @@ hyg_paths() {
 }
 
 hyg_build_dirs() {
-  local hy_dir
-  hy_dir="$(git ls-files | grep -E '(^|/)(target|build|node_modules)/' | head -5)"
+  local hy_dir hy_all
+  # 枚举面扩到工作区（批1117，与 hyg_expansion 同批的第二处）：原 `git ls-files`
+  # 只看伞仓索引，叶仓把 target/ 或 build/ 追踪了不会报——叶仓独立门禁虽有同判据
+  # （lib/leaf_common.sh），但那只在"叶子门禁"路径上跑，⑬ 单跑时是空面。
+  if command -v python3 >/dev/null 2>&1; then
+    hy_all="$(python3 "$root/ci/audit/workspace_files.py" 2>&1)" || {
+      printf 'FAIL  ⑬ 工作区枚举失败（构建目录门失效）：%s\n' \
+        "$(printf '%s' "$hy_all" | head -2)" >&2
+      hyg_fail=1
+      return
+    }
+  else
+    printf 'SKIP  ⑬ python3 缺位——构建目录门退回伞仓索引（叶仓不覆盖）\n'
+    hy_all="$(git ls-files)"
+  fi
+  if [ -z "$hy_all" ]; then
+    printf 'FAIL  ⑬ 枚举结果为空（构建目录门打空不放行）\n' >&2
+    hyg_fail=1
+    return
+  fi
+  hy_dir="$(printf '%s\n' "$hy_all" | grep -E '(^|/)(target|build|node_modules)/' | head -5)"
   if [ -n "$hy_dir" ]; then
     printf 'FAIL  ⑬ 构建目录被追踪（源码区严禁构建产物）:\n%s\n' "$hy_dir"
     hyg_fail=1
   else
-    printf 'PASS  ⑬ 追踪面无构建目录（target/build/node_modules）\n'
+    printf 'PASS  ⑬ 追踪面无构建目录（target/build/node_modules；含叶仓与嵌套叶）\n'
   fi
 }
 
