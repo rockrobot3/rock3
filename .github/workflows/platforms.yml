@@ -51,6 +51,9 @@ jobs:
       CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
       CC_riscv64_unknown_linux_gnu: riscv64-linux-gnu-gcc
       AR_riscv64_unknown_linux_gnu: riscv64-linux-gnu-ar
+      # 与 `.cargo/config.toml` 的 [build] target-dir 同值：只是为了把落点写成**环境
+      # 变量**让 rust-cache 看得见（config.toml 的写法它不读，缓存因此近乎空转）。
+      CARGO_TARGET_DIR: /tmp/rr3-build
     strategy:
       fail-fast: false
       matrix:
@@ -87,8 +90,19 @@ jobs:
           toolchain: "1.100.1"
           targets: ${{ matrix.triple }}
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           workspaces: rock3-base/runtime
+      # 缓存命中读数（批1113 受控实验）：仓根 `.cargo/config.toml` 把 target-dir 指到
+      # /tmp/rr3-build，而 rust-cache 只认**环境变量** CARGO_TARGET_DIR——config.toml
+      # 里的值它看不见，于是缓存的是从不存在的 `<workspace>/target`（公开 API 实测：
+      # 本腿缓存条目仅 4.7MB，而同仓 esp 目标缓存 434/625MB）。本 job 显式给同名环境
+      # 变量，并把 hit 与目标目录体积落成 notice（公开注解可回读）当证据。
+      - name: 构建缓存读数（hit / target 体积）
+        run: |
+          du_mb="$(du -s --block-size=1M /tmp/rr3-build 2>/dev/null | cut -f1 || echo 0)"
+          printf '::notice title=cache-probe::hit=%s target=%sMB\n' \
+            "${{ steps.cache.outputs.cache-hit }}" "${du_mb:-0}"
       # riscv64 缺 musl 交叉工具链（rust-lld 找不到 -lc/-lgcc_s），故该腿走 gnu：
       # apt 交叉 gcc + qemu-user（执行用 -L 指向 riscv64 sysroot）。
       # 2026-11-16 首跑实证：cross 镜像链路不可控（链接走宿主 cc 直接失败）。
