@@ -220,14 +220,15 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   ctl_hit contracts CONTRACTS contracts
   ctl_hit logs_file "spawn rr3-" logs --file
   ctl_hit logs_unit "rrd spawn rr3-act" logs --unit rr3-act
-  # wiring/contracts 的判据账必须全过：失败项（N/M 通过且 N<M）说明装配面与契约面
-  # 在发行版档上自相矛盾，运维读到的快照就不可信。
+  # wiring/contracts 的判据账必须读得出来且无失败：装配快照与契约面在发行版档上自相
+  # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
+  # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
   for c in wiring contracts; do
     out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$c")
-    chk=$(printf %s "$out" | grep -o "CHECKS（[0-9]*/[0-9]* 通过）" | head -1)
-    [ -n "$chk" ] || { echo "FAIL ⑨-b: ${c} 缺判据账行"; exit 1; }
-    nums=$(printf %s "$chk" | tr -dc "0-9/")
-    [ "${nums%%/*}" = "${nums##*/}" ] || { echo "FAIL ⑨-b: ${c} 判据未全过 ${chk}"; exit 1; }
+    chk=$(printf %s "$out" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
+    [ -n "$chk" ] || { echo "FAIL ⑨-b: ${c} 缺三态判据账（契约漂移）"; exit 1; }
+    case "$chk" in *"fail=0 "*) ;; *) echo "FAIL ⑨-b: ${c} 有判据失败 ${chk}"; exit 1 ;; esac
+    case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) echo "FAIL ⑨-b: ${c} 判果全空 ${chk}"; exit 1 ;; esac
   done
   # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
   out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" counters)
