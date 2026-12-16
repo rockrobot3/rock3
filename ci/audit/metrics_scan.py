@@ -8,9 +8,6 @@
 import re
 
 TEST_ATTR = re.compile(r"#\[cfg\(")
-TEST_MOD_TAIL = re.compile(
-    r"\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\b"
-)
 TEST_ITEM_TAIL = re.compile(
     r"\s*(?:#\[[^\]]*\]\s*)*"
     r"(?:(?:pub|pub\(crate\)|pub\(super\))\s+)?"

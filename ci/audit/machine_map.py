@@ -25,7 +25,6 @@ from pathlib import Path
 
 HW_DIR = "rock3-hardware"
 HW_INDEX = (HW_DIR, "index.toml")
-PROFILES = ("rock3-profiles", "*.toml")
 
 
 def hw_index(root):

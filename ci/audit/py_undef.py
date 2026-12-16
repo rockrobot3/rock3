@@ -38,10 +38,6 @@ BRANCH_BODIES = (
     (ast.While, ("body", "orelse")),
 )
 
-#: 函数体内分支体的下钻字段表（同形，不含 handler 别名——那是本层绑定）。
-FN_BODY_FIELDS = (("body", "orelse"),)
-
-
 def _imported(names_node):
     """import/importFrom → 本模块绑定名集合（`import a.b` 只绑 a）。"""
     return {(a.asname or a.name).split(".")[0] for a in names_node.names}
