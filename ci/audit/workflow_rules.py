@@ -40,6 +40,7 @@ from workflow_filter import (
 )
 from workflow_cover import cert_cover_problems
 from workflow_policy import (
+    dead_id_problems,
     dispatch_problems,
     esp_image_problems,
     policy_problems,
@@ -297,6 +298,7 @@ def workflow_problems(path, root):
     bad.extend(step_problems(rel, jobs))
     bad.extend(upload_problems(text, rel))
     bad.extend(action_io.problems(text, rel, root))
+    bad.extend(dead_id_problems(text, rel))
     bad.extend(esp_image_problems(text, rel))
     bad.extend(graph_problems(rel, jobs))
     bad.extend(policy_problems(text, rel))

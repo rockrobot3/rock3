@@ -45,7 +45,6 @@ jobs:
       # 解压 + 重写双倍代价远大于省下的编译；按"收益 <30s 即停"当场撤回）。
       # all-crates 仍保留：跨清单共写时共享依赖的 Cargo 惰性面按全量缓存。
       - uses: ./.github/actions/rust-cache
-        id: cache
         with:
           workspaces: rock3-base/runtime
           all-crates: "true"

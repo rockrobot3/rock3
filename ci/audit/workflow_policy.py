@@ -54,6 +54,8 @@ STEP_HEAD = re.compile(r"^\s*- ")
 UPLOAD = "actions/upload-artifact"
 DLOAD = "actions/download-artifact"
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
+STEP_ID = re.compile(r"^\s+id:\s*([A-Za-z0-9_-]+)\s*$", re.M)
+STEP_REF = re.compile(r"steps\.([A-Za-z0-9_-]+)\.")
 
 
 def _step_at(block, i):
@@ -277,6 +279,20 @@ def dispatch_problems(text, rel):
     return [
         f"{rel} 缺 workflow_dispatch（门禁腿必须可手动 dispatch："
         "ci-status 的取消恢复面与人工补拍都靠它）"
+    ]
+
+
+def dead_id_problems(text, rel):
+    """声明了却没人引用的 step id（批1153）：与动作死面同族，但更容易被忽略。
+
+    `id:` 不影响行为、只承载"下游要读我"的承诺。批1152 删掉 `rust-cache` 的
+    `cache-hit` 输出后，三处 `id: cache` 当场成了空壳——读者看到 id 会以为命中值
+    在被消费。空壳 id 与空壳输入/输出是同一种技术债：要么接上 `steps.<id>.…`，要么删。
+    """
+    ref = set(STEP_REF.findall(text))
+    return [
+        f"{rel} step id {sid} 没有任何 steps.{sid}.… 引用（空壳 id：删掉或接上消费者）"
+        for sid in sorted(set(STEP_ID.findall(text)) - ref)
     ]
 
 

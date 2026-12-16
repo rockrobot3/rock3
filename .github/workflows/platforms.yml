@@ -85,7 +85,6 @@ jobs:
       # 2.6/2.9/3.2 min 与首拍持平；批1115 在 gate conventions 上实测同一做法
       # 反而 +8.6 min）——target 缓存对本仓是零到负收益，只保留 Cargo 惰性面。
       - uses: ./.github/actions/rust-cache
-        id: cache
         with:
           workspaces: rock3-base/runtime
       # riscv64 缺 musl 交叉工具链（rust-lld 找不到 -lc/-lgcc_s），故该腿走 gnu：

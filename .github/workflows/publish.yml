@@ -63,7 +63,6 @@ jobs:
       # 同做法 -8.6 min；按"收益 <30s 即停"统一不缓存 target，只留 all-crates
       # 的 Cargo 惰性面（十件产物跨九个清单，共享依赖的索引仍有价值）。
       - uses: ./.github/actions/rust-cache
-        id: cache
         with:
           workspaces: rock3-base/runtime
           all-crates: "true"

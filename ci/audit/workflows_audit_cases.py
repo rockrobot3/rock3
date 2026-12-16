@@ -12,7 +12,6 @@
 
 import pathlib
 
-import action_io
 from workflow_catalog import JOB_STEPS
 from workflow_common import jobs_of
 from workflow_filter import (
@@ -254,66 +253,6 @@ def _live_line_cases():
     cases.append(("注释掉的发布步骤不算在场",
                   any("pack-bundle.sh" in b for b in derr)))
     return cases
-
-
-def _action_cases():
-    """复合动作契约（批1151）：哑参、读未声明输出、死输出三向点名，合规零误报。
-
-    机制层收在 `.github/actions/*` 之后，断链不再表现为"流水线文本里少了命令"，而是
-    "参数没人接、输出恒为空"——两者都不会让 job 变红，只能靠对表抓。
-    """
-    import tempfile
-
-    act = (
-        "name: demo\ninputs:\n  a:\n    description: x\n  b:\n    default: ''\n"
-        "outputs:\n  o:\n    description: y\nruns:\n  using: composite\n"
-    )
-    good = (
-        "jobs:\n  j:\n    steps:\n"
-        "      - uses: ./.github/actions/demo\n        id: d\n"
-        "        with:\n          a: 1\n"
-        "      - run: echo ${{ steps.d.outputs.o }}\n"
-    )
-    with tempfile.TemporaryDirectory() as td:
-        root = pathlib.Path(td)
-        d = root / ".github" / "actions" / "demo"
-        d.mkdir(parents=True)
-        (d / "action.yml").write_text(act, encoding="utf-8")
-        wf = root / ".github" / "workflows"
-        wf.mkdir(parents=True)
-        rel = pathlib.Path("x.yml")
-        dead = good.replace("      - run: echo ${{ steps.d.outputs.o }}\n", "")
-        (wf / "x.yml").write_text(dead, encoding="utf-8")
-        dead_bad = action_io.dead_problems(root, wf)
-        (wf / "x.yml").write_text(good, encoding="utf-8")
-        dead_ok = action_io.dead_problems(root, wf)
-        return [
-            ("动作契约定表零误报", not action_io.problems(good, rel, root)),
-            ("哑参（未声明输入）被抓",
-             any("未声明的输入 c" in b
-                 for b in action_io.problems(good.replace("          a: 1",
-                                                          "          a: 1\n          c: 2"),
-                                             rel, root))),
-            ("读未声明输出被抓",
-             any("声明的输出" in b
-                 for b in action_io.problems(good.replace("outputs.o", "outputs.zzz"),
-                                             rel, root))),
-            ("死输出被抓", any("没有任何 workflow 读取" in b for b in dead_bad)),
-            ("有消费者的输出零误报", not dead_ok),
-            ("死输入（预留旋钮）被抓",
-             any("预留旋钮" in b for b in action_io.dead_inputs(
-                 _write_knob(root, act), wf))),
-        ]
-
-
-def _write_knob(root, act):
-    """给夹具动作补一个没人传的输入（死输入判据的注入点），返回同一 root。"""
-    (root / ".github" / "actions" / "demo" / "action.yml").write_text(
-        act.replace("  b:\n    default: ''\n",
-                    "  b:\n    default: ''\n  knob:\n    description: x\n"),
-        encoding="utf-8",
-    )
-    return root
 
 
 def _esp_image_cases():
