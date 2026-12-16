@@ -260,7 +260,9 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 只扫五个结构化读面（logs 是原始日志文本，? 可能是日志正文，不算）。
   for f in status health wiring contracts counters; do
     [ -f "/tmp/ctl-${f}.out" ] || ctl_fail "⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"
-    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr "\n" " ")
+    # 无命中是**正常**（grep 退 1），必须 `|| true` 兜住：`set -e` 下这一句会让整步
+    # 在"没有占位符"时反而红（批1166 四跑实证——探测器自己先坏了，延迟了真信号）。
+    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr "\n" " " || true)
     if [ -n "$bad" ]; then
       # 命中行自己进注解（job 日志匿名 403，tail 注解只带末段——不把现场写进消息，
       # 下一轮还得靠猜是哪一列）。
