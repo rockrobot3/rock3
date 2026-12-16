@@ -15,7 +15,6 @@
 
 import os
 import re
-import subprocess
 import sys
 
 from metrics_core import TEST_ONLY_FILES, _src_of

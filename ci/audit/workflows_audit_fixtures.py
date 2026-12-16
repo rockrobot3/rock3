@@ -3,7 +3,6 @@
 """流水线结构审计自检夹具（批553 从 workflows_audit_selftest.py 按职责拆出）：
 写夹具与负例轮次，断言组装仍在自检入口。同目录平铺 import，不单独执行。"""
 
-import pathlib
 
 from workflow_catalog import MAX_JOBS
 

@@ -11,7 +11,6 @@ import sys
 
 from ci_jobs import (
     CHIP_LEGS,
-    RED,
     ann_hint,
     chip_legs,
     classify_jobs,

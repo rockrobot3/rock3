@@ -23,7 +23,6 @@
 
 import os
 import re
-import subprocess
 import sys
 
 from metrics_scan import production_part, strip_code

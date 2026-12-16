@@ -5,7 +5,6 @@
 避免十一份骨架各抄一遍解析循环（批851 重复热点整改）。
 """
 import json
-import pathlib
 import tomllib
 
 SKIP_PARTS = {"target", "build", "__pycache__", "node_modules"}
