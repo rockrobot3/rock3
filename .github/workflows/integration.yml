@@ -37,12 +37,22 @@ jobs:
       # /tmp/rr3-target），宿主侧不编一行 Rust——不装宿主工具链、不挂 rust-cache
       #（2026-11-17 治理：宿主钉版与缓存对容器内构建零命中，纯烧起步时间）。
       - name: deb 装机冒烟（rust:bookworm 容器）
-        # 经 guarded-run：容器内失败原本只留一句 "exit code 101"，注解里没有根因
-        # （job 日志匿名不可读，403 已实证）。本步只加失败归因，命令与判据不变。
-        uses: ./.github/actions/guarded-run
-        with:
-          title: distro-smoke
-          command: bash ci/platform/distro-smoke.sh
+        # 失败归因改成"末段 + FAIL 行各上一条注解"（批1166 三跑实证）：容器内失败原本
+        # 只留一句 exit code；经 guarded-run 时匹配窗口会被前面 "0 failed" 这类噪声行
+        # 占满，真 FAIL 落在窗口外，注解里看不到。本步只改归因，命令与判据不变。
+        run: |
+          set -o pipefail
+          log="${RUNNER_TEMP}/distro-smoke.log"
+          if bash ci/platform/distro-smoke.sh 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          fails=$(grep -E "^FAIL|^::error" "$log" | tail -5 | tr "\n" " ")
+          if [ -n "$fails" ]; then
+            echo "::error title=distro-smoke::${fails:0:900}"
+          fi
+          # 静默退出（没有任何 FAIL 行）时末段是唯一现场：单独一条注解。
+          echo "::error title=distro-smoke-tail::$(tail -25 "$log" | tr "\n" " " | cut -c1-900)"
+          exit 1
 
   # 装机器正例（2026-11-27 批217）：distro-smoke 在容器里直跑 rrd（容器无 systemd），
   # platforms 的装机器只验"干净机拒绝"；install-bundle 的**成功换树**与**坏包回滚**
