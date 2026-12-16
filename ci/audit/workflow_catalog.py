@@ -98,6 +98,10 @@ GATE_STEPS = {
         "ci/audit/cfg_readers.py",
         "ci/audit/file_head.py",
         "ci/audit/machine_map.py",
+        # 两件判据本体不在门禁（⑬ 与巡检面），但自检离线可跑——批1134 补入，
+        # 免得"判定环本身坏了"只有本地才知道。
+        "ci/audit/py_undef.py",
+        "ci/audit/image_tags.py",
         "ci/audit/cargo_deps.py",
         "ci/lib/skip.sh",
         "ci/lib/release-tag.sh",

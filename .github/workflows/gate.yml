@@ -496,6 +496,16 @@ jobs:
         run: python3 ci/audit/machine_map.py --self-test
       - name: 机型对表（hardware 机名 ↔ 装配单 ↔ stem）
         run: python3 ci/audit/machine_map.py
+      # 未定义名字判据的自检（批1134）：判据本体在 ⑬（check.sh 全步）每拍执法，
+      # 但**自检**此前只在本地跑过——"判定环本身坏了"没有任何 CI 回执。
+      # 合成模块两例（闭包/分支/推导式/Lambda 放行 + 未定义引用命中）纯离线。
+      - name: 未定义名字自检（闭包链放行 / 未定义引用命中）
+        run: python3 ci/audit/py_undef.py --self-test
+      # 正式制品回读件的自检（批1126 立件、批1134 补入 CI）：判据本体在 `ci-status`
+      # 巡检面（要打 ghcr，不适合门禁依赖外部），但**自检是离线的**（注入假取数），
+      # 入门禁才能保证"三分支判定环"每拍都有回执。
+      - name: 制品回读自检（三产物齐 / 缺一架构 / 旧包兜底 / 候选 tag / 未定）
+        run: python3 ci/audit/image_tags.py --self-test
       # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
       # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
       # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。
