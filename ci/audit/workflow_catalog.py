@@ -124,9 +124,11 @@ GATE_STEPS = {
 }
 # 覆盖率观测面（批293）：两个 job 的产物靠 upload-artifact 落地，而该 action 默认
 # if-no-files-found=warn——把 llvm-cov 那步换成 echo，job 依旧绿、覆盖率数据静默消失。
+# 批1142 补两半：① 两条 **upload 步本身**入锚（此前只钉命令，删掉上传步仍绿）；
+# ② `if-no-files-found` 收紧为 error（数据文件缺失必须红，不是 warn）。
 COVERAGE_STEPS = {
-    "workspace": ["cargo llvm-cov --locked --workspace"],
-    "independent": ["cargo llvm-cov --locked --manifest-path"],
+    "workspace": ["cargo llvm-cov --locked --workspace", "coverage-summary"],
+    "independent": ["cargo llvm-cov --locked --manifest-path", "coverage-${{ matrix.name }}"],
 }
 JOB_STEPS = {
     "cross-artifacts": [

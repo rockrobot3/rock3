@@ -82,7 +82,7 @@ jobs:
         with:
           name: coverage-summary
           path: /tmp/coverage.txt
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # 独立工程覆盖率（六模块 + 三件发布工具）：此前只测 rock3-base/runtime workspace，
   # rock3-modules/ 与 rock3-tools/ 的行覆盖完全看不见。矩阵腿各自出 summary，单件失败不拖
@@ -145,4 +145,4 @@ jobs:
         with:
           name: coverage-${{ matrix.name }}
           path: /tmp/coverage-${{ matrix.name }}.txt
-          if-no-files-found: warn
+          if-no-files-found: error
