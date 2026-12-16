@@ -33,37 +33,39 @@ def tags_of(pkg, timeout=15):
     return set(json.load(urllib.request.urlopen(req, timeout=timeout)).get("tags") or [])
 
 
-#: 产物清单（策略面）：显示名 → (包名候选, tag 模板, 该产物的架构 tag 面)。
-#: 主镜像随仓改名有新旧两包（批1071）；firmware 与 ota 是独立包，tag 前缀不同
-#: （firmware 带 v、ota 不带）——那是各自发布腿的既有命名，不在本件纠正。
+#: 产物清单（策略面）：显示名 → (包名候选, tag 模板候选, 该产物的架构 tag 面)。
+#: 主镜像随仓改名有新旧两包（批1071）。**tag 候选**不只是兼容：同一产物在不同
+#: 发布腿里出现过两种命名——`rockrobot3-ota` 的历史 tag 是 `0.0.8`（当时的推送点
+#: 无 v 前缀），现行 `buildroot.yml` 推 `v${VER}`；只认一种会在另一侧误报缺失
+#: （批1128：巡检口径必须与**发布端现状**和**已发历史**同时成立）。
 TARGETS = (
-    ("主镜像", ("rock3", "rockrobot3"), "v{ver}", ("amd64", "arm64", "riscv64")),
-    ("firmware", ("rockrobot3-firmware",), "v{ver}", ()),
-    ("ota", ("rockrobot3-ota",), "{ver}", ()),
+    ("主镜像", ("rock3", "rockrobot3"), ("v{ver}",), ("amd64", "arm64", "riscv64")),
+    ("firmware", ("rockrobot3-firmware",), ("v{ver}",), ()),
+    ("ota", ("rockrobot3-ota",), ("{ver}", "v{ver}"), ()),
 )
 
 
-def _one(tag, pkgs, archs, fetch):
-    """单个产物：候选包按序找"tag 与架构 tag 全在"的那个。"""
-    want = [tag] + [f"{tag}-{a}" for a in archs]
+def _one(tags, pkgs, archs, fetch):
+    """单个产物：候选包 × 候选 tag，找"tag 与架构 tag 全在"的那一组。"""
+    want = {t: [t] + [f"{t}-{a}" for a in archs] for t in tags}
     miss = []
     for pkg in pkgs:
         try:
             got = fetch(pkg)
         except Exception as exc:  # 网络/限流/权限：外部事实，按未定
             return "未定", f"{pkg}: {exc}"
-        left = [w for w in want if w not in got]
-        if not left:
-            return "在位", pkg
-        miss.append(f"{pkg} 缺 {','.join(left)}")
+        for tag, need in want.items():
+            if not [w for w in need if w not in got]:
+                return "在位", f"{pkg}:{tag}"
+        miss.append(f"{pkg} 缺 {','.join(sorted({w for need in want.values() for w in need}))}")
     return "缺失", "；".join(miss)
 
 
 def check(ver, fetch=tags_of, targets=TARGETS):
     """→ (状态, 明细)。三态取最坏：任一未定即未定；有缺失即缺失（明细含在位项）。"""
     state, parts = "在位", []
-    for name, pkgs, tpl, archs in targets:
-        st, detail = _one(tpl.format(ver=ver), pkgs, archs, fetch)
+    for name, pkgs, tpls, archs in targets:
+        st, detail = _one([t.format(ver=ver) for t in tpls], pkgs, archs, fetch)
         if st == "未定":
             return "未定", f"{name}: {detail}"
         state = "缺失" if st == "缺失" else state
@@ -99,8 +101,14 @@ def _self_test():
     )
     case(
         "旧包兜底（新包只有 edge）",
-        "主镜像：在位（rockrobot3）"
+        "主镜像：在位（rockrobot3:"
         in check("1.0.0", fake({**full, "rock3": {"edge"}, "rockrobot3": full["rock3"]}))[1],
+    )
+    case(
+        "tag 候选第二项命中（ota 的 v 前缀命名）",
+        "ota：在位" in check(
+            "1.0.0", fake({**full, "rockrobot3-ota": {"v1.0.0"}})
+        )[1],
     )
     case(
         "firmware 缺判缺失",
