@@ -304,6 +304,8 @@ rr3_verdict_report "$merged" "$qlocal" || rc=$?
 # 只诊断；周程与发布面的红提到 rc=1、未定只把 0 提到 2。主脚本一次取回结论。
 rr3_aux_checks "$merged" "$rc"
 rc=$rr3_aux_rc
+# 版本化镜像在位（批1126）：只诊断，不改 rc（ghcr 不可达是外部事实，缺 tag 才点名）。
+rr3_image_note
 # 逐头覆盖缺口（批536）：半覆盖不得读成绿——某条每拍腿的最新 run 仍停在旧头，而自
 # 该头以来的改动含非文档文件（paths-ignore 不应跳过它），说明本地头在这一条上没有
 # 结论。解释文案按缺口族分开渲染（批549：buildroot 是白名单触发面，不能套文档

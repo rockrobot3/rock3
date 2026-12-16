@@ -58,6 +58,28 @@ rr3_release_verdict() { # 输出行进 stdout，结论写 rr3_release_rc
   fi
 }
 
+# 版本化正式镜像在位（批1126）：正式制品托管 ghcr 此前只有发布时 `release-verify`
+# 验一次——发布之后 tag 是否还在，巡检看不见；2026-12-16 本机回读还误判过一次
+# "v0.0.8 主镜像缺失"，真实原因是**仓改名后 ghcr 包不随仓迁移**（批1071：旧制品住
+# `rockrobot3`，新制品落 `rock3`）。取数件 = `ci/audit/image_tags.py`（候选包表 +
+# 三架构 tag 齐），本行只渲染。**只诊断不改 rc**：ghcr 不可达是外部事实；但缺 tag
+# 必须点名——那是"正式制品不在托管面"的职责缺口。
+rr3_image_note() {
+  local ver out
+  [ -r "$repo_root/VERSION" ] || return 0
+  ver="$(tr -d '[:space:]' <"$repo_root/VERSION")"
+  [ -n "$ver" ] || return 0
+  if ! out="$(python3 "$repo_root/ci/audit/image_tags.py" "v${ver}" 2>/dev/null)"; then
+    printf 'IMAGE  版本化镜像回读失败（未定；ghcr 可达性/限流）\n'
+    return 0
+  fi
+  case "$out" in
+    在位*) printf 'IMAGE  rock3:v%s 三架构 tag 齐（包 %s）\n' "$ver" "${out#在位|}" ;;
+    缺失*) printf 'IMAGE  ⚠ v%s 版本化镜像缺 tag——%s\n' "$ver" "${out#缺失|}" ;;
+    *) printf 'IMAGE  %s\n' "${out#未定|}" ;;
+  esac
+}
+
 # 后置三面编排：卡点行（只诊断）→ 周程结论 → 发布面结论，逐层合流。结论写
 # rr3_aux_rc，主脚本一次取回（函数内赋值出不了子 shell，故用全局而非 stdout）。
 rr3_aux_checks() { # <merged.json> <当前 rc>

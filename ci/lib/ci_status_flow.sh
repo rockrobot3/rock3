@@ -135,6 +135,9 @@ rr3_audit_exit() {
     exit 2
   fi
   rr3_verdict_report "$merged" "$qlocal" 1 || rc=$?
+  # 版本化镜像在位（批1126）：取证面同样要能看见"正式制品是否在托管面"——
+  # 只诊断不改 rc，理由见 ci_status_aux.sh 的 rr3_image_note 注释。
+  rr3_image_note
   rr3_ok=1
   exit "$rc"
 }
