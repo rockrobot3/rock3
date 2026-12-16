@@ -156,6 +156,16 @@ JOB_STEPS = {
         # classic 的三门已随批728 迁到 esp32-classic-aux；本腿只剩 S3 档的
         # act-sense（脚本参数为 matrix.chip=esp32s3）。
         "rr3-act-sense-espidf-check.sh",
+        # 可部署件入锚（批1139）：esp32 是五芯片面里唯一"产物即烧录件"的平台，
+        # 而六条 upload-artifact 此前一条都没入锚——删掉"整片烧录镜像"那一步，
+        # job 依旧绿而产线/esptool 直烧件静默消失（与批539 矩阵腿"产物上传"入锚
+        # 同一理由，那边钉的是 cross 腿的 name 针）。
+        "esp32s3-solo-firmware-release",
+        "esp32s3-solo-firmware",
+        "esp32-classic-solo-firmware",
+        "esp32-classic-nohttp-firmware",
+        "esp32-classic-merged-image",
+        "esp32s3-merged-image",
     ],
     # classic 辅助腿（批511 拆出 uart-echo，批728 再平衡）：uart-echo + espidf-std /
     # 哨兵 / act-sense(classic)。入口按 job 名钉住，删/换即红。
