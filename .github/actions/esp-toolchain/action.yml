@@ -3,6 +3,10 @@
 # 此前 platforms.yml 的 esp32-gates 与 ipct003 各写一遍同一套安装（下载 espup、
 # 有界重试、ldproxy、克隆 IDF），差异只有 targets；两处一旦漂移就会出现
 # "一个 job 能装、另一个不能装"的假红。本 action 是安装面单点。
+#
+# 分段读数（批1148）：复合动作在 jobs API 里只显示成一个步骤，70–80s 花在工具链、
+# IDF 克隆还是 python_env 重建上无从分辨。每段收口打一条 `esp-timing` 注解
+# （espup / ldproxy / idf 克隆 / install.sh，带工具链缓存 hit），慢拍可直接归因。
 name: esp-toolchain
 description: 安装 espup 钉版工具链（指定 targets）、ldproxy 与 ESP-IDF v5.2.2
 inputs:
@@ -33,6 +37,7 @@ runs:
         image="${ImageOS:-$RUNNER_OS}"
         echo "key=esp-tools-${image}-${TARGETS//,/-}-v0.17.1-idf5.2.2" >> "$GITHUB_OUTPUT"
     - name: 缓存 esp 工具链（只缓存不可变面）
+      id: tools
       uses: actions/cache@v5
       with:
         path: |
@@ -49,8 +54,11 @@ runs:
         # 那次红的根因处置，重试只是兜底。
         GITHUB_TOKEN: ${{ github.token }}
         TARGETS: ${{ inputs.targets }}
+        # 工具链缓存命中与否直接决定本段耗时（未命中要下整套 xtensa 工具链）。
+        CACHE_HIT: ${{ steps.tools.outputs.cache-hit }}
       run: |
         set -o pipefail
+        t_espup=$(date +%s)
         mkdir -p "$HOME/.local/bin"
         if [ ! -x "$HOME/.local/bin/espup" ]; then
           for i in 1 2 3; do
@@ -72,6 +80,11 @@ runs:
         fi
         for i in 1 2 3; do
           if "$HOME/.local/bin/espup" install --targets "$TARGETS" 2>&1 | tee /tmp/espup.log; then
+            # 分段读数（批1148）：本动作在 CI 里只显示成一个步骤（复合动作内部步骤不进
+            # jobs API），70–80s 到底花在工具链、IDF 克隆还是 python_env 重建上，读注解
+            # 就能分辨——否则"esp 腿慢"只能靠猜。
+            printf '::notice title=esp-timing::espup 安装 %ss（工具链缓存 hit=%s）\n' \
+              "$(( $(date +%s) - t_espup ))" "${CACHE_HIT:-未知}"
             exit 0
           fi
           echo "::warning title=espup install::第 ${i} 次失败，$((i * 15))s 后重试"
@@ -82,7 +95,10 @@ runs:
         exit 1
     - name: 安装 ldproxy
       shell: bash
-      run: command -v ldproxy >/dev/null || cargo install ldproxy --locked
+      run: |
+        t0=$(date +%s)
+        command -v ldproxy >/dev/null || cargo install ldproxy --locked
+        printf '::notice title=esp-timing::ldproxy %ss\n' "$(( $(date +%s) - t0 ))"
     - name: 克隆 ESP-IDF v5.2.2
       shell: bash
       env:
@@ -91,6 +107,7 @@ runs:
         TARGETS: ${{ inputs.targets }}
       run: |
         set -o pipefail
+        t0=$(date +%s)
         # 工具链与 IDF 版本钉死（rock3-tools/firmware/espidf-std-hello/README.md 登记表同源）。
         idf="$HOME/.espressif/frameworks/esp-idf-v5.2.2"
         # Python 版本护栏（批573）：IDF v5.2.2 的 Python 依赖只支持 ≤3.12。镜像
@@ -116,4 +133,9 @@ runs:
           git -c submodule.fetchJobs=8 clone --depth 1 -b v5.2.2 --recursive \
             --shallow-submodules https://github.com/espressif/esp-idf.git "$idf"
         fi
+        t_clone=$(( $(date +%s) - t0 ))
         "$idf/install.sh" ${TARGETS//,/ }
+        # 克隆与 install.sh 分开报（批1148）：前者只读源码树、后者重建 python_env，
+        # 优化面完全不同——混成一个数就分不清该缓存哪一个。
+        printf '::notice title=esp-timing::idf 克隆 %ss / install.sh %ss（targets=%s）\n' \
+          "$t_clone" "$(( $(date +%s) - t0 - t_clone ))" "$TARGETS"
