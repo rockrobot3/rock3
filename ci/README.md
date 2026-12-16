@@ -414,7 +414,9 @@ gate/integration/platforms 三条 run，连续几次推送就会把小时级的 
 
 [release-verify.sh](lib/release-verify.sh) 是发版后的**总账**（2026-11-27 批178）：
 一条只读命令按 tag 核对五类 ghcr 制品——运行镜像三架构与 in-toto 证明面、固件九件、
-distro 两件与 artifactType、OTA 六件（含 `keys/*.pub`）、buildroot 四件；缺件/不合规
+distro 两件、OTA 六件（含 `keys/*.pub`）、buildroot 四件；**四类非镜像制品的
+artifactType 逐类核对**（批1160：成员齐但类型被写成默认 OCI 时，按类型选件的安装器/
+OTA 客户端装不上，而 tag 与成员判据都看不见）；缺件/不合规
 逐项点名并打印 digest，不发写请求。镜像类判据（包名候选表与解析、打开镜像、
 三架构与证明面）住 `lib/release-verify.image.sh`（批1073 按职责拆出，守 ⑯ 400
 管理档）。`--classes` 供两条发布流水线分账（publish 核

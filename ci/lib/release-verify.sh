@@ -33,6 +33,15 @@ SIGN=0
 DEEP=0
 SIG_ID_RE='^https://github\.com/rockrobot3/(rock3|rockrobot3)/\.github/workflows/publish\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
 SIG_ISSUER='https://token.actions.githubusercontent.com'
+# 制品类型契约（批1160）：artifactType 是"按类型选件"的消费方（安装器 / OTA 客户端）认的
+# 字段。推侧写死在发布流水线里（publish.yml 的 firmware/distro、buildroot.yml 的
+# OTA/buildroot），回读侧逐类核对——成员齐但类型被写成默认 OCI（oras 缺 --artifact-type）
+# 时，tag 与成员判据都看不见，装到板上才失败。两端的耦合由真实 registry 做仲裁
+# （发布 tag 窗口 + 周程匿名回读都走本判据），不在这里再抄第三份字面量。
+ATYPE_FIRMWARE="application/vnd.rr3.firmware.v1+json"
+ATYPE_DISTRO="application/vnd.rr3.distro-bundle.v1.tar+gzip"
+ATYPE_OTA="application/vnd.rr3.ota.bundle.v1+json"
+ATYPE_BUILDROOT="application/vnd.rr3.buildroot.image.v1+json"
 WORK=""
 FAILS=0
 FETCH_FAILS=0
@@ -169,6 +178,18 @@ need_titles() { # <标签> <json> <标题...>
 	fi
 }
 
+# 制品类型判据（批1160）：manifest.artifactType 必须等于发布端声明的类型；空 = 缺字段
+# （oras 未带 --artifact-type 时落默认 OCI 类型或空），按不符计并点名期望值。
+check_atype() { # <标签> <json> <期望类型>
+	local label="$1" json="$2" want="$3" got
+	got=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8")).get("artifactType",""))' "$json")
+	if [ "$got" = "$want" ]; then
+		ok "${label} artifactType=${got}"
+	else
+		bad "${label} artifactType 不符：${got:-空}（期望 ${want}）"
+	fi
+}
+
 # 固件与 distro：成员清单是发布合同的一部分（与 publish.yml 的资产集逐名对齐）。
 check_firmware() {
 	local ref="ghcr.io/${OWNER}/rockrobot3-firmware:${TAG}" d="$WORK/firmware.json"
@@ -182,20 +203,16 @@ check_firmware() {
 		rr3-bootloader-esp32-dev.bin \
 		rr3-bootloader-esp32s3-dev.bin \
 		rr3-partitions.csv FLASHING.md firmware-sha256.txt
+	check_atype 固件 "$d" "$ATYPE_FIRMWARE"
 	verify_sig 固件 "${OWNER}/rockrobot3-firmware" "$(ref_digest "$ref")"
 }
 
 check_distro() {
-	local ref="ghcr.io/${OWNER}/rockrobot3-distro:${TAG}" d="$WORK/distro.json" ver="${TAG#v}" t
+	local ref="ghcr.io/${OWNER}/rockrobot3-distro:${TAG}" d="$WORK/distro.json" ver="${TAG#v}"
 	fetch "$ref" "$d" || return 1
 	record_digest distro "$ref" "$(ref_digest "$ref")"
 	need_titles distro "$d" "rockrobot3-distro-${ver}-aarch64.tar.gz" distro-sha256.txt
-	t=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8")).get("artifactType",""))' "$d")
-	if [ "$t" = "application/vnd.rr3.distro-bundle.v1.tar+gzip" ]; then
-		ok "distro artifactType=${t}"
-	else
-		bad "distro artifactType 不符：${t:-空}"
-	fi
+	check_atype distro "$d" "$ATYPE_DISTRO"
 	verify_sig distro "${OWNER}/rockrobot3-distro" "$(ref_digest "$ref")"
 	deep_distro "$ref" "$d" "rockrobot3-distro-${ver}-aarch64.tar.gz"
 }
@@ -240,6 +257,7 @@ check_ota() {
 	record_digest OTA "$RR3_REF" "$(ref_digest "$RR3_REF")"
 	need_titles OTA "$d" "rr3-rootfs-rk3566-${ver}.img" "rr3-rootfs-rk3566-${ver}.img.manifest" \
 		"rr3-rootfs-rk3566-${ver}.img.sig" checksums.txt bundle.txt
+	check_atype OTA "$d" "$ATYPE_OTA"
 	have=$(titles_of "$d")
 	if printf '%s\n' "$have" | grep -qE '^keys/[^/]+\.pub$'; then
 		ok "OTA 含公钥层（keys/<id>.pub）"
@@ -254,6 +272,7 @@ check_buildroot() {
 	record_digest buildroot "$RR3_REF" "$(ref_digest "$RR3_REF")"
 	need_titles buildroot "$d" rock3-zero3.img rk3566-radxa-zero-3w.dtb \
 		rk3566-radxa-zero-3e.dtb checksums.txt
+	check_atype buildroot "$d" "$ATYPE_BUILDROOT"
 }
 
 rr3_run() {

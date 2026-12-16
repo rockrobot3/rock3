@@ -241,6 +241,12 @@ rr3_rv_self_test() {
 	rv_case 镜像缺架构红 1 index-riscv "缺架构：riscv64" || fail=1
 	rv_case 固件缺引导红 1 fw-boot "固件 缺层：rr3-bootloader-esp32-dev.bin" || fail=1
 	rv_case 证明面不足红 1 attest "证明面缺：https://spdx.dev/Document" || fail=1
+	# 制品类型（批1160）：成员齐但 artifactType 被换成默认 OCI（oras 缺 --artifact-type）
+	# 时，按类型选件的消费方装不上；四类各自钉一例，判据腐化即红。
+	rv_case 固件类型被换成默认OCI红 1 atype-firmware "固件 artifactType 不符" || fail=1
+	rv_case distro类型被换成默认OCI红 1 atype-distro "distro artifactType 不符" || fail=1
+	rv_case OTA类型被换成默认OCI红 1 atype-ota "OTA artifactType 不符" || fail=1
+	rv_case buildroot类型被换成默认OCI红 1 atype-buildroot "buildroot artifactType 不符" || fail=1
 	rv_class_case || fail=1
 	rv_missing_case || fail=1
 	rv_fetch_fail_case || fail=1

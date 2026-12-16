@@ -22,6 +22,21 @@ ELF = b"\x7fELF\x02\x01\x01\x00" + b"\x00" * 8 + b"\x02\x00\xb7\x00"
 VER = "0.0.8"
 TAG = f"v{VER}"
 
+#: 制品类型（批1160 与 release-verify.sh 的 ATYPE_* 同值）：`atype-<类>` 变异把它换成
+#: oras 缺 --artifact-type 时的默认 OCI 类型，用来钉住"成员齐但类型错"这一类违约。
+ATYPE = {
+    "firmware": "application/vnd.rr3.firmware.v1+json",
+    "distro": "application/vnd.rr3.distro-bundle.v1.tar+gzip",
+    "ota": "application/vnd.rr3.ota.bundle.v1+json",
+    "buildroot": "application/vnd.rr3.buildroot.image.v1+json",
+}
+
+
+def atype(cls, mut):
+    if mut == f"atype-{cls}":
+        return "application/vnd.oci.image.manifest.v1+json"
+    return ATYPE[cls]
+
 
 def layer(title, media="application/octet-stream"):
     dg = "sha256:" + hashlib.sha256(title.encode()).hexdigest()
@@ -72,7 +87,7 @@ def firmware(mut):
     ]
     if mut == "fw-boot":
         titles = [t for t in titles if t != "rr3-bootloader-esp32-dev.bin"]
-    return {"schemaVersion": 2, "artifactType": "application/vnd.rr3.firmware.v1+json",
+    return {"schemaVersion": 2, "artifactType": atype("firmware", mut),
             "layers": [layer(t) for t in titles]}
 
 
@@ -80,21 +95,21 @@ def distro(mut):
     titles = [f"rockrobot3-distro-{VER}-aarch64.tar.gz", "distro-sha256.txt"]
     if mut == "distro-sha":
         titles = titles[:1]
-    return {"schemaVersion": 2, "artifactType": "application/vnd.rr3.distro-bundle.v1.tar+gzip",
+    return {"schemaVersion": 2, "artifactType": atype("distro", mut),
             "layers": [layer(t) for t in titles]}
 
 
-def ota():
+def ota(mut):
     titles = [f"rr3-rootfs-rk3566-{VER}.img", f"rr3-rootfs-rk3566-{VER}.img.manifest",
               f"rr3-rootfs-rk3566-{VER}.img.sig", "keys/8570b80b2a0f82c3.pub",
               "checksums.txt", "bundle.txt"]
-    return {"schemaVersion": 2, "artifactType": "application/vnd.rr3.ota.bundle.v1+json",
+    return {"schemaVersion": 2, "artifactType": atype("ota", mut),
             "layers": [layer(t) for t in titles]}
 
 
-def buildroot():
+def buildroot(mut):
     titles = ["rock3-zero3.img", "rk3566-radxa-zero-3w.dtb", "rk3566-radxa-zero-3e.dtb", "checksums.txt"]
-    return {"schemaVersion": 2, "artifactType": "application/vnd.rr3.buildroot.image.v1+json",
+    return {"schemaVersion": 2, "artifactType": atype("buildroot", mut),
             "layers": [layer(t) for t in titles]}
 
 
@@ -143,8 +158,8 @@ def main():
         "attest.json": attest(mut),
         "firmware.json": firmware(mut),
         "distro.json": distro(mut),
-        "ota.json": ota(),
-        "buildroot.json": buildroot(),
+        "ota.json": ota(mut),
+        "buildroot.json": buildroot(mut),
     }
     for name, doc in files.items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
