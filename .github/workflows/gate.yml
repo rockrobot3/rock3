@@ -49,11 +49,22 @@ jobs:
           toolchain: "1.100.1"
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           # check.sh ④/⑥ 编全部独立工程进共享 target-dir（/tmp/rr3-build）：
           # cache-all-crates 把共享依赖一并缓存，否则模块依赖每拍冷编。
           workspaces: rock3-base/runtime
           cache-all-crates: "true"
+          # 批1114：target 落点由 `.cargo/config.toml` 指到 /tmp/rr3-build，而
+          # rust-cache 的 workspaces 只推导 `<workspace>/target`——公开 API 实测
+          # 本仓 Rust 缓存条目只有 38–40MB（esp 目标缓存 434/625MB），等于每拍冷编。
+          # 显式把真实落点加入缓存面（cross 腿实测条目 4.7→118.8MB）。
+          cache-directories: /tmp/rr3-build
+      - name: 构建缓存读数（hit / target 体积）
+        run: |
+          du_mb="$(du -s --block-size=1M /tmp/rr3-build 2>/dev/null | cut -f1 || echo 0)"
+          printf '::notice title=cache-probe::hit=%s target=%sMB\n' \
+            "${{ steps.cache.outputs.cache-hit }}" "${du_mb:-0}"
       # ⑨-y 跨平台可编面的前件（批N8 件六）：门内不设 SKIP，target 缺位即红
       - name: 安装 Windows target（⑨-y 门前置）
         run: |

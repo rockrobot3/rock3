@@ -68,11 +68,20 @@ jobs:
         with:
           toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@v2
+        id: cache
         with:
           # 十件产物跨九个清单（runtime + 六模块 + rrctl + ota-ctl + rr3-pack）
           # 共写 /tmp/rr3-build：全量缓存共享依赖，单靠 workspace 缓存会冷编模块面。
           workspaces: rock3-base/runtime
           cache-all-crates: "true"
+          # 批1114：落点在 /tmp/rr3-build（config.toml），workspaces 只推导
+          # `<workspace>/target`——不加这一行缓存等于空转（实测条目 ~40MB）。
+          cache-directories: /tmp/rr3-build
+      - name: 构建缓存读数（hit / target 体积）
+        run: |
+          du_mb="$(du -s --block-size=1M /tmp/rr3-build 2>/dev/null | cut -f1 || echo 0)"
+          printf '::notice title=cache-probe::hit=%s target=%sMB\n' \
+            "${{ steps.cache.outputs.cache-hit }}" "${du_mb:-0}"
 
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta
