@@ -109,7 +109,11 @@ runs:
         esac
         if [ ! -d "$idf/.git" ]; then
           mkdir -p "$HOME/.espressif/frameworks"
-          git clone --depth 1 -b v5.2.2 --recursive \
-            https://github.com/espressif/esp-idf.git "$idf"
+          # `--shallow-submodules` + `submodule.fetchJobs`（批1122）：ESP-IDF 的子模块
+          # 很多（mbedtls/cjson/…），此前 `--recursive` 让每个子模块都拉**完整历史**，
+          # 是这一步 1–2 min 的主因；IDF 只被当只读源码树用，浅历史不影响构建。
+          # 并行 fetch 与 submodules 动作同口径（16 个子仓串行 → 实测 13–20 倍）。
+          git -c submodule.fetchJobs=8 clone --depth 1 -b v5.2.2 --recursive \
+            --shallow-submodules https://github.com/espressif/esp-idf.git "$idf"
         fi
         "$idf/install.sh" ${TARGETS//,/ }
