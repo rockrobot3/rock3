@@ -254,8 +254,11 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 只扫五个结构化读面（logs 是原始日志文本，? 可能是日志正文，不算）。
   for f in status health wiring contracts counters; do
     [ -f "/tmp/ctl-${f}.out" ] || { echo "FAIL ⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"; exit 1; }
-    if grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out"; then
-      echo "FAIL ⑨-c: ${f} 出现缺字段占位 ?（rrd 应答与 CLI 读面漂移，见上）"
+    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr '\n' ' ')
+    if [ -n "$bad" ]; then
+      # 命中行自己进注解（job 日志匿名 403，tail 注解只带末段——不把现场写进消息，
+      # 下一轮还得靠猜是哪一列）。
+      echo "FAIL ⑨-c: ${f} 出现缺字段占位 ?（${bad:0:600}）"
       exit 1
     fi
   done
