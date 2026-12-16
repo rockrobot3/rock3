@@ -4,7 +4,24 @@
 拆出：那一半只"写夹具"，这一半"逐轮注入违约并回采 audit 结果"）。
 同目录平铺 import，不单独执行；断言仍在 workflows_audit_selftest.py。"""
 
-from workflow_rules import audit
+from workflow_catalog import TOOLCHAIN
+from workflow_rules import audit, doc_ver_problems
+
+
+def _doc_toolchain_bads(root):
+    """文档复述对表两例（批1124）：README 写 9.9.9 → 点名；写 TOOLCHAIN → 零误报。
+
+    这条判据的由来是一次真实的文档漂移：批936 升到 1.100.1，README 停 1.100.0，
+    六个批次里没人发现——游客照文档写会被门禁判红，而门禁当时只核 workflow。
+    """
+    doc = root / "ci" / "README.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text('必须 `with.toolchain: "9.9.9"` 且不得漂移\n', encoding="utf-8")
+    drift = doc_ver_problems(root)
+    doc.write_text(f'必须 `with.toolchain: "{TOOLCHAIN}"` 且不得漂移\n', encoding="utf-8")
+    aligned = doc_ver_problems(root)
+    doc.unlink()
+    return drift, aligned
 
 
 def _soc_bads(root):

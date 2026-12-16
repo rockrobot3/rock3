@@ -19,6 +19,7 @@ from workflow_policy import dispatch_problems, esp_image_problems, step_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
     _doc_table_bads,
+    _doc_toolchain_bads,
     _soc_bads,
     _gate_cov_bads,
     _image_platform_bads,
@@ -161,6 +162,10 @@ def _extra_cases(bads):
     cases.append(("文档作业表补行后不误报",
                   not any("未在 process/ci-workflows.md" in b
                           for b in bads["doc_ok"])))
+    # 文档里的工具链复述必须等于真值（批1124）：漂移即点名、对齐零误报。
+    cases.append(("文档工具链复述对表",
+                  any("工具链复述" in b for b in bads["doc_tc"][0])
+                  and not bads["doc_tc"][1]))
     # gitlink 别名正例零误报（结构迁移）：paths 只列 `rock3-base`、判定面列叶仓内
     # 路径，两侧必须判同源——结构修复不应被清单判等反咬。
     cases.append(("gitlink 别名不误报",
@@ -363,6 +368,7 @@ def self_test():
             "sched": bad4,
             "anon_push": bad_anon_push,
             "doc_miss": doc_miss,
+            "doc_tc": _doc_toolchain_bads(root),
             "soc_miss": soc_miss,
             "soc_leg": soc_leg,
             "soc_blank": soc_blank,

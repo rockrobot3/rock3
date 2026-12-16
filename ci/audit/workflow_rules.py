@@ -60,10 +60,34 @@ from workflow_catalog import (
     INTEGRATION_STEPS,
     JOB_STEPS,
     MAX_JOBS,
+    TOOLCHAIN,
 )
 
 SELFTEST_RUN = re.compile(r"(\S+\.(?:py|sh))\s+--self-test")
 BASH_RUN = re.compile(r"(?:^|\s)bash\s+(\S+\.(?:sh|py))")
+DOC_TOOLCHAIN = re.compile(r'with\.toolchain:\s*"([0-9][0-9.]*)"')
+
+
+def doc_ver_problems(root):
+    """文档里的工具链复述必须等于 TOOLCHAIN（批1124）。
+
+    为什么：批936 把工具链升到 1.100.1，`ci/README` 里"必须 with.toolchain: X"
+    的复述却停在 1.100.0，漂了六个批次无人发现——读者照文档写会被门禁判红，
+    而门禁只核 workflow 文本、不核文档。复述即契约，必须与常量对表。
+    文档不可读（CI 匿名检出或子仓未挂）返回空：没有可核的复述不是判据失效。
+    """
+    doc = root / "ci" / "README.md"
+    if not doc.is_file():
+        return []
+    bad = []
+    for i, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
+        m = DOC_TOOLCHAIN.search(line)
+        if m and m.group(1) != TOOLCHAIN:
+            bad.append(
+                f"ci/README.md:{i} 工具链复述 {m.group(1)} ≠ 真值 {TOOLCHAIN}"
+                "（升版须同批对表：文档写错的版本会让读者照抄后门禁判红）"
+            )
+    return bad
 
 
 def _missing(block, rel, job, needles, kind, note):
@@ -333,6 +357,7 @@ def audit(root):
         return ["未找到 .github/workflows/*.yml"]
     bad.extend(missing_workflows(wf_dir))
     bad.extend(doc_table_problems(root, wf_dir))
+    bad.extend(doc_ver_problems(root))
     bad.extend(soc_ledger_problems(root))
     bad.extend(filter_problems(root, wf_dir))
     for p in files:
