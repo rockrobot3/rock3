@@ -30,6 +30,13 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   . ci/lib/payload-assembly.sh
   MODS=$(rr3_modules .)
   MODN=$(printf "%s\n" "$MODS" | wc -l | tr -d " ")
+  # 意外退出必须带现场（批1166 三跑教训）：job 日志匿名不可读，注解只压"匹配行"，
+  # 尾部 FAIL 会被前面 "0 failed" 这类噪声行挤掉。ERR trap 把失败行号与原命令直接
+  # 写成注解（workflow command 由 runner 从容器 stdout 解析），不再靠 tail 猜。
+  # 注：本段在外层单引号串内——trap 用"函数名"注册，动作体里才展开 ${BASH_LINENO[0]}
+  # 与 ${BASH_COMMAND}（在双引号里写会变成注册时展开，行号是 trap 自身）。
+  rr3_abort() { echo "::error title=distro-smoke-abort::第 ${BASH_LINENO[0]} 行退出：${BASH_COMMAND}"; }
+  trap rr3_abort ERR
 
   echo "== ① 构建：rock3-base/runtime 工作区 + 全模块（${MODN}）+ rr3-ctl + rr3-ota-ctl + rr3-pack =="
   cargo build -q --locked --release --manifest-path rock3-base/runtime/Cargo.toml -p rrd
@@ -202,17 +209,20 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
   # 设计取舍：reboot 不跑（缺省拒但解锁面在装机环境，真跑有重启容器的风险），tail 不跑
   # （注册型观察者要事件面，属另一套机制，sim 面无稳定事件源）。
+  ctl_fail() { # <消息>：注解 + FAIL 行 + 退出（注解是唯一匿名可读通道）
+    echo "::error title=distro-smoke-ctl::${1:0:800}"
+    echo "FAIL ${1}"
+    exit 1
+  }
   ctl_hit() { # 名称 地标 子命令…
     local name=$1 want=$2 out
     shift 2
     if ! out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1); then
-      echo "FAIL ⑨-b: ${name} 退出非零：$(printf %s "$out" | head -3)"
-      exit 1
+      ctl_fail "⑨-b: ${name} 退出非零：$(printf %s "$out" | head -3)"
     fi
     printf %s "$out" >"/tmp/ctl-${name}.out"
     if ! printf %s "$out" | grep -q "$want"; then
-      echo "FAIL ⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$out" | head -3)"
-      exit 1
+      ctl_fail "⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$out" | head -3)"
     fi
     echo "  PASS ${name}"
   }
@@ -228,23 +238,19 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   for c in wiring contracts; do
     out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$c")
     chk=$(printf %s "$out" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
-    [ -n "$chk" ] || { echo "FAIL ⑨-b: ${c} 缺三态判据账（契约漂移）"; exit 1; }
-    case "$chk" in *"fail=0 "*) ;; *) echo "FAIL ⑨-b: ${c} 有判据失败 ${chk}"; exit 1 ;; esac
-    case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) echo "FAIL ⑨-b: ${c} 判果全空 ${chk}"; exit 1 ;; esac
+    [ -n "$chk" ] || ctl_fail "⑨-b: ${c} 缺三态判据账（契约漂移）"
+    case "$chk" in *"fail=0 "*) ;; *) ctl_fail "⑨-b: ${c} 有判据失败 ${chk}" ;; esac
+    case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) ctl_fail "⑨-b: ${c} 判果全空 ${chk}" ;; esac
   done
   # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
   out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" counters)
-  [ -n "$out" ] || { echo "FAIL ⑨-b: counters 输出为空"; exit 1; }
+  [ -n "$out" ] || ctl_fail "⑨-b: counters 输出为空"
   printf %s "$out" >/tmp/ctl-counters.out
   # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
   if out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" ota 2>&1); then
-    echo "FAIL ⑨-b: ota 竟然被接受（rrd 侧应恒拒）"
-    exit 1
+    ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）"
   fi
-  printf %s "$out" | grep -q "被拒" || {
-    echo "FAIL ⑨-b: ota 拒绝未点名被拒：$(printf %s "$out" | head -2)"
-    exit 1
-  }
+  printf %s "$out" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$out" | head -2)"
   echo "  PASS ota 拒绝路径"
 
   echo "== ⑨-c 读面契约：表格里不得出现缺字段占位 ?（rrd 应答 ↔ CLI 读面的类型漂移探测器）=="
@@ -253,13 +259,12 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 字符串、CLI 按布尔读。发行版档是全字段装配，读面不该有任何 ?；出现即点名到行。
   # 只扫五个结构化读面（logs 是原始日志文本，? 可能是日志正文，不算）。
   for f in status health wiring contracts counters; do
-    [ -f "/tmp/ctl-${f}.out" ] || { echo "FAIL ⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"; exit 1; }
-    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr '\n' ' ')
+    [ -f "/tmp/ctl-${f}.out" ] || ctl_fail "⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"
+    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr "\n" " ")
     if [ -n "$bad" ]; then
       # 命中行自己进注解（job 日志匿名 403，tail 注解只带末段——不把现场写进消息，
       # 下一轮还得靠猜是哪一列）。
-      echo "FAIL ⑨-c: ${f} 出现缺字段占位 ?（${bad:0:600}）"
-      exit 1
+      ctl_fail "⑨-c: ${f} 出现缺字段占位 ?（${bad:0:600}）"
     fi
   done
   echo "  PASS 五个结构化读面无占位符"
