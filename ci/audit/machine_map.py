@@ -32,11 +32,6 @@ def hw_index(root):
     return tomllib.loads((Path(root).joinpath(*HW_INDEX)).read_text(encoding="utf-8"))
 
 
-def hw_machines(root):
-    """hardware/index.toml 的机名集合。"""
-    return {r.get("name") for r in hw_index(root).get("machine", []) if r.get("name")}
-
-
 def index_gaps(root, doc):
     """index.toml 外键必须可解析（批1105）：芯片表文件在位、板→芯片、机型→板/接线档。
 

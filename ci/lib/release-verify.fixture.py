@@ -28,10 +28,6 @@ def layer(title, media="application/octet-stream"):
     return {"mediaType": media, "digest": dg, "annotations": {"org.opencontainers.image.title": title}}
 
 
-def image_manifest():
-    return {"schemaVersion": 2, "layers": [layer("sha256:0", "application/vnd.oci.image.layer.v1.tar+gzip")]}
-
-
 def index(archs):
     ms = [{"platform": {"architecture": a, "os": "linux"}} for a in archs]
     ms.append(
