@@ -394,6 +394,11 @@ jobs:
         run: python3 ci/audit/gate_steps_audit.py --self-test
       - name: 门禁步骤清单（check.sh 与 gate_steps.txt 逐字同序）
         run: python3 ci/audit/gate_steps_audit.py
+      # 枚举器自检（批1123）：⑫/⑯/⑤/⑬/语法门/提交面六条判据都建在
+      # `workspace_files.py` 上——它把面算错（漏叶/误收构建目录/pathspec 失效），
+      # 六条会一起静默缩水而各自仍打 PASS。底座件必须独立钉住。
+      - name: 工作区枚举器自检（主仓 + 两级叶 / 索引面 / pathspec / 剪构建目录）
+        run: python3 ci/audit/workspace_files.py --self-test
       # 规则正文/回执的路径窄扫（批447）：剥代码块与行内代码后仍命中的才点名——
       # 剥除语义由夹具钉住（围栏/行内/跨行/未配对反引号四例），防解析漂移。
       - name: 规则正文/回执路径窄扫自检（剥除语义四例）

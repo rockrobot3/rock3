@@ -88,6 +88,8 @@ GATE_STEPS = {
         "ci/audit/metrics.py",
         "ci/audit/release_sets.py",
         "ci/audit/gate_steps_audit.py",
+        # 工作区枚举器自检（批1123）：六条判据共用它，底座坏了会一起静默缩水。
+        "ci/audit/workspace_files.py",
         "ci/audit/unsafe_audit.py",
         "ci/audit/baselines_audit.py",
         "ci/audit/commit_msg_audit.py",

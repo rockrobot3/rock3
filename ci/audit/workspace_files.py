@@ -118,8 +118,68 @@ def repo_root():
     return pathlib.Path(out.stdout.strip())
 
 
+def _self_test():
+    """钉住枚举器语义：本地造主仓 + 两级嵌套叶，验证"谁被枚举、谁被剪掉"。
+
+    为什么要自检：⑫/⑯/⑤/⑬/语法门/提交面六条判据都建在本枚举器上——它把面算错
+    （漏叶、误收构建目录、pathspec 失效），六条判据会**一起**静默缩水，而每条的
+    输出仍是 PASS。空转风险在底座件上最高，故必须有独立于真实仓的钉住例。
+    """
+    import subprocess
+    import tempfile
+
+    bad = 0
+
+    def case(name, cond):
+        nonlocal bad
+        print(("PASS  " if cond else "FAIL  ") + "workspace_files/" + name)
+        bad += 0 if cond else 1
+
+    def make_repo(path):
+        path.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "-q"], cwd=path, check=True)
+        return path
+
+    with tempfile.TemporaryDirectory() as td:
+        root = pathlib.Path(td)
+        make_repo(root)
+        (root / "a.rs").write_text("fn main() {}\n", encoding="utf-8")
+        (root / "b.sh").write_text("echo b\n", encoding="utf-8")
+        (root / "docs").mkdir()
+        (root / "docs" / "c.md").write_text("# c\n", encoding="utf-8")
+        (root / "target").mkdir()
+        (root / "target" / "junk.rs").write_text("junk\n", encoding="utf-8")
+        leaf = make_repo(root / "leaf")
+        (leaf / "d.rs").write_text("fn d() {}\n", encoding="utf-8")
+        sub = make_repo(leaf / "sub")
+        (sub / "e.py").write_text("x = 1\n", encoding="utf-8")
+        # 逐仓 add 自己的文件：主仓 `add -A` 会把内嵌的 leaf/ 当子模块并要求它已有
+        # 提交（自检首版就这样红过）——枚举器只认索引，所以必须真的 add。
+        for repo, paths in ((root, ("a.rs", "b.sh", "docs", "target")),
+                            (leaf, ("d.rs",)), (sub, ("e.py",))):
+            subprocess.run(["git", "add", *paths], cwd=repo, check=True)
+
+        files = set(iter_files(root))
+        case(
+            "主仓与两级叶都在枚举面",
+            {"a.rs", "b.sh", "docs/c.md", "leaf/d.rs", "leaf/sub/e.py"} <= files,
+        )
+        case(
+            "索引里有就列出（含被误追踪的构建产物）",
+            "target/junk.rs" in files,
+        )
+        case("pathspec 只留 .sh", iter_files(root, ("*.sh",)) == ["b.sh"])
+        case("仓发现含两级叶", len(repo_dirs(root)) == 3)
+        # 仓发现剪掉构建目录：target/ 下即使有成形的仓库也不该被当成叶（`_SKIP_DIRS`）。
+        (root / "target" / ".git").mkdir()
+        case("target 下的目录不当叶", len(repo_dirs(root)) == 3)
+    return 0 if bad == 0 else 1
+
+
 def main(argv):
     try:
+        if "--self-test" in argv:
+            return _self_test()
         if "--repo-root" in argv:
             print(repo_root())
             return 0
