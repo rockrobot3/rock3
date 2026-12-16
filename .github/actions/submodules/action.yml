@@ -11,7 +11,7 @@
 # 每次失败都在注解里可见；job 级 env（`GIT_CONFIG_*` 的 atomgit→HTTPS 改写、
 # `submodule.docs-closed.update=none`）对 composite action 的步骤同样生效。
 name: submodules
-description: 子模块检出（有界重试 3 次，间隔 20s；每次强制检出工作树；失败逐次留注解）
+description: 子模块检出（有界重试 3 次，递进退避 20/60/120s；每次强制检出工作树；失败把真因压进注解）
 
 runs:
   using: composite
@@ -28,6 +28,7 @@ runs:
       run: |
         set -o pipefail
         t0=$(date +%s)
+        log=/tmp/submod-checkout.log
         # `--force` 是根因修复（批1108）：第一次尝试网络中断会留下"gitdir 在、HEAD 对、
         # 工作树文件没检完"的半截子模块；git 只按 HEAD 判"已就绪"，后续重试以 0 退出
         # 却不补文件——2026-12-16 gate 的 scripts 腿真实红在这里（`sh: cannot open
@@ -35,8 +36,14 @@ runs:
         # 恢复尝试却"成功"了。`--force` 按 pin 重检工作树（本动作只在 CI 用，丢弃子仓
         # 里的本地改动是正确取舍）。本地复现：清掉子仓工作树文件后，无 force 不恢复、
         # 有 force 恢复。
+        # 退避与归因（批1144）：固定 20s 对 atomgit 的并发限流往往不够——2026-12-16 实测
+        # esp32-classic-aux 一次失败后重试，检出步仍耗 702s（整腿 789s，其中 11.7 min 在
+        # 检出）。改 20/60/120s 递进退避；同时把失败的真因（哪个子仓、什么错）压进注解
+        # ——步日志匿名 API 取不到（403），注解是唯一公开可读的证据面，只报"第 N 次失败"
+        # 等于把外部抖动记成无头悬案。
+        delays=(20 60 120)
         for i in 1 2 3; do
-          if git submodule update --init --force --recursive --jobs "${SUB_JOBS:-8}"; then
+          if git submodule update --init --force --recursive --jobs "${SUB_JOBS:-8}" 2>&1 | tee "$log"; then
             dur=$(( $(date +%s) - t0 ))
             echo "子模块检出完成（第 ${i} 次尝试，--jobs ${SUB_JOBS:-8}，耗时 ${dur}s）"
             # 慢拍读数（批1141）：2026-12-16 实测同一 run 内各 job 的检出步相差 10 倍
@@ -48,8 +55,14 @@ runs:
             fi
             exit 0
           fi
-          printf '::warning title=submodules::第 %s/3 次子模块检出失败（外部可达性？），20s 后重试\n' "$i"
-          sleep 20
+          why=$(grep -aiE 'fatal|ERROR|error:|unable|Unable|timed out|Could not resolve|denied' "$log" \
+                | tail -3 | tr '\n' ' ')
+          # 空真因也要显形：git 静默失败（无 stderr）时若打印空括号，读注解的人会以为
+          # 注解坏了，反而更难定位。
+          [ -n "$why" ] || why='git 无 stderr 输出（真因在步日志）'
+          printf '::warning title=submodules::第 %s/3 次子模块检出失败（%s），%ss 后重试\n' \
+            "$i" "${why:0:700}" "${delays[$((i - 1))]}"
+          sleep "${delays[$((i - 1))]}"
         done
-        printf '::error title=submodules::子模块检出连续 3 次失败——先看本步日志里的 git 报错（atomgit 可达性/凭据），不要把覆盖缺读成产品红\n'
+        printf '::error title=submodules::子模块检出连续 3 次失败——真因见本步日志与上方三条警告（atomgit 可达性/凭据），不要把覆盖缺读成产品红\n'
         exit 1
