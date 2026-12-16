@@ -120,15 +120,27 @@ hyg_build_dirs() {
 # 不进度量、也不进构建——白名单策略下它连 `git status` 都不显眼，属静默漏面。
 # 这里只点源码类扩展名，忽略目录（.trae/ 等）不误报）。
 hyg_unregistered() {
-  local hy_new hy_rc hy_repo hy_pref hy_bad=0
+  local hy_new hy_rc hy_repo hy_pref hy_bad=0 hy_repos
   # 叶仓覆盖（批1118）：原只在伞仓根跑 `git status`——子模块的脏状态在父仓只是一个
   # ` m <path>`，**不展开内部未追踪文件**，于是 16 个工作树里新写没 add 的源码全部
   # 静默漏面。这条门的职责恰恰是拦这种"写了没入册"（不进度量、不进构建、白名单
   # 策略下连 `git status` 都不显眼），却在主代码面上空转——索引盲区第七处。
-  while IFS= read -r hy_repo; do
-    if [ -n "$hy_repo" ] && [ ! -d "$hy_repo" ]; then
-      continue # 未初始化的叶（CI 匿名检出略过 docs-closed）：不存在即跳过
+  # 仓库清单走 workspace_files.py --repos（与提交面卫生同一份发现逻辑）：各自写
+  # 一遍 `git submodule status` 会在"未初始化/缺席"的语义上漂移（批1119 收敛）。
+  if command -v python3 >/dev/null 2>&1; then
+    if ! hy_repos="$(python3 "$root/ci/audit/workspace_files.py" --repos 2>&1)"; then
+      printf 'FAIL  ⑬ 工作树枚举失败（未入册源码门失效）：%s\n' \
+        "$(printf '%s' "$hy_repos" | head -2)" >&2
+      hyg_fail=1
+      return
     fi
+  else
+    printf 'SKIP  ⑬ python3 缺位——未入册源码门只扫伞仓根（叶仓不覆盖）\n'
+    hy_repos="."
+  fi
+  while IFS= read -r hy_repo; do
+    [ -n "$hy_repo" ] || continue
+    [ "$hy_repo" = "." ] && hy_repo=""
     hy_pref=""
     [ -n "$hy_repo" ] && hy_pref="$hy_repo/"
     hy_new="$(git -C "${hy_repo:-.}" status --porcelain --untracked-files=normal -- \
@@ -145,7 +157,7 @@ hyg_unregistered() {
       printf 'FAIL  ⑬ 源码未入册（度量/构建会漏，先 git add）：\n%s\n' "$hy_new"
       hy_bad=1
     fi
-  done < <(printf '\n'; git submodule status --recursive 2>/dev/null | awk '{print $2}')
+  done <<<"$hy_repos"
   if [ "$hy_bad" -ne 0 ]; then
     hyg_fail=1
   else

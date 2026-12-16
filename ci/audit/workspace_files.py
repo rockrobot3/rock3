@@ -81,6 +81,16 @@ def _repo_dirs(root):
             yield path
 
 
+def repo_dirs(root):
+    """root 与全部**已初始化**的嵌套仓库（管理仓下的叶是二级挂载），排序稳定。
+
+    逐仓操作的判据（未入册源码、提交面卫生）共用这一份发现逻辑：各自写一遍
+    `git submodule status` 会在"未初始化/缺席"的语义上漂移，且新增判据时容易
+    再抄一份（批1118 收敛为单点）。
+    """
+    return list(_repo_dirs(root))
+
+
 def iter_files(root, specs=()):
     """伞仓相对路径列表（含已拆叶子与嵌套叶子的内容）。"""
     root = pathlib.Path(root)
@@ -112,6 +122,11 @@ def main(argv):
     try:
         if "--repo-root" in argv:
             print(repo_root())
+            return 0
+        if "--repos" in argv:
+            root = repo_root()
+            for path in repo_dirs(root):
+                print("." if path == root else path.relative_to(root).as_posix())
             return 0
         specs = tuple(a for a in argv if not a.startswith("-"))
         for rel in iter_files(repo_root(), specs):

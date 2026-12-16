@@ -23,6 +23,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from workspace_files import repo_dirs
+
 PAT = re.compile(r"/Users/|trae_projects|C:\\Users")
 LOCAL_DOM = re.compile(r"@(?:localhost|[^@\s]*\.local)$")
 ALLOW_REL = "ci/baseline/commit-msg-allow.txt"
@@ -87,27 +89,16 @@ def _git_log(repo: Path) -> list[str]:
 
 
 def _repos(root: Path) -> list[tuple[str, Path]]:
-    """(相对路径, 工作树) 清单：伞仓在前，其余按 `submodule status --recursive`。
+    """(相对路径, 工作树) 清单：伞仓在前，其余按嵌套发现顺序。
 
-    只收实际存在的目录：未初始化的叶没有提交面，跳过不是放行。
+    发现逻辑单点 = `workspace_files.repo_dirs`（只收已初始化的工作树）：未初始化的
+    叶没有提交面，跳过不是放行；两处各写一遍 `git submodule status` 会在"缺席"
+    语义上漂移（批1119 收敛）。
     """
-    out = subprocess.run(
-        ["git", "submodule", "status", "--recursive"],
-        cwd=root,
-        capture_output=True,
-        check=False,
-    )
-    if out.returncode != 0:
-        raise RuntimeError(f"git submodule status 失败（退出码 {out.returncode}）")
-    repos = [(".", root)]
-    for line in out.stdout.decode("utf-8", "replace").splitlines():
-        parts = line.split()
-        if len(parts) < 2:
-            continue
-        path = root / parts[1]
-        if path.is_dir():
-            repos.append((parts[1], path))
-    return repos
+    return [
+        ("." if path == root else path.relative_to(root).as_posix(), path)
+        for path in repo_dirs(root)
+    ]
 
 
 def _is_shallow(repo: Path) -> bool:
