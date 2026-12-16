@@ -102,6 +102,10 @@ GATE_STEPS = {
         # 免得"判定环本身坏了"只有本地才知道。
         "ci/audit/py_undef.py",
         "ci/audit/image_tags.py",
+        # 同族补齐（批1136）：三件自检此前只在本地跑过，判据本体住各自调用方。
+        "ci/audit/ci_dur.py",
+        "ci/audit/openitems_render.py",
+        "ci/audit/status_view.py",
         "ci/audit/cargo_deps.py",
         "ci/lib/skip.sh",
         "ci/lib/release-tag.sh",

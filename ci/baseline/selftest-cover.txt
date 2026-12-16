@@ -1,0 +1,21 @@
+# 自检面豁免表（批1136，`workflow_policy.cert_cover_problems` 执法）。
+#
+# 口径：`ci/**` 下任何带 `--self-test` 的件，必须在 CI 或门禁里**按名**跑过一次
+# （gate 的 scripts job 自检步、check.sh、ci/steps/*.sh 任一处）；做不到的必须在本表
+# 登记并写清"谁在替它跑"。表格外新增漏跑件即红，表内条目若已能按名跑亦红（过期）。
+#
+# 为什么需要反向这一半：`gate_problems` 只保证"scripts 里出现的自检步已入册"（正向），
+# 没人回答"入册之外还有哪些件有自检却从没在 CI 跑"——2026-12-16 实测一次抓到
+# **5 件**（py_undef / image_tags / ci_dur / openitems_render / status_view），
+# 全部只在本地跑过。那 5 件已补进 gate scripts，本表只剩"确实由父入口间接执行"的。
+#
+# 格式：<伞仓相对路径> | <谁在替它跑（必填）>
+ci/lib/ci_busy.py | 判据由巡检 shell 按文件调用（--busy-job/--stuck）；断言由 ci-status --self-test 的卡点域覆盖
+ci/lib/ci_cache.py | 判据由巡检 shell 按文件调用（缓存预算面）；断言由 ci-status --self-test 覆盖
+ci/lib/ci_release.py | 判据由巡检 shell 按文件调用（发布面）；断言由 ci-status --self-test 覆盖
+ci/lib/ci_sched.py | 判据由巡检 shell 按文件调用（周程面）；断言由 ci-status --self-test 覆盖
+ci/lib/ci_status_flow.sh | 巡检取数/收口助手，由 ci-status 主流程 source（含覆盖缺口与异常码映射）
+ci/lib/ci_selftest_orbit.sh | 自检编排层，由 ci-status --self-test 调用（152 例的调度面）
+ci/platform/buildroot-image-check-init.sh | 镜像检查初始化段，由 buildroot-image-check.sh source
+rock3-tools/deploy/verify-board-config.selftest.sh | 部署面配置校验的自检夹具，由 verify-board-config.sh 调用
+ci/audit/gate_entry.py | 自检分发骨架（audit_cli/audit_entry），由 read_face / stub_scan 等调用方的自检间接执行

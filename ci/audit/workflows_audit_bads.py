@@ -5,6 +5,7 @@
 同目录平铺 import，不单独执行；断言仍在 workflows_audit_selftest.py。"""
 
 from workflow_catalog import TOOLCHAIN
+from workflow_policy import cert_cover_problems
 from workflow_rules import audit, doc_ver_problems
 
 
@@ -280,3 +281,21 @@ def _unreg_bads(root, wf):
     )
     bad11 = audit(root)
     return bad10, bad11
+
+
+def _cert_cover_bads(root):
+    """自检面反向对表（批1136）：漏跑件点名；补豁免后转绿。"""
+    d = root / "ci" / "audit"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / "zz_selftest.py"
+    f.write_text('import sys\nif "--self-test" in sys.argv:\n    pass\n', encoding="utf-8")
+    wf = root / ".github" / "workflows"
+    miss = cert_cover_problems(root, wf)
+    base = root / "ci" / "baseline"
+    base.mkdir(parents=True, exist_ok=True)
+    cover = base / "selftest-cover.txt"
+    cover.write_text("ci/audit/zz_selftest.py | 夹具件，由调用方间接执行\n", encoding="utf-8")
+    ok = cert_cover_problems(root, wf)
+    f.unlink()
+    cover.unlink()
+    return miss, ok

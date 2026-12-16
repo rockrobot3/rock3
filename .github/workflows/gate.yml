@@ -506,6 +506,15 @@ jobs:
       # 入门禁才能保证"三分支判定环"每拍都有回执。
       - name: 制品回读自检（三产物齐 / 缺一架构 / 旧包兜底 / 候选 tag / 未定）
         run: python3 ci/audit/image_tags.py --self-test
+      # 三件"有自检但没人在 CI 跑"的判据（批1136 反向对表查出的同一缺口族）：
+      # 自检全离线，入门禁后每拍都有回执；判据本体仍在各自调用方（audit.yml 时长
+      # 腿 / docs 流程 / status 视图），不在这里重复执法。
+      - name: 时长观测自检（缺 started / 空表）
+        run: python3 ci/audit/ci_dur.py --self-test
+      - name: 开放项渲染自检（漂移被抓 / 缺标记被抓）
+        run: python3 ci/audit/openitems_render.py --self-test
+      - name: status 视图自检（可纠偏 / 幂等）
+        run: python3 ci/audit/status_view.py --self-test
       # 发布/部署面清单对拍（批250 立，批252 接门）：模块增删漏改任一处（发布策略 /
       # 镜像装机 / 镜像起齐 / 板侧派生），流水线仍绿而某载体静默缺件；判据是集合相等。
       # 先自检夹具（正例 + 负例族，条数以自检输出为准），再执法。

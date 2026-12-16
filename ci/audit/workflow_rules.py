@@ -38,6 +38,7 @@ from workflow_filter import (
     skip_doc_problems,
 )
 from workflow_policy import (
+    cert_cover_problems,
     dispatch_problems,
     esp_image_problems,
     policy_problems,
@@ -358,6 +359,7 @@ def audit(root):
     bad.extend(missing_workflows(wf_dir))
     bad.extend(doc_table_problems(root, wf_dir))
     bad.extend(doc_ver_problems(root))
+    bad.extend(cert_cover_problems(root, wf_dir))
     bad.extend(soc_ledger_problems(root))
     bad.extend(filter_problems(root, wf_dir))
     for p in files:

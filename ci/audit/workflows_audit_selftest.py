@@ -18,6 +18,7 @@ from workflow_filter import (
 from workflow_policy import dispatch_problems, esp_image_problems, step_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
+    _cert_cover_bads,
     _doc_table_bads,
     _doc_toolchain_bads,
     _soc_bads,
@@ -37,12 +38,7 @@ from workflows_audit_fixtures import (
 
 
 def _cases(bad):
-    """返回常备断言用例表（其余由各负例夹具在 self_test 内追加）。
-
-    表驱动（批744）：每行 = (名字, 必现子串元组)，断言只写一次。原实现 31 条
-    逐条展开的 `any(...)` 把函数 CC 推到 33（Python 面最高），加一条用例就要
-    复制一整行表达式；现在表里加一行即可，复合判据就是二元组。
-    """
+    """返回常备断言用例表（其余由负例夹具追加）：表驱动（批744），每行 = (名字, 必现子串元组)。"""
     rows = [
         ("缺 concurrency 被抓", ("concurrency",)),
         ("缺 timeout 被抓", ("timeout-minutes",)),
@@ -162,6 +158,7 @@ def _extra_cases(bads):
     cases.append(("文档作业表补行后不误报",
                   not any("未在 process/ci-workflows.md" in b
                           for b in bads["doc_ok"])))
+    cases.append(("自检面漏跑件被抓", any("带 --self-test" in b for b in bads["cert"][0])))
     # 文档里的工具链复述必须等于真值（批1124）：漂移即点名、对齐零误报。
     cases.append(("文档工具链复述对表",
                   any("工具链复述" in b for b in bads["doc_tc"][0])
@@ -311,9 +308,7 @@ def _esp_image_cases():
 
 
 def _cache_cases():
-    """缓存入口单点（批1115）：合规零误报 / 缺 workspaces / 跨清单缺 all-crates /
-    直接引用 Swatinem。第四条是"机制单点"的执法力：没有它，迁移完成后有人
-    往回写一行 `uses: Swatinem/rust-cache@v2` 也不会有任何门变红。"""
+    """缓存入口单点（批1115）：合规零误报 / 缺 workspaces / 缺 all-crates / 直接引用。"""
     rel = pathlib.Path("x.yml")
     ok = (
         "jobs:\n  a:\n    steps:\n"
@@ -369,6 +364,7 @@ def self_test():
             "anon_push": bad_anon_push,
             "doc_miss": doc_miss,
             "doc_tc": _doc_toolchain_bads(root),
+            "cert": _cert_cover_bads(root),
             "soc_miss": soc_miss,
             "soc_leg": soc_leg,
             "soc_blank": soc_blank,
