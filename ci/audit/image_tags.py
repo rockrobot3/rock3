@@ -22,15 +22,39 @@ import sys
 import urllib.request
 
 
+def _token(pkg, timeout=15):
+    """匿名 pull token：只读公开面，不引 secret。"""
+    url = f"https://ghcr.io/token?scope=repository:rockrobot3/{pkg}:pull&service=ghcr.io"
+    return json.load(urllib.request.urlopen(url, timeout=timeout))["token"]
+
+
 def tags_of(pkg, timeout=15):
     """匿名 token + tags/list：只读公开面，不引 secret。"""
-    tok_url = f"https://ghcr.io/token?scope=repository:rockrobot3/{pkg}:pull&service=ghcr.io"
-    token = json.load(urllib.request.urlopen(tok_url, timeout=timeout))["token"]
     req = urllib.request.Request(
         f"https://ghcr.io/v2/rockrobot3/{pkg}/tags/list?n=200",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": f"Bearer {_token(pkg, timeout)}"},
     )
     return set(json.load(urllib.request.urlopen(req, timeout=timeout)).get("tags") or [])
+
+
+def index_archs(pkg, tag, timeout=15):
+    """tag 指向的多架构索引里含哪些 linux 架构（批1156）。
+
+    tag 在 ≠ 制品齐套：把单架构镜像重打成 `vX.Y.Z`，tag 面照样"在位"。索引面才是
+    "这一版真能跑三种板子"的证据。attestation 条目的 platform 是 `unknown/unknown`
+    （构建证明，不是可运行镜像），按 os==linux 过滤掉，不参与架构集合。
+    """
+    req = urllib.request.Request(
+        f"https://ghcr.io/v2/rockrobot3/{pkg}/manifests/{tag}",
+        headers={
+            "Authorization": f"Bearer {_token(pkg, timeout)}",
+            "Accept": "application/vnd.oci.image.index.v1+json,"
+            "application/vnd.docker.distribution.manifest.list.v2+json",
+        },
+    )
+    body = json.load(urllib.request.urlopen(req, timeout=timeout))
+    plats = [(m.get("platform") or {}) for m in body.get("manifests") or []]
+    return {p.get("architecture") for p in plats if p.get("os") == "linux"}
 
 
 #: 产物清单（策略面）：显示名 → (包名候选, tag 模板候选, 该产物的架构 tag 面)。
@@ -51,8 +75,8 @@ TARGETS = (
 CHANNEL = (("rock3", "rockrobot3"), ("edge",), ("amd64", "arm64", "riscv64"))
 
 
-def _one(tags, pkgs, archs, fetch):
-    """单个产物：候选包 × 候选 tag，找"tag 与架构 tag 全在"的那一组。"""
+def _one(tags, pkgs, archs, fetch, idx=None):
+    """单个产物：候选包 × 候选 tag，找"tag、架构 tag、索引架构"三者全在的那一组。"""
     want = {t: [t] + [f"{t}-{a}" for a in archs] for t in tags}
     miss = []
     for pkg in pkgs:
@@ -61,17 +85,27 @@ def _one(tags, pkgs, archs, fetch):
         except Exception as exc:  # 网络/限流/权限：外部事实，按未定
             return "未定", f"{pkg}: {exc}"
         for tag, need in want.items():
-            if not [w for w in need if w not in got]:
-                return "在位", f"{pkg}:{tag}"
+            if [w for w in need if w not in got]:
+                continue
+            if archs and idx is not None:
+                try:
+                    have = idx(pkg, tag)
+                except Exception as exc:
+                    return "未定", f"{pkg}:{tag} 索引回读失败（{exc}）"
+                lack = sorted(set(archs) - have)
+                if lack:
+                    miss.append(f"{pkg}:{tag} 索引缺 {','.join(lack)}")
+                    continue
+            return "在位", f"{pkg}:{tag}"
         miss.append(f"{pkg} 缺 {','.join(sorted({w for need in want.values() for w in need}))}")
     return "缺失", "；".join(miss)
 
 
-def check(ver, fetch=tags_of, targets=TARGETS):
+def check(ver, fetch=tags_of, targets=TARGETS, index=index_archs):
     """→ (状态, 明细)。三态取最坏：任一未定即未定；有缺失即缺失（明细含在位项）。"""
     state, parts = "在位", []
     for name, pkgs, tpls, archs in targets:
-        st, detail = _one([t.format(ver=ver) for t in tpls], pkgs, archs, fetch)
+        st, detail = _one([t.format(ver=ver) for t in tpls], pkgs, archs, fetch, index)
         if st == "未定":
             return "未定", f"{name}: {detail}"
         state = "缺失" if st == "缺失" else state
@@ -79,9 +113,9 @@ def check(ver, fetch=tags_of, targets=TARGETS):
     return state, "；".join(parts)
 
 
-def check_edge(fetch=tags_of):
-    """滚动通道 edge：→ (状态, 明细)。判据与版本面同口径（tag + 三架构 tag 全在）。"""
-    return _one(["edge"], CHANNEL[0], CHANNEL[2], fetch)
+def check_edge(fetch=tags_of, index=index_archs):
+    """滚动通道 edge：→ (状态, 明细)。与版本面同口径（tag + 三架构 tag + 索引架构）。"""
+    return _one(["edge"], CHANNEL[0], CHANNEL[2], fetch, index)
 
 
 def _self_test():
@@ -104,40 +138,61 @@ def _self_test():
     def bad(_pkg):
         raise OSError("网络不可达")
 
-    case("三产物齐判在位", check("1.0.0", fake(full))[0] == "在位")
+    # 索引面（批1156）：三架构齐的假索引；缺 arm64 的假索引；取数即失败的假索引。
+    def idx_ok(_pkg, _tag):
+        return {"amd64", "arm64", "riscv64"}
+
+    def idx_lack(_pkg, _tag):
+        return {"amd64", "arm64"}
+
+    def idx_bad(_pkg, _tag):
+        raise OSError("manifest 不可读")
+
+    case("三产物齐判在位", check("1.0.0", fake(full), index=idx_ok)[0] == "在位")
     case(
         "主镜像缺一架构判缺失",
-        check("1.0.0", fake({**full, "rock3": full["rock3"] - {"v1.0.0-riscv64"}}))[0]
-        == "缺失",
+        check("1.0.0", fake({**full, "rock3": full["rock3"] - {"v1.0.0-riscv64"}}),
+              index=idx_ok)[0] == "缺失",
     )
     case(
         "旧包兜底（新包只有 edge）",
         "主镜像：在位（rockrobot3:"
-        in check("1.0.0", fake({**full, "rock3": {"edge"}, "rockrobot3": full["rock3"]}))[1],
+        in check("1.0.0", fake({**full, "rock3": {"edge"}, "rockrobot3": full["rock3"]}),
+                 index=idx_ok)[1],
     )
     case(
         "tag 候选第二项命中（ota 的 v 前缀命名）",
-        "ota：在位" in check(
-            "1.0.0", fake({**full, "rockrobot3-ota": {"v1.0.0"}})
-        )[1],
+        "ota：在位" in check("1.0.0", fake({**full, "rockrobot3-ota": {"v1.0.0"}}),
+                            index=idx_ok)[1],
     )
     case(
         "firmware 缺判缺失",
-        check("1.0.0", fake({**full, "rockrobot3-firmware": set()}))[0] == "缺失",
+        check("1.0.0", fake({**full, "rockrobot3-firmware": set()}), index=idx_ok)[0]
+        == "缺失",
     )
-    case("取数失败判未定", check("1.0.0", bad)[0] == "未定")
+    case("取数失败判未定", check("1.0.0", bad, index=idx_ok)[0] == "未定")
+    # 索引面三例（批1156）：tag 与架构 tag 都在，但索引里少架构 = 单架构重打，仍判缺失。
+    case(
+        "索引缺架构判缺失",
+        check("1.0.0", fake(full), index=idx_lack)[0] == "缺失"
+        and "索引缺 riscv64" in check("1.0.0", fake(full), index=idx_lack)[1],
+    )
+    case("索引回读失败判未定", check("1.0.0", fake(full), index=idx_bad)[0] == "未定")
     edge = {"rock3": {"edge", "edge-amd64", "edge-arm64", "edge-riscv64"}}
-    case("edge 四标齐判在位", check_edge(fake(edge))[0] == "在位")
+    case("edge 四标齐判在位", check_edge(fake(edge), index=idx_ok)[0] == "在位")
     case(
         "edge 缺一架构判缺失",
-        check_edge(fake({"rock3": {"edge", "edge-amd64", "edge-arm64"}}))[0] == "缺失",
+        check_edge(fake({"rock3": {"edge", "edge-amd64", "edge-arm64"}}), index=idx_ok)[0]
+        == "缺失",
     )
     case(
         "edge 旧包兜底",
         "rockrobot3:edge"
-        in check_edge(fake({**edge, "rock3": set(), "rockrobot3": edge["rock3"]}))[1],
+        in check_edge(fake({**edge, "rock3": set(), "rockrobot3": edge["rock3"]}),
+                      index=idx_ok)[1],
     )
-    case("edge 取数失败判未定", check_edge(bad)[0] == "未定")
+    case("edge 索引缺架构判缺失", check_edge(fake(edge), index=idx_lack)[0] == "缺失")
+    case("edge 取数失败判未定", check_edge(bad, index=idx_ok)[0] == "未定")
     return 0 if ok == 0 else 1
 
 
