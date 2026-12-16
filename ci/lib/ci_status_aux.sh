@@ -74,8 +74,8 @@ rr3_image_note() {
     return 0
   fi
   case "$out" in
-    在位*) printf 'IMAGE  rock3:v%s 三架构 tag 齐（包 %s）\n' "$ver" "${out#在位|}" ;;
-    缺失*) printf 'IMAGE  ⚠ v%s 版本化镜像缺 tag——%s\n' "$ver" "${out#缺失|}" ;;
+    在位*) printf 'IMAGE  正式制品 v%s 在位：%s\n' "$ver" "${out#在位|}" ;;
+    缺失*) printf 'IMAGE  ⚠ 正式制品缺 tag——%s\n' "${out#缺失|}" ;;
     *) printf 'IMAGE  %s\n' "${out#未定|}" ;;
   esac
 }
