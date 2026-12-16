@@ -130,7 +130,7 @@ runs:
         # 自证，不成立就丢掉重克隆（回到正确路径，不静默带病往下走）。
         if [ -d "$idf/.git" ] \
           && ! git -C "$idf" describe --tags --exact-match 2>/dev/null | grep -qx 'v5.2.2'; then
-          echo "::warning title=esp-idf-cache::恢复的 IDF 树不是 v5.2.2 钉点（hit=${IDF_HIT:-未知}），丢弃并重克隆"
+          echo "::warning title=esp-idf-cache::恢复的 IDF 树不是 v5.2.2 钉点（hit=${IDF_HIT:-false}），丢弃并重克隆"
           test -n "$idf" && test "$idf" != "/" && rm -rf -- "$idf"
         fi
         # Python 版本护栏（批573）：IDF v5.2.2 的 Python 依赖只支持 ≤3.12。镜像
@@ -161,4 +161,4 @@ runs:
         # 克隆与 install.sh 分开报（批1148）：前者只读源码树、后者重建 python_env，
         # 优化面完全不同——混成一个数就分不清该缓存哪一个。
         printf '::notice title=esp-timing::idf 克隆 %ss / install.sh %ss（targets=%s，树缓存 hit=%s）\n' \
-          "$t_clone" "$(( $(date +%s) - t0 - t_clone ))" "$TARGETS" "${IDF_HIT:-未知}"
+          "$t_clone" "$(( $(date +%s) - t0 - t_clone ))" "$TARGETS" "${IDF_HIT:-false（首拍填充）}"
