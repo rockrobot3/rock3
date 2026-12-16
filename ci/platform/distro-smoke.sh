@@ -196,7 +196,54 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   test -f /var/lib/rockrobot3/counters.json
   grep -q "\"boots\"" /var/lib/rockrobot3/counters.json
 
-  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘"
+  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 一条拒路；此前只有 status 进过流水线）=="
+  # 为什么在这里：rr3-ctl 是现场排障的唯一入口（日志/接线/契约都靠它读），但 CI 里
+  # 只有 status 有过一次现场——其余子命令的命令行解析、帧往返与渲染器坏了，要到板上
+  # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
+  # 设计取舍：reboot 不跑（缺省拒但解锁面在装机环境，真跑有重启容器的风险），tail 不跑
+  # （注册型观察者要事件面，属另一套机制，sim 面无稳定事件源）。
+  ctl_hit() { # 名称 地标 子命令…
+    local name=$1 want=$2 out
+    shift 2
+    if ! out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1); then
+      echo "FAIL ⑨-b: ${name} 退出非零：$(printf %s "$out" | head -3)"
+      exit 1
+    fi
+    if ! printf %s "$out" | grep -q "$want"; then
+      echo "FAIL ⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$out" | head -3)"
+      exit 1
+    fi
+    echo "  PASS ${name}"
+  }
+  ctl_hit health PHASE health
+  ctl_hit wiring ROLES wiring
+  ctl_hit contracts CONTRACTS contracts
+  ctl_hit logs_file "spawn rr3-" logs --file
+  ctl_hit logs_unit "rrd spawn rr3-act" logs --unit rr3-act
+  # wiring/contracts 的判据账必须全过：失败项（N/M 通过且 N<M）说明装配面与契约面
+  # 在发行版档上自相矛盾，运维读到的快照就不可信。
+  for c in wiring contracts; do
+    out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$c")
+    chk=$(printf %s "$out" | grep -o "CHECKS（[0-9]*/[0-9]* 通过）" | head -1)
+    [ -n "$chk" ] || { echo "FAIL ⑨-b: ${c} 缺判据账行"; exit 1; }
+    nums=$(printf %s "$chk" | tr -dc "0-9/")
+    [ "${nums%%/*}" = "${nums##*/}" ] || { echo "FAIL ⑨-b: ${c} 判据未全过 ${chk}"; exit 1; }
+  done
+  # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
+  out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" counters)
+  [ -n "$out" ] || { echo "FAIL ⑨-b: counters 输出为空"; exit 1; }
+  # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
+  if out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" ota 2>&1); then
+    echo "FAIL ⑨-b: ota 竟然被接受（rrd 侧应恒拒）"
+    exit 1
+  fi
+  printf %s "$out" | grep -q "被拒" || {
+    echo "FAIL ⑨-b: ota 拒绝未点名被拒：$(printf %s "$out" | head -2)"
+    exit 1
+  }
+  echo "  PASS ota 拒绝路径"
+
+  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场"
 '
 
 # timing 回显 + 公开面（无 GITHUB_STEP_SUMMARY 时只回显）。
