@@ -18,6 +18,13 @@ runs:
   steps:
     - name: 子模块检出（有界重试）
       shell: bash
+      env:
+        # 并行克隆子仓：本仓 16 个（含二级挂载），串行逐个 fetch 时，2026-12-16 实测
+        # esp32 三腿的检出步分别 6.07 / 6.50 / 8.57 min——占它们 11–13 min 总时长的
+        # 一半以上，是五芯片面最大的单点等待（编译本体只要 3–4.4 min）。目标仓是
+        # 远程只读、彼此独立，`--jobs` 只并行传输不改完整性（不引入浅克隆：提交面
+        # 卫生要求完整历史，见 ci/audit/commit_msg_audit.py）。
+        SUB_JOBS: "8"
       run: |
         set -o pipefail
         # `--force` 是根因修复（批1108）：第一次尝试网络中断会留下"gitdir 在、HEAD 对、
@@ -28,8 +35,8 @@ runs:
         # 里的本地改动是正确取舍）。本地复现：清掉子仓工作树文件后，无 force 不恢复、
         # 有 force 恢复。
         for i in 1 2 3; do
-          if git submodule update --init --force --recursive; then
-            echo "子模块检出完成（第 ${i} 次尝试）"
+          if git submodule update --init --force --recursive --jobs "${SUB_JOBS:-8}"; then
+            echo "子模块检出完成（第 ${i} 次尝试，--jobs ${SUB_JOBS:-8}）"
             exit 0
           fi
           printf '::warning title=submodules::第 %s/3 次子模块检出失败（外部可达性？），20s 后重试\n' "$i"
