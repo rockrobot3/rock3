@@ -26,6 +26,7 @@ from workflows_audit_bads import (
     _image_platform_bads,
     _tag_anon_sched_bads,
     _unreg_bads,
+    _upload_cases,
 )
 from workflows_audit_fixtures import (
     _chip_leg,
@@ -388,6 +389,7 @@ def self_test():
     cases += _live_line_cases()
     cases += _esp_image_cases()
     cases += _cache_cases()
+    cases += _upload_cases()
     cases += windows_scope.selftest_cases()
     cases += filter_cases()
     for name, ok in cases:

@@ -44,6 +44,7 @@ from workflow_policy import (
     policy_problems,
     step_problems,
     trigger_problems,
+    upload_problems,
     uses_problems,
 )
 from workflow_release import (
@@ -293,6 +294,7 @@ def workflow_problems(path, root):
         if not any(re.match(r"^\s{4}timeout-minutes:", l) for l in block):
             bad.append(f"{rel} job {name} 缺 timeout-minutes")
     bad.extend(step_problems(rel, jobs))
+    bad.extend(upload_problems(text, rel))
     bad.extend(esp_image_problems(text, rel))
     bad.extend(graph_problems(rel, jobs))
     bad.extend(policy_problems(text, rel))

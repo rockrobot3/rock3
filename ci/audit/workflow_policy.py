@@ -19,6 +19,9 @@
   `contents: read`，不得 `write-all`；job 级额外授权另写，不在本门范围。
 - 任何 `continue-on-error` 非 false 即红：失败必须显形，不能把红掩成绿
   （漂红巡检与门禁都靠退出码，掩码等于把治理面掏空）。
+- 产物面（`upload_problems`）：每条 upload-artifact 步必须显式声明
+  `if-no-files-found: error`，`ignore` 只许出现在 `if: failure()` 的诊断上传上；
+  download-artifact 点名的产物必须在同一文件里有生产端 upload。
 
 批947 从 workflow_rules.py 按职责拆出（步表对表判据与调度留原文件）：
 行数门（400 管理档只降不升）要求规则核保持小文件。
@@ -47,6 +50,10 @@ from workflow_catalog import (
 
 USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
 STEP_USES = re.compile(r"^\s*-\s*uses:\s*(\S+)")
+USES_ANY = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)")
+STEP_HEAD = re.compile(r"^\s*- ")
+UPLOAD = "actions/upload-artifact"
+DLOAD = "actions/download-artifact"
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
 SELF_FLAG = "--self-test"
 SELF_FILE = re.compile(r"[\w./-]+\.(?:py|sh)")
@@ -132,6 +139,112 @@ def cert_cover_problems(root, wf_dir):
         elif not allow[rel]:
             bad.append(f"{COVER_REL} 豁免理由为空：{rel}")
     return bad
+
+def _step_at(block, i):
+    """第 i 行所属步骤的完整块：回溯到 `- ` 首行再按缩进收口。
+
+    不能直接用 `step_block(block, i)`：它按 `uses:` 行的缩进切块，而"先 `- name:`
+    后 `uses:`"的写法（buildroot 的失败日志上传就是这样）落在更深一级，`with:`
+    会被整段切掉——缺件策略与产物名一起读成空。
+    """
+    j = i
+    while j >= 0 and not STEP_HEAD.match(block[j]):
+        j -= 1
+    if j < 0:
+        return block[i:]
+    ind = len(block[j]) - len(block[j].lstrip())
+    out = [block[j]]
+    for line in block[j + 1 :]:
+        if line.strip() and len(line) - len(line.lstrip()) <= ind:
+            break
+        out.append(line)
+    return out
+
+
+def _step_parts(sb):
+    """步骤块切两层：步骤自身键（`if:`）与 `with:` 子键（产物名 / 缺件策略）。
+
+    两层必须分开取：`- name: 上传镜像与摘要` 与 `with.name: rock3-zero3-image`
+    都是 `name:`，按首命中会把步骤描述当产物名（批1143 首版即如此）。
+    """
+    with_ind, own, with_ = None, {}, {}
+    for line in sb:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        cur = len(line) - len(line.lstrip())
+        m = re.match(r"^\s+([A-Za-z0-9_-]+):\s*(.*?)\s*$", line)
+        if not m:
+            continue
+        key, val = m.group(1), m.group(2).strip().strip('"').strip("'")
+        if key == "with":
+            with_ind = cur
+        elif with_ind is not None and cur > with_ind:
+            with_.setdefault(key, val)
+        elif key not in own:
+            own[key] = val
+    return own, with_
+
+
+def _upload_bad(rel, job, own, with_):
+    """单条 upload 步的缺件策略判定（空列表=合规）：error 唯一常态，诊断上传可 ignore。"""
+    art = with_.get("name") or "?"
+    policy = with_.get("if-no-files-found")
+    if policy == "error":
+        return []
+    if policy is None:
+        return [
+            f"{rel} job {job} 产物 {art} 未声明 if-no-files-found"
+            "（action 缺省 warn：没产出也绿，发布件静默消失）"
+        ]
+    if policy == "ignore" and "failure()" in own.get("if", ""):
+        return []
+    return [
+        f"{rel} job {job} 产物 {art} 缺件策略为 {policy}"
+        "（产物面须 error；只有 if: failure() 的诊断上传可 ignore）"
+    ]
+
+
+def _dload_bad(rel, ups, downs):
+    """消费端对生产端：download 点名的产物必须有同文件 upload（改名一侧即断链）。"""
+    return [
+        f"{rel} job {job} 下载产物 {art} 在本文件没有生产端 upload"
+        "（改名一侧即静默断链）"
+        for job, art in downs
+        if art and art not in ups
+    ]
+
+
+def upload_problems(text, rel):
+    """产物面缺件策略（批1143）：每条 upload 必须显式表态，且默认必须是 error。
+
+    此前这条面靠**逐名入锚**（批1139 esp32 六条、批1142 覆盖率两条）——锚只护
+    已登记的名字，新加的腿照抄 `- uses: actions/upload-artifact` 而不写缺件策略时
+    action 缺省 `warn`：构建没产出文件、job 照绿、发布件静默消失。这里改成从文本
+    派生（不登记名单）：出现 upload 步就必须有 `if-no-files-found:`，值为 error；
+    `ignore` 只留给失败路径的诊断上传（`if: failure()`——那里没有产物是正常语义，
+    强制 error 会让"构建失败了但日志也没留下"多报一次假红）。
+    另接消费端：download 点名的产物须在同一文件里有生产端 upload，改名一侧不再
+    静默断链（buildroot 的 `rock3-zero3-image` 是当前唯一跨 job 产物契约）。
+    """
+    ups, downs, bad = set(), [], []
+    for job, block in jobs_of(text):
+        for i, line in enumerate(block):
+            m = USES_ANY.match(line)
+            if not m:
+                continue
+            ref = m.group(1).split("@", 1)[0]
+            if ref not in (UPLOAD, DLOAD):
+                continue
+            own, with_ = _step_parts(_step_at(block, i))
+            art = with_.get("name")
+            if ref == DLOAD:
+                downs.append((job, art))
+                continue
+            if art:
+                ups.add(art)
+            bad.extend(_upload_bad(rel, job, own, with_))
+    return bad + _dload_bad(rel, ups, downs)
+
 
 def step_problems(rel, jobs):
     """工具链钉版与缓存入口：缺参即红（新结构政策）。
