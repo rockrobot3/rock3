@@ -125,9 +125,28 @@ hyg_unregistered() {
 # unbound——stage-image.sh 末行 `$out（arch=…` 即在开发机退 1，而 CI 的 bash 5
 # 不复现（本地红、CI 绿，比反向更难查）。判据：可执行行（整行注释跳过）里出现
 # `$标识符` 紧跟非 ASCII 即红；写法统一 `${标识符}`，语义完全不变。
+# 枚举面扩到工作区（批1116）：原用伞仓 `git ls-files '*.sh'`（110 件），结构迁移后
+# 20 件叶仓脚本（rock3-base/os/buildroot、rock3-tools/deploy 等）不在扫面——与
+# 批1110 语法门同型，当时只换了语法门的枚举器，同一文件里的这条漏了。判据与
+# awk 正文零改动，只换枚举器；枚举失败/打空 fail-closed（打空不放行）。
 hyg_expansion() {
-  local hy_sh
-  hy_sh="$(git -c core.quotepath=false ls-files '*.sh' | while IFS= read -r f; do
+  local hy_files hy_sh
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf 'SKIP  ⑬ python3 缺位——展开截断门不执行（无工作区枚举器，叶仓脚本无法覆盖）\n'
+    return
+  fi
+  hy_files="$(python3 "$root/ci/audit/workspace_files.py" '*.sh' 2>&1)" || {
+    printf 'FAIL  ⑬ 工作区枚举失败（展开截断门失效）：%s\n' \
+      "$(printf '%s' "$hy_files" | head -2)" >&2
+    hyg_fail=1
+    return
+  }
+  if [ -z "$hy_files" ]; then
+    printf 'FAIL  ⑬ 枚举结果为空（展开截断门打空不放行）\n' >&2
+    hyg_fail=1
+    return
+  fi
+  hy_sh="$(printf '%s\n' "$hy_files" | while IFS= read -r f; do
     LC_ALL=C awk -v F="$f" '
       { line=$0; sub(/^[ \t]+/,"",line); if (line ~ /^#/) next }
       match($0, /\$[A-Za-z_][A-Za-z0-9_]*/) {
