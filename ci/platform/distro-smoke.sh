@@ -209,12 +209,14 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
       echo "FAIL ⑨-b: ${name} 退出非零：$(printf %s "$out" | head -3)"
       exit 1
     fi
+    printf %s "$out" >"/tmp/ctl-${name}.out"
     if ! printf %s "$out" | grep -q "$want"; then
       echo "FAIL ⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$out" | head -3)"
       exit 1
     fi
     echo "  PASS ${name}"
   }
+  printf %s "$STATUS_OUT" >/tmp/ctl-status.out
   ctl_hit health PHASE health
   ctl_hit wiring ROLES wiring
   ctl_hit contracts CONTRACTS contracts
@@ -233,6 +235,7 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
   out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" counters)
   [ -n "$out" ] || { echo "FAIL ⑨-b: counters 输出为空"; exit 1; }
+  printf %s "$out" >/tmp/ctl-counters.out
   # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
   if out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" ota 2>&1); then
     echo "FAIL ⑨-b: ota 竟然被接受（rrd 侧应恒拒）"
@@ -244,7 +247,21 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   }
   echo "  PASS ota 拒绝路径"
 
-  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场"
+  echo "== ⑨-c 读面契约：表格里不得出现缺字段占位 ?（rrd 应答 ↔ CLI 读面的类型漂移探测器）=="
+  # 为什么用 ?：CLI 的 cell/cell_bool 把"缺字段或类型不符"统一渲染成 ?（与数字口径
+  # 同一条），所以 ? 是**契约漂移**的机器特征——批1164 的 wiring 全 ? 就是 rrd 发三态
+  # 字符串、CLI 按布尔读。发行版档是全字段装配，读面不该有任何 ?；出现即点名到行。
+  # 只扫五个结构化读面（logs 是原始日志文本，? 可能是日志正文，不算）。
+  for f in status health wiring contracts counters; do
+    [ -f "/tmp/ctl-${f}.out" ] || { echo "FAIL ⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"; exit 1; }
+    if grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out"; then
+      echo "FAIL ⑨-c: ${f} 出现缺字段占位 ?（rrd 应答与 CLI 读面漂移，见上）"
+      exit 1
+    fi
+  done
+  echo "  PASS 五个结构化读面无占位符"
+
+  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场且无契约占位"
 '
 
 # timing 回显 + 公开面（无 GITHUB_STEP_SUMMARY 时只回显）。
