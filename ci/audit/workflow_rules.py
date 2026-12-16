@@ -37,8 +37,8 @@ from workflow_filter import (
     self_path_problems,
     skip_doc_problems,
 )
+from workflow_cover import cert_cover_problems
 from workflow_policy import (
-    cert_cover_problems,
     dispatch_problems,
     esp_image_problems,
     policy_problems,

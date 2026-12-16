@@ -7,7 +7,8 @@
 import pathlib
 
 from workflow_catalog import TOOLCHAIN
-from workflow_policy import cert_cover_problems, policy_problems, upload_problems
+from workflow_cover import cert_cover_problems
+from workflow_policy import policy_problems, upload_problems
 from workflow_rules import audit, doc_ver_problems
 
 
