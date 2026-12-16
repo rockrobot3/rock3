@@ -71,10 +71,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - name: 装机器正例（deb → systemd → bundle 换树 → 回滚）
         uses: ./.github/actions/guarded-run
         with:
@@ -94,7 +94,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           # 缺 workspaces 会扫仓库根（本仓根无 Cargo.toml）→ 缓存空转；锚到唯一清单。
           workspaces: rock3-base/ota/rr3-ota-ctl
@@ -143,10 +143,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - name: 构建宿主 rr3-pack（两轨同一装配程序）
         uses: ./.github/actions/guarded-run
         with:
@@ -172,14 +172,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           # 九个清单（runtime + rrctl + sim + 六模块）共写仓根 target-dir
           # （/tmp/rr3-build，见 .cargo/config.toml）：锚 rock3-base/runtime 定 key，
-          # cache-all-crates 把共享 target 里的全部包一并缓存——缺参扫仓库根
+          # all-crates 把共享 target 里的全部包一并缓存——缺参扫仓库根
           # 即空转，模块依赖反复冷编（2026-11-17 治理）。
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - name: 装配演练（构建 + rr3-sim --profile）
         uses: ./.github/actions/guarded-run
         with:
@@ -199,11 +199,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           # 与 sim-assemble 同口径：九清单共写 /tmp/rr3-build，全量缓存共享依赖。
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - name: 全链闭环演练（构建 + rr3-sim --chain）
         uses: ./.github/actions/guarded-run
         with:
@@ -234,11 +234,11 @@ jobs:
           targets: |
             aarch64-unknown-linux-gnu
             riscv64gc-unknown-linux-gnu
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           # 交叉目标依赖落 /tmp/rr3-build/<triple>/，同口径全量缓存。
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       # ① 的 ipct003.sh 第③路 arm64 容器真跑（docker run --platform linux/arm64）
       # 需要 binfmt——runner 缺省没有，缺它容器真跑失败（非 SKIP），① 被误判
       # "对拍破裂"致 job 红。ipct003 job 有同一步，此处与之同源。

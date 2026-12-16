@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: Apache-2.0
+# Rust 构建缓存（机制单点）——批1115。
+#
+# 为什么需要：批1114 普查发现 12 处 `Swatinem/rust-cache` 全部只写 `workspaces`，
+# 而本仓 target 落在 `/tmp/rr3-build`（`.cargo/config.toml` 的 `[build] target-dir`，
+# rust-cache 不读该文件）——缓存的是从不存在的 `<workspace>/target`，公开 API 实测
+# Rust 条目全 38–40MB，每拍等同冷编。这不是某一处的笔误，而是**同一段样板抄了
+# 21 遍**：漏一处不会有任何门变红，只会少一条腿的加速（批1114 之前 12 处全漏）。
+#
+# 形态（机制与策略分离）：
+#   机制 = 本动作（引用已登记的 action 版本、按需把 target 落点一并缓存、打印
+#          `cache-probe` 读数）；
+#   策略 = 调用方给的三个输入（workspaces / all-crates / extra-dirs）。
+# `extra-dirs` 空 = 只缓存 `<workspace>/target`（原生腿的行为不变）；非空 = 额外
+# 缓存真实落点（多为 `/tmp/rr3-build`）。体积预算见 ci/baseline/cache-prune.txt，
+# 超过预算闸时先撤轻腿的 extra-dirs，不撤机制。
+#
+# 判据（ci/audit/workflow_policy.py）：workflow **不得**直接引用
+# `Swatinem/rust-cache`，唯一入口是本动作；调用方必须给 `workspaces`
+# （缺参扫仓库根 = 空转），CACHE_ALL_JOBS 里的作业必须给 `all-crates: "true"`。
+name: rust-cache
+description: 锚定 workspace 的 Rust 缓存；可选连 target 落点一起缓存；打印 cache-probe 读数
+inputs:
+  workspaces:
+    description: cargo workspace 相对路径（缺它 rust-cache 扫仓库根 = 空转）
+    required: true
+  all-crates:
+    description: "\"true\" = 跨多清单共写 target 时全量缓存共享依赖"
+    required: false
+    default: "false"
+  extra-dirs:
+    description: 额外缓存目录（多为 /tmp/rr3-build，换行分隔）；空 = 只缓存 workspace/target
+    required: false
+    default: ""
+  probe:
+    description: '"true" = 打印 ::notice title=cache-probe（hit + 目录体积，公开可回读）'
+    required: false
+    default: "true"
+outputs:
+  cache-hit:
+    description: 命中与否（"true"/"false"；两条分派只有一条跑）
+    value: ${{ steps.extra.outputs.cache-hit }}${{ steps.plain.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # 两条分派只为回避"空 cache-directories"：rust-cache 会把空串当一条路径。
+    - id: plain
+      if: inputs.extra-dirs == ''
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: ${{ inputs.workspaces }}
+        cache-all-crates: ${{ inputs.all-crates }}
+    - id: extra
+      if: inputs.extra-dirs != ''
+      uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: ${{ inputs.workspaces }}
+        cache-all-crates: ${{ inputs.all-crates }}
+        cache-directories: ${{ inputs.extra-dirs }}
+    # 读数是缓存面的回执：命中与否、实际缓存了多大——没有它，缓存空转只能靠
+    # 事后翻 /actions/caches 推。命中值取两条分派里跑过的那条。
+    - name: 缓存读数（hit / 缓存目录体积）
+      if: inputs.probe == 'true'
+      shell: bash
+      env:
+        HIT: ${{ steps.plain.outputs.cache-hit }}${{ steps.extra.outputs.cache-hit }}
+        DIRS: ${{ inputs.extra-dirs }}
+        WS: ${{ inputs.workspaces }}
+      run: |
+        set -o pipefail
+        hit="${HIT:-unknown}"
+        if [ -n "${DIRS}" ]; then
+          probe_dirs="${DIRS}"
+        else
+          probe_dirs="${WS}/target"
+        fi
+        mb=0
+        # 目录串按空白切分（本仓落点都不含空格）；逐个累加体积，缺目录记 0。
+        for d in ${probe_dirs}; do
+          n="$(du -s --block-size=1M "${d}" 2>/dev/null | cut -f1 || true)"
+          mb=$(( mb + ${n:-0} ))
+        done
+        # 判读口径：本步在构建之前，体积是**还原**后的读数。冷编（hit=false、0MB）
+        # 是正常首拍，只留 notice；命中却不足 300MB 才是"缓存了空目录"的真信号。
+        if [ "${hit}" = "true" ] && [ "${mb}" -lt 300 ]; then
+          printf '::warning title=cache-probe::hit=true size=%sMB dirs=%s（命中却过小：缓存的不是真落点，补 extra-dirs）\n' \
+            "${mb}" "${probe_dirs}"
+        else
+          printf '::notice title=cache-probe::hit=%s size=%sMB dirs=%s\n' "${hit}" "${mb}" "${probe_dirs}"
+        fi

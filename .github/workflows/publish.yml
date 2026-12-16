@@ -67,21 +67,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@v2
+      # 缓存入口单点（批1115）：十件产物跨九个清单（runtime + 六模块 + rrctl +
+      # ota-ctl + rr3-pack）共写 /tmp/rr3-build，故 all-crates + extra-dirs 两个
+      # 策略输入都要给——只给 workspaces 时缓存的是不存在的 `<workspace>/target`
+      # （批1114 实测条目 ~40MB = 每拍冷编）。
+      - uses: ./.github/actions/rust-cache
         id: cache
         with:
-          # 十件产物跨九个清单（runtime + 六模块 + rrctl + ota-ctl + rr3-pack）
-          # 共写 /tmp/rr3-build：全量缓存共享依赖，单靠 workspace 缓存会冷编模块面。
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
-          # 批1114：落点在 /tmp/rr3-build（config.toml），workspaces 只推导
-          # `<workspace>/target`——不加这一行缓存等于空转（实测条目 ~40MB）。
-          cache-directories: /tmp/rr3-build
-      - name: 构建缓存读数（hit / target 体积）
-        run: |
-          du_mb="$(du -s --block-size=1M /tmp/rr3-build 2>/dev/null | cut -f1 || echo 0)"
-          printf '::notice title=cache-probe::hit=%s target=%sMB\n' \
-            "${{ steps.cache.outputs.cache-hit }}" "${du_mb:-0}"
+          all-crates: "true"
+          extra-dirs: /tmp/rr3-build
 
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta
@@ -167,10 +162,10 @@ jobs:
         with:
           toolchain: "1.100.1"
           targets: riscv64gc-unknown-linux-gnu
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - name: 安装 riscv64 交叉工具链
         uses: ./.github/actions/apt-retry
         with:
@@ -505,10 +500,10 @@ jobs:
         with:
           toolchain: "1.100.1"
           targets: aarch64-unknown-linux-musl
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - name: aarch64-musl 交叉构建（八件产物 + 全静态断言）
         run: |
           bash ci/platform/cross-artifacts.sh aarch64-unknown-linux-musl 'ARM aarch64' static

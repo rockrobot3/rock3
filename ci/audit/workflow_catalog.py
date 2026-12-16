@@ -34,6 +34,12 @@ MAX_JOBS = 10
 # ESP_IMAGE——2026-12-02 的复盘中 platforms 三条腿钉了、integration.matrix 漏了。
 ESP_ACTION = "./.github/actions/esp-toolchain"
 ESP_IMAGE = "ubuntu-24.04"
+# Rust 缓存唯一入口（批1115）：机制面（引用已登记版本、按需缓存 target 落点、
+# 打印 cache-probe 读数）收在复合动作里，调用方只给策略输入（workspaces /
+# all-crates / extra-dirs）。workflow 直接引用 Swatinem/rust-cache 即红——
+# 直接引用 = 每处各抄一份参数，漏 extra-dirs 时缓存静默空转（批1114 实测 12 处
+# 全漏，公开 API 体积 38–40MB = 每拍冷编）。
+CACHE_ACTION = "./.github/actions/rust-cache"
 # 跨多清单共写仓根 target-dir 的作业：rust-cache 必须全量缓存共享依赖
 CACHE_ALL_JOBS = {"conventions", "sim-assemble", "sim-chain", "matrix", "install-smoke", "arm64-deb"}
 

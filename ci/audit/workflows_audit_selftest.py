@@ -6,6 +6,7 @@ workflows_audit_fixtures.py，本文件只组装断言与打印）；条数以�
 import pathlib
 
 import windows_scope
+from workflow_common import jobs_of
 from workflow_release import distro_problems
 from workflow_catalog import JOB_STEPS
 from workflow_filter import (
@@ -14,7 +15,7 @@ from workflow_filter import (
     self_path_problems,
     skip_doc_problems,
 )
-from workflow_policy import dispatch_problems, esp_image_problems
+from workflow_policy import dispatch_problems, esp_image_problems, step_problems
 from workflow_rules import audit, chip_problems
 from workflows_audit_bads import (
     _doc_table_bads,
@@ -304,6 +305,38 @@ def _esp_image_cases():
     ]
 
 
+def _cache_cases():
+    """缓存入口单点（批1115）：合规零误报 / 缺 workspaces / 跨清单缺 all-crates /
+    直接引用 Swatinem。第四条是"机制单点"的执法力：没有它，迁移完成后有人
+    往回写一行 `uses: Swatinem/rust-cache@v2` 也不会有任何门变红。"""
+    rel = pathlib.Path("x.yml")
+    ok = (
+        "jobs:\n  a:\n    steps:\n"
+        "      - uses: ./.github/actions/rust-cache\n"
+        "        with:\n          workspaces: rock3-base/runtime\n"
+    )
+    no_ws = "jobs:\n  a:\n    steps:\n      - uses: ./.github/actions/rust-cache\n"
+    no_all = (
+        "jobs:\n  conventions:\n    steps:\n"
+        "      - uses: ./.github/actions/rust-cache\n"
+        "        with:\n          workspaces: rock3-base/runtime\n"
+    )
+    direct = (
+        "jobs:\n  a:\n    steps:\n"
+        "      - uses: Swatinem/rust-cache@v2\n"
+        "        with:\n          workspaces: rock3-base/runtime\n"
+    )
+    return [
+        ("缓存入口合规零误报", not step_problems(rel, jobs_of(ok))),
+        ("缓存缺 workspaces 被抓",
+         any("缺 workspaces" in b for b in step_problems(rel, jobs_of(no_ws)))),
+        ("跨清单缺 all-crates 被抓",
+         any("缺 all-crates" in b for b in step_problems(rel, jobs_of(no_all)))),
+        ("直接引用 rust-cache 被抓",
+         any("唯一入口" in b for b in step_problems(rel, jobs_of(direct)))),
+    ]
+
+
 def self_test():
     """建临时夹具跑 audit 并逐条打印断言结果（条数以输出为准）。"""
     import tempfile
@@ -352,6 +385,7 @@ def self_test():
     cases += _pin_cases()
     cases += _live_line_cases()
     cases += _esp_image_cases()
+    cases += _cache_cases()
     cases += windows_scope.selftest_cases()
     cases += filter_cases()
     for name, ok in cases:

@@ -18,7 +18,7 @@ def _write_good(wf):
         "    steps:\n      - uses: actions/checkout@v7\n"
         "      - uses: dtolnay/rust-toolchain@stable\n"
         '        with:\n          toolchain: "1.100.1"\n'
-        "      - uses: Swatinem/rust-cache@v2\n"
+        "      - uses: ./.github/actions/rust-cache\n"
         "        with:\n          workspaces: rock3-base/runtime\n",
         encoding="utf-8",
     )
@@ -32,7 +32,8 @@ def _write_bad(wf):
         "    steps:\n      - uses: actions/checkout@v5\n"
         "        with:\n          submodules: recursive\n"
         "      - uses: dtolnay/rust-toolchain@stable\n"
-        "      - uses: Swatinem/rust-cache@v2\n"
+        # 缓存入口负例：复合动作缺 workspaces（扫仓库根 = 空转）须点名。
+        "      - uses: ./.github/actions/rust-cache\n"
         "      - run: echo hi\n        continue-on-error: true\n",
         encoding="utf-8",
     )

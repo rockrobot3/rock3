@@ -508,8 +508,12 @@ macaudio `ffi.rs`）已逐块核对：调用点 SAFETY 全覆盖（生产面审�
 qemu v3 残留并修复）。**触发与依赖图**：`push:` 必须收窄到 `branches`/`tags`
 （全分支推送会白烧 CI），`publish.yml` 必须由 tag 触发；job `needs` 不得指向
 不存在的 job、不得成环。**新结构政策**（真源 = [ci-workflows.md](../rock3-docs/docs-closed/process/ci-workflows.md)）：
-`dtolnay/rust-toolchain` 必须 `with.toolchain: "1.100.0"`；`Swatinem/rust-cache`
-必须带 `workspaces`，跨清单构建作业另须 `cache-all-crates: "true"`；每条 workflow
+`dtolnay/rust-toolchain` 必须 `with.toolchain: "1.100.1"`；**缓存入口单点**
+（批1115）：workflow 只能用复合动作 `./.github/actions/rust-cache`（直接引用
+`Swatinem/rust-cache` 即红——每处各抄一份参数时，漏一个不会有门变红，批1114
+实测 12 处全漏 `extra-dirs`、缓存条目 38–40MB = 每拍冷编），必须带 `workspaces`，
+跨清单构建作业另须 `all-crates: "true"`，target 落 `/tmp/rr3-build` 的作业须给
+`extra-dirs`；每条 workflow
 job 定义 ≤10；integration/platforms/hosts 的 push/PR 必须 `paths-ignore` 含 `rock3-docs/**`、
 `"rock3-docs"`（子模块 gitlink）与 `**.md`；**publish 的 push 面同表**（批1102：
 main 推送只发 edge，镜像内容只由代码/脚本决定，纯文档重发同字节镜像没有验证价值；

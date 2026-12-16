@@ -49,7 +49,7 @@ jobs:
         with:
           toolchain: "1.100.1"
           components: llvm-tools-preview
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
       - uses: taiki-e/install-action@v2
@@ -121,11 +121,11 @@ jobs:
         with:
           toolchain: "1.100.1"
           components: llvm-tools-preview
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/rust-cache
         with:
           # 各独立工程共写仓根 target-dir（.cargo/config.toml），全量缓存共享依赖。
           workspaces: rock3-base/runtime
-          cache-all-crates: "true"
+          all-crates: "true"
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov

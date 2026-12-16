@@ -8,8 +8,10 @@
 - push 触发必须收窄到 branches/tags（全分支推送白烧 CI）；publish 必须吃 tag。
 - 触发面的路径过滤（`paths`/`paths-ignore` 的解析、活性、跳过面、gate 反向）
   住 `workflow_filter.py`——批1106 按职责拆出，本文件只答引用/权限/缓存参数。
-- 工具链显式钉版（with.toolchain）与 rust-cache 的 workspaces /
-  cache-all-crates 参数：缺参即红（跨清单构建冷编/扫仓库根空转）。
+- 工具链显式钉版（with.toolchain）与缓存入口：workflow 只能用复合动作
+  `./.github/actions/rust-cache`（直接引用 Swatinem/rust-cache 即红），调用方必须
+  给 workspaces（缺参跨清单构建冷编/扫仓库根空转），CACHE_ALL_JOBS 另须
+  all-crates: "true"。参数判据随入口单点迁移（批1115）。
 - ESP 工具链消费者（`uses: ./.github/actions/esp-toolchain`）必须显式钉
   `runs-on: ubuntu-24.04`：IDF v5.2.2 的 Python 依赖面固定在 ≤3.12，ubuntu-latest
   已漂到 3.14（2026-12-02 真红，先漏了 integration.matrix，靠护栏才抓到）。
@@ -34,6 +36,7 @@ from workflow_common import (
 )
 from workflow_catalog import (
     ACTION_MATRIX,
+    CACHE_ACTION,
     CACHE_ALL_JOBS,
     ESP_ACTION,
     ESP_IMAGE,
@@ -45,7 +48,13 @@ STEP_USES = re.compile(r"^\s*-\s*uses:\s*(\S+)")
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
 
 def step_problems(rel, jobs):
-    """工具链钉版与缓存参数：缺参即红（新结构政策）。"""
+    """工具链钉版与缓存入口：缺参即红（新结构政策）。
+
+    缓存面（批1115）：唯一入口是复合动作 CACHE_ACTION，workflow 直接引用
+    `Swatinem/rust-cache` 即红——每个调用方各抄一份参数时，漏一个（如 target
+    落点 extra-dirs）就静默空转，且新加的腿不会有人提醒（批1114 实证 12 处全漏）。
+    参数判据随迁移改到动作输入（`workspaces` / `all-crates`），与旧面同口径。
+    """
     bad = []
     for name, block in jobs:
         for i, line in enumerate(block):
@@ -58,11 +67,17 @@ def step_problems(rel, jobs):
             ):
                 bad.append(f"{rel} job {name} 工具链未显式钉 {TOOLCHAIN}（with.toolchain 缺失或漂移）")
             if ref.startswith("Swatinem/rust-cache"):
-                sb = step_block(block, i)
-                if not has_key(sb, "workspaces"):
-                    bad.append(f"{rel} job {name} rust-cache 缺 workspaces（扫仓库根=空转）")
-                if name in CACHE_ALL_JOBS and not has_key(sb, "cache-all-crates", "true"):
-                    bad.append(f"{rel} job {name} 跨清单构建缺 cache-all-crates: \"true\"")
+                bad.append(
+                    f"{rel} job {name} 直接引用 {ref}（唯一入口是 {CACHE_ACTION}："
+                    "机制单点，漏参数不会有门变红）"
+                )
+            if ref != CACHE_ACTION:
+                continue
+            sb = step_block(block, i)
+            if not has_key(sb, "workspaces"):
+                bad.append(f"{rel} job {name} rust-cache 缺 workspaces（扫仓库根=空转）")
+            if name in CACHE_ALL_JOBS and not has_key(sb, "all-crates", "true"):
+                bad.append(f"{rel} job {name} 跨清单构建缺 all-crates: \"true\"")
     return bad
 
 
