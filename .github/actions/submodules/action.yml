@@ -27,6 +27,7 @@ runs:
         SUB_JOBS: "8"
       run: |
         set -o pipefail
+        t0=$(date +%s)
         # `--force` 是根因修复（批1108）：第一次尝试网络中断会留下"gitdir 在、HEAD 对、
         # 工作树文件没检完"的半截子模块；git 只按 HEAD 判"已就绪"，后续重试以 0 退出
         # 却不补文件——2026-12-16 gate 的 scripts 腿真实红在这里（`sh: cannot open
@@ -36,7 +37,15 @@ runs:
         # 有 force 恢复。
         for i in 1 2 3; do
           if git submodule update --init --force --recursive --jobs "${SUB_JOBS:-8}"; then
-            echo "子模块检出完成（第 ${i} 次尝试，--jobs ${SUB_JOBS:-8}）"
+            dur=$(( $(date +%s) - t0 ))
+            echo "子模块检出完成（第 ${i} 次尝试，--jobs ${SUB_JOBS:-8}，耗时 ${dur}s）"
+            # 慢拍读数（批1141）：2026-12-16 实测同一 run 内各 job 的检出步相差 10 倍
+            # （0.22 / 0.28 / 0.30 / 0.35 / 1.30 / 4.60 min）——同样的命令、同样的
+            # 子仓，差异来自 atomgit 侧对并发拉取的限流。慢不等于坏，但必须能从注解
+            # 直接看到，否则"某腿今天 12 min"又要靠翻 jobs API 才能归因。
+            if [ "${dur}" -ge 120 ]; then
+              printf '::notice title=submodules-slow::检出耗时 %ss（≥120s）——远端并发限流/抖动，不是产品缺陷；同 run 内各 job 可差 10 倍\n' "${dur}"
+            fi
             exit 0
           fi
           printf '::warning title=submodules::第 %s/3 次子模块检出失败（外部可达性？），20s 后重试\n' "$i"
