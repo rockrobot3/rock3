@@ -9,6 +9,7 @@ import windows_scope
 from workflow_filter import filter_cases
 from workflow_rules import audit
 from workflows_audit_cases import (
+    _action_cases,
     _cache_cases,
     _cases,
     _esp_image_cases,
@@ -88,6 +89,7 @@ def self_test():
     cases += _esp_image_cases()
     cases += _cache_cases()
     cases += _policy_cases()
+    cases += _action_cases()
     cases += windows_scope.selftest_cases()
     cases += filter_cases()
     for name, ok in cases:

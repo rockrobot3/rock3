@@ -26,6 +26,7 @@
 
 import re
 
+import action_io
 import image_scope
 import windows_scope
 from soc_ledger import soc_ledger_problems
@@ -295,6 +296,7 @@ def workflow_problems(path, root):
             bad.append(f"{rel} job {name} 缺 timeout-minutes")
     bad.extend(step_problems(rel, jobs))
     bad.extend(upload_problems(text, rel))
+    bad.extend(action_io.problems(text, rel, root))
     bad.extend(esp_image_problems(text, rel))
     bad.extend(graph_problems(rel, jobs))
     bad.extend(policy_problems(text, rel))
@@ -363,6 +365,7 @@ def audit(root):
     bad.extend(doc_ver_problems(root))
     bad.extend(cert_cover_problems(root, wf_dir))
     bad.extend(soc_ledger_problems(root))
+    bad.extend(action_io.dead_problems(root, wf_dir))
     bad.extend(filter_problems(root, wf_dir))
     for p in files:
         bad.extend(workflow_problems(p, root))

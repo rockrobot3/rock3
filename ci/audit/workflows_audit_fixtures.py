@@ -8,7 +8,20 @@ from workflow_catalog import MAX_JOBS
 
 
 def _write_good(wf):
-    """写入 good.yml 零误报夹具（含 workflow_dispatch：门禁腿须可手动补拍，批1109）。"""
+    """写入 good.yml 零误报夹具（含 workflow_dispatch：门禁腿须可手动补拍，批1109）。
+
+    同时补上夹具引用的本地动作声明（批1151）：`action_io` 要求 `with:` 必须是动作
+    声明过的输入——夹具若只有 workflow 没有动作，好例就会因"动作不存在"被点名。
+    夹具照抄真实动作的输入面，判据才是在真形状上执法。
+    """
+    act = wf.parent / "actions" / "rust-cache"
+    act.mkdir(parents=True, exist_ok=True)
+    (act / "action.yml").write_text(
+        "name: rust-cache\ninputs:\n  workspaces:\n    description: x\n"
+        "  all-crates:\n    description: x\n  extra-dirs:\n    description: x\n"
+        "  probe:\n    description: x\nruns:\n  using: composite\n  steps: []\n",
+        encoding="utf-8",
+    )
     (wf / "good.yml").write_text(
         "name: good\non:\n  push:\n    branches: [main]\n  workflow_dispatch:\n"
         "permissions:\n  contents: read\n"

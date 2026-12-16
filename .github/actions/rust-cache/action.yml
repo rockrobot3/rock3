@@ -39,10 +39,9 @@ inputs:
     description: '"true" = 打印 ::notice title=cache-probe（hit + 目录体积，公开可回读）'
     required: false
     default: "true"
-outputs:
-  cache-hit:
-    description: 命中与否（"true"/"false"；两条分派只有一条跑）
-    value: ${{ steps.extra.outputs.cache-hit }}${{ steps.plain.outputs.cache-hit }}
+# 不声明 outputs.cache-hit（批1151）：没有任何 workflow 读它，而命中事实已由 probe
+# 步骤写成公开注解（`cache-probe`）。死输出和多写一条空分支等价——读者以为有人在用，
+# 改动时还会为它保留兼容；新增/删除由 `ci/audit/action_io.py` 的死面判据执法。
 runs:
   using: composite
   steps:
