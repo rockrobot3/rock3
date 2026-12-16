@@ -61,6 +61,35 @@ st_pin_outer_cases() { # 外层叶钉四态断言（未推/文案/已推/无跟�
     printf 'FAIL  self-test/叶无跟踪引用按未定（%s）\n' "$out"
     st_fail=1
   fi
+  st_pin_fork_case
+}
+
+# 历史分叉用例（批1157：`behind=0` 分支此前零现场）：跟踪头既不是钉的祖先、也不是
+# 它的后代（强推/改基后的形态）。判"未推"会诬告（叶其实推过，只是被改基），判"已推"
+# 会放行真缺口，故必须落"未定"并说清原因。用完把跟踪引用复位，后面的镜像钉用例仍按
+# "已推"夹具跑。
+st_pin_fork_case() {
+  local out note p3
+  git -C "$leaf" checkout -q -b forkp "$p1"
+  printf 'c\n' >"$leaf/c.txt"
+  git -C "$leaf" add . && git -C "$leaf" commit -qm leaf-fork
+  p3=$(git -C "$leaf" rev-parse HEAD)
+  git -C "$leaf" update-ref refs/remotes/origin/dev "$p3"
+  out=$(rr3_leaf_pins "$u")
+  if [ "${out%%:*}" = unknown ] && printf '%s' "${out#*:}" | grep -q 'leaf'; then
+    printf 'PASS  self-test/叶钉历史分叉按未定\n'
+  else
+    printf 'FAIL  self-test/叶钉历史分叉按未定（%s）\n' "$out"
+    st_fail=1
+  fi
+  note=$(rr3_pins_note "$out")
+  if printf '%s' "$note" | grep -q '未定'; then
+    printf 'PASS  self-test/分叉文案说明判不了\n'
+  else
+    printf 'FAIL  self-test/分叉文案说明判不了（%s）\n' "$note"
+    st_fail=1
+  fi
+  git -C "$leaf" checkout -q - && git -C "$leaf" update-ref refs/remotes/origin/dev "$p2"
 }
 
 st_pin_nested_setup() { # 嵌套叶布景（批882）：外层叶自带 .gitmodules 时再核一层
