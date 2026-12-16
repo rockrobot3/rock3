@@ -93,6 +93,10 @@ jobs:
         id: cache
         with:
           workspaces: rock3-base/runtime
+          # `workspaces` 只推导 `<workspace>/target`，而本仓 target 落在 /tmp/rr3-build
+          # （config.toml）。批1113 首拍实测：给了 CARGO_TARGET_DIR 环境变量后缓存条目
+          # 仍是 4.7MB——rust-cache 不按该变量改落点。显式把真实目录加进缓存面。
+          cache-directories: /tmp/rr3-build
       # 缓存命中读数（批1113 受控实验）：仓根 `.cargo/config.toml` 把 target-dir 指到
       # /tmp/rr3-build，而 rust-cache 只认**环境变量** CARGO_TARGET_DIR——config.toml
       # 里的值它看不见，于是缓存的是从不存在的 `<workspace>/target`（公开 API 实测：
