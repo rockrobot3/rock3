@@ -373,6 +373,10 @@ def policy_problems(text, rel):
                 f"{rel}:{i} submodules: recursive（外部可达性无重试：一次超时整腿即死）"
                 "——改用 `submodules: false` + `- uses: ./.github/actions/submodules`（批1094/1095）"
             )
+        # 子模块远端改写（批1145）：策略单点在 `./.github/actions/submodules`（镜像优先 /
+        # atomgit 兜底 / docs-closed 略过）——10 条流水线曾各抄一份，改一处必漏九处。
+        if re.match(r"^\s+GIT_CONFIG_KEY_\d+:\s*(?:url\.|submodule\.)", line):
+            bad.append(f"{rel}:{i} 不得自带 GIT_CONFIG_KEY 远端改写（策略单点在动作，批1145）")
         m = CONTINUE_ON_ERROR.match(line)
         if not m:
             continue

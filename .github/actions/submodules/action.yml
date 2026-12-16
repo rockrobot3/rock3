@@ -7,15 +7,38 @@
 # 检出不重试，等于把外部抖动直接记成产品缺陷。
 #
 # 形态：调用方 checkout 只取本仓（`submodules: false`），再调本动作做子模块检出。
-# 重试有界（3 次 / 间隔 20s），失败留 `::warning` 与末次 `::error`——重试不是掩盖，
-# 每次失败都在注解里可见；job 级 env（`GIT_CONFIG_*` 的 atomgit→HTTPS 改写、
-# `submodule.docs-closed.update=none`）对 composite action 的步骤同样生效。
+# 重试有界（3 次 / 递进退避 20/60/120s），失败留 `::warning` 与末次 `::error`——重试
+# 不是掩盖，每次失败都在注解里可见且点名到子仓（批1144）。
+#
+# 远端策略（批1145 收成单点）：本仓 10 条流水线此前各自复制一份 `GIT_CONFIG_*` env
+# （5 行 × 10 处），同一策略抄十份、改一处必漏九处。现由本动作第一条步骤统一写入
+# `~/.gitconfig`：七个一级叶优先走 GitHub 镜像（runner 在 GitHub 内网，避开 atomgit
+# 跨境连接超时），嵌套叶（`rock3-modules` 下的 `rr3-*`）没有镜像、仍走 atomgit 匿名
+# HTTPS，闭源叶 `docs-closed` 匿名不可读、递归检出略过。镜像只做"快"，不是"前件"：
+# 末次尝试自动退回 atomgit 直连，镜像缺 pin / 私有不可读不会把覆盖判死。
 name: submodules
-description: 子模块检出（有界重试 3 次，递进退避 20/60/120s；每次强制检出工作树；失败把真因压进注解）
+description: 子模块检出（远端策略单点；有界重试 3 次，递进退避 20/60/120s；失败把真因压进注解）
 
 runs:
   using: composite
   steps:
+    - name: 子模块远端策略（镜像优先，atomgit 兜底）
+      shell: bash
+      run: |
+        set -euo pipefail
+        # 七个一级叶在 GitHub 有同名镜像（每次推送都同步），runner 拉它们走内网；
+        # atomgit 仍出现在规则里：嵌套叶 rr3-* 只在 atomgit，缺它递归检出就断。
+        for r in rock3-base rock3-contracts rock3-docs rock3-hardware \
+                 rock3-modules rock3-profiles rock3-tools; do
+          git config --global "url.https://github.com/rockrobot3/$r.git.insteadOf" \
+            "git@atomgit.com:rockrobot3/$r.git"
+        done
+        # 兜底规则：其余（rr3-* 嵌套叶）改写成 atomgit 匿名 HTTPS——runner 无私钥。
+        git config --global "url.https://atomgit.com/.insteadOf" "git@atomgit.com:"
+        # 闭源叶：匿名读不到，CI 也不需要（文档门在本地/闭源侧跑）。
+        git config --global "submodule.docs-closed.update" "none"
+        printf 'PASS  远端策略：7 个一级叶走 GitHub 镜像，rr3-* 走 atomgit HTTPS，docs-closed 略过\n'
+
     - name: 子模块检出（有界重试）
       shell: bash
       env:
@@ -42,6 +65,7 @@ runs:
         # ——步日志匿名 API 取不到（403），注解是唯一公开可读的证据面，只报"第 N 次失败"
         # 等于把外部抖动记成无头悬案。
         delays=(20 60 120)
+        leaves="rock3-base rock3-contracts rock3-docs rock3-hardware rock3-modules rock3-profiles rock3-tools"
         for i in 1 2 3; do
           if git submodule update --init --force --recursive --jobs "${SUB_JOBS:-8}" 2>&1 | tee "$log"; then
             dur=$(( $(date +%s) - t0 ))
@@ -62,6 +86,14 @@ runs:
           [ -n "$why" ] || why='git 无 stderr 输出（真因在步日志）'
           printf '::warning title=submodules::第 %s/3 次子模块检出失败（%s），%ss 后重试\n' \
             "$i" "${why:0:700}" "${delays[$((i - 1))]}"
+          # 一次失败即判定"镜像这条路不通"（批1145）：镜像只是更快，不是覆盖成立的前件。
+          # 缺 pin（漏推）/ 私有不可读时下一次立刻退 atomgit 直连，不让兜底等满三次。
+          if [ "$i" -eq 1 ]; then
+            for r in $leaves; do
+              git config --global --unset-all "url.https://github.com/rockrobot3/$r.git.insteadOf" || true
+            done
+            printf '::notice title=submodules-fallback::第 2 次尝试改回 atomgit 直连（镜像缺 pin 或不可读时的兜底）\n'
+          fi
           sleep "${delays[$((i - 1))]}"
         done
         printf '::error title=submodules::子模块检出连续 3 次失败——真因见本步日志与上方三条警告（atomgit 可达性/凭据），不要把覆盖缺读成产品红\n'

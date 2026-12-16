@@ -29,17 +29,6 @@ concurrency:
   # 同一触发面的连续推送仍按"后到取消前到"。
   group: release-anon-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
-# 伞仓子模块检出（结构迁移后补）：.gitmodules 用 atomgit SSH 地址，GitHub runner
-# 没有该私钥，checkout 的 submodules 会克隆失败。用 git 的 url.insteadOf 在 runner
-# 内全局改写为匿名 HTTPS（叶子仓公开可读），不新增 secret；只影响本作业的 git 调用。
-env:
-  GIT_CONFIG_COUNT: "2"
-  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
-  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
-  # docs-closed 是闭源叶（匿名不可读），CI 不需要它：在它自己的父仓（rock3-docs）
-  # 里名为 docs-closed，全局配置 update=none 即让递归检出略过它，其余叶照常检出。
-  GIT_CONFIG_KEY_1: submodule.docs-closed.update
-  GIT_CONFIG_VALUE_1: "none"
 
 jobs:
   anon:

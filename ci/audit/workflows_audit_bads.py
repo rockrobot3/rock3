@@ -7,16 +7,16 @@
 import pathlib
 
 from workflow_catalog import TOOLCHAIN
-from workflow_policy import cert_cover_problems, upload_problems
+from workflow_policy import cert_cover_problems, policy_problems, upload_problems
 from workflow_rules import audit, doc_ver_problems
 
 
-def _upload_cases():
-    """产物面缺件策略（批1143）：合规零误报，缺声明 / warn / 断链三向点名，诊断上传放行。
+def _policy_cases():
+    """策略面派生判据两族（批1143/1145）：产物缺件策略，与子模块远端改写单点。
 
-    这条判据替代"逐名入锚"：锚只护已登记的名字，新加的腿照抄 upload 步而不写缺件
-    策略时 action 缺省 warn，没产出也绿。夹具刻意用现网的真实形状（`- uses:` 直挂
-    与 `- name:` + `uses:` 两种写法），避免只覆盖其中一种。
+    产物族替代"逐名入锚"：锚只护已登记的名字，新加的腿照抄 upload 步而不写缺件
+    策略时 action 缺省 warn，没产出也绿。远端族收口"10 条流水线各抄一份 GIT_CONFIG_*"：
+    策略只许住复合动作，workflow 自带同类键即红。
     """
     rel = pathlib.Path("x.yml")
     good = (
@@ -42,6 +42,13 @@ def _upload_cases():
         "  b:\n    steps:\n      - uses: actions/download-artifact@v8\n"
         "        with:\n          name: art-b\n"
     )
+    cfg = (
+        "permissions:\n  contents: read\n"
+        "jobs:\n  a:\n    steps:\n      - run: echo hi\n"
+    )
+    cfg_line = cfg.replace(
+        "jobs:", 'env:\n  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf\njobs:'
+    )
     return [
         ("产物面合规零误报", not upload_problems(good, rel)),
         ("产物缺件策略缺声明被抓",
@@ -51,6 +58,11 @@ def _upload_cases():
         ("失败路径诊断上传可 ignore", not upload_problems(diag, rel)),
         ("下载产物无生产端被抓",
          any("没有生产端 upload" in b for b in upload_problems(broken, rel))),
+        ("远端改写策略单点：workflow 自带即红",
+         any("GIT_CONFIG_KEY 远端改写" in b
+             for b in policy_problems(cfg_line, rel))),
+        ("远端改写策略单点：动作内落地零误报",
+         not policy_problems(cfg, rel)),
     ]
 
 

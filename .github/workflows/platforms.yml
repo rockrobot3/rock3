@@ -22,15 +22,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never   # 纯文本输出：注解/日志可读，不再被 ANSI 转义吃掉
   CARGO_INCREMENTAL: "0"
-  # 子模块检出（结构迁移后补）：.gitmodules 是 atomgit SSH 地址，GitHub runner 无私钥——
-  # 用 git 的 url.insteadOf 在 runner 内改写为匿名 HTTPS（叶子仓公开可读），不引 secret。
-  GIT_CONFIG_COUNT: "2"
-  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf
-  GIT_CONFIG_VALUE_0: "git@atomgit.com:"
-  # docs-closed 是闭源叶（匿名不可读），CI 不需要它：在它自己的父仓（rock3-docs）
-  # 里名为 docs-closed，全局配置 update=none 即让递归检出略过它，其余叶照常检出。
-  GIT_CONFIG_KEY_1: submodule.docs-closed.update
-  GIT_CONFIG_VALUE_1: "none"
 
 jobs:
   # 五平台矩阵的三条非 xtensa 面（esp32 家族在 esp32-gates）：

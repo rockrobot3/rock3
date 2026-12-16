@@ -512,7 +512,13 @@ qemu v3 残留并修复）。**触发与依赖图**：`push:` 必须收窄到 `b
 （批1115）：workflow 只能用复合动作 `./.github/actions/rust-cache`（直接引用
 `Swatinem/rust-cache` 即红——每处各抄一份参数时，漏一个不会有门变红，批1114
 实测 12 处全漏 `extra-dirs`、缓存条目 38–40MB = 每拍冷编），必须带 `workspaces`，
-跨清单构建作业另须 `all-crates: "true"`。**`extra-dirs`（把 target 落点一并缓存）
+跨清单构建作业另须 `all-crates: "true"`。**子模块远端策略单点**（批1145）：workflow
+不得自带 `GIT_CONFIG_KEY_*` 的 `url.*`/`submodule.*` 改写（此前 10 条流水线各抄一份
+5 行 env，改一处必漏九处），策略住 `./.github/actions/submodules` 的第一条步骤——
+七个一级叶优先走 GitHub 镜像（runner 同网、避开 atomgit 跨境连接超时），嵌套叶
+`rr3-*` 走 atomgit 匿名 HTTPS，`docs-closed` 递归检出略过；**镜像只是更快、不是前件**：
+首次失败即退回 atomgit 直连（`submodules-fallback` 注解明示），镜像缺 pin 或私有不可读
+不会把覆盖判死。**`extra-dirs`（把 target 落点一并缓存）
 默认不给**：批1113/1114/1115 三拍实测是零到负收益——cross 腿条目 4.7→118.8MB 而
 时长持平、publish build 省 39s/6s（<30s 阈值）、gate conventions **+8.6 min**
 （还原 2485MB 后指纹失配，解压 + 重写双倍代价）；要开须先给实测差值。每条 workflow
