@@ -296,8 +296,15 @@ def anon_problems(text, rel):
         bad.append(f"{rel} 未复用 ci/lib/release-verify.sh（判据分叉）")
     if not live_needle(lines, "--with-signature"):
         bad.append(f"{rel} 缺 --with-signature（签名面无人验证）")
-    if not live_needle(lines, "--classes image,firmware"):
-        bad.append(f"{rel} 类别必须 image,firmware（正式制品面被削）")
+    # 类别面（批1159 收紧）：公开可下载这条承诺要按**发布端实际产出**的每一类来核。
+    # OTA / buildroot 由 buildroot.yml 推送、也是公开交付件，此前只在 tag 窗口核过一次；
+    # 周程不核 = 包被转私有/tag 误删/成员被改时无人知道。distro 仍不纳入（v0.0.8 时
+    # 尚未入发布面，纳即真缺件），故本表就是四处：image / firmware / ota / buildroot。
+    if not live_needle(lines, "--classes image,firmware,ota,buildroot"):
+        bad.append(
+            f"{rel} 类别必须 image,firmware,ota,buildroot"
+            "（正式制品面被削：缺一类即该类无人周期核）"
+        )
     if not live_needle(lines, "--tag auto"):
         bad.append(f"{rel} 必须 --tag auto（固定 tag 会随版本推进失真）")
     # 周程触发被删只剩手动：workflow 仍 active、runs 永远 0，最隐蔽的失效形态。

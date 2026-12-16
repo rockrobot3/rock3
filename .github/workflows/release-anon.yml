@@ -45,16 +45,19 @@ jobs:
       - uses: sigstore/cosign-installer@v3
         with:
           cosign-release: "v2.6.5"
-      - name: 匿名齐套回读（镜像三架构 + 固件 + 签名，tag 取已发布最新正式版）
+      - name: 匿名齐套回读（镜像三架构 + 固件 + OTA + buildroot + 签名，tag 取已发布最新正式版）
         # 失败摘要经 error 注解回传：job 日志匿名不可读（403 已实证），周程红若只留
         # "exit 1"，无凭据侧无法定位是哪一类缺件/签名问题。单点判据仍在
         # release-verify.sh，本段只压缩输出、不改判据。
+        # OTA/buildroot 于批1159 纳入：判据先补 tag 候选（首发 0.0.8 推裸版本号、
+        # 现行推 v 前缀），否则这一版会因命名差异假红（distro 仍不纳入：v0.0.8 时
+        # distro 包尚未入发布面，纳即真缺件）。
         run: |
           set -uo pipefail
           out="${RUNNER_TEMP}/release-anon.log"
           if bash ci/lib/release-verify.sh --tag auto --with-signature \
-               --repo "${{ github.repository }}" --classes image,firmware 2>&1 | tee "$out"; then
-            echo "::notice title=release-anon::匿名回读通过（--tag auto，image,firmware）"
+               --repo "${{ github.repository }}" --classes image,firmware,ota,buildroot 2>&1 | tee "$out"; then
+            echo "::notice title=release-anon::匿名回读通过（--tag auto，image,firmware,ota,buildroot）"
             exit 0
           fi
           fails=$(grep -E '^FAIL' "$out" | head -5 | tr '\n' '；')

@@ -69,8 +69,18 @@ rv_stub_case() {
 		'case "$ref" in' \
 		'  *rockrobot3-firmware:*) f=firmware.json ;;' \
 		'  *rockrobot3-distro:*) f=distro.json ;;' \
-		'  *rockrobot3-ota:*) f=ota.json ;;' \
-		'  *rockrobot3-buildroot:*) f=buildroot.json ;;' \
+		'  *rockrobot3-ota:v*)' \
+		'    { [ "${RR3_BARE_TAG:-}" = 1 ] || [ "${RR3_NO_TAG:-}" = 1 ]; } && { echo "404 not found $ref" >&2; exit 1; }' \
+		'    f=ota.json ;;' \
+		'  *rockrobot3-ota:*)' \
+		'    [ "${RR3_NO_TAG:-}" = 1 ] && { echo "404 not found $ref" >&2; exit 1; }' \
+		'    f=ota.json ;;' \
+		'  *rockrobot3-buildroot:v*)' \
+		'    { [ "${RR3_BARE_TAG:-}" = 1 ] || [ "${RR3_NO_TAG:-}" = 1 ]; } && { echo "404 not found $ref" >&2; exit 1; }' \
+		'    f=buildroot.json ;;' \
+		'  *rockrobot3-buildroot:*)' \
+		'    [ "${RR3_NO_TAG:-}" = 1 ] && { echo "404 not found $ref" >&2; exit 1; }' \
+		'    f=buildroot.json ;;' \
 		'  *@sha256:att*) f=attest.json ;;' \
 		'  *rockrobot3:v0.0.8*)' \
 		'    [ "${RR3_NO_IMG:-}" = 1 ] && { echo "404 not found $ref" >&2; exit 1; }' \
@@ -246,6 +256,11 @@ rr3_rv_self_test() {
 	rv_auto_case 首包404不中断 0 RR3_TAGS_404 "tag auto → v0.0.8" || fail=1
 	rv_env_case 旧名包兜底取镜像 0 RR3_OLD_PKG "--classes image" "镜像包 rockrobot3" || fail=1
 	rv_env_case 两包皆无报缺件 1 RR3_NO_IMG "--classes image" "缺件 镜像 v0.0.8" || fail=1
+	# tag 候选（批1159）：历史命名是裸版本号（首发 0.0.8），现行工作流推 v 前缀。
+	# 命中历史命名必须放行并明说；两候选都取不到才是缺件——只认一种会造假红。
+	rv_env_case 历史裸版本号命中 0 RR3_BARE_TAG "--classes ota" "历史命名" || fail=1
+	rv_env_case buildroot裸版本号命中 0 RR3_BARE_TAG "--classes buildroot" "历史命名" || fail=1
+	rv_env_case 两候选皆无报缺件 1 RR3_NO_TAG "--classes ota" "均不存在" || fail=1
 	rv_digest_case || fail=1
 	rv_deep_case 深检通过 0 "" "深检：发布包过 A10 契约" || fail=1
 	rv_deep_case 深检坏包红 1 RR3_DEEP_BAD "深检：发布包不合 A10 契约" || fail=1

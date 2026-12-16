@@ -418,7 +418,9 @@ distro 两件与 artifactType、OTA 六件（含 `keys/*.pub`）、buildroot 四
 逐项点名并打印 digest，不发写请求。镜像类判据（包名候选表与解析、打开镜像、
 三架构与证明面）住 `lib/release-verify.image.sh`（批1073 按职责拆出，守 ⑯ 400
 管理档）。`--classes` 供两条发布流水线分账（publish 核
-image/firmware/distro，buildroot 核 ota/buildroot），默认五类给操作者做发版总检。
+image/firmware/distro，buildroot 核 ota/buildroot），默认五类给操作者做发版总检；
+周程匿名回读核 **image/firmware/ota/buildroot**（批1159 补后两类——公开可下载的承诺
+要按发布端产出的每一类来核；distro 待其首次随 `v*` 发布后纳入）。
 **镜像包名候选表**（批1071）：仓由 `rockrobot3` 更名 `rock3` 后 ghcr 包**不随迁**——v0.0.8
 及更早的镜像仍住旧名包 `rockrobot3`，新制品落新名包 `rock3`。判据只回答"该 tag 的制品在
 不在 registry"，包名是策略（`IMAGE_PKGS="rock3 rockrobot3"`，顺序即优先级）；`--tag auto`
@@ -567,8 +569,10 @@ release-anon 的 job 名全部按 `REQUIRED_JOBS` 钉住（删名即红、整文
 supply→`supply-audit.sh --strict`、ota-bundle→`ota-bundle.sh`、scripts→逐件自检（`GATE_STEPS` 表）、
 release/alsa 的 cargo 判据——入口被换掉即红，整套门禁不得空转）；集成腿的**验证脚本**按名钉住（distro-smoke / install-smoke / ota-sign /
 rk3566-onboard / buildroot-assembly / sim-assemble / sim-chain——step 换成 echo 即红）；`release-anon` 的**命令**也按判据钉住（必须复用 `release-verify.sh`、带
-`--with-signature`、`--tag auto`、`--classes image,firmware`——只删类别或改固定 tag
-等于公开面覆盖静默消失）；发布面完整性：`publish.yml` 必须有 build / build-riscv64 / merge / firmware /
+`--with-signature`、`--tag auto`、`--classes image,firmware,ota,buildroot`——只删类别或改固定 tag
+等于公开面覆盖静默消失；批1159 把 OTA/buildroot 纳入周期核，同时给判据补 tag 候选：
+首发 0.0.8 推裸版本号、现行推 `v` 前缀，只认一种会在另一侧假红；distro 不纳入
+（v0.0.8 时该包尚未入发布面，纳即真缺件））；发布面完整性：`publish.yml` 必须有 build / build-riscv64 / merge / firmware /
 distro-bundle 五条产出腿与 release-verify 总账腿；build 矩阵必须
 含 amd64/arm64 原生腿与 `ubuntu-24.04-arm`；build 必须走 `stage-image.sh` 与
 `image-smoke.sh file|run`（发布镜像按装机面验证）；build-riscv64 必须复用

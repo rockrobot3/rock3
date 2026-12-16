@@ -6,6 +6,9 @@
 # 文档里、命名靠记忆（2026-11-27 核对时就发现 status 里 OTA 标签写法与 buildroot.yml
 # 实推的 `v<VER>` 不一致）。本脚本把发布集收成一张数据表，逐项只读核对并打印 digest，
 # 不发任何写请求；发布面本身仍由 publish.yml / buildroot.yml 产出（机制与策略分离）。
+# tag 候选（批1159）：OTA / buildroot 的历史命名是**裸版本号**（首发 0.0.8 的推送点无 v
+# 前缀），现行 buildroot.yml 推 `v${VER}`——判据按"现行优先、历史兜底"两个候选取数，
+# 命中历史命名时明说；只认一种会把"发过但命名不同"读成缺件（批1128 镜像面同型纪律）。
 #
 # 用法：release-verify.sh --tag vX.Y.Z|auto [--repo owner/name] [--classes image,firmware,distro,ota,buildroot]
 #                             [--with-signature] [--deep]
@@ -93,6 +96,43 @@ fetch() { # <ref> <out>
 	return 1
 }
 
+
+# 包 tag 候选（批1159）：同名产物在发布历史上出现过两种 tag 命名——首发 `0.0.8` 的
+# OTA / buildroot 推的是**裸版本号**（当时推送点无 v 前缀），现行 `buildroot.yml` 推
+# `v${VER}`。只认一种会在另一侧造出假红（批1128 在镜像面立过同型候选纪律）。
+# 候选顺序 = 现行命名优先、历史命名兜底；命中历史命名时明说，免得读成"现行工作流错"。
+# 返回 0 = 取回（`RR3_REF` 置命中 ref）；1 = 候选全缺（缺件）；2 = 取数失败（未定）。
+rr3_fetch_any() { # <包名> <manifest 落点>
+	local pkg="$1" out="$2" cand ref err rc
+	for cand in "$TAG" "${TAG#v}"; do
+		ref="ghcr.io/${OWNER}/${pkg}:${cand}"
+		err=$(oras manifest fetch "$ref" 2>&1 >"$out")
+		rc=$?
+		if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
+			RR3_REF="$ref"
+			if [ "$cand" = "$TAG" ]; then
+				ok "取回 ${ref}"
+			else
+				ok "取回 ${ref}（历史命名：该版推裸版本号，现行工作流推 ${TAG}）"
+			fi
+			return 0
+		fi
+		case "$err" in
+		*"not found"* | *"manifest unknown"* | *404*) continue ;;
+		esac
+		FETCH_FAILS=$((FETCH_FAILS + 1))
+		printf 'FAIL  取数失败 %s：%s\n' "$ref" "$(printf '%s' "$err" | head -n 1)"
+		return 2
+	done
+	bad "缺件 ghcr.io/${OWNER}/${pkg}（tag 候选 ${TAG} / ${TAG#v} 均不存在）"
+	return 1
+}
+
+# 成员层标题里的版本号：从命中 ref 的 tag 去 v 前缀（两种命名产物内部都是裸版本号）。
+rr3_ref_ver() { # <ref>
+	local t="${1##*:}"
+	printf '%s' "${t#v}"
+}
 
 # cosign keyless 验签（批188）：身份约束是安全判据，不做可配置放宽。
 # 未启用 --with-signature 时零成本跳过；启用而本机缺 cosign 由调用前 gate 拒绝。
@@ -194,9 +234,10 @@ deep_distro() { # <ref> <manifest.json> <tar 层标题>
 
 # OTA：签名链与密钥必须随包（keys/*.pub 名称带 key_id，按形状判）。
 check_ota() {
-	local ref="ghcr.io/${OWNER}/rockrobot3-ota:${TAG}" d="$WORK/ota.json" ver="${TAG#v}" have
-	fetch "$ref" "$d" || return 1
-	record_digest OTA "$ref" "$(ref_digest "$ref")"
+	local d="$WORK/ota.json" ver have
+	rr3_fetch_any rockrobot3-ota "$d" || return 1
+	ver=$(rr3_ref_ver "$RR3_REF")
+	record_digest OTA "$RR3_REF" "$(ref_digest "$RR3_REF")"
 	need_titles OTA "$d" "rr3-rootfs-rk3566-${ver}.img" "rr3-rootfs-rk3566-${ver}.img.manifest" \
 		"rr3-rootfs-rk3566-${ver}.img.sig" checksums.txt bundle.txt
 	have=$(titles_of "$d")
@@ -208,9 +249,9 @@ check_ota() {
 }
 
 check_buildroot() {
-	local ref="ghcr.io/${OWNER}/rockrobot3-buildroot:${TAG}" d="$WORK/buildroot.json"
-	fetch "$ref" "$d" || return 1
-	record_digest buildroot "$ref" "$(ref_digest "$ref")"
+	local d="$WORK/buildroot.json"
+	rr3_fetch_any rockrobot3-buildroot "$d" || return 1
+	record_digest buildroot "$RR3_REF" "$(ref_digest "$RR3_REF")"
 	need_titles buildroot "$d" rock3-zero3.img rk3566-radxa-zero-3w.dtb \
 		rk3566-radxa-zero-3e.dtb checksums.txt
 }
