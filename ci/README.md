@@ -512,8 +512,10 @@ qemu v3 残留并修复）。**触发与依赖图**：`push:` 必须收窄到 `b
 （批1115）：workflow 只能用复合动作 `./.github/actions/rust-cache`（直接引用
 `Swatinem/rust-cache` 即红——每处各抄一份参数时，漏一个不会有门变红，批1114
 实测 12 处全漏 `extra-dirs`、缓存条目 38–40MB = 每拍冷编），必须带 `workspaces`，
-跨清单构建作业另须 `all-crates: "true"`，target 落 `/tmp/rr3-build` 的作业须给
-`extra-dirs`；每条 workflow
+跨清单构建作业另须 `all-crates: "true"`。**`extra-dirs`（把 target 落点一并缓存）
+默认不给**：批1113/1114/1115 三拍实测是零到负收益——cross 腿条目 4.7→118.8MB 而
+时长持平、publish build 省 39s/6s（<30s 阈值）、gate conventions **+8.6 min**
+（还原 2485MB 后指纹失配，解压 + 重写双倍代价）；要开须先给实测差值。每条 workflow
 job 定义 ≤10；integration/platforms/hosts 的 push/PR 必须 `paths-ignore` 含 `rock3-docs/**`、
 `"rock3-docs"`（子模块 gitlink）与 `**.md`；**publish 的 push 面同表**（批1102：
 main 推送只发 edge，镜像内容只由代码/脚本决定，纯文档重发同字节镜像没有验证价值；

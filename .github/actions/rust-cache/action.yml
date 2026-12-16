@@ -11,9 +11,12 @@
 #   机制 = 本动作（引用已登记的 action 版本、按需把 target 落点一并缓存、打印
 #          `cache-probe` 读数）；
 #   策略 = 调用方给的三个输入（workspaces / all-crates / extra-dirs）。
-# `extra-dirs` 空 = 只缓存 `<workspace>/target`（原生腿的行为不变）；非空 = 额外
-# 缓存真实落点（多为 `/tmp/rr3-build`）。体积预算见 ci/baseline/cache-prune.txt，
-# 超过预算闸时先撤轻腿的 extra-dirs，不撤机制。
+# `extra-dirs` 空 = 只缓存 `<workspace>/target` 与 Cargo 惰性面（当前全仓口径）；
+# 非空 = 额外缓存真实落点（多为 `/tmp/rr3-build`）。**实测结论（批1113/1114/1115）**：
+# 缓存 target 在本仓是零到负收益——cross 腿条目 4.7→118.8MB 而时长持平、publish
+# build 省 39s/6s、gate conventions **+8.6 min**（还原 2485MB 后指纹失配，解压 +
+# 重写双倍代价）。所以三处调用点已全部撤掉 `extra-dirs`，机制保留：将来某条腿若
+# 有实测 ≥1 min 收益，只加一个输入即可，不必再动 workflow 骨架。
 #
 # 判据（ci/audit/workflow_policy.py）：workflow **不得**直接引用
 # `Swatinem/rust-cache`，唯一入口是本动作；调用方必须给 `workspaces`

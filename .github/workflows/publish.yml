@@ -67,16 +67,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.100.1"
-      # 缓存入口单点（批1115）：十件产物跨九个清单（runtime + 六模块 + rrctl +
-      # ota-ctl + rr3-pack）共写 /tmp/rr3-build，故 all-crates + extra-dirs 两个
-      # 策略输入都要给——只给 workspaces 时缓存的是不存在的 `<workspace>/target`
-      # （批1114 实测条目 ~40MB = 每拍冷编）。
+      # 缓存入口单点（批1115）：**不给 extra-dirs**——实测 publish build 收益
+      # arm64 39s / amd64 6s（均 <30s 阈值的一半量级），而 gate conventions 上
+      # 同做法 -8.6 min；按"收益 <30s 即停"统一不缓存 target，只留 all-crates
+      # 的 Cargo 惰性面（十件产物跨九个清单，共享依赖的索引仍有价值）。
       - uses: ./.github/actions/rust-cache
         id: cache
         with:
           workspaces: rock3-base/runtime
           all-crates: "true"
-          extra-dirs: /tmp/rr3-build
 
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
         id: meta

@@ -49,15 +49,15 @@ jobs:
           toolchain: "1.100.1"
           components: clippy, rustfmt
       # 缓存入口单点（批1115）：机制（引用版本 / 落点 / 读数）住复合动作，
-      # 这里只给策略输入——conventions 编全部独立工程进共享 target-dir
-      # （/tmp/rr3-build），故 all-crates 全量缓存共享依赖，extra-dirs 指真实落点
-      # （批1114 实测：只写 workspaces 时条目 38–40MB = 每拍冷编；落点实测 557MB）。
+      # 这里只给策略输入。**不给 extra-dirs**（批1115 实测：批1114 给上之后
+      # conventions 从 4.98 min 涨到 13.55 min——命中还原 2485MB 后指纹失配，
+      # 解压 + 重写双倍代价远大于省下的编译；按"收益 <30s 即停"当场撤回）。
+      # all-crates 仍保留：跨清单共写时共享依赖的 Cargo 惰性面按全量缓存。
       - uses: ./.github/actions/rust-cache
         id: cache
         with:
           workspaces: rock3-base/runtime
           all-crates: "true"
-          extra-dirs: /tmp/rr3-build
       # ⑨-y 跨平台可编面的前件（批N8 件六）：门内不设 SKIP，target 缺位即红
       - name: 安装 Windows target（⑨-y 门前置）
         run: |
