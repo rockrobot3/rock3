@@ -8,21 +8,22 @@
 # 21 遍**：漏一处不会有任何门变红，只会少一条腿的加速（批1114 之前 12 处全漏）。
 #
 # 形态（机制与策略分离）：
-#   机制 = 本动作（引用已登记的 action 版本、按需把 target 落点一并缓存、打印
-#          `cache-probe` 读数）；
-#   策略 = 调用方给的三个输入（workspaces / all-crates / extra-dirs）。
-# `extra-dirs` 空 = 只缓存 `<workspace>/target` 与 Cargo 惰性面（当前全仓口径）；
-# 非空 = 额外缓存真实落点（多为 `/tmp/rr3-build`）。**实测结论（批1113/1114/1115）**：
-# 缓存 target 在本仓是零到负收益——cross 腿条目 4.7→118.8MB 而时长持平、publish
-# build 省 39s/6s、gate conventions **+8.6 min**（还原 2485MB 后指纹失配，解压 +
-# 重写双倍代价）。所以三处调用点已全部撤掉 `extra-dirs`，机制保留：将来某条腿若
-# 有实测 ≥1 min 收益，只加一个输入即可，不必再动 workflow 骨架。
+#   机制 = 本动作（引用已登记的 action 版本、打印 `cache-probe` 读数）；
+#   策略 = 调用方给的两个输入（workspaces / all-crates）。
+#
+# **不提供 target 落点缓存**（旧输入 `extra-dirs`，批1152 删除）：批1113/1114/1115
+# 三拍实测是零到负收益——cross 腿条目 4.7→118.8MB 而时长持平、publish build 省
+# 39s/6s、gate conventions **+8.6 min**（还原 2485MB 后指纹失配，解压+重写双倍代价）。
+# 三处调用点撤掉后该输入再无消费者，属"预留旋钮"（死面）：留着它会让读者以为有人
+# 在用，也会让人误以为"target 缓存是被验证过的路"。真要再试，加回输入时同批补
+# 调用点与实测读数，不保留空分支。
 #
 # 判据（ci/audit/workflow_policy.py）：workflow **不得**直接引用
 # `Swatinem/rust-cache`，唯一入口是本动作；调用方必须给 `workspaces`
 # （缺参扫仓库根 = 空转），CACHE_ALL_JOBS 里的作业必须给 `all-crates: "true"`。
+# 输入/输出面由 `ci/audit/action_io.py` 对表（哑参、读未声明输出、死输入/死输出）。
 name: rust-cache
-description: 锚定 workspace 的 Rust 缓存；可选连 target 落点一起缓存；打印 cache-probe 读数
+description: 锚定 workspace 的 Rust 缓存；打印 cache-probe 读数（hit + 还原体积）
 inputs:
   workspaces:
     description: cargo workspace 相对路径（缺它 rust-cache 扫仓库根 = 空转）
@@ -31,68 +32,39 @@ inputs:
     description: "\"true\" = 跨多清单共写 target 时全量缓存共享依赖"
     required: false
     default: "false"
-  extra-dirs:
-    description: 额外缓存目录（多为 /tmp/rr3-build，换行分隔）；空 = 只缓存 workspace/target
-    required: false
-    default: ""
-  probe:
-    description: '"true" = 打印 ::notice title=cache-probe（hit + 目录体积，公开可回读）'
-    required: false
-    default: "true"
-# 不声明 outputs.cache-hit（批1151）：没有任何 workflow 读它，而命中事实已由 probe
-# 步骤写成公开注解（`cache-probe`）。死输出和多写一条空分支等价——读者以为有人在用，
-# 改动时还会为它保留兼容；新增/删除由 `ci/audit/action_io.py` 的死面判据执法。
 runs:
   using: composite
   steps:
-    # 两条分派只为回避"空 cache-directories"：rust-cache 会把空串当一条路径。
-    - id: plain
-      if: inputs.extra-dirs == ''
+    - id: cache
       uses: Swatinem/rust-cache@v2
       with:
         workspaces: ${{ inputs.workspaces }}
         cache-all-crates: ${{ inputs.all-crates }}
-    - id: extra
-      if: inputs.extra-dirs != ''
-      uses: Swatinem/rust-cache@v2
-      with:
-        workspaces: ${{ inputs.workspaces }}
-        cache-all-crates: ${{ inputs.all-crates }}
-        cache-directories: ${{ inputs.extra-dirs }}
-    # 读数是缓存面的回执：命中与否、实际缓存了多大——没有它，缓存空转只能靠
-    # 事后翻 /actions/caches 推。命中值取两条分派里跑过的那条。
+    # 读数是缓存面的回执：命中与否、还原后有多大——没有它，缓存空转只能靠事后翻
+    # /actions/caches 推。判读口径（三种状态，都不升级成 warning——它每拍每腿都会
+    # 出现，刷成黄色只会淹没真红）：
+    #   hit=false          → 首拍/键变，冷编正常；
+    #   hit=true 且 ≥300MB → 真缓存到了构建产物；
+    #   hit=true 且 <300MB → 命中的只是 Cargo 惰性面（registry/git 索引）——本仓
+    #                        在"不缓存 target"的口径下这是常态，不是异常。
     - name: 缓存读数（hit / 缓存目录体积）
-      if: inputs.probe == 'true'
       shell: bash
       env:
-        HIT: ${{ steps.plain.outputs.cache-hit }}${{ steps.extra.outputs.cache-hit }}
-        DIRS: ${{ inputs.extra-dirs }}
+        HIT: ${{ steps.cache.outputs.cache-hit }}
         WS: ${{ inputs.workspaces }}
       run: |
         set -o pipefail
         hit="${HIT:-unknown}"
-        if [ -n "${DIRS}" ]; then
-          probe_dirs="${DIRS}"
-        else
-          probe_dirs="${WS}/target"
-        fi
+        dirs="${WS}/target"
         mb=0
-        # 目录串按空白切分（本仓落点都不含空格）；逐个累加体积，缺目录记 0。
-        for d in ${probe_dirs}; do
+        # 目录串按空白切分（本仓落点都不含空格）；缺目录记 0。
+        for d in ${dirs}; do
           n="$(du -s --block-size=1M "${d}" 2>/dev/null | cut -f1 || true)"
           mb=$(( mb + ${n:-0} ))
         done
-        # 判读口径：本步在构建之前，体积是**还原**后的读数。三种状态分开写，
-        # 都不升级成 warning——它每拍每腿都会出现，刷成黄色只会淹没真红：
-        #   hit=false            → 首拍/键变，冷编正常；
-        #   hit=true 且 ≥300MB   → 真缓存了 target；
-        #   hit=true 且 <300MB   → 命中的只是 Cargo 惰性面（registry/git 索引），
-        #                          要连 target 一起缓存须给 extra-dirs（批1115 实测：
-        #                          无 extra-dirs 的 15 处腿全是 0MB，加了的
-        #                          conventions 2485MB / publish build 383MB）。
         if [ "${hit}" = "true" ] && [ "${mb}" -lt 300 ]; then
-          printf '::notice title=cache-probe::hit=true size=%sMB dirs=%s（仅 Cargo 惰性面，无 target：要缓存 target 须给 extra-dirs）\n' \
-            "${mb}" "${probe_dirs}"
+          printf '::notice title=cache-probe::hit=true size=%sMB dirs=%s（仅 Cargo 惰性面：本仓不缓存 target 落点，批1152）\n' \
+            "${mb}" "${dirs}"
         else
-          printf '::notice title=cache-probe::hit=%s size=%sMB dirs=%s\n' "${hit}" "${mb}" "${probe_dirs}"
+          printf '::notice title=cache-probe::hit=%s size=%sMB dirs=%s\n' "${hit}" "${mb}" "${dirs}"
         fi

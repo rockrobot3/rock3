@@ -300,7 +300,20 @@ def _action_cases():
                                              rel, root))),
             ("死输出被抓", any("没有任何 workflow 读取" in b for b in dead_bad)),
             ("有消费者的输出零误报", not dead_ok),
+            ("死输入（预留旋钮）被抓",
+             any("预留旋钮" in b for b in action_io.dead_inputs(
+                 _write_knob(root, act), wf))),
         ]
+
+
+def _write_knob(root, act):
+    """给夹具动作补一个没人传的输入（死输入判据的注入点），返回同一 root。"""
+    (root / ".github" / "actions" / "demo" / "action.yml").write_text(
+        act.replace("  b:\n    default: ''\n",
+                    "  b:\n    default: ''\n  knob:\n    description: x\n"),
+        encoding="utf-8",
+    )
+    return root
 
 
 def _esp_image_cases():

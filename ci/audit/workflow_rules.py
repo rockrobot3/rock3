@@ -366,6 +366,7 @@ def audit(root):
     bad.extend(cert_cover_problems(root, wf_dir))
     bad.extend(soc_ledger_problems(root))
     bad.extend(action_io.dead_problems(root, wf_dir))
+    bad.extend(action_io.dead_inputs(root, wf_dir))
     bad.extend(filter_problems(root, wf_dir))
     for p in files:
         bad.extend(workflow_problems(p, root))

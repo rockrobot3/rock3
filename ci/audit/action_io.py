@@ -94,23 +94,34 @@ def problems(text, rel, root):
     return bad
 
 
+def _usage(wf_dir):
+    """各 workflow 对本仓动作的使用面：({动作: 传过的输入}, {(动作, 读过的输出)})。
+
+    输入/输出的死面判据共用这一份采集：两处各扫一遍必然出现"一边算到一边没算到"，
+    而这类判据的错法就是**假红**——判据自己先自证。
+    """
+    ins, outs = {}, set()
+    for wf in wf_dir.glob("*.yml"):
+        text = wf.read_text(encoding="utf-8")
+        ids = {}
+        for _, block in jobs_of(text):
+            for name, own, with_ in _calls(block):
+                ins.setdefault(name, set()).update(with_)
+                if own.get("id"):
+                    ids[own["id"]] = name
+        for sid, key in REF.findall(text):
+            if sid in ids:
+                outs.add((ids[sid], key))
+    return ins, outs
+
+
 def dead_problems(root, wf_dir):
     """声明了却没人读的输出（批1151）：本仓禁止"预留面"，死输出就是死机制。
 
     动作输出只服务本仓 workflow（无外部消费者），声明未被任何 workflow 读取即红——
     它和多写一条空分支等价：读者以为有人在用，改动时还会为它保留兼容。
     """
-    used = set()
-    for wf in wf_dir.glob("*.yml"):
-        text = wf.read_text(encoding="utf-8")
-        ids = {}
-        for _, block in jobs_of(text):
-            for name, own, _ in _calls(block):
-                if own.get("id"):
-                    ids[own["id"]] = name
-        for sid, key in REF.findall(text):
-            if sid in ids:
-                used.add((ids[sid], key))
+    _, used = _usage(wf_dir)
     bad = []
     for path in sorted((root / ".github" / "actions").glob("*/action.yml")):
         name = path.parent.name
@@ -120,5 +131,26 @@ def dead_problems(root, wf_dir):
                 bad.append(
                     f"./.github/actions/{name} 声明输出 {key} 但没有任何 workflow 读取"
                     "（死面：要么接上消费者，要么删声明）"
+                )
+    return bad
+
+
+def dead_inputs(root, wf_dir):
+    """声明了却没人传的输入（批1152）：预留旋钮同样是死面，而且更危险。
+
+    死输出只是没人读；死输入会让读者**以为某条路被验证过**——`extra-dirs` 就是这么
+    活下来的：三拍实测零到负收益、调用点全撤，输入与两条分派却留着，于是"target
+    缓存"看起来仍是可用能力。判据：声明的输入必须至少有一个调用方传它。
+    """
+    used, _ = _usage(wf_dir)
+    bad = []
+    for path in sorted((root / ".github" / "actions").glob("*/action.yml")):
+        name = path.parent.name
+        ins, _ = declared(path)
+        for key in sorted(ins):
+            if key not in used.get(name, set()):
+                bad.append(
+                    f"./.github/actions/{name} 声明输入 {key} 但没有任何 workflow 传它"
+                    "（预留旋钮：要么接上调用点，要么删声明）"
                 )
     return bad
