@@ -6,7 +6,10 @@
 #
 # 分段读数（批1148）：复合动作在 jobs API 里只显示成一个步骤，70–80s 花在工具链、
 # IDF 克隆还是 python_env 重建上无从分辨。每段收口打一条 `esp-timing` 注解
-# （espup / ldproxy / idf 克隆 / install.sh，带工具链缓存 hit），慢拍可直接归因。
+# （espup / ldproxy / idf 克隆 / install.sh，带两处缓存 hit），慢拍可直接归因。
+# 首拍读数（批1149 立项依据）：idf 克隆 21–37s 是四段里最大头，install.sh 11–13s，
+# espup 1–2s、ldproxy 0s——故给"钉版只读的 IDF 源码树"加固定键缓存，并在使用前
+# 用 `git describe --exact-match` 自证钉点（不成立就丢弃重克隆），命中不等于可用。
 name: esp-toolchain
 description: 安装 espup 钉版工具链（指定 targets）、ldproxy 与 ESP-IDF v5.2.2
 inputs:
@@ -46,6 +49,16 @@ runs:
           ~/.espressif/tools
           ~/.cargo/bin/ldproxy
         key: ${{ steps.ck.outputs.key }}
+    # IDF 源码树缓存（批1149）：分段读数（批1148 首拍）显示四段里 **克隆是最大头**——
+    # idf 21–37s / install.sh 11–13s / espup 1–2s / ldproxy 0s，且四条 esp 腿各付一次。
+    # 树是钉版只读（`--depth 1 -b v5.2.2`），缓存键固定不吃预算更新；`install.sh` 造
+    # python_env 在 `~/.espressif/python_env`（不在树内），故只缓存树本身。
+    - name: 缓存 IDF 源码树（钉版浅克隆，只读）
+      id: idf
+      uses: actions/cache@v5
+      with:
+        path: ~/.espressif/frameworks/esp-idf-v5.2.2
+        key: idf-src-v5.2.2
     - name: 安装 esp 工具链（espup 钉版）
       shell: bash
       env:
@@ -105,11 +118,21 @@ runs:
         # esp32-gates 与 ipct003 此前用的是同一对 espup/IDF 版本；
         # 单独 job 只需其中一部分 target，install.sh 按空格分隔接收。
         TARGETS: ${{ inputs.targets }}
+        # 树缓存命中与否决定要不要真克隆（批1149）。
+        IDF_HIT: ${{ steps.idf.outputs.cache-hit }}
       run: |
         set -o pipefail
         t0=$(date +%s)
         # 工具链与 IDF 版本钉死（rock3-tools/firmware/espidf-std-hello/README.md 登记表同源）。
         idf="$HOME/.espressif/frameworks/esp-idf-v5.2.2"
+        # 缓存恢复的完整性自证（批1149）：命中不等于可用——树被裁剪或半截恢复时，
+        # 报错会落到 `install.sh` 或更远的 esp-idf-sys build script。这里用钉版标签
+        # 自证，不成立就丢掉重克隆（回到正确路径，不静默带病往下走）。
+        if [ -d "$idf/.git" ] \
+          && ! git -C "$idf" describe --tags --exact-match 2>/dev/null | grep -qx 'v5.2.2'; then
+          echo "::warning title=esp-idf-cache::恢复的 IDF 树不是 v5.2.2 钉点（hit=${IDF_HIT:-未知}），丢弃并重克隆"
+          test -n "$idf" && test "$idf" != "/" && rm -rf -- "$idf"
+        fi
         # Python 版本护栏（批573）：IDF v5.2.2 的 Python 依赖只支持 ≤3.12。镜像
         # 漂到 3.14 时 install.sh 仍会造出 python_env，失败点却落在 esp-idf-sys 的
         # build script（表现为"cargo metadata 在 /tmp 找不到 Cargo.toml"），
@@ -137,5 +160,5 @@ runs:
         "$idf/install.sh" ${TARGETS//,/ }
         # 克隆与 install.sh 分开报（批1148）：前者只读源码树、后者重建 python_env，
         # 优化面完全不同——混成一个数就分不清该缓存哪一个。
-        printf '::notice title=esp-timing::idf 克隆 %ss / install.sh %ss（targets=%s）\n' \
-          "$t_clone" "$(( $(date +%s) - t0 - t_clone ))" "$TARGETS"
+        printf '::notice title=esp-timing::idf 克隆 %ss / install.sh %ss（targets=%s，树缓存 hit=%s）\n' \
+          "$t_clone" "$(( $(date +%s) - t0 - t_clone ))" "$TARGETS" "${IDF_HIT:-未知}"
