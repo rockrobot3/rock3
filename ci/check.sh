@@ -382,5 +382,9 @@ if [ "$fail" -eq 0 ]; then
   echo "所有规约检查通过（总耗时 ${SECONDS}s）"
 else
   echo "存在失败项（见上方 FAIL；总耗时 ${SECONDS}s）"
+  echo "失败步：$(fail_steps_line)"
 fi
+# 最慢三步（批1162）：逐行耗时已在各段前打印，这里只排序取前三——CI 注解的 tail
+# 与人工复盘先看这一行，慢步回归不必再扫 40 段。
+echo "最慢三步：$(slow_top3)"
 exit "$fail"

@@ -6,17 +6,40 @@
 step() {
   # 段名即归因：上一步 fail 跃迁过就在本段头补一行点名（步骤自身没打 FAIL /
   # 打了但被摘要挤掉时，日志里仍有"哪一步置红"的可读行）。汇总段只收口不新增。
+  # 两本账（批1162）：置红段名进 `fail_steps`、段耗时进 `step_times`——汇总段据此
+  # 压出"失败步"与"最慢三步"各一行（40 步的日志里人眼要翻整段，CI 注解 tail 也
+  # 更容易带住"哪步红、慢在哪"）。只做记录，不改 fail 判定。
+  local prev="${step_label:-入口段（叶子门禁等）}" now dur
   if [ "${fail:-0}" -ne "${fail_mark:-0}" ]; then
-    printf 'FAIL  上一步置红：%s\n' "${step_label:-入口段（叶子门禁等）}"
+    printf 'FAIL  上一步置红：%s\n' "$prev"
+    fail_steps="${fail_steps:-}${prev}；"
   fi
   fail_mark=${fail:-0}
   # 每步耗时（批1044）：上段收口即落一行，慢步/卡点从日志直读，不靠整体 time
   # 推断；step_t0 未置时从 shell 启动起算（首段 = 叶子门禁等入口耗时）。
-  local now=$SECONDS
-  printf '耗时 %ss：%s\n' "$((now - ${step_t0:-0}))" "${step_label:-入口段（叶子门禁等）}"
+  now=$SECONDS
+  dur=$((now - ${step_t0:-0}))
+  printf '耗时 %ss：%s\n' "$dur" "$prev"
+  step_times="${step_times:-}${dur} ${prev}"$'\n'
   step_t0=$now
   step_label="$1"
   printf '\n=== %s ===\n' "$1"
+}
+
+# 汇总段的两个压行（批1162，纯渲染）：置红段名按出现序拼一行；步耗时排序取前三。
+# 段名与耗时都是 step() 记下的原文，这里不做归并/改写——两者都不影响 fail 判定。
+fail_steps_line() {
+  printf '%s' "${fail_steps:-}" | sed 's/；$//'
+}
+
+slow_top3() {
+  local d l out=""
+  [ -n "${step_times:-}" ] || return 0
+  while read -r d l; do
+    [ -n "$d" ] || continue
+    out="$out${l} ${d}s；"
+  done < <(printf '%s' "$step_times" | sort -rn | head -3)
+  printf '%s' "$out" | sed 's/；$//'
 }
 
 # 只看退出码的步骤（供 ① 使用）。
