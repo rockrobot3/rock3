@@ -111,11 +111,22 @@ docs_status_view() {
 }
 
 check_docs() {
-  local list bad rc=0
+  local list bad rc=0 py
+  py="$(cd "$(dirname "${BASH_SOURCE[0]}")/../audit" 2>/dev/null && pwd)/workspace_files.py"
+  if [ ! -f "$py" ]; then
+    printf 'FAIL  ⑤ 文档枚举器缺位（%s，门禁失效，不放行）\n' "$py"
+    return 1
+  fi
   list="$(mktemp)" || return 1; bad="$(mktemp)" || return 1
-  git -c core.quotepath=false ls-files '*.md' > "$list" || true
+  # 批1111：枚举走 `workspace_files`（伞仓 + 已拆叶子 + 嵌套叶子）。原 `git ls-files`
+  # 只看得见**伞仓索引**——结构迁移后工作区 229 份 md 里只有 3 份进扫面，空文档/断链/
+  # 导航三条判据对叶仓文档实际全空转（2026-12-16 实测：扫面 3 份、真实 229 份）。
+  if ! python3 "$py" '*.md' > "$list"; then
+    printf 'FAIL  ⑤ 文档枚举失败（workspace_files 非零退出，不放行）\n'
+    rm -f "$list" "$bad"; return 1
+  fi
   if [ ! -s "$list" ]; then
-    printf 'FAIL  ⑤ md 列表打空（ls-files 无结果属门禁失效，不放行）\n'
+    printf 'FAIL  ⑤ md 列表打空（枚举无结果属门禁失效，不放行）\n'
     rm -f "$list" "$bad"; return 1
   fi
   docs_links "$list" "$bad"
