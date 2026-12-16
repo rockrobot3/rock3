@@ -65,7 +65,7 @@ rr3_release_verdict() { # 输出行进 stdout，结论写 rr3_release_rc
 # 三架构 tag 齐），本行只渲染。**只诊断不改 rc**：ghcr 不可达是外部事实；但缺 tag
 # 必须点名——那是"正式制品不在托管面"的职责缺口。
 rr3_image_note() {
-  local ver out
+  local ver out edge
   [ -r "$repo_root/VERSION" ] || return 0
   ver="$(tr -d '[:space:]' <"$repo_root/VERSION")"
   [ -n "$ver" ] || return 0
@@ -78,6 +78,18 @@ rr3_image_note() {
     缺失*) printf 'IMAGE  ⚠ 正式制品缺 tag——%s\n' "${out#缺失|}" ;;
     *) printf 'IMAGE  %s\n' "${out#未定|}" ;;
   esac
+  # 滚动通道（批1155）：版本面只证明"发过的还在"，`edge` 才是"主干现在可发布"的连续
+  # 证据（`publish` 每拍 main 推它）。发布腿静默停推时版本面仍全在位，两个通道分开核。
+  # 只诊断不改 rc：发版面的结论归 `release-anon` 与 tag 门。
+  if edge="$(python3 "$repo_root/ci/audit/image_tags.py" --edge 2>/dev/null)"; then
+    case "$edge" in
+      在位*) printf 'IMAGE-EDGE  主干滚动通道在位：%s\n' "${edge#在位|}" ;;
+      缺失*) printf 'IMAGE-EDGE  ⚠ 主干滚动通道缺 tag——%s\n' "${edge#缺失|}" ;;
+      *) printf 'IMAGE-EDGE  %s\n' "${edge#未定|}" ;;
+    esac
+  else
+    printf 'IMAGE-EDGE  滚动通道回读失败（未定；ghcr 可达性/限流）\n'
+  fi
 }
 
 # 后置三面编排：卡点行（只诊断）→ 周程结论 → 发布面结论，逐层合流。结论写

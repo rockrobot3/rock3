@@ -44,6 +44,12 @@ TARGETS = (
     ("ota", ("rockrobot3-ota",), ("{ver}", "v{ver}"), ()),
 )
 
+#: 滚动通道（批1155）：`publish` 在 main 每拍推 `edge`（含三架构 tag），它是"当前主干
+#: 是否可发布"的唯一连续证据；版本化 tag 只在打标签那天才更新。发布腿静默停推时，
+#: 版本面（`TARGETS`）仍全在位——两个通道分开核，缺一个都不会被另一个掩盖。
+#: firmware/ota 没有 edge 通道（它们只在 tag 上发布），因此不纳入。
+CHANNEL = (("rock3", "rockrobot3"), ("edge",), ("amd64", "arm64", "riscv64"))
+
 
 def _one(tags, pkgs, archs, fetch):
     """单个产物：候选包 × 候选 tag，找"tag 与架构 tag 全在"的那一组。"""
@@ -71,6 +77,11 @@ def check(ver, fetch=tags_of, targets=TARGETS):
         state = "缺失" if st == "缺失" else state
         parts.append(f"{name}：{'在位' if st == '在位' else '缺'}（{detail}）")
     return state, "；".join(parts)
+
+
+def check_edge(fetch=tags_of):
+    """滚动通道 edge：→ (状态, 明细)。判据与版本面同口径（tag + 三架构 tag 全在）。"""
+    return _one(["edge"], CHANNEL[0], CHANNEL[2], fetch)
 
 
 def _self_test():
@@ -115,15 +126,31 @@ def _self_test():
         check("1.0.0", fake({**full, "rockrobot3-firmware": set()}))[0] == "缺失",
     )
     case("取数失败判未定", check("1.0.0", bad)[0] == "未定")
+    edge = {"rock3": {"edge", "edge-amd64", "edge-arm64", "edge-riscv64"}}
+    case("edge 四标齐判在位", check_edge(fake(edge))[0] == "在位")
+    case(
+        "edge 缺一架构判缺失",
+        check_edge(fake({"rock3": {"edge", "edge-amd64", "edge-arm64"}}))[0] == "缺失",
+    )
+    case(
+        "edge 旧包兜底",
+        "rockrobot3:edge"
+        in check_edge(fake({**edge, "rock3": set(), "rockrobot3": edge["rock3"]}))[1],
+    )
+    case("edge 取数失败判未定", check_edge(bad)[0] == "未定")
     return 0 if ok == 0 else 1
 
 
 def main(argv):
     if "--self-test" in argv:
         return _self_test()
+    if "--edge" in argv:
+        state, detail = check_edge()
+        print(f"{state}|{detail}")
+        return 0
     args = [a for a in argv if not a.startswith("-")]
     if not args:
-        print("用法: image_tags.py <vX.Y.Z> | --self-test", file=sys.stderr)
+        print("用法: image_tags.py <vX.Y.Z> | --edge | --self-test", file=sys.stderr)
         return 2
     ver = args[0][1:] if args[0].startswith("v") else args[0]
     state, detail = check(ver)
