@@ -20,6 +20,19 @@ IMAGE="rust:bookworm"
 # 容器把 timing 行写进挂载的小文件，结束后再落到 GITHUB_STEP_SUMMARY（未设置则只刷 stdout）。
 SUM_FILE=$(mktemp "${TMPDIR:-/tmp}/rr3-distro-timing.XXXXXX")
 trap 'rm -f "$SUM_FILE"' EXIT
+# 镜像先显式拉一次（批1168）：docker run 的隐式拉取失败只剩一句 exit code，把
+# "docker.io 限流/网络"这类外部原因与脚本缺陷混在一起（2026-12-17 实证：三线同时红在
+# `auth.docker.io/token: 429 Too Many Requests`，注解里只有 setup 步骤名）。显式拉取把
+# "镜像不可得"单独点名，并对 429 给出"外部原因、稍后复跑"的处置提示。
+if ! pull_out=$(docker pull -q "$IMAGE" 2>&1); then
+  echo "::error title=distro-smoke-image::镜像拉取失败（${IMAGE}）：$(printf %s "$pull_out" | tail -2 | tr "\n" " " | cut -c1-500)"
+  case "$pull_out" in
+  *429* | *"Too Many Requests"*)
+    echo "::notice title=distro-smoke-image::docker.io 限流（429）：外部原因，与本仓改动无关，稍后复跑即可"
+    ;;
+  esac
+  exit 1
+fi
 docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAGE" bash -euo pipefail -c '
   # 产物统一落 /tmp：容器以 root 跑，不往挂载的仓里写 target/（避免本地残根属主文件）
   export CARGO_TARGET_DIR=/tmp/rr3-target
