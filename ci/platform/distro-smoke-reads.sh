@@ -215,12 +215,12 @@
     done
     [ -n "$crash_cap" ] && break
     [ -n "$crash_pid" ] \
-      || ctl_fail "⑨-e: 第 ${i} 拍既没等到回拉也没等到上限文案（判据前件不成立）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
+      || ctl_fail "⑨-e: 第 ${i} 拍既没等到回拉也没等到上限文案（判据前件不成立）：$(grep -E "崩溃|停止重启|计划第 [0-9]+" /tmp/rrd-smoke.log | tail -6 | tr "\n" " " | cut -c1-500)"
     kill -KILL "$crash_pid" || ctl_fail "⑨-e: 第 ${i} 次 kill -KILL ${crash_name} 失败"
     crash_kills=$((crash_kills + 1))
   done
   [ -n "$crash_cap" ] \
-    || ctl_fail "⑨-e: 连崩 ${crash_kills} 次后未出现「停止重启」（崩溃循环未被抑制，会持续 fork）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
+    || ctl_fail "⑨-e: 连崩 ${crash_kills} 次后未出现「停止重启」（崩溃循环未被抑制，会持续 fork）；现场：$(grep -E "崩溃|停止重启|计划第 [0-9]+|spawn ${crash_name}" /tmp/rrd-smoke.log | tail -10 | tr "\n" " " | cut -c1-600)"
   crash_n1=$(grep -c "spawn ${crash_name} pid=" /tmp/rrd-smoke.log || true)
   sleep 3
   crash_n2=$(grep -c "spawn ${crash_name} pid=" /tmp/rrd-smoke.log || true)
