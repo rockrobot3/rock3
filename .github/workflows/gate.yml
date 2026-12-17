@@ -409,6 +409,16 @@ jobs:
       # 曾把 scripts 作业拖到 10min 超时、整条 gate 记为 cancelled（无结论）。
       # `--max-time` 界单单次传输、`--retry-max-time` 界总重试窗，步骤级
       # `timeout-minutes` 再兜一层；超时走既有 die 注解面点名。
+      # actionlint 二进制缓存（批1189）：release CDN 是这条腿**唯一**的网络面，实测
+      # 一次 `下载 tar 失败或超时` 就把整条 gate 记红（`98b1bd16` 的 scripts 腿），
+      # 而代码本身无过。键里带版本与 tarball sha256 前缀——换版本自动失效，不用手清；
+      # 命中即不触网络，未命中回落下面原有的带重试下载（fail-closed 语义不变）。
+      # 不给 `id:`：没有任何下游读它的输出，空壳 id 会被 ⑲ 的死 id 判据点名。
+      - name: 缓存 actionlint 二进制（键含版本与 sha256，命中即不触 CDN）
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/bin/actionlint
+          key: actionlint-${{ runner.os }}-1.7.7-023070a287cd8ccc
       - name: 安装 actionlint（官方 release，仓内钉 sha256）
         timeout-minutes: 5
         env:
@@ -420,6 +430,16 @@ jobs:
         run: |
           set -o pipefail
           die() { printf '::error title=actionlint-install::%s\n' "$1"; exit 1; }
+          # 缓存命中（批1189）：二进制能跑就直接用，**不触网络**；跑不起来说明缓存件
+          # 坏了——点名到"删哪个键"，不静默回落到下载（否则坏缓存会被下一次命中继续继承）。
+          if [ -x "$HOME/.local/bin/actionlint" ]; then
+            "$HOME/.local/bin/actionlint" --version \
+              || die "缓存件无法执行（删缓存键 actionlint-${RUNNER_OS}-1.7.7-023070a287cd8ccc 后重跑）"
+            printf '::notice title=actionlint-cache::hit（版本与 sha 键命中，未触 release CDN）\n'
+            printf '%s\n' "$HOME/.local/bin" >> "$GITHUB_PATH"
+            exit 0
+          fi
+          printf '::notice title=actionlint-cache::miss（回落官方 release 下载，带重试）\n'
           base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VER}"
           tarball="/tmp/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz"
           # --retry-all-errors：curl 缺省只重试连接层错误，release CDN 的 5xx/半包
