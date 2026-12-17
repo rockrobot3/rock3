@@ -306,7 +306,17 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
     esac
   done
   # 摘要行数进 timing 面（job 日志匿名 403）：注解可回读"两条循环真的在按窗口吐行"。
-  echo "timing note_rows=$(grep -c "supervisor 稳态" /tmp/rrd-smoke.log) wd_rows=$(grep -c "watchdog 稳态" /tmp/rrd-smoke.log)"
+  # 最慢一拍 / 最慢扫描同批读数（批1204）：它们是**循环自身的耗时**（心跳扫描、收尸、
+  # 计划推进全在这一拍里），与 status_rtt / read_* 那些**往返**读数不是一回事——
+  # 流畅度要分别看"别人问它多快答"和"它自己一拍要多久"。本批只读数不设上限：
+  # 上限必须从真跑分布取（批259 的校准纪律），先有数再定线，避免凭感觉编一个阈值。
+  sup_worst=$(sed -n "s/.*最慢一拍=\([0-9]*\)us.*/\1/p" <<<"$sup_line")
+  wd_worst=$(sed -n "s/.*最慢扫描=\([0-9]*\)us.*/\1/p" <<<"$wd_line")
+  if [ -z "$sup_worst" ] || [ -z "$wd_worst" ]; then
+    echo "FAIL ⑨-g: 摘要行缺最慢一拍/最慢扫描读数（格式漂移）：${sup_line} | ${wd_line}"
+    exit 1
+  fi
+  echo "timing note_rows=$(grep -c "supervisor 稳态" /tmp/rrd-smoke.log) wd_rows=$(grep -c "watchdog 稳态" /tmp/rrd-smoke.log) sup_worst_us=${sup_worst} wd_worst_us=${wd_worst}"
   echo "  PASS 周期摘要两线落行（窗口 3s / up=${MODN} / 三态与判死均 0）"
 
 
