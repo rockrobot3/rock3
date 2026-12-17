@@ -66,6 +66,19 @@ check_manifest() {
 		*) fail "components 缺 $m" ;;
 		esac
 	done
+	# natives 一致性（批1181）：板上原生件覆盖（RR3_BUNDLE_NATIVE_DIR）靠 natives 行
+	# 追溯"这一件是原生件不是交叉件"——它若能指向包内不存在的件，追溯就失真，而包
+	# 结构看起来仍然一切正常。逐名钉两件事：必须在 components 里，且包内真有该模块
+	# 目录（natives 是"哪些件被换过"的账，不是自由文本）。
+	natives="$(sed -n 's/^natives=//p' "$f")"
+	for m in $(printf '%s' "$natives" | tr ',' ' '); do
+		case ",$comps," in
+		*",$m,"*) ;;
+		*) fail "natives 含 ${m} 但 components 没有（追溯指向包外）" ;;
+		esac
+		[ -f "$dir/modules/$m/$m" ] \
+			|| fail "natives 含 ${m} 但包内无 modules/${m}/${m}"
+	done
 }
 
 check_bins() {
@@ -210,6 +223,18 @@ self_test() {
 	# 已发布包的校验模式（批201）：提交是 tag 当时的值，`any` 跳过 commit 锚；
 	# 其余成员判据一条不松。
 	st_case 发布包any跳过commit过 0 any
+	# natives 一致性（批1181）：natives 是"哪些件被原生件替换过"的账，指向包外即失真。
+	# rr3-brain 在 musl 包契约里既不在 components 也没有目录——最贴近真实误写的形态。
+	st_build "$tmp/rockrobot3-selftest4"
+	sed -i.bak 's/^natives=.*/natives=rr3-brain/' "$tmp/rockrobot3-selftest4/BUNDLE_VERSION"
+	rm -f "$tmp/rockrobot3-selftest4/BUNDLE_VERSION.bak"
+	st_pack "$tmp/rockrobot3-selftest4" "$st_bundle"
+	st_case 覆盖件指向包外红 1
+	st_build "$tmp/rockrobot3-selftest5"
+	sed -i.bak 's/^natives=.*/natives=rr3-act/' "$tmp/rockrobot3-selftest5/BUNDLE_VERSION"
+	rm -f "$tmp/rockrobot3-selftest5/BUNDLE_VERSION.bak"
+	st_pack "$tmp/rockrobot3-selftest5" "$st_bundle"
+	st_case 覆盖件在册放行 0
 	[ "$st_fail" -eq 0 ] || return 3
 	return 0
 }
