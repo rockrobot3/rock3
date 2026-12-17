@@ -539,6 +539,12 @@ jobs:
           root=/tmp/br-out/target
           bin="$root/usr/bin/rrd"
           [ -x "$bin" ] || { echo "::error title=br-load-gate::目标根缺 $bin"; exit 1; }
+          # 执行面在场断言（批1198）：本步同样消费 qemu-aarch64-static，缺了只会得到
+          # 裸 shell 的 command not found——两处消费者各点名一次，卡点不用靠猜。
+          command -v qemu-aarch64-static >/dev/null 2>&1 || {
+            echo "::error title=br-load-gate::qemu-aarch64-static 不在（apt-retry 步未装成）"
+            exit 1
+          }
           tmp=/tmp/rr3-bad-root
           rm -rf "$tmp"
           cp -a "$root/usr/lib/rockrobot3" "$tmp"
