@@ -16,10 +16,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.." # 仓根
 
 IMAGE="rust:bookworm"
-# 时延数字要能被人看到（批199）：日志匿名读不到，step summary 是公开面。宿主编排：
-# 容器把 timing 行写进挂载的小文件，结束后再落到 GITHUB_STEP_SUMMARY（未设置则只刷 stdout）。
-SUM_FILE=$(mktemp "${TMPDIR:-/tmp}/rr3-distro-timing.XXXXXX")
-trap 'rm -f "$SUM_FILE"' EXIT
+# 时延数字要能被人看到（批199）：job 日志匿名读不到，注解/step summary 是公开面。
+# 读数**不再经挂载文件回传**（批1178 aarch64 实证）：宿主临时文件 bind 进容器后，
+# 容器侧 `>> 挂载点` 在目标架构宿主上失败，而 ERR trap 只能回显 echo 原文——看不出
+# 是"挂载点不是文件"还是"只读"。改成容器把 `timing …` 打到 stdout、宿主用 tee 收
+# 一份再从里面取：机制与宿主架构无关，少一个可失败面。
+LOG=$(mktemp "${TMPDIR:-/tmp}/rr3-distro-log.XXXXXX")
+trap 'rm -f "$LOG"' EXIT
 # 镜像先显式拉一次（批1168/1170）：docker run 的隐式拉取失败只剩一句 exit code，把
 # "docker.io 限流/鉴权/网络"这类外部原因与脚本缺陷混在一起（2026-12-17 实证：三线同时
 # 红在 `auth.docker.io/token: 429` 与 `authentication required`，注解里只有 setup 步骤
@@ -44,7 +47,7 @@ if [ "$pull_try" -ge 3 ]; then
   esac
   exit 1
 fi
-docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAGE" bash -euo pipefail -c '
+docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   # 产物统一落 /tmp：容器以 root 跑，不往挂载的仓里写 target/（避免本地残根属主文件）
   export CARGO_TARGET_DIR=/tmp/rr3-target
   REL=$CARGO_TARGET_DIR/release
@@ -192,7 +195,6 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 键名 boot_spawn6_ms 是公开面稳定键（历史回执与 status 敞口 29 引用），语义 =
   # 全模块 spawn 齐；模块数变化不影响键名，数值随 MODN 判据一起走。
   echo "timing boot_spawn6_ms=${READY_MS} ceiling=${BOOT_CEIL_MS}"
-  echo "boot_spawn6_ms=${READY_MS} ceiling_ms=${BOOT_CEIL_MS}" >>/tmp/rr3-timing
   if [ "$READY_MS" -gt "$BOOT_CEIL_MS" ]; then
     echo "FAIL ⑧: boot 就绪 ${READY_MS}ms 超过上限 ${BOOT_CEIL_MS}ms（流畅度回归）"
     cat /tmp/rrd-smoke.log
@@ -216,7 +218,6 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 批259 校准：实测 status_rtt_ms=2（同拍注解），1000ms 只拦总线卡顿/守护假死。
   STATUS_CEIL_MS=1000
   echo "timing status_rtt_ms=${RTT_MS} ceiling=${STATUS_CEIL_MS}"
-  echo "status_rtt_ms=${RTT_MS} ceiling_ms=${STATUS_CEIL_MS}" >>/tmp/rr3-timing
   if [ "$RTT_MS" -gt "$STATUS_CEIL_MS" ]; then
     echo "FAIL ⑧: status 往返 ${RTT_MS}ms 超过上限 ${STATUS_CEIL_MS}ms（总线/守护卡顿）"
     exit 1
@@ -316,7 +317,6 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
   # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
   echo "timing read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}"
-  echo "read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}" >>/tmp/rr3-timing
 
   echo "== ⑨-c 读面契约：表格里不得出现缺字段占位 ?（rrd 应答 ↔ CLI 读面的类型漂移探测器）=="
   # 为什么用 ?：CLI 的 cell/cell_bool 把"缺字段或类型不符"统一渲染成 ?（与数字口径
@@ -337,21 +337,23 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   echo "  PASS 五个结构化读面无占位符"
 
   echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场且无契约占位"
-'
+' | tee "$LOG" || exit $?
 
-# timing 回显 + 公开面（无 GITHUB_STEP_SUMMARY 时只回显）。
-if [ -s "$SUM_FILE" ]; then
+# timing 回显 + 公开面（无 GITHUB_STEP_SUMMARY 时只回显）：读数是容器打到 stdout 的
+# `timing …` 行（tee 收在 $LOG），宿主不猜、也不依赖挂载面。
+mapfile -t tl < <(grep -E '^timing ' "$LOG" | sed 's/^timing //')
+if [ "${#tl[@]}" -gt 0 ]; then
   echo "== 时延（发版回执可引用）=="
-  cat "$SUM_FILE"
+  printf '%s\n' "${tl[@]}"
   # 注解面是唯一**匿名可读**通道（job 日志 403、job summary 需鉴权）：数字不落注解，
   # status 第 29 行"上限贴合实测"就永远缺证据（批258）。与 install-smoke 同通道。
-  echo "::notice title=distro-smoke-timing::$(tr '\n' ' ' <"$SUM_FILE")"
+  echo "::notice title=distro-smoke-timing::$(printf '%s ' "${tl[@]}" | cut -c1-900)"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
       echo ""
       echo "### distro-smoke timing"
       echo '```'
-      cat "$SUM_FILE"
+      printf '%s\n' "${tl[@]}"
       echo '```'
     } >>"$GITHUB_STEP_SUMMARY"
   fi
