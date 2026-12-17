@@ -280,6 +280,36 @@ check_only_case() {
   case_add "预检干跑 正/负例"
 }
 
+# 装配单在包内例（批1193）：ADR-0034 要求 unit 的 `--profile` 指向装机树内的装配单，
+# 而装机侧据此判"该 profile 必须随包发出"。CI 的 drop-in 把部署副本放在 `/etc`，走的
+# 是"安装根之外 → 跳过"分支——这条一致性判据因此在流水线里**从未执行过**。本例用
+# 第二个 drop-in 把 `--profile` 指进安装根（`$ROOT/profiles/variants/distro.toml`），
+# 正例必须放行且不出现"安装根之外"，负例（变体包删掉该档）必须被拒并点名。跑完撤除
+# 该 drop-in 并复核 unit 已回到 /etc 副本（后续用例共用同一套装机面）。
+profile_pin_case() {
+  local drop=/etc/systemd/system/rrd.service.d pin=60-ci-pin.conf
+  local line pout prc=0 nout nrc=0 bad
+  line=$(systemctl cat rrd | sed -n 's/^ExecStart=//p' | tail -1)
+  printf '[Service]\nExecStart=\nExecStart=%s\n' \
+    "$(sed "s|--profile [^ ]*|--profile $ROOT/profiles/variants/distro.toml|" <<<"$line")" \
+    | as_root tee "$drop/$pin" >/dev/null
+  as_root systemctl daemon-reload
+  pout=$(as_root bash rock3-tools/deploy/install-bundle.sh --check-only "$WORK/bundle.tar.gz" 2>&1) || prc=$?
+  bad=$(variant_bundle noprof profiles/variants/distro.toml drop)
+  nout=$(as_root bash rock3-tools/deploy/install-bundle.sh --check-only "$bad" 2>&1) || nrc=$?
+  as_root rm -f "$drop/$pin"
+  as_root systemctl daemon-reload
+  systemctl cat rrd | grep -q -- "--profile /etc/rockrobot3/profiles/distro.toml" \
+    || die "装配单在包内例：撤除 drop-in 后 unit 未回到 /etc 部署副本（后续用例的装机面已被污染）"
+  if [ "$prc" -ne 0 ] || grep -q '安装根之外' <<<"$pout"; then
+    printf '%s\n' "$pout" >&2
+    die "装配单在包内例：正例未走包内校验（rc=${prc}，仍按安装根之外跳过）"
+  fi
+  assert_failed "装配单在包内例" "$nrc" "$nout" \
+    '包内缺 profiles/variants/distro.toml' '未停 rrd'
+  case_add "装配单在包内 正/负例"
+}
+
 # 二进制安装位不可写例（批1182）：板侧 /usr 只读或介质故障时，`install` 在**二进制
 # 替换**处就失败。这条分支此前零覆盖，而旧行为是"回滚自己也崩在还原里、rrd 停在
 # 停机态"——变更根本没发生，服务却哑了。注入面用只读 bind 挂载（普通 0555 目录挡不住
@@ -319,6 +349,7 @@ main() {
   rollback_case
   fresh_case
   check_only_case
+  profile_pin_case
   readonly_bin_case
   swap_fail_case
   report_cases
