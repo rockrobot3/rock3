@@ -90,6 +90,33 @@ malformed_case() {
   expect_pre_reject "contract" "contracts/capability/slots.toml" "包内缺 contracts/capability/slots.toml"
 }
 
+# 并发安装互斥例（批1199）：两个 install-bundle 同时跑会互相踩——双方都停 rrd、
+# 都 rename、都换二进制，落点按调度定序，可能留下"新树 + 旧二进制"的哑机，正是
+# A10.2 原子性要禁的形态。注入手段是 OS 级而非桩：由**另一个进程**（这里是持锁的
+# 外层 shell，与安装器不同 open file description）真持 flock，安装器必须原地拒。
+# 判据三件：rc≠0 且点名"已有安装在进行"与"未停 rrd、未动装机树"；树/二进制/服务
+# 零改动（assert_untouched）；持锁者退出后锁真的释放（随后的预检干跑必须成功——
+# 否则这条锁会把后面所有用例连带挡住）。
+concurrent_case() {
+  local out rc=0 commit before lock=/run/rockrobot3-install.lock
+  commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
+  before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  out=$(as_root bash -c '
+    exec 9>>"$1" || exit 3
+    flock -n 9 || exit 3
+    printf "%s\n" "$$" >"$1.owner"
+    bash rock3-tools/deploy/install-bundle.sh "$2" 2>&1
+    exit $?
+  ' rr3-lock "$lock" "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  assert_failed "并发安装互斥例" "$rc" "$out" \
+    '已有安装在进行' '未停 rrd、未动装机树'
+  assert_untouched "并发安装互斥例" "$commit" "$before"
+  as_root bash rock3-tools/deploy/install-bundle.sh --check-only \
+    "$WORK/bundle.tar.gz" >/dev/null 2>&1 \
+    || die "并发安装互斥例：持锁者退出后锁未释放（正常安装路径被挡住）"
+  case_add "并发安装→拒（不停机）"
+}
+
 # 换树失败例（批1173）：装机根是挂载点（真板上常是独立分区）时，rename 第一步
 # 就 EBUSY——这条分支此前没有任何流水线执行过，而它一旦走错（交给 ERR trap 裸退）
 # 机器人就停在"树完好、服务不起"的哑状态。判据：rc=1、原因点名"旧树换位失败"、

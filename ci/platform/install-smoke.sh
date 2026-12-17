@@ -154,13 +154,14 @@ main() {
   rollback_case
   fresh_case
   check_only_case
+  concurrent_case
   profile_pin_case
   no_unit_case
   readonly_bin_case
   swap_fail_case
   report_cases
   report_timing
-  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；预检干跑正/负例零改动；二进制位只读时零改动且 rrd 拉回；换树失败后 rrd 已拉回"
+  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；预检干跑正/负例零改动；并发安装被互斥锁原地拒且不停机；二进制位只读时零改动且 rrd 拉回；换树失败后 rrd 已拉回"
 }
 
 main "$@"
