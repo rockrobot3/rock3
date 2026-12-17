@@ -58,7 +58,7 @@ ok_case() {
     printf '%s\n' "$out" >&2
     die "${label}：正例被拒"
   }
-  grep -qF "$needle" <<<"$out" || die "${label}：PASS 行未点名 ${needle}"
+  grep -qF -- "$needle" <<<"$out" || die "${label}：PASS 行未点名 ${needle}"
   echo "PASS  ${label}"
 }
 
@@ -71,7 +71,9 @@ reject_case() {
     printf '%s\n' "$out" >&2
     die "${label}：应拒却判成功"
   }
-  grep -qF "$needle" <<<"$out" || {
+  # `--` 必须写：片段以 `--` 起头（如 `--chip 只支持`）时 grep 会把它当选项，
+  # 退出 2 被误读成"未点名"——批1184 首拍 CI 正是在这条上判红（判据抓自己）。
+  grep -qF -- "$needle" <<<"$out" || {
     printf '%s\n' "$out" >&2
     die "${label}：被拒但未点名 ${needle}"
   }
