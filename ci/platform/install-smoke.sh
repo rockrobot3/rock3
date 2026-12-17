@@ -256,6 +256,30 @@ fresh_case() {
   case_add "首次安装失败→已还原"
 }
 
+# 预检干跑例（批1186）：`--check-only` 的口径是"只验不动"——产线与现场先验下载件，
+# 再决定是否换树。判据两向都要求零改动：正例 rc=0 且点名"未停 rrd、未动装机树"；
+# 负例（包里缺契约件）必须在**不停机**的前提下被拒并点名缺件。若 check-only 走了
+# 换树路径，assert_untouched 会当场抓到树/二进制/服务任一漂移。
+check_only_case() {
+  local out rc=0 commit before bad
+  commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
+  before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh --check-only "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$out" >&2
+    die "check-only 正例被拒（rc=${rc}）"
+  fi
+  grep -qF 'check-only：未停 rrd、未动装机树' <<<"$out" \
+    || die "check-only 正例未点名「未停 rrd、未动装机树」（语义不可见）"
+  assert_untouched "check-only 正例" "$commit" "$before"
+  bad=$(variant_bundle noiter contracts/capability/slots.toml drop)
+  rc=0
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh --check-only "$bad" 2>&1) || rc=$?
+  assert_failed "check-only 负例" "$rc" "$out" '包内缺 contracts/capability/slots.toml'
+  assert_untouched "check-only 负例" "$commit" "$before"
+  case_add "预检干跑 正/负例"
+}
+
 # 二进制安装位不可写例（批1182）：板侧 /usr 只读或介质故障时，`install` 在**二进制
 # 替换**处就失败。这条分支此前零覆盖，而旧行为是"回滚自己也崩在还原里、rrd 停在
 # 停机态"——变更根本没发生，服务却哑了。注入面用只读 bind 挂载（普通 0555 目录挡不住
@@ -294,11 +318,12 @@ main() {
   malformed_case
   rollback_case
   fresh_case
+  check_only_case
   readonly_bin_case
   swap_fail_case
   report_cases
   report_timing
-  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；二进制位只读时零改动且 rrd 拉回；换树失败后 rrd 已拉回"
+  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；预检干跑正/负例零改动；二进制位只读时零改动且 rrd 拉回；换树失败后 rrd 已拉回"
 }
 
 main "$@"
