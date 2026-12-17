@@ -56,6 +56,8 @@ DLOAD = "actions/download-artifact"
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
 # 外部下载面（批1192）：`curl` 作为命令词出现（排除 `curl` 前缀的其它标识符）。
 CURL_CALL = re.compile(r"(?<![\w/.-])curl(?:\s|$)")
+# 包管理面（批1197）：workflow 里裸调 `apt-get update/install`（机制应走 apt-retry 动作）。
+APT_CALL = re.compile(r"(?<![\w/.-])apt-get\s+(?:update|install)(?![\w-])")
 STEP_ID = re.compile(r"^\s+id:\s*([A-Za-z0-9_-]+)\s*$", re.M)
 STEP_REF = re.compile(r"steps\.([A-Za-z0-9_-]+)\.")
 
@@ -335,6 +337,31 @@ def curl_retry_problems(text, rel):
     return bad
 
 
+def apt_retry_problems(text, rel):
+    """包管理面必须走仓内 apt-retry 动作（批1197）。
+
+    workflow 里裸调 `apt-get update/install` 是**第二次**无重试外部面：镜像抖动一次
+    就把整条腿判死，失败行还只是裸 shell 报错（无 `::error`、无归因）。机制单点在
+    `./.github/actions/apt-retry`（3 次有界重试 + 索引自愈 + 末轮归因注解），调用方
+    只给包名/标题/日志名。仓内现有七处调用全部走动作；本判据把"不得裸调"钉住，
+    防新步骤（或从别处抄来的写法）退化成一次失败即死。
+    """
+    bad = []
+    for lineno, logical in _logical_lines(text):
+        # 注释行不是执行面（批1197 首跑自证：改点的说明文字本身提到 `apt-get install`，
+        # 判据把"解释为什么禁"当成"又犯一次"）。workflow 的注释是给人读的归因面，
+        # 判据只认能真跑的行。
+        if logical.lstrip().startswith("#"):
+            continue
+        if not APT_CALL.search(logical):
+            continue
+        bad.append(
+            f"{rel}:{lineno} 裸调 apt-get（外部面一次失败即判死且失败行无归因）："
+            "改用 `- uses: ./.github/actions/apt-retry`（packages/title/log 三参）"
+        )
+    return bad
+
+
 def policy_problems(text, rel):
     """权限与失败显形：最小权限面 + 不得掩码失败 + 子模块检出须走重试动作。"""
     bad = []
@@ -364,4 +391,4 @@ def policy_problems(text, rel):
         bad.append(f"{rel} permissions 不得 write-all（按需最小授权）")
     if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
         bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
-    return bad + curl_retry_problems(text, rel)
+    return bad + curl_retry_problems(text, rel) + apt_retry_problems(text, rel)

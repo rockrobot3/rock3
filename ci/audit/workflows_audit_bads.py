@@ -8,7 +8,12 @@ import pathlib
 
 from workflow_catalog import TOOLCHAIN
 from workflow_cover import cert_cover_problems
-from workflow_policy import curl_retry_problems, policy_problems, upload_problems
+from workflow_policy import (
+    apt_retry_problems,
+    curl_retry_problems,
+    policy_problems,
+    upload_problems,
+)
 from workflow_rules import audit, doc_ver_problems
 
 
@@ -58,6 +63,20 @@ def _policy_cases():
         "          curl -fsSL -o /tmp/x.zip \\\n"
         "            --retry 3 --retry-delay 3 https://example.invalid/x.zip\n"
     )
+    # 包管理面（批1197）：裸调 apt-get 的写法（含"缺了才装"的内联条件）与走动作的合规写法。
+    apt_bare = (
+        "      - run: |\n"
+        "          if ! command -v qemu-aarch64-static >/dev/null 2>&1; then\n"
+        "            sudo apt-get install -y -qq qemu-user-static\n"
+        "          fi\n"
+    )
+    apt_ok = (
+        "      - uses: ./.github/actions/apt-retry\n"
+        "        with:\n"
+        "          packages: qemu-user-static\n"
+        "          title: br-qemu\n"
+        "          log: br-qemu\n"
+    )
     return [
         ("产物面合规零误报", not upload_problems(good, rel)),
         ("产物缺件策略缺声明被抓",
@@ -78,6 +97,12 @@ def _policy_cases():
          not curl_retry_problems(curl_ok, rel)),
         ("外部下载面：合规写法不改变其它策略面判据",
          not policy_problems(cfg + "\n" + curl_ok, rel)),
+        # 包管理面两例（批1197）：workflow 里裸调 apt-get 必点名（机制在 apt-retry
+        # 动作里：有界重试 + 索引自愈 + 末轮归因）；走动作的合规写法零误报。
+        ("包管理面：裸调 apt-get 必点名",
+         any("裸调 apt-get" in b for b in apt_retry_problems(apt_bare, rel))),
+        ("包管理面：走 apt-retry 动作零误报",
+         not apt_retry_problems(apt_ok, rel)),
     ]
 
 
