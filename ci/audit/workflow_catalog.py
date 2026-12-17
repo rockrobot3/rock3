@@ -63,7 +63,10 @@ CHIP_MATRIX = {
 # 集成腿的验证脚本（批289）：job 名在场不等于腿活着——step 被换成 echo 时，
 # 名与超时全都还在，流水线照样绿。与 JOB_STEPS 同型，只是载体是 integration.yml。
 INTEGRATION_STEPS = {
-    "distro-smoke": ["distro-smoke.sh"],
+    # 归因包装（批1178）：两条宿主腿（x86_64 / aarch64）共用同一份注解机制，
+    # 钉住它就钉住了"红时注解里一定有 FAIL 行与末段"。
+    "distro-smoke": ["distro-smoke-run.sh"],
+    "distro-smoke-arm": ["distro-smoke-run.sh"],
     "install-smoke": ["install-smoke.sh"],
     "ota-sign": ["ota-sign-smoke.sh"],
     "rk3566-onboard": ["rk3566-onboard-check.sh"],

@@ -57,7 +57,7 @@ def _cases(bad):
         ("匿名回读 workflow 缺失被抓", ("缺 workflow release-anon.yml",)),
         ("制品面缺齐套巡检被抓", ("未接 release-verify.sh",)),
         ("制品面缺名被抓", ("未推 rockrobot3-buildroot",)),
-        ("集成腿缺验证脚本被抓", ("缺验证脚本 distro-smoke.sh",)),
+        ("集成腿缺验证脚本被抓", ("缺验证脚本 distro-smoke-run.sh",)),
         # 发布面反向对表收官（批948）：判据单点与生产端此前只活在 workflow 文本里。
         ("固件判据单点被抓", ("缺 fw-set.sh",)),
         ("整片装配端被抓", ("缺 image-esp32.sh",)),

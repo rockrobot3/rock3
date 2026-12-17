@@ -217,8 +217,8 @@ REQUIRED_JOBS = {
         "conventions", "release", "supply", "alsa", "ota-bundle", "scripts",
     ),
     "integration.yml": (
-        "distro-smoke", "install-smoke", "ota-sign", "rk3566-onboard",
-        "buildroot-assembly", "sim-assemble", "sim-chain", "matrix",
+        "distro-smoke", "distro-smoke-arm", "install-smoke", "ota-sign",
+        "rk3566-onboard", "buildroot-assembly", "sim-assemble", "sim-chain", "matrix",
     ),
     "platforms.yml": (
         "cross-artifacts", "riscv-image", "arm64-deb", "arm64-install",
