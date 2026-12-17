@@ -308,16 +308,35 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   # 摘要行数进 timing 面（job 日志匿名 403）：注解可回读"两条循环真的在按窗口吐行"。
   # 最慢一拍 / 最慢扫描同批读数（批1204）：它们是**循环自身的耗时**（心跳扫描、收尸、
   # 计划推进全在这一拍里），与 status_rtt / read_* 那些**往返**读数不是一回事——
-  # 流畅度要分别看"别人问它多快答"和"它自己一拍要多久"。本批只读数不设上限：
-  # 上限必须从真跑分布取（批259 的校准纪律），先有数再定线，避免凭感觉编一个阈值。
+  # 流畅度要分别看"别人问它多快答"和"它自己一拍要多久"。
+  # 判据形态（批1205，两拍实测校准）：一拍的总时长**含节拍空等**（实测最慢一拍
+  # 200085/200092us，节拍=200ms——差值就是真正的工作耗时），所以判的是**超拍量**
+  # （最慢一拍 − 节拍），不是绝对值；否则"空等 200ms"会被当成卡顿，阈值也就失去意义。
+  # 上限 50ms：实测超拍量 ≈0.1ms（supervisor）与 0（watchdog，扫描 6-7us），50ms 留
+  # 约 500 倍余量——只拦"拍内干了重活"的病态回归，不拦正常抖动（与 read_* 同纪律）。
   sup_worst=$(sed -n "s/.*最慢一拍=\([0-9]*\)us.*/\1/p" <<<"$sup_line")
   wd_worst=$(sed -n "s/.*最慢扫描=\([0-9]*\)us.*/\1/p" <<<"$wd_line")
-  if [ -z "$sup_worst" ] || [ -z "$wd_worst" ]; then
-    echo "FAIL ⑨-g: 摘要行缺最慢一拍/最慢扫描读数（格式漂移）：${sup_line} | ${wd_line}"
+  sup_beat=$(sed -n "s/.*节拍=\([0-9]*\)ms.*/\1/p" <<<"$sup_line")
+  wd_beat=$(sed -n "s/.*节拍=\([0-9]*\)ms.*/\1/p" <<<"$wd_line")
+  if [ -z "$sup_worst" ] || [ -z "$wd_worst" ] || [ -z "$sup_beat" ] || [ -z "$wd_beat" ]; then
+    echo "FAIL ⑨-g: 摘要行缺最慢一拍/最慢扫描/节拍读数（格式漂移）：${sup_line} | ${wd_line}"
     exit 1
   fi
-  echo "timing note_rows=$(grep -c "supervisor 稳态" /tmp/rrd-smoke.log) wd_rows=$(grep -c "watchdog 稳态" /tmp/rrd-smoke.log) sup_worst_us=${sup_worst} wd_worst_us=${wd_worst}"
-  echo "  PASS 周期摘要两线落行（窗口 3s / up=${MODN} / 三态与判死均 0）"
+  sup_over=$(( sup_worst / 1000 - sup_beat ))
+  wd_over=$(( wd_worst / 1000 - wd_beat ))
+  if [ "$sup_over" -lt 0 ]; then sup_over=0; fi
+  if [ "$wd_over" -lt 0 ]; then wd_over=0; fi
+  LOOP_OVER_CEIL_MS=50
+  for pair in "supervisor:${sup_over}" "watchdog:${wd_over}"; do
+    loop=${pair%%:*}
+    over=${pair##*:}
+    if [ "$over" -gt "$LOOP_OVER_CEIL_MS" ]; then
+      echo "FAIL ⑨-g: ${loop} 超拍量 ${over}ms 超过上限 ${LOOP_OVER_CEIL_MS}ms（拍内干了重活，循环流畅度回归）"
+      exit 1
+    fi
+  done
+  echo "timing note_rows=$(grep -c "supervisor 稳态" /tmp/rrd-smoke.log) wd_rows=$(grep -c "watchdog 稳态" /tmp/rrd-smoke.log) sup_worst_us=${sup_worst} wd_worst_us=${wd_worst} sup_over_ms=${sup_over} wd_over_ms=${wd_over}"
+  echo "  PASS 周期摘要两线落行（窗口 3s / up=${MODN} / 三态与判死均 0；超拍量 sup=${sup_over}ms wd=${wd_over}ms）"
 
 
   # 读面与自愈面（⑨-b/⑨-c/⑨-d）按职责拆出（批1187，守 ⑯ 的 400 行管理档）：
