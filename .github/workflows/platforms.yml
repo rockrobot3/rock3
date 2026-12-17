@@ -159,6 +159,14 @@ jobs:
           bash rock3-tools/deploy/pack-bundle.sh "${{ matrix.triple }}" /tmp/rockrobot3-bundle.tar.gz
           bash ci/platform/bundle-contract.sh /tmp/rockrobot3-bundle.tar.gz \
             "${{ matrix.triple }}" "${{ matrix.arch }}"
+      # 板上原生件覆盖（R13）：包契约只验交叉件形状；覆盖目录（板侧用带 ALSA 的原生件
+      # 替换占位件）此前零执行——正/负例判据住 ci/platform/bundle-native-check.sh。
+      - name: 原生件覆盖契约（RR3_BUNDLE_NATIVE_DIR 正/负例）
+        if: matrix.triple == 'aarch64-unknown-linux-musl'
+        uses: ./.github/actions/guarded-run
+        with:
+          title: bundle-native
+          command: bash ci/platform/bundle-native-check.sh ${{ matrix.triple }}
       # 装机器负例（批169）：干净机没有 rrd.service 时，install-bundle 必须在动树之前
       # 拒绝并点名"先装 deb"——批164 前的行为是打 WARN 后静默中止。正例要真 systemd
       # 与 rrd 运行，归真板，不在流水线冒充。

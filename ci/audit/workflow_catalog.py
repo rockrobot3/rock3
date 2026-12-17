@@ -151,6 +151,8 @@ JOB_STEPS = {
         # 里，删掉任一条 run 仍绿而对应证据消失；逐条入锚，删一即点名。
         "rock3-contracts/wire/golden/event-header-128.hex",
         "bundle-contract.sh",
+        # 板上原生件覆盖（批1179）：R13 的覆盖目录是板侧真实路径，此前零执行。
+        "bundle-native-check.sh",
         "install-bundle.sh",
         # 包生产端（批947）：此前只钉契约断言端，生产步靠断言运行时失败传递保护——
         # 显式入册使生产/断言两端自足，删任一步即点名。
