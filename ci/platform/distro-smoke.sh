@@ -201,7 +201,11 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   # 流畅度基线（2026-11-27 批184）：boot 就绪此前只有 30s 等待上限，慢到 25s 也算绿。
   # 现在记下六模块 spawn 齐的时刻并按保守上限判红；数字每次打印，供发版回执对表。
   START_MS=$(date +%s%3N)
-  RR3_DATA_DIR=/var/lib/rockrobot3 RR3_BRAIN_CLOUD=mock RR3_PROBE=sim /usr/bin/rrd --socket "$SOCK" \
+  # RR3_NOTE_MS=3000（批1203）：周期摘要（supervisor / watchdog 两条生产循环的
+  # "第二段日志"）缺省窗口 10min，冒烟时长内永远落不到——这条路径在流水线里从未
+  # 执行过。只在本步收紧窗口（测试专用 env，不改部署真值），窗口值同时进 ⑨-g 判据。
+  RR3_DATA_DIR=/var/lib/rockrobot3 RR3_BRAIN_CLOUD=mock RR3_PROBE=sim RR3_NOTE_MS=3000 \
+    /usr/bin/rrd --socket "$SOCK" \
     --contracts /usr/lib/rockrobot3/contracts \
     --profile /usr/lib/rockrobot3/profiles/variants/distro.toml >/tmp/rrd-smoke.log 2>&1 &
   RRDPID=$!
@@ -265,6 +269,46 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   grep -q "counters 持久化已启用: /var/lib/rockrobot3/counters.json（boots 自增已回写）" /tmp/rrd-smoke.log
   test -f /var/lib/rockrobot3/counters.json
   grep -q "\"boots\"" /var/lib/rockrobot3/counters.json
+
+  echo "== ⑨-g 周期摘要落行（supervisor / watchdog 两条生产循环；批1203）=="
+  # 为什么在这里：摘要行是"卡住时唯一的自证面"（跑了多久 / 欠什么 / 谁降级 / 最慢
+  # 一拍），但缺省窗口 10min，冒烟时长内落不到——此前这条路径在流水线里零执行。
+  # 判据四件：两条循环都真落行；窗口值就是本步注入的 3s；健康态模块计数与清单
+  # 同源（up=${MODN}）；健康态三态计数为 0/0（降级与判死都必须是 0，否则摘要会
+  # 把"机器已经病了"当稳态印出来）。放在 kill 自愈例之前，避免自愈窗口的瞬态
+  # 混进来（那些瞬态归 ⑨-d 判）。
+  note_ok=""
+  for _ in $(seq 1 24); do
+    if grep -q "supervisor 稳态" /tmp/rrd-smoke.log \
+      && grep -q "watchdog 稳态" /tmp/rrd-smoke.log; then
+      note_ok=1
+      break
+    fi
+    sleep 0.5
+  done
+  if [ -z "$note_ok" ]; then
+    echo "FAIL ⑨-g: 12s 内周期摘要未落行（supervisor / watchdog 至少缺一条）"
+    tail -5 /tmp/rrd-smoke.log
+    exit 1
+  fi
+  sup_line=$(grep "supervisor 稳态" /tmp/rrd-smoke.log | tail -1)
+  wd_line=$(grep "watchdog 稳态" /tmp/rrd-smoke.log | tail -1)
+  for want in "窗口=3s" "up=${MODN} " "degraded=0" "failed=0" "低电=无"; do
+    case "$sup_line" in
+    *"$want"*) ;;
+    *) echo "FAIL ⑨-g: supervisor 摘要缺 [${want}]：${sup_line}"; exit 1 ;;
+    esac
+  done
+  for want in "判死=0" "超时=0"; do
+    case "$wd_line" in
+    *"$want"*) ;;
+    *) echo "FAIL ⑨-g: watchdog 摘要缺 [${want}]（健康态）：${wd_line}"; exit 1 ;;
+    esac
+  done
+  # 摘要行数进 timing 面（job 日志匿名 403）：注解可回读"两条循环真的在按窗口吐行"。
+  echo "timing note_rows=$(grep -c "supervisor 稳态" /tmp/rrd-smoke.log) wd_rows=$(grep -c "watchdog 稳态" /tmp/rrd-smoke.log)"
+  echo "  PASS 周期摘要两线落行（窗口 3s / up=${MODN} / 三态与判死均 0）"
+
 
   # 读面与自愈面（⑨-b/⑨-c/⑨-d）按职责拆出（批1187，守 ⑯ 的 400 行管理档）：
   # 判据本体只一份，两条宿主腿共用同一片段（机制与策略分离：本文件只管装与起）。
