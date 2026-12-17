@@ -93,24 +93,38 @@ def ann_hint(doc):
 
     GitHub 自己会先放一条 `Process completed with exit code 1.`——那是壳的结论，
     不是根因；真正的错误行（编译/断言/拒绝文案）在后续 failure 注解里。故跳过
-    通用退出行，其余取最长者。消息常带换行与缩进：压单行并截断 400 字符。
+    通用退出行，其余按**可操作度**排序（批1175，取代"取最长"）：
+
+    起因是 `7b873f8c` 的 gate 红——相隔最长的两条注解都是 `check.sh` 的窗口转储
+    （"test result: ok" 噪声占满），真 FAIL（断言文件:行 + 失败命令）在另外两条
+    较短的注解里；"最长者胜"把巡检指向了噪声，人只能再手工翻 API。排序键改为：
+
+      ① 带 `文件:行`（`.rs/.py/.sh/.toml:NN`）者先——"卡在哪"可直接跳；
+      ② 带失败词（FAIL / FAILED / panicked / error）者次之；
+      ③ 无 `test result: ok` / ` PASS ` 噪声者先（窗口转储必然带）；
+      ④ 同档取短（根因行短，转储长）。
+    消息常带换行与缩进：压单行并截断 400 字符。
     """
     if not isinstance(doc, list):
         raise ValueError("annotations 响应不是列表")
     generic = re.compile(r"^Process completed with exit code \d+\.?$")
+    loc = re.compile(r"\b[\w./-]+\.(?:rs|py|sh|toml):\d+")
+    fail = re.compile(r"FAIL|panicked|error", re.I)
+    noise = re.compile(r"test result: ok|(?:^|\s)PASS\s")
     cands = []
     for a in doc:
         if a.get("annotation_level") != "failure":
             continue
         msg = " ".join(str(a.get("message") or "").split())
-        if not msg:
+        if not msg or generic.match(msg):
             continue
         title = " ".join(str(a.get("title") or "").split())
         line = f"{title}：{msg}" if title else msg
-        cands.append((bool(generic.match(msg)), -len(msg), line))
+        cands.append((not loc.search(msg), not fail.search(msg), bool(noise.search(msg)),
+                      len(msg), line))
     if not cands:
         return ""
-    return sorted(cands)[0][2][:400]
+    return sorted(cands)[0][4][:400]
 
 
 def chip_legs(doc):

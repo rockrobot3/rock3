@@ -322,8 +322,11 @@ apt / kernel / docker / 其他，批707 改为前缀表：`cargo-esp-…` 不再
 具体错误行仍在 check-run 注解里（job 日志需鉴权，注解是唯一匿名读通道）。巡检对
 真红作业逐个取 `check-runs/{job_id}/annotations`（每 run 上限 3 个作业，取消作业
 不取），打印 `RED-HINT <workflow>（head）：job <名> 注解 <failure 原文>`；
-GitHub 自带的 `Process completed with exit code N` 不算根因——跳过它取最长的一条
-failure，多行压单行、截断 400 字符。取数失败打一行显形，**不反噬** `RED-JOB` 的
+GitHub 自带的 `Process completed with exit code N` 不算根因——跳过它，其余按
+**可操作度**排序（批1175）：带 `文件:行` 者先（可直接跳），其次带失败词，再次无
+`test result: ok` 窗口噪声者，同档取短；多行压单行、截断 400 字符。排序口径来自
+`7b873f8c` 的实拍教训——"取最长"把巡检指向了 `check.sh` 的窗口转储，真 FAIL 在
+较短的注解里，人只能再手工翻 API。取数失败打一行显形，**不反噬** `RED-JOB` 的
 分类与巡检退出码。稳态无红时不增请求。
 
 **五芯片具名腿覆盖（2026-12-01 批479）**：run 结论绿只证明"跑过的都绿"，不证明
@@ -471,7 +474,7 @@ buildroot 用 `log-digest`（`br-*`/`stage-build`/`ota-build`）与逐点 `::err
 |---|---|---|
 | 不知道哪条流水线红 | `ci-status.sh` 输出的 `OK / RUNNING / RED` 列表 | 巡检（匿名 runs 列表） |
 | 知道流水线、不知哪个 job/步骤 | `RED-JOB  <workflow>（head）：job <名> 红，失败步骤 <名>` | 巡检（`runs/{id}/jobs`） |
-| 知道 job、不知具体错误行 | `RED-HINT … job <名> 注解 <编译/断言原文>`（跳过通用退出行，多行压单行） | 巡检（`check-runs/{id}/annotations`） |
+| 知道 job、不知具体错误行 | `RED-HINT … job <名> 注解 <编译/断言原文>`（跳过通用退出行；排序＝文件:行 > 失败词 > 无窗口噪声 > 短，批1175；多行压单行） | 巡检（`check-runs/{id}/annotations`） |
 | job 被取消 | `RED-JOB … 被取消（取消不是结论…）`；全是取消则打印"覆盖未发生"并 rc=2；**恢复面写在末行**（批517，批519 改派生）：手动 dispatch 点名的流水线（名单＝带 `workflow_dispatch` 的门禁腿，dispatch 不走 paths 过滤），或下一次触达其路径的推送——纯文档推送不会触发带 `paths-ignore` 的那几条（现为 integration/platforms/hosts/publish 的 push 面） | 同上 |
 | 巡检自己取不到数 | `RATE  剩余 N/60` 或 `限额余量未知` | 窗口响应头（零额外请求） |
 | 这拍莫名变慢 | `CACHE  9.76/10 GB（esp 8.64 / …）最旧未访问 N 天：<键>` ＋ 越 90% 的告警行 | 巡检（`/actions/caches`，匿名可读） |

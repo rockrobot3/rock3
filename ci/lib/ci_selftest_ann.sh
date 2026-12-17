@@ -2,6 +2,29 @@
 # SPDX-License-Identifier: Apache-2.0
 # ci-status 自检的注解域（批588 按判据拆分）：红作业 id 取数、注解根因选择与渲染。
 # source 引入，不单独执行；依赖 ci_selftest.sh 的 st_fail/st_head 与 verdict_py。
+# 注解排序口径（批1175，`7b873f8c` 实拍教训）：两条相隔最长的窗口转储（"test result: ok"
+# 噪声）曾把真 FAIL 挤掉——"最长者胜"在这里等于指向噪声。两条断言钉住新排序：
+# ① 噪声窗口 vs 简洁 FAIL → 取简洁的那条；② 带 `文件:行` 者优先。
+st_ann_rank_cases() { # <夹具目录>
+  local d=$1 hint
+  printf '[{"annotation_level":"failure","title":"check.sh-red-step","message":" running 1 test . test result: ok. 1 passed; 0 failed; 0 ignored; PASS sh -c cargo test --locked -q --manifest-path rock3-base/build-support/Cargo.toml running 17 tests ................. test result: ok. 17 passed"},{"annotation_level":"failure","message":"FAIL  sh -c cargo test --locked -q --manifest-path rock3-tools/services/rr3-bridge/Cargo.toml"}]' \
+    >"$d/ann-noise.json"
+  hint=$(python3 "$verdict_py" --ann-hint "$d/ann-noise.json" 2>/dev/null)
+  case "$hint" in
+    *"rr3-bridge"*)
+      printf 'PASS  self-test/注解排序跳过窗口噪声\n' ;;
+    *) printf 'FAIL  self-test/注解排序跳过窗口噪声（实得 "%s"）\n' "$hint"; st_fail=1 ;;
+  esac
+  printf '[{"annotation_level":"failure","message":"解释很长但没有任何位置信息，只说 FAIL 了，%s"},{"annotation_level":"failure","message":"thread panic at src/link/tests/mod.rs:157:17"}]' \
+    "$(printf '填充%.0s' $(seq 1 60))" >"$d/ann-loc.json"
+  hint=$(python3 "$verdict_py" --ann-hint "$d/ann-loc.json" 2>/dev/null)
+  case "$hint" in
+    *"mod.rs:157"*)
+      printf 'PASS  self-test/注解排序优先文件:行\n' ;;
+    *) printf 'FAIL  self-test/注解排序优先文件:行（实得 "%s"）\n' "$hint"; st_fail=1 ;;
+  esac
+}
+
 st_ann_cases() { # <夹具目录>
   local d=$1 ids hint ann_render old_tmpd hint_lines
   # 注解根因（批588）：真红作业才有 job id；注解多行压单行，渲染带 RED-HINT 前缀。
@@ -30,11 +53,18 @@ st_ann_cases() { # <夹具目录>
     printf 'FAIL  self-test/注解多行压单行（实得 %s 行）\n' "$hint_lines"
     st_fail=1
   fi
+  # 排序口径（批1175）另立一册：随批次还会长，主册守住"函数 ≤50 行"的度量档。
+  st_ann_rank_cases "$d"
+  st_ann_render_case "$d"
+}
+
+# 渲染 + 取数形状（批588/662）：mock 同时记录调用侧声明的形状参数，并把假 annotations
+# 落到 $2；退回默认 `jobs` 时真实注解裸数组会再被判 json——批661 的病根就在这条接线上。
+st_ann_render_case() { # <夹具目录>
+  local d=$1 old_tmpd ann_render
   old_tmpd="${tmpd:-}"
   tmpd="$d"
   ann_render=$(
-    # mock 同时记录形状参数（批662）：调用侧若退回默认 `jobs`，真实 annotations
-    # 裸数组会再被判 json——批661 的病根就在这条接线上，必须钉住。
     fetch_json_soft() { printf '%s' "${3:-jobs}" >"$d/ann-shape.txt"; cp "$d/ann-red.json" "$2"; return 0; }
     ann_hint_render platforms "$st_head" "$d/jobs-ids.json"
   )
