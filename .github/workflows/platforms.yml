@@ -166,7 +166,9 @@ jobs:
         uses: ./.github/actions/guarded-run
         with:
           title: bundle-native
-          command: bash ci/platform/bundle-native-check.sh ${{ matrix.triple }}
+          command: >-
+            bash ci/platform/bundle-native-check.sh
+            ${{ matrix.triple }} "${{ matrix.arch }}"
       # 装机器负例（批169）：干净机没有 rrd.service 时，install-bundle 必须在动树之前
       # 拒绝并点名"先装 deb"——批164 前的行为是打 WARN 后静默中止。正例要真 systemd
       # 与 rrd 运行，归真板，不在流水线冒充。
