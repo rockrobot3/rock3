@@ -6,8 +6,9 @@
 # aarch64-musl 五模块（brain 需 C 工具链，不在 musl 交叉面）；而 RK3566 distro
 # 快路轨的 base 层是 aarch64 glibc deb（六模块含 brain），此前只有真板证据。
 # 本门用 apt 交叉 gcc-aarch64-linux-gnu 构建十件 → rr3-pack 出 deb → 只验包结构
-# 与 ELF 架构。**不冒充安装**：systemd 跑不进 qemu-user，真装仍归 install-smoke
-# 与真板；这里挡的是"包能出但成员/架构/入口不对"这类出包面回归。
+# 与 ELF 架构。**不冒充安装**：systemd 跑不进 qemu-user，真装归 arm64-install
+# （原生 aarch64 宿主上跑同一份 install-smoke.sh，批1171）与真板；这里挡的是
+# "包能出但成员/架构/入口不对"这类出包面回归。
 #
 # 构建集合复用 cross-artifacts.sh（gnu + with-brain）：机制只有一份，本脚本只给
 # 目标数据与出包/断言策略。仅 CI 调用（需交叉工具链与 dpkg-deb）。

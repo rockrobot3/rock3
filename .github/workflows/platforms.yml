@@ -307,7 +307,7 @@ jobs:
   # distro bundle 是 aarch64-musl 五模块（brain 需 C 工具链，不在 musl 交叉面）；
   # aarch64 glibc deb（六模块含 brain）此前只有真板证据。这里复用 cross-artifacts
   # （gnu + with-brain）交叉构建，rr3-pack 出 deb，只验包结构与 ELF 架构——不冒充
-  # 安装：systemd 跑不进 qemu-user，真装仍归 install-smoke 与真板。
+  # 安装：systemd 跑不进 qemu-user，真装归下面的 arm64-install（原生宿主）与真板。
   arm64-deb:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -337,6 +337,39 @@ jobs:
         with:
           title: arm64-deb
           command: bash ci/platform/arm64-deb-check.sh
+
+  # 瑞芯微 aarch64 deb 运行面（批1171）：arm64-deb 只验包结构与 ELF 架构，
+  # install-smoke 只在 x86_64 宿主上真装——RK3566 的**目标架构**（aarch64 glibc
+  # 六模块含 brain）从未跑过 deb→systemd→bundle 换树→回滚这条链，"包结构对不对"
+  # 与"装上去能不能起"之间没有机器判据（1.100.1 起 GitHub 提供原生 arm64 宿主，
+  # 不必 qemu）。本腿跑同一份 install-smoke.sh：架构只有目标三元组与 ELF 架构串
+  # 两处差异，由 RR3_TRIPLE/RR3_ARCH 给，脚本零复制。**不冒充真板**：硬件面
+  # （GPIO/I2C/PWM/麦克风）仍归板上批次，这里证明的是发行版装机面在目标架构成立。
+  arm64-install:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      CARGO_TARGET_DIR: /tmp/rr3-build
+      RR3_TRIPLE: aarch64-unknown-linux-gnu
+      RR3_ARCH: aarch64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: ./.github/actions/submodules
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.100.1"
+          targets: aarch64-unknown-linux-gnu
+      - uses: ./.github/actions/rust-cache
+        with:
+          workspaces: rock3-base/runtime
+          all-crates: "true"
+      - name: 装机器正例（aarch64 原生宿主：deb → systemd → 换树 → 回滚）
+        uses: ./.github/actions/guarded-run
+        with:
+          title: arm64-install
+          command: bash ci/platform/install-smoke.sh
 
   # 重工具链 ESP 构建档（A 任务构建面）：espup 钉版 v0.17.1 + ESP-IDF v5.2.2 克隆 +
   # 乐鑫 esp-clang + ldproxy——冷跑 20 分钟量级，靠 action 内三处 cache 压到分钟级。

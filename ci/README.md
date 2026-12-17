@@ -630,7 +630,7 @@ scope 侧的正则分组（`release-(tag|verify)\.sh`）先展开成字面量再
 | 平台 | 编译/构建腿 | 目标环境执行 | 契约字节面 | 发布制品 | 缺口（不冒领） |
 |---|---|---|---|---|---|
 | 英特尔 / AMD（x86_64） | gate + integration 全量；`cross` x86_64 | 原生直跑 `rrd` / `rr3-ctl` | `ipct003_dump` golden | `publish` linux/amd64 镜像 | 工控真板未上（A 轨） |
-| 瑞芯微 RK3566/RK3588（aarch64） | `cross` aarch64-musl 七件；`buildroot` 全量镜像（aarch64） | alpine arm64 容器真跑 | 容器内 `ipct003_dump` golden | buildroot 镜像 artifact；`publish` linux/arm64 | 实烧/串口 shell 不在 CI |
+| 瑞芯微 RK3566/RK3588（aarch64） | `cross` aarch64-musl 七件；`arm64-deb` gnu 六模块结构门；`buildroot` 全量镜像（aarch64） | alpine arm64 容器真跑；`arm64-install` 原生 arm64 宿主真装 aarch64 glibc deb（systemd 起 rrd 六模块 + 真包换树/坏包回滚） | 容器内 `ipct003_dump` golden | buildroot 镜像 artifact；`publish` linux/arm64 | 实烧/串口 shell 不在 CI |
 | 进迭时空 K1/K3（riscv64） | `cross` riscv64-gnu 七件；`riscv-image` QEMU 构建门 | `qemu-riscv64` 真跑 | qemu 内 golden 对拍（第 5 路编译期 const 已接） | `publish` linux/riscv64（并入三架构清单） | 真板环境缺（上板归板批次） |
 | ESP32（classic） | `esp32-gates`：periph-base ＋ `esp32-classic-aux`：uart-echo / espidf-std / 哨兵 / act-sense（批511 拆腿、批728 再平衡） | **无运行腿**（xtensa 无 qemu，运行归真板） | 编译期 const + `ipct003` 第④路 | tag release 固件 ELF（`firmware` job） | 真板运行证据不在 CI |
 | ESP32-S3 | `esp32-gates`：periph-base S3 / act-sense S3 | **无运行腿** | xtensa 编译期 | tag release 固件 ELF（`firmware` 双芯片 + ghcr） | 真板运行证据不在 CI |

@@ -15,13 +15,19 @@
 # 一致。探测档与云端同由 drop-in 显式注入：RR3_PROBE=sim、RR3_BRAIN_CLOUD=mock。
 #
 # 用法：bash ci/platform/install-smoke.sh
+#   架构面由宿主决定、只有目标三元组与 ELF 架构串两处需要说（批1171）：
+#     缺省 x86_64-unknown-linux-gnu / x86-64（ubuntu-latest 宿主）；
+#     aarch64 宿主（platforms 的 arm64-install，RK3566 目标架构）设
+#     RR3_TRIPLE=aarch64-unknown-linux-gnu RR3_ARCH=aarch64。
+#   deb 的 Architecture 与产物落点本就随宿主（dpkg --print-architecture 与
+#   --target 目录），所以本脚本没有第二处架构硬编码。
 # 前置：Linux + 运行中的 systemd + 免密 sudo + dpkg-deb + Rust 工具链。
 # 退出：0 = 正例与回滚例都成立；1 = 任一步失败（ERR trap 打印 journal 与树实况）。
 set -euo pipefail
 cd "$(dirname "$0")/../.." # 仓根
 
-TRIPLE=x86_64-unknown-linux-gnu
-ARCH=x86-64
+TRIPLE=${RR3_TRIPLE:-x86_64-unknown-linux-gnu}
+ARCH=${RR3_ARCH:-x86-64}
 REL=/tmp/rr3-build/$TRIPLE/release
 WORK=/tmp/rr3-install-smoke
 ROOT=/usr/lib/rockrobot3

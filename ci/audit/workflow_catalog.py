@@ -41,7 +41,10 @@ ESP_IMAGE = "ubuntu-24.04"
 # 全漏，公开 API 体积 38–40MB = 每拍冷编）。
 CACHE_ACTION = "./.github/actions/rust-cache"
 # 跨多清单共写仓根 target-dir 的作业：rust-cache 必须全量缓存共享依赖
-CACHE_ALL_JOBS = {"conventions", "sim-assemble", "sim-chain", "matrix", "install-smoke", "arm64-deb"}
+CACHE_ALL_JOBS = {
+    "conventions", "sim-assemble", "sim-chain", "matrix", "install-smoke",
+    "arm64-deb", "arm64-install",
+}
 
 # 五芯片验证面（platforms.yml）：每条矩阵腿都是独立开发板环境的回执，
 # 删除/改名任何一条即"某芯片不再被流水线验证"——用显式清单钉住。
@@ -153,6 +156,10 @@ JOB_STEPS = {
         "name: artifacts-${{ matrix.triple }}",
     ],
     "arm64-deb": ["arm64-deb-check.sh"],
+    # aarch64 装机运行面（批1171）：结构门之外的另一半——同一份资格脚本在
+    # 原生 arm64 宿主上真装（deb→systemd→换树→回滚）。锚钉脚本名，腿名在而
+    # 入口被换成 echo 时仍红。
+    "arm64-install": ["install-smoke.sh"],
     "esp32-gates": [
         "periph-base-check.sh",
         # classic 的三门已随批728 迁到 esp32-classic-aux；本腿只剩 S3 档的

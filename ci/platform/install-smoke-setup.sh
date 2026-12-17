@@ -76,7 +76,8 @@ preflight() {
   fi
 }
 
-# 原生 x86_64 十件产物（六模块 + rrd + 三工具）。--target 让 pack-bundle 的
+# 原生十件产物（六模块 + rrd + 三工具；架构随宿主：x86_64 与 aarch64 同一条
+# 构建面，目标三元组由主册的 TRIPLE 给）。--target 让 pack-bundle 的
 # 产物定位（rr3_cargo_artifact）与后续 bundle 出包同一路径，不复制第二套规则。
 build_all() {
   local m
