@@ -254,6 +254,9 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   ctl_run() { # 名称 子命令…
     local name=$1 t0 ms rc=0
     shift
+    # 内部用法护栏（批1177 首跑实证）：漏传子命令时 rr3-ctl 走 usage 退出 2，
+    # 会被读成"读面失败"——用法错误必须自己点名，别和产品故障混成一个现象。
+    [ "$#" -gt 0 ] || ctl_fail "⑨-b: ${name} 调用缺子命令（内部用法错误）"
     t0=$(date +%s%3N)
     CTL_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1) || rc=$?
     CTL_RC=$rc
@@ -298,13 +301,14 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
     case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) ctl_fail "⑨-b: ${c} 判果全空 ${chk}" ;; esac
   done
   # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
-  ctl_run counters \
+  # 标签与子命令同名（ctl_run 的第一参是读数标签，第二参起才是 rr3-ctl 参数）。
+  ctl_run counters counters \
     || ctl_fail "⑨-b: counters 读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
   [ -n "$CTL_OUT" ] || ctl_fail "⑨-b: counters 输出为空"
   printf %s "$CTL_OUT" >/tmp/ctl-counters.out
   # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
-  if ctl_run ota; then
-    ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）"
+  if ctl_run ota ota; then
+    ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）：$(printf %s "$CTL_OUT" | head -2)"
   fi
   printf %s "$CTL_OUT" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
   echo "  PASS ota 拒绝路径"
