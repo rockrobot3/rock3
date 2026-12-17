@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# distro-smoke 的读面与自愈面判据段（批1187 自 distro-smoke.sh 按职责拆出）。
+# distro-smoke 的读面 / 自愈面 / 停机面判据段（批1187 自 distro-smoke.sh 按职责拆出）。
 #
 # 为什么单独成篇：`distro-smoke.sh` 到 410 行撞 ⑯ 的 400 行管理档，而它身上压着两件
 # 互不相干的事——"装配容器、装 deb、起 rrd"（策略面：装什么、怎么装）与"读面/判据账/
@@ -182,7 +182,33 @@
   if grep -q "拒绝" /tmp/rrd-smoke.log; then
     ctl_fail "⑨-d: 自愈路径出现「拒绝」（模块回来了但不可用）：$(grep "拒绝" /tmp/rrd-smoke.log | tail -2 | tr "\n" " ")"
   fi
-  if grep -q "拒绝" /tmp/rrd-smoke.log; then
-    ctl_fail "⑨-d: 自愈路径出现「拒绝」（模块回来了但不可用）：$(grep "拒绝" /tmp/rrd-smoke.log | tail -2 | tr "\n" " ")"
-  fi
   echo "  PASS 监督环拉回 rr3-${sup_mod}（${RESTART_MS}ms），六模块全 running"
+
+  echo "== ⑨-e 停机面：rrd 退出后不得留下孤儿模块（下一次启动会叠成两套执行器）=="
+  # 为什么是安全项而不是整洁项：模块是 rrd 的子进程，rrd 一死它们就是孤儿。若某个
+  # 模块不自行退出，`systemctl restart rrd` 之后同一块板上就会有**两个 rr3-act**
+  # 同时驱动舵机/继电器——这是执行器双写的直接来源，比"多了个进程"严重得多。
+  # 判据：rrd 收到 TERM 后 10s 内退出；其后 10s 内 /proc 里不得再有 `rr3-*` 进程。
+  t0=$(date +%s%3N)
+  kill -TERM "$RRDPID" 2>/dev/null || ctl_fail "⑨-e: 向 rrd（pid=${RRDPID}）发 TERM 失败"
+  for _ in $(seq 1 40); do
+    kill -0 "$RRDPID" 2>/dev/null || break
+    sleep 0.25
+  done
+  kill -0 "$RRDPID" 2>/dev/null \
+    && ctl_fail "⑨-e: rrd 收到 TERM 后 10s 未退出（停机无响应，systemd 只能 SIGKILL）"
+  left=""
+  for _ in $(seq 1 40); do
+    left=""
+    for p in /proc/[0-9]*; do
+      case "$(cat "$p/comm" 2>/dev/null || true)" in
+      rr3-*) left="${left} ${p#/proc/}" ;;
+      esac
+    done
+    [ -z "$left" ] && break
+    sleep 0.25
+  done
+  [ -z "$left" ] \
+    || ctl_fail "⑨-e: rrd 退出 10s 后仍有模块进程存活（pid${left}）——重启会与新模块叠成两套执行器"
+  echo "timing stop_orphans_ms=$(( $(date +%s%3N) - t0 )) ceiling=20000"
+  echo "  PASS rrd TERM 后退出且无孤儿模块"
