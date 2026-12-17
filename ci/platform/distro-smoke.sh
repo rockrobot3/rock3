@@ -233,8 +233,10 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
   # 设计取舍：reboot 不跑（缺省拒但解锁面在装机环境，真跑有重启容器的风险），tail 不跑
   # （注册型观察者要事件面，属另一套机制，sim 面无稳定事件源）。
-  ctl_fail() { # <消息>：注解 + FAIL 行 + 退出（注解是唯一匿名可读通道）
-    echo "::error title=distro-smoke-ctl::${1:0:800}"
+  # 失败行同时带 rrd 日志末段（批1177 首跑教训）：读面失败常是 rrd 侧拒因/断链，
+  # 而拒因只在 daemon 日志里；注解是唯一匿名通道，不并进去等于下一轮还得手工翻日志。
+  ctl_fail() { # <消息>：注解（含现场）+ FAIL 行 + 退出
+    echo "::error title=distro-smoke-ctl::${1:0:600}；rrd 日志末 3 行：$(tail -3 /tmp/rrd-smoke.log 2>/dev/null | tr "\n" " " | cut -c1-200)"
     echo "FAIL ${1}"
     exit 1
   }
@@ -247,11 +249,14 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   READ_MAX_CMD=""
   # 计时包装（批1177）：**所有**读面走同一口径——逐次打印 read_<名>_ms，超上限即点名
   # 该子命令；输出落 CTL_OUT，返回 rr3-ctl 自己的退出码（ota 拒路要用非零做判据）。
+  # 拒绝原因与退出码同落 CTL_OUT/CTL_RC：读面失败的归因（拒因/连接错误）只在 stderr 里，
+  # 不把现场带进 FAIL 行，下一轮仍得靠猜（批1177 首跑实证：counters 非零但无线索）。
   ctl_run() { # 名称 子命令…
     local name=$1 t0 ms rc=0
     shift
     t0=$(date +%s%3N)
     CTL_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1) || rc=$?
+    CTL_RC=$rc
     ms=$(( $(date +%s%3N) - t0 ))
     # 逐条读数只进 stdout 与 FAIL 文案（notice 要简洁）；汇总行才落 timing 文件。
     echo "timing read_${name}_ms=${ms} ceiling=${CTL_CEIL_MS}"
@@ -285,14 +290,16 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
   # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
   for c in wiring contracts; do
-    ctl_run "checks-$c" "$c" || ctl_fail "⑨-b: ${c} 判据账读取失败（退出非零）"
+    ctl_run "checks-$c" "$c" \
+      || ctl_fail "⑨-b: ${c} 判据账读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
     chk=$(printf %s "$CTL_OUT" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
     [ -n "$chk" ] || ctl_fail "⑨-b: ${c} 缺三态判据账（契约漂移）"
     case "$chk" in *"fail=0 "*) ;; *) ctl_fail "⑨-b: ${c} 有判据失败 ${chk}" ;; esac
     case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) ctl_fail "⑨-b: ${c} 判果全空 ${chk}" ;; esac
   done
   # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
-  ctl_run counters || ctl_fail "⑨-b: counters 读取失败（退出非零）"
+  ctl_run counters \
+    || ctl_fail "⑨-b: counters 读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
   [ -n "$CTL_OUT" ] || ctl_fail "⑨-b: counters 输出为空"
   printf %s "$CTL_OUT" >/tmp/ctl-counters.out
   # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
