@@ -245,13 +245,13 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   CTL_CEIL_MS=1000
   READ_MAX_MS=0
   READ_MAX_CMD=""
-  ctl_hit() { # 名称 地标 子命令…
-    local name=$1 want=$2 out t0 ms
-    shift 2
+  # 计时包装（批1177）：**所有**读面走同一口径——逐次打印 read_<名>_ms，超上限即点名
+  # 该子命令；输出落 CTL_OUT，返回 rr3-ctl 自己的退出码（ota 拒路要用非零做判据）。
+  ctl_run() { # 名称 子命令…
+    local name=$1 t0 ms rc=0
+    shift
     t0=$(date +%s%3N)
-    if ! out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1); then
-      ctl_fail "⑨-b: ${name} 退出非零：$(printf %s "$out" | head -3)"
-    fi
+    CTL_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1) || rc=$?
     ms=$(( $(date +%s%3N) - t0 ))
     # 逐条读数只进 stdout 与 FAIL 文案（notice 要简洁）；汇总行才落 timing 文件。
     echo "timing read_${name}_ms=${ms} ceiling=${CTL_CEIL_MS}"
@@ -262,11 +262,18 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
       READ_MAX_MS=$ms
       READ_MAX_CMD=$name
     fi
-    printf %s "$out" >"/tmp/ctl-${name}.out"
-    if ! printf %s "$out" | grep -q "$want"; then
-      ctl_fail "⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$out" | head -3)"
+    return $rc
+  }
+  ctl_hit() { # 名称 地标 子命令…
+    local name=$1 want=$2 rc=0
+    shift 2
+    ctl_run "$name" "$@" || rc=$?
+    [ "$rc" -eq 0 ] || ctl_fail "⑨-b: ${name} 退出非零：$(printf %s "$CTL_OUT" | head -3)"
+    printf %s "$CTL_OUT" >"/tmp/ctl-${name}.out"
+    if ! printf %s "$CTL_OUT" | grep -q "$want"; then
+      ctl_fail "⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$CTL_OUT" | head -3)"
     fi
-    echo "  PASS ${name}（${ms}ms）"
+    echo "  PASS ${name}"
   }
   printf %s "$STATUS_OUT" >/tmp/ctl-status.out
   ctl_hit health PHASE health
@@ -278,25 +285,25 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
   # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
   for c in wiring contracts; do
-    out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$c")
-    chk=$(printf %s "$out" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
+    ctl_run "checks-$c" "$c" || ctl_fail "⑨-b: ${c} 判据账读取失败（退出非零）"
+    chk=$(printf %s "$CTL_OUT" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
     [ -n "$chk" ] || ctl_fail "⑨-b: ${c} 缺三态判据账（契约漂移）"
     case "$chk" in *"fail=0 "*) ;; *) ctl_fail "⑨-b: ${c} 有判据失败 ${chk}" ;; esac
     case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) ctl_fail "⑨-b: ${c} 判果全空 ${chk}" ;; esac
   done
   # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
-  out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" counters)
-  [ -n "$out" ] || ctl_fail "⑨-b: counters 输出为空"
-  printf %s "$out" >/tmp/ctl-counters.out
+  ctl_run counters || ctl_fail "⑨-b: counters 读取失败（退出非零）"
+  [ -n "$CTL_OUT" ] || ctl_fail "⑨-b: counters 输出为空"
+  printf %s "$CTL_OUT" >/tmp/ctl-counters.out
   # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
-  if out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" ota 2>&1); then
+  if ctl_run ota; then
     ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）"
   fi
-  printf %s "$out" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$out" | head -2)"
+  printf %s "$CTL_OUT" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
   echo "  PASS ota 拒绝路径"
 
-  # 读面时延汇总（批1176）：五个结构化读口 + 两条直读命令的最大值单独一行，发版回执
-  # 可直接引用；值落到注解面（job 日志匿名 403），无需登 runner。
+  # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
+  # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
   echo "timing read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}"
   echo "read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}" >>/tmp/rr3-timing
 
