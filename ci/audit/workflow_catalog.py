@@ -167,6 +167,9 @@ JOB_STEPS = {
     "arm64-install": ["install-smoke.sh"],
     "esp32-gates": [
         "periph-base-check.sh",
+        # 上板入口的干跑面（批1184）：flash-artifact.sh 是发布件上板的唯一入口，
+        # 五条输入校验此前零执行；入口钉脚本名，腿名在而判据被换成 echo 时仍红。
+        "flash-artifact-check.sh",
         # classic 的三门已随批728 迁到 esp32-classic-aux；本腿只剩 S3 档的
         # act-sense（脚本参数为 matrix.chip=esp32s3）。
         "rr3-act-sense-espidf-check.sh",

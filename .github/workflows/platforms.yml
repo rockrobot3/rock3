@@ -467,6 +467,15 @@ jobs:
           title: ${{ matrix.chip }}-periph-base
           prelude: ~/export-esp.sh
           command: bash ci/platform/${{ matrix.chip }}-periph-base-check.sh
+      # 上板入口的干跑面（批1184）：`flash-artifact.sh` 是发布件（release 资产/固件
+      # 制品）上板的唯一入口——分区表钉工程真值、spool 核验、bootloader 版本对齐，
+      # 但它的五条输入校验在流水线里一次都没执行过。`--check-only` 在**本腿刚构建的
+      # release ELF + 同树真 bootloader** 上跑完即止（不触串口），负例用真件构造
+      # 坏输入（文本冒充 ELF / 全零 bootloader / 未知芯片 / 缺件）验证 fail-closed。
+      - uses: ./.github/actions/guarded-run
+        with:
+          title: ${{ matrix.chip }}-flash-artifact
+          command: bash ci/platform/flash-artifact-check.sh ${{ matrix.chip }}
       # classic 专属的 espidf-std / 哨兵 / act-sense 已随批728 移到 `esp32-classic-aux`
       # （与 uart-echo 同腿并行）：判据一条未删，拆的是墙钟不是覆盖。本腿只剩
       # periph-base（含整片镜像产物）与 S3 面。
