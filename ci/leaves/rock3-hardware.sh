@@ -82,6 +82,18 @@ try:
         if row.get("machine") and row["machine"] not in machines:
             bad.append(f"axis/{row.get('name')}: machine={row['machine']!r} 未在 [[machine]] 登记")
 
+    # 部署链反向核（批1185）：上面全是"引用方指得着吗"（正向）——板引 soc、机引板、
+    # 线束引机。反向那半边此前无人判：一张芯片表登记了却没有任何板用它，等于"这颗
+    # 芯片的平台环境在流水线里验着，却没有一块可部署的板"；一块板登记了却没有任何
+    # 机型用它，等于"板在册但装配单无从定位它"。两条都是"跨芯片平台快速部署"断在
+    # 数据面的形态，且都只在真正的部署动作时才会被人发现。
+    used_soc = {row.get("soc") for row in index.get("board", []) if row.get("soc")}
+    for name in sorted(socs - used_soc):
+        bad.append(f"soc/{name}: 无任何 [[board]] 引用（芯片表没有可部署的板）")
+    used_board = {row.get("board") for row in rows if row.get("board")}
+    for name in sorted(boards - used_board):
+        bad.append(f"board/{name}: 无任何 [[machine]] 引用（板在册却无装配单可定位）")
+
     # 封闭性双向核（裁定 1"没有索引条目的文件不生效"的执法半边）：各域子目录里
     # 实际存在的 *.toml 必须全部在 index 有条目；名册指向不存在的文件由上方校验
     # 抓。machines 域 rglob 会扫到 axis 子目录，按 axis 登记集剔除后比对。
