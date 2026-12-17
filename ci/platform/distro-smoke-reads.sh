@@ -120,6 +120,23 @@
   done
   echo "  PASS 五个结构化读面无占位符"
 
+  # 活进程查找（按 comm 精确匹配，**跳过僵尸**）。为什么要跳僵尸（批1190 实证）：
+  # 已经被杀、等父进程收尸的进程在 /proc 里 comm 仍是 rr3-<名>，对它 `kill -KILL`
+  # 是空操作——判据会把"这一拍根本没崩"记成一次崩溃，于是 6 拍只出 2 个重启计划，
+  # 上限永远到不了、红得还像是产品缺陷。/proc/<pid>/stat 第三列 `Z` 即僵尸态。
+  live_pid() { # <comm>
+    local p st
+    for p in /proc/[0-9]*; do
+      st=$(sed -n "s/^[^)]*) \(.\).*/\1/p" "$p/stat" 2>/dev/null || true)
+      [ "$st" = "Z" ] && continue
+      if [ "$(cat "$p/comm" 2>/dev/null || true)" = "$1" ]; then
+        printf "%s\n" "${p#/proc/}"
+        return 0
+      fi
+    done
+    return 1
+  }
+
   echo "== ⑨-d 自愈面：kill 一个真模块，监督环必须把它拉回（批1187）=="
   # 为什么在这里：模块崩溃后是否被监督环拉回，此前只有 rrd 的 e2e 夹具（合成子进程）
   # 与 sim-chain 的仿真对端验过——**真实六模块在 deb 装机后的组合**从没跑过这条路径。
@@ -139,18 +156,12 @@
     break
   done
   [ -n "$sup_mod" ] || ctl_fail "⑨-d: 无 restart_policy=always 的模块（自愈例无从构造）"
-  sup_before=$(grep -c "spawn rr3-${sup_mod} pid=" /tmp/rrd-smoke.log || true)
-  sup_pid=""
-  for p in /proc/[0-9]*; do
-    if [ "$(cat "$p/comm" 2>/dev/null || true)" = "rr3-${sup_mod}" ]; then
-      sup_pid=${p#/proc/}
-      break
-    fi
-  done
-  [ -n "$sup_pid" ] || ctl_fail "⑨-d: 取不到 rr3-${sup_mod} 的进程（自愈例前件不成立）"
   # 口径差（批1187 首跑实证）：`MODS` 是裸名（act / brain / …），status 的 NAME 列是
   # `rr3-<名>`；按裸名锚行恒不命中，于是 spawn 已长到 2 行、判据仍报"未回来"。
   sup_name="rr3-${sup_mod}"
+  sup_before=$(grep -c "spawn ${sup_name} pid=" /tmp/rrd-smoke.log || true)
+  sup_pid=$(live_pid "$sup_name" || true)
+  [ -n "$sup_pid" ] || ctl_fail "⑨-d: 取不到 ${sup_name} 的活进程（自愈例前件不成立）"
   t0=$(date +%s%3N)
   kill -KILL "$sup_pid" || ctl_fail "⑨-d: kill -KILL ${sup_name}（pid=${sup_pid}）失败"
   RESTART_MS=""
@@ -204,12 +215,7 @@
         crash_cap=1
         break
       fi
-      for p in /proc/[0-9]*; do
-        if [ "$(cat "$p/comm" 2>/dev/null || true)" = "$crash_name" ]; then
-          crash_pid=${p#/proc/}
-          break
-        fi
-      done
+      crash_pid=$(live_pid "$crash_name" || true)
       [ -n "$crash_pid" ] && break
       sleep 0.25
     done
@@ -245,10 +251,9 @@
   left=""
   for _ in $(seq 1 40); do
     left=""
-    for p in /proc/[0-9]*; do
-      case "$(cat "$p/comm" 2>/dev/null || true)" in
-      rr3-*) left="${left} ${p#/proc/}" ;;
-      esac
+    for m in $MODS; do
+      p=$(live_pid "rr3-${m}" || true)
+      [ -n "$p" ] && left="${left} ${p}"
     done
     [ -z "$left" ] && break
     sleep 0.25
