@@ -134,6 +134,21 @@ RR3_ESP_MIRROR=(
 # .cargo/config.toml 的 target rustflags，故整条重写（三处同值必须同批改）。
 RR3_ESP_TEST_RF="--cfg espidf_time64 -Zunstable-options -Cpanic=immediate-abort -Zpanic_abort_tests"
 
+# 失败传播自检（批1207）：ESP 门的红全部靠 `rr3_esp_step` / `rr3_esp_build` 的返回码
+# 累积——这两层若把失败吞成 0，所有构建断言就退化成摆设（构建真失败也绿，且没人看得出来）。
+# 反证法：喂一个**必然失败**的构建（未知 feature 在解析期就报错，不编译、不取源码），
+# 自检只看返回码是否被传播。正例由门自身的真实构建（同一对函数）给出，反例在这里补——
+# 两边合起来才证明这条机制既能红也能绿。
+rr3_esp_selftest() { # <门名>
+  if rr3_esp_step selftest rr3_esp_build \
+    "自检：构造失败应被传播（看到本行即为缺陷）" \
+    "自检构造失败（预期红，非缺陷）" --features rr3_selftest_no_such_feature; then
+    echo "FAIL  ${1} 门自检：构造失败未被传播为红（判据红白不分）" >&2
+    return 1
+  fi
+  echo "PASS  ${1} 门自检（构造失败被传播为红）"
+}
+
 # 构建执行面（不打印）：给调用方自己决定 PASS 文案与产物判据（ELF 在不在树
 # 是调用方的事实）。返回 cargo 的退出码。
 rr3_esp_cargo() {

@@ -39,6 +39,10 @@ part_marker=/tmp/rr3-part-marker-esp32
 . "$root/ci/lib/esp-env.sh"
 rr3_esp_preflight xtensa-esp32-espidf "esp32-periph-base 门"
 
+# 机制自检（批1207）：本门每一个红都靠 rr3_esp_step/rr3_esp_build 的返回码累积，
+# 先反证这条传播链还在（喂一个必然失败的构建，必须被传成红）。
+rr3_esp_selftest classic || fail=1
+
 # ⑧pre clippy 门（2026-11-21 治理；2026-11-27 批123 起走公共实现）：以固件最全
 # 特性档 autonomy,tts + all-targets 跑 -D warnings；其余档由既有五档 build/test
 # 编译面覆盖。门体在 ci/lib/esp-env.sh 的 rr3_esp_clippy。

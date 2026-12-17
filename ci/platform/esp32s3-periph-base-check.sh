@@ -43,6 +43,10 @@ part_marker=/tmp/rr3-part-marker-esp32s3
 . "$root/ci/lib/esp-env.sh"
 rr3_esp_preflight xtensa-esp32s3-espidf "esp32s3-periph-base 门" esp32s3
 
+# 机制自检（批1207，机制在 ci/lib/esp-env.sh）：先反证失败传播链还在——喂一个必然
+# 失败的构建，必须被传成红。两芯片同口径，不按腿漂移。
+rr3_esp_selftest s3 || fail=1
+
 # ⑧pre clippy 门（2026-11-27 批123 补面）：classic 门自 2026-11-21 起就有 clippy
 # -D warnings，S3 门此前只有构建面——同一 crate 的 S3 专属 cfg 分支因此零告警覆盖。
 # 以固件最全特性档（esp32s3,autonomy,tts）+ all-targets 跑同一门。
