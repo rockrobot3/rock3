@@ -148,14 +148,17 @@
     fi
   done
   [ -n "$sup_pid" ] || ctl_fail "⑨-d: 取不到 rr3-${sup_mod} 的进程（自愈例前件不成立）"
+  # 口径差（批1187 首跑实证）：`MODS` 是裸名（act / brain / …），status 的 NAME 列是
+  # `rr3-<名>`；按裸名锚行恒不命中，于是 spawn 已长到 2 行、判据仍报"未回来"。
+  sup_name="rr3-${sup_mod}"
   t0=$(date +%s%3N)
-  kill -KILL "$sup_pid" || ctl_fail "⑨-d: kill -KILL rr3-${sup_mod}（pid=${sup_pid}）失败"
+  kill -KILL "$sup_pid" || ctl_fail "⑨-d: kill -KILL ${sup_name}（pid=${sup_pid}）失败"
   RESTART_MS=""
   for _ in $(seq 1 60); do
-    sup_now=$(grep -c "spawn rr3-${sup_mod} pid=" /tmp/rrd-smoke.log || true)
+    sup_now=$(grep -c "spawn ${sup_name} pid=" /tmp/rrd-smoke.log || true)
     if [ "$sup_now" -gt "$sup_before" ] \
       && /usr/bin/rr3-ctl --bus-path "$SOCK" status 2>/dev/null \
-        | grep -qE "^${sup_mod}[[:space:]].*[[:space:]]running([[:space:]]|$)"; then
+        | grep -qE "^${sup_name}[[:space:]].*[[:space:]]running([[:space:]]|$)"; then
       RESTART_MS=$(( $(date +%s%3N) - t0 ))
       break
     fi
@@ -163,7 +166,8 @@
   done
   # 上限 15s：实测重启远快于此（退避首档 + 重新注册）；只拦"根本没拉回"这一种。
   RESTART_CEIL_MS=15000
-  [ -n "$RESTART_MS" ] || ctl_fail "⑨-d: kill 后 15s 内未回到 running（spawn 行 ${sup_before}→$(grep -c "spawn rr3-${sup_mod} pid=" /tmp/rrd-smoke.log || true)；rrd 末 3 行：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " " | cut -c1-300)）"
+  [ -n "$RESTART_MS" ] \
+    || ctl_fail "⑨-d: kill 后 15s 内未回到 running（spawn 行 ${sup_before}→$(grep -c "spawn ${sup_name} pid=" /tmp/rrd-smoke.log || true)；status 里的模块行：$(/usr/bin/rr3-ctl --bus-path "$SOCK" status 2>/dev/null | grep "^rr3-" | tr "\n" " " | cut -c1-300)）"
   echo "timing supervise_restart_ms=${RESTART_MS} ceiling=${RESTART_CEIL_MS}"
   [ "$RESTART_MS" -le "$RESTART_CEIL_MS" ] \
     || ctl_fail "⑨-d: 监督环拉回 ${RESTART_MS}ms 超过上限 ${RESTART_CEIL_MS}ms（自愈退避退化）"
@@ -172,9 +176,12 @@
   STATUS_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" status) \
     || ctl_fail "⑨-d: 自愈后 status 读取失败"
   for m in $MODS; do
-    grep -qE "^${m}[[:space:]].*[[:space:]]running([[:space:]]|$)" <<<"$STATUS_OUT" \
-      || ctl_fail "⑨-d: 自愈后 $m 未 running：$(echo "$STATUS_OUT" | head -8)"
+    grep -qE "^rr3-${m}[[:space:]].*[[:space:]]running([[:space:]]|$)" <<<"$STATUS_OUT" \
+      || ctl_fail "⑨-d: 自愈后 rr3-${m} 未 running：$(echo "$STATUS_OUT" | head -8)"
   done
+  if grep -q "拒绝" /tmp/rrd-smoke.log; then
+    ctl_fail "⑨-d: 自愈路径出现「拒绝」（模块回来了但不可用）：$(grep "拒绝" /tmp/rrd-smoke.log | tail -2 | tr "\n" " ")"
+  fi
   if grep -q "拒绝" /tmp/rrd-smoke.log; then
     ctl_fail "⑨-d: 自愈路径出现「拒绝」（模块回来了但不可用）：$(grep "拒绝" /tmp/rrd-smoke.log | tail -2 | tr "\n" " ")"
   fi
