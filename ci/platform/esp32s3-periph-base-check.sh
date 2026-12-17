@@ -95,6 +95,14 @@ else
   echo "FAIL  S3 分区表未含 spool（查 sdkconfig.defaults CUSTOM/FILENAME 与 partitions.csv）" >&2
   fail=1
 fi
+# 判据自检（批1206，机制在 ci/lib/cargo-artifact.sh）：正例在上一条，这里补反例——
+# 不存在 label / CSV 不符都必须判非零。两芯片同口径，不按腿漂移。
+if rr3_part_selftest xtensa-esp32s3-espidf "$part_marker" \
+     "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv"; then
+  echo "PASS  S3 分区门自检（不存在 label / CSV 不符均判非零）"
+else
+  fail=1
+fi
 
 # ⑧ 纯逻辑单测编译面（同 classic 门 ⑧；xtensa 目标本机不可跑，--no-run 只验编译）
 s3_test_log=/tmp/rr3-esp32s3-periph-test.log

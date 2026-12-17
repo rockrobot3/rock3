@@ -66,6 +66,30 @@ rr3_partition_has() {
   return 1
 }
 
+# 分区门判据自检（批1206）：在**本轮真构建树**上反证判据有鉴别力，两条都必须判非零。
+#   正例由门自身给出（紧邻上一条 `rr3_partition_has … spool` 判 0），本函数只补反例——
+#   两者合起来才证明这条判据**既能命中也能不命中**；只有正例时，"实现退化成恒真"
+#   与"配置真的对"在绿里无法区分。
+#   (1) 不存在的 label —— 防"匹配恒真"（退化后正例照样绿，判据等于没判）；
+#   (2) label 对但 CSV 内容不符（无 marker）—— 防"旧绿表冒充本轮"（内容对拍是 2026-11-23
+#       的根因修法，退化回 mtime/marker 语义会静默放过旧表）。
+# 返回 0 = 判据可信；非 0 = 判据自己坏了（调用方按 FAIL 计，不当作测试失败）。
+# 名字守 ⑫ 的 20 字节上限；机制住本册，芯片腿只给 triple/marker/csv 三样策略参数。
+rr3_part_selftest() { # <target-triple> <marker-file> <repo-csv>
+  local rc=0 fake=/tmp/rr3-part-selftest.$$.csv
+  if rr3_partition_has "$1" rr3_no_such_label "$2" "$3" 2>/dev/null; then
+    echo "FAIL  分区门自检：不存在的 label 被判命中（判据匹配恒真）" >&2
+    rc=1
+  fi
+  printf 'rr3selftest, data, fat, 0x10, 0x1000,\n' >"$fake"
+  if rr3_partition_has "$1" spool "" "$fake" 2>/dev/null; then
+    echo "FAIL  分区门自检：CSV 内容不符仍被放行（旧绿表可冒充本轮）" >&2
+    rc=1
+  fi
+  rm -f "$fake"
+  return "$rc"
+}
+
 # bootloader 定位（发布固件集共享单点）：与 app 同一 IDF 构建树，先用
 # esp-idf-sys 复制到 ELF 同目录的那份（批N18 登记），没有再回 IDF 的 CMake
 # 产出树找。两处都没有返回 1；调用方按各自纪律点名（发布面 fail-closed，

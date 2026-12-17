@@ -105,6 +105,14 @@ else
   echo "FAIL  classic 分区表未含 spool（查 sdkconfig.defaults CUSTOM/FILENAME 与 partitions.csv）" >&2
   fail=1
 fi
+# 判据自检（批1206）：正例已由上一条给出，这里补两条反例——不存在 label / CSV 不符
+# 都必须判非零。没有反例时，"配置真对"与"判据恒真"在绿里分不开。
+if rr3_part_selftest xtensa-esp32-espidf "$part_marker" \
+     "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv"; then
+  echo "PASS  classic 分区门自检（不存在 label / CSV 不符均判非零）"
+else
+  fail=1
+fi
 
 # ⑧ 纯逻辑单测编译面（批N13 件一：httpd 路由/漂移/JSON 形状单测；批N14 cred
 #    零回显契约单测；批N23 件一起 atoms/<名>/mech.rs 机制核单测——xtensa 目标
