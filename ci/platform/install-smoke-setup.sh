@@ -149,6 +149,50 @@ sim_deploy() {
 # 毫秒时钟（GNU date；本脚本只在 Linux systemd 宿主跑，preflight 已把容器面挡住）。
 now_ms() { date +%s%3N; }
 
+# 挂载注入面（批1183 抽单点）：bind 挂载可选只读 + 卸载。两个用例（换树失败 /
+# 二进制位只读）共用同一套；卸载忙则退惰性卸载，失败即点名残留路径而不是留下脏宿主。
+bind_on() { # <目录> [ro]
+  as_root mkdir -p "$1"
+  as_root mount --bind "$1" "$1" || die "bind 挂载失败（注入面不可用）：$1"
+  if [ "${2:-}" = ro ]; then
+    as_root mount -o remount,ro,bind "$1" || die "remount ro 失败（注入面不可用）：$1"
+  fi
+}
+
+bind_off() { # <目录>
+  as_root umount "$1" 2>/dev/null \
+    || as_root umount -l "$1" 2>/dev/null \
+    || die "挂载点卸载失败（残留 $1）"
+}
+
+# 失败用例的断言骨架（批1183）：rc 必须非零 + 期望片段逐个命中；失败时把安装器原文
+# 整段回显（注解之外的现场就在这里）。标签由调用方给，片段是策略。
+assert_failed() { # <标签> <rc> <原文> <片段…>
+  local label=$1 rc=$2 out=$3 p
+  shift 3
+  [ "$rc" -ne 0 ] || {
+    printf '%s\n' "$out" >&2
+    die "${label}：竟然判成功（失败路径未触发）"
+  }
+  for p in "$@"; do
+    grep -qF "$p" <<<"$out" || {
+      printf '%s\n' "$out" >&2
+      die "${label}：未点名 [${p}]"
+    }
+  done
+}
+
+# 失败后"零改动 + 服务已回"的共用断言（批1183）：树提交、装机位二进制哈希、rrd active、
+# 六模块 running 四件在失败用例里同形——机制一份，文案由调用方给标签。
+assert_untouched() { # <标签> <期望树 commit> <期望 /usr/bin/rrd sha256>
+  [ "$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")" = "$2" ] \
+    || die "${1}：装机树被改动（BUNDLE_VERSION 漂移）"
+  [ "$(sha256sum /usr/bin/rrd | cut -d' ' -f1)" = "$3" ] \
+    || die "${1}：/usr/bin/rrd 被改动（应为零改动）"
+  as_root systemctl is-active --quiet rrd || die "${1}：rrd 未 active（失败后没拉回）"
+  wait_modules
+}
+
 # 三段时延回传：unit 拉起（boot）、换树窗口（停 rrd→换树→起→六模块）、回滚恢复。
 # 写入 step summary（公开面）并发一条 notice，便于匿名回读与发版回执引用。
 report_timing() {

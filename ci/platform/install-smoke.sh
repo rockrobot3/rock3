@@ -220,33 +220,20 @@ crash_snapshot_case() {
 # 注入手段是 OS 级而非桩：把复制出来的假装机根自 bind 成挂载点，让 rename 必然
 # 被内核拒——与真板"安装根独立分区"同一条失败面。
 swap_fail_case() {
-  local fake="$WORK/swapfail" out rc=0 commit before after
+  local fake="$WORK/swapfail" out rc=0 commit before
   as_root rm -rf "$fake"
   as_root mkdir -p "$fake/root"
   as_root cp -a "$ROOT/." "$fake/root/"
-  as_root mount --bind "$fake/root" "$fake/root" \
-    || die "换树失败例：bind 挂载失败（注入面不可用，判据无法成立）"
+  bind_on "$fake/root"
   commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
   # 基线取**装机位**二进制（/usr/bin/rrd）：失败发生在二进制替换之前，它必须逐字节不变。
   before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
   out=$(as_root bash rock3-tools/deploy/install-bundle.sh \
     "$WORK/bundle.tar.gz" "$fake/root" 2>&1) || rc=$?
-  # 卸载必须在断言之前（失败也要先还宿主原状）：忙则退到惰性卸载。
-  as_root umount "$fake/root" 2>/dev/null \
-    || as_root umount -l "$fake/root" 2>/dev/null \
-    || die "换树失败例：挂载点卸载失败（残留 ${fake}/root）"
-  [ "$rc" -ne 0 ] || { printf '%s\n' "$out" >&2; die "换树失败例：rename 失败竟判成功"; }
-  grep -q '旧树换位失败' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "换树失败例：原因未点名（rc=${rc}）"; }
-  grep -q '装机树与二进制均未改动' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "换树失败例：未声明树/二进制未改动"; }
-  grep -q 'rrd 已恢复 active' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "换树失败例：失败后没把 rrd 拉回（安装失败即哑）"; }
-  [ "$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")" = "$commit" ] \
-    || die "换树失败例：真装机树被改动"
-  after=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
-  [ "$before" = "$after" ] || die "换树失败例：/usr/bin/rrd 被改动（应为零改动）"
-  wait_modules
+  bind_off "$fake/root"
+  assert_failed "换树失败例" "$rc" "$out" \
+    '旧树换位失败' '装机树与二进制均未改动' 'rrd 已恢复 active'
+  assert_untouched "换树失败例" "$commit" "$before"
   echo "::notice title=install-smoke-swapfail::挂载点上的换树被 EBUSY 拒，树/二进制零改动且 rrd 已拉回（六模块 running）"
 }
 
@@ -256,25 +243,39 @@ swap_fail_case() {
 # 六模块 running。脚本 stop 的是全局 rrd，所以"既有安装被杀"是这条路径的真实
 # 可用性面（不是测试造出来的），修复前的实现会留下半更新二进制 + 停机的服务。
 fresh_case() {
-  local root="$WORK/fresh/root" bad out rc=0 before after
+  local root="$WORK/fresh/root" bad out rc=0 before
   as_root rm -rf "$WORK/fresh"
   mkdir -p "$WORK/fresh"
   bad=$(variant_bundle freshrrd bin/rrd bad)
+  commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
   before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
   out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$bad" "$root" 2>&1) || rc=$?
-  [ "$rc" -ne 0 ] || { printf '%s\n' "$out" >&2; die "首次安装失败例：坏包竟判成功"; }
-  grep -q '首次安装失败且无上一版可回退' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "首次安装失败例：文案未点名无上一版（rc=${rc}）"; }
-  grep -q '新树已删除' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "首次安装失败例：未声明新树已删除"; }
+  assert_failed "首次安装失败例" "$rc" "$out" \
+    '首次安装失败且无上一版可回退' '新树已删除' '机器原状态已恢复'
   [ ! -e "$root" ] || die "首次安装失败例：${root} 仍在（新树未删除）"
-  grep -q '机器原状态已恢复' <<<"$out" \
-    || { printf '%s\n' "$out" >&2; die "首次安装失败例：未把机器拉回原状态（半更新态）"; }
-  after=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
-  [ "$before" = "$after" ] || die "首次安装失败例：/usr/bin/rrd 未还原（半更新态）"
-  as_root systemctl is-active --quiet rrd || die "首次安装失败例：rrd 未 active（既有安装被杀）"
-  wait_modules
+  assert_untouched "首次安装失败例" "$commit" "$before"
   echo "::notice title=install-smoke-freshfail::首次安装根上的坏包被拒：新树已删、二进制逐字节还原、rrd 已拉回（六模块 running）"
+}
+
+# 二进制安装位不可写例（批1182）：板侧 /usr 只读或介质故障时，`install` 在**二进制
+# 替换**处就失败。这条分支此前零覆盖，而旧行为是"回滚自己也崩在还原里、rrd 停在
+# 停机态"——变更根本没发生，服务却哑了。注入面用只读 bind 挂载（普通 0555 目录挡不住
+# root），把 RR3_INSTALL_BIN 指过去；还原失败必须记账而不是就地崩。
+readonly_bin_case() {
+  local bin="$WORK/robin" out rc=0 commit before
+  as_root rm -rf "$bin"
+  mkdir -p "$bin"
+  bind_on "$bin" ro
+  commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
+  before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  export RR3_INSTALL_BIN="$bin"
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  unset RR3_INSTALL_BIN
+  bind_off "$bin"
+  assert_failed "只读二进制位" "$rc" "$out" \
+    '二进制 rrd 安装失败' '已回滚到上一版' '二进制还原失败 3 件'
+  assert_untouched "只读二进制位" "$commit" "$before"
+  echo "::notice title=install-smoke-robin::二进制位只读时在替换处失败：树与 /usr/bin 零改动，还原失败已记账，rrd 已拉回（六模块 running）"
 }
 
 main() {
@@ -294,9 +295,10 @@ main() {
   malformed_case
   rollback_case
   fresh_case
+  readonly_bin_case
   swap_fail_case
   report_timing
-  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；换树失败后 rrd 已拉回"
+  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；二进制位只读时零改动且 rrd 拉回；换树失败后 rrd 已拉回"
 }
 
 main "$@"
