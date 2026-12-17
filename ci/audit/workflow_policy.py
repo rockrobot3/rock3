@@ -54,6 +54,8 @@ STEP_HEAD = re.compile(r"^\s*- ")
 UPLOAD = "actions/upload-artifact"
 DLOAD = "actions/download-artifact"
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
+# 外部下载面（批1192）：`curl` 作为命令词出现（排除 `curl` 前缀的其它标识符）。
+CURL_CALL = re.compile(r"(?<![\w/.-])curl(?:\s|$)")
 STEP_ID = re.compile(r"^\s+id:\s*([A-Za-z0-9_-]+)\s*$", re.M)
 STEP_REF = re.compile(r"steps\.([A-Za-z0-9_-]+)\.")
 
@@ -296,6 +298,43 @@ def dead_id_problems(text, rel):
     ]
 
 
+def _logical_lines(text):
+    """续行拼接：产出 `(起始行号, 拼接后的逻辑行)`。
+
+    为什么需要：`curl` 的参数常跨行（`\\` 续行），按物理行判会把写在下一行的
+    `--retry` 看漏——判据于是对"合规写法"误报、对"裸 curl 单行"才命中，执法面歪掉。
+    """
+    buf, start = [], None
+    for i, line in enumerate(text.splitlines(), 1):
+        if start is None:
+            start = i
+        buf.append(line)
+        if line.rstrip().endswith("\\"):
+            continue
+        yield start, " ".join(x.rstrip().rstrip("\\").strip() for x in buf)
+        buf, start = [], None
+    if buf:
+        yield start, " ".join(buf)
+
+
+def curl_retry_problems(text, rel):
+    """外部下载面必须自带有界重试（批1192）。
+
+    workflow 里每一次 `curl` 都是一条外部面：缺 `--retry` 时一次 CDN 抖动就把整条腿
+    判死（`98b1bd16` 的 actionlint 下载即此形态——代码无过、整条 gate 记红）。仓内现有
+    六处 curl 全部带重试；本判据把"必须带"钉住，防新加的下载步退化成一次失败即死。
+    """
+    bad = []
+    for lineno, logical in _logical_lines(text):
+        if not CURL_CALL.search(logical) or "--retry" in logical:
+            continue
+        bad.append(
+            f"{rel}:{lineno} curl 缺 --retry（外部面一次失败即判死："
+            "补 `--retry 3 --retry-delay 3`，必要时加 `--retry-all-errors`）"
+        )
+    return bad
+
+
 def policy_problems(text, rel):
     """权限与失败显形：最小权限面 + 不得掩码失败 + 子模块检出须走重试动作。"""
     bad = []
@@ -325,4 +364,4 @@ def policy_problems(text, rel):
         bad.append(f"{rel} permissions 不得 write-all（按需最小授权）")
     if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
         bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
-    return bad
+    return bad + curl_retry_problems(text, rel)

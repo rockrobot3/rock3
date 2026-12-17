@@ -8,7 +8,7 @@ import pathlib
 
 from workflow_catalog import TOOLCHAIN
 from workflow_cover import cert_cover_problems
-from workflow_policy import policy_problems, upload_problems
+from workflow_policy import curl_retry_problems, policy_problems, upload_problems
 from workflow_rules import audit, doc_ver_problems
 
 
@@ -50,6 +50,14 @@ def _policy_cases():
     cfg_line = cfg.replace(
         "jobs:", 'env:\n  GIT_CONFIG_KEY_0: url.https://atomgit.com/.insteadOf\njobs:'
     )
+    # 外部下载面三例（批1192）：裸 curl 必点名；`--retry` 写在续行里的合规写法零误报
+    # （续行拼接若失效，这条会从"放行"变成"点名"，判据的执法面歪掉能当场看见）。
+    curl_bare = "      - run: curl -fsSL -o /tmp/x.zip https://example.invalid/x.zip\n"
+    curl_ok = (
+        "      - run: |\n"
+        "          curl -fsSL -o /tmp/x.zip \\\n"
+        "            --retry 3 --retry-delay 3 https://example.invalid/x.zip\n"
+    )
     return [
         ("产物面合规零误报", not upload_problems(good, rel)),
         ("产物缺件策略缺声明被抓",
@@ -64,6 +72,12 @@ def _policy_cases():
              for b in policy_problems(cfg_line, rel))),
         ("远端改写策略单点：动作内落地零误报",
          not policy_problems(cfg, rel)),
+        ("外部下载面：裸 curl 必点名",
+         any("curl 缺 --retry" in b for b in curl_retry_problems(curl_bare, rel))),
+        ("外部下载面：--retry 在续行里零误报",
+         not curl_retry_problems(curl_ok, rel)),
+        ("外部下载面：合规写法不改变其它策略面判据",
+         not policy_problems(cfg + "\n" + curl_ok, rel)),
     ]
 
 
