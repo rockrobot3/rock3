@@ -131,6 +131,22 @@
   fi
   printf %s "$CTL_OUT" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
   echo "  PASS ota 拒绝路径"
+  # reboot 缺省拒（批1201）：这是全 CLI 面**最高危**的写命令，双重门（cfg(linux) 且
+  # env RR3_REBOOT_OK=1）的"缺省恒拒"此前只有单测，没有一次在真 deb 装机面 + 真套接字
+  # 上验过。容器里 rrd 由本步手工拉起（不带 RR3_REBOOT_OK），所以这一问必然被拒；
+  # 拒得不对（真重启 / 静默成功）就是最高危的假交付。
+  # 判据三件：退出码非 0；文案点名"未解锁"与解锁开关名（读的人不用翻代码）；
+  # rrd 日志必须有拒绝留痕——"有人敲过 reboot"本身是运维要看的事件。
+  if ctl_run reboot reboot; then
+    ctl_fail "⑨-b: reboot 竟被接受（缺省应恒拒；容器 rrd 未注入 RR3_REBOOT_OK）"
+  fi
+  printf %s "$CTL_OUT" | grep -q "未解锁" \
+    || ctl_fail "⑨-b: reboot 拒绝未点名解锁面：$(printf %s "$CTL_OUT" | head -2)"
+  printf %s "$CTL_OUT" | grep -q "RR3_REBOOT_OK" \
+    || ctl_fail "⑨-b: reboot 拒绝未点名解锁开关：$(printf %s "$CTL_OUT" | head -2)"
+  grep -q "ctl.reboot 被拒" /tmp/rrd-smoke.log \
+    || ctl_fail "⑨-b: reboot 被拒但 rrd 日志无留痕（尝试事件不可回溯）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
+  echo "  PASS reboot 缺省拒（点名双重门 + 日志留痕）"
 
   # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
   # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
