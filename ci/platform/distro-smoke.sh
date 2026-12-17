@@ -232,7 +232,7 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   # 判据本体只一份，两条宿主腿共用同一片段（机制与策略分离：本文件只管装与起）。
   . ci/platform/distro-smoke-reads.sh
 
-  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场且无契约占位，kill 后监督环自愈"
+  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场且无契约占位，kill 后监督环自愈、连崩到上限即停，rrd 停机无孤儿"
 ' | tee "$LOG" || exit $?
 
 # timing 回显 + 公开面（无 GITHUB_STEP_SUMMARY 时只回显）：读数是容器打到 stdout 的

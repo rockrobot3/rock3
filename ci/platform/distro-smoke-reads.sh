@@ -184,19 +184,64 @@
   fi
   echo "  PASS 监督环拉回 rr3-${sup_mod}（${RESTART_MS}ms），六模块全 running"
 
-  echo "== ⑨-e 停机面：rrd 退出后不得留下孤儿模块（下一次启动会叠成两套执行器）=="
+  echo "== ⑨-e 崩溃循环上限：连续崩到上限后必须停止自动拉起（防 fork 风暴）=="
+  # 为什么是安全项：模块反复崩溃时监督环若**不设上限**，退避表会把拉起变成持续
+  # fork——板子上出现"崩—拉—崩"的长期抖动，日志被刷爆、执行器反复初始化。
+  # 判据链：连崩到 `RR3_RESTART_FAILURE_CAP` 次 → 日志必须出现统一的「停止重启」
+  # 文案（含次数与上限）→ 之后 3s 内 spawn 计数不再增长（真的没再拉）。
+  # 退避用生产缺省（1000ms × 1/2/4/8）：**不改部署策略**，只让判据等够它。
+  # 连击是**跨轮累计**的（⑨-d 那次崩也算在 streak 里），所以不预设"再崩几次"——
+  # 一拍一拍崩，直到出现上限文案为止；不按固定次数写死（首版按 5 次写死，会在
+  # 第 4 拍就因模块不再回拉而误报）。
+  crash_name=$sup_name
+  crash_before=$(grep -c "spawn ${crash_name} pid=" /tmp/rrd-smoke.log || true)
+  crash_cap=""
+  crash_kills=0
+  for i in $(seq 1 8); do
+    crash_pid=""
+    for _ in $(seq 1 60); do
+      if grep -q "停止重启 ${crash_name}：连续崩溃" /tmp/rrd-smoke.log; then
+        crash_cap=1
+        break
+      fi
+      for p in /proc/[0-9]*; do
+        if [ "$(cat "$p/comm" 2>/dev/null || true)" = "$crash_name" ]; then
+          crash_pid=${p#/proc/}
+          break
+        fi
+      done
+      [ -n "$crash_pid" ] && break
+      sleep 0.25
+    done
+    [ -n "$crash_cap" ] && break
+    [ -n "$crash_pid" ] \
+      || ctl_fail "⑨-e: 第 ${i} 拍既没等到回拉也没等到上限文案（判据前件不成立）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
+    kill -KILL "$crash_pid" || ctl_fail "⑨-e: 第 ${i} 次 kill -KILL ${crash_name} 失败"
+    crash_kills=$((crash_kills + 1))
+  done
+  [ -n "$crash_cap" ] \
+    || ctl_fail "⑨-e: 连崩 ${crash_kills} 次后未出现「停止重启」（崩溃循环未被抑制，会持续 fork）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
+  crash_n1=$(grep -c "spawn ${crash_name} pid=" /tmp/rrd-smoke.log || true)
+  sleep 3
+  crash_n2=$(grep -c "spawn ${crash_name} pid=" /tmp/rrd-smoke.log || true)
+  [ "$crash_n1" = "$crash_n2" ] \
+    || ctl_fail "⑨-e: 达上限后仍被拉起（spawn ${crash_n1}→${crash_n2}，上限文案与行为不一致）"
+  echo "timing crashloop_kills=${crash_kills} crashloop_spawns=$((crash_n2 - crash_before)) ceiling_extra_spawns=0"
+  echo "  PASS 崩溃循环到上限即停（本段崩 ${crash_kills} 次），3s 内 spawn 无新增"
+
+  echo "== ⑨-f 停机面：rrd 退出后不得留下孤儿模块（下一次启动会叠成两套执行器）=="
   # 为什么是安全项而不是整洁项：模块是 rrd 的子进程，rrd 一死它们就是孤儿。若某个
   # 模块不自行退出，`systemctl restart rrd` 之后同一块板上就会有**两个 rr3-act**
   # 同时驱动舵机/继电器——这是执行器双写的直接来源，比"多了个进程"严重得多。
   # 判据：rrd 收到 TERM 后 10s 内退出；其后 10s 内 /proc 里不得再有 `rr3-*` 进程。
   t0=$(date +%s%3N)
-  kill -TERM "$RRDPID" 2>/dev/null || ctl_fail "⑨-e: 向 rrd（pid=${RRDPID}）发 TERM 失败"
+  kill -TERM "$RRDPID" 2>/dev/null || ctl_fail "⑨-f: 向 rrd（pid=${RRDPID}）发 TERM 失败"
   for _ in $(seq 1 40); do
     kill -0 "$RRDPID" 2>/dev/null || break
     sleep 0.25
   done
   kill -0 "$RRDPID" 2>/dev/null \
-    && ctl_fail "⑨-e: rrd 收到 TERM 后 10s 未退出（停机无响应，systemd 只能 SIGKILL）"
+    && ctl_fail "⑨-f: rrd 收到 TERM 后 10s 未退出（停机无响应，systemd 只能 SIGKILL）"
   left=""
   for _ in $(seq 1 40); do
     left=""
@@ -209,6 +254,6 @@
     sleep 0.25
   done
   [ -z "$left" ] \
-    || ctl_fail "⑨-e: rrd 退出 10s 后仍有模块进程存活（pid${left}）——重启会与新模块叠成两套执行器"
+    || ctl_fail "⑨-f: rrd 退出 10s 后仍有模块进程存活（pid${left}）——重启会与新模块叠成两套执行器"
   echo "timing stop_orphans_ms=$(( $(date +%s%3N) - t0 )) ceiling=20000"
   echo "  PASS rrd TERM 后退出且无孤儿模块"
