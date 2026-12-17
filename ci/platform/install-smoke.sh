@@ -84,16 +84,30 @@ drift_negative() {
   echo "::notice title=install-smoke-drift-neg::改一件 config 后漂移门判 DRIFT 并点名，还原后重回一致"
 }
 
+# 变体包夹具（批1174）：从现成 bundle 解包 → 改一处 → 重打包，打印坏包路径。
+# 三处共用（坏 rrd 回滚 / 结构缺件预检 / 首次安装失败），机制一份：
+#   variant_bundle <名> <包内相对路径> <bad|drop>
+variant_bundle() {
+  local name="$1" rel="$2" how="$3" d out top
+  d=$(mktemp -d "$WORK/var-$name.XXXXXX")
+  out="$WORK/variant-$name.tar.gz"
+  tar -xzf "$WORK/bundle.tar.gz" -C "$d"
+  top=$(basename "$(find "$d" -mindepth 1 -maxdepth 1 -type d)")
+  if [ "$how" = drop ]; then
+    rm -f "$d/$top/$rel"
+  else
+    printf 'not-an-elf\n' >"$d/$top/$rel"
+  fi
+  tar -C "$d" -czf "$out" "$top"
+  printf '%s\n' "$out"
+}
+
 # 回滚例：坏 rrd（非 ELF）能通过解包前检查，但起不来——install-bundle 必须回滚。
 # 判据：非 0 退出 + 点名回滚 + 装机树仍是上一版 + rrd 恢复 running。
 rollback_case() {
-  local bad="$WORK/bad.tar.gz" tmp top out rc=0 commit t0 attempt why notice
+  local bad out rc=0 commit t0 attempt why notice
   commit=$(git rev-parse --short=12 HEAD)
-  tmp=$(mktemp -d "$WORK/bad.XXXXXX")
-  tar -xzf "$WORK/bundle.tar.gz" -C "$tmp"
-  top=$(basename "$(find "$tmp" -mindepth 1 -maxdepth 1 -type d)")
-  printf 'not-an-elf\n' >"$tmp/$top/bin/rrd"
-  tar -C "$tmp" -czf "$bad" "$top"
+  bad=$(variant_bundle badrrd bin/rrd bad)
   t0=$(now_ms)
   out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$bad" 2>&1) || rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -127,12 +141,8 @@ rollback_case() {
 # 失败行点名缺件；防的是"坏包换来一次真实停机 + 回滚"。
 expect_pre_reject() {
   local label="$1" rm_rel="$2" needle="$3"
-  local bad="$WORK/malformed-$label.tar.gz" tmp top out rc=0 before after
-  tmp=$(mktemp -d "$WORK/malformed-$label.XXXXXX")
-  tar -xzf "$WORK/bundle.tar.gz" -C "$tmp"
-  top=$(basename "$(find "$tmp" -mindepth 1 -maxdepth 1 -type d)")
-  rm -f "$tmp/$top/$rm_rel"
-  tar -C "$tmp" -czf "$bad" "$top"
+  local bad out rc=0 before after
+  bad=$(variant_bundle "$label" "$rm_rel" drop)
   before=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
   out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$bad" 2>&1) || rc=$?
   if [ "$rc" -eq 0 ]; then
@@ -240,6 +250,33 @@ swap_fail_case() {
   echo "::notice title=install-smoke-swapfail::挂载点上的换树被 EBUSY 拒，树/二进制零改动且 rrd 已拉回（六模块 running）"
 }
 
+# 首次安装失败例（批1174）：装到一个**还不存在的安装根**（没有上一版树可回退），
+# 坏 rrd 让它停在启动那一步。判据：rc≠0、点名"首次安装失败且无上一版可回退"、
+# 新树已删除，且**机器原状态恢复**——/usr/bin 二进制逐字节还原、rrd 重新 active、
+# 六模块 running。脚本 stop 的是全局 rrd，所以"既有安装被杀"是这条路径的真实
+# 可用性面（不是测试造出来的），修复前的实现会留下半更新二进制 + 停机的服务。
+fresh_case() {
+  local root="$WORK/fresh/root" bad out rc=0 before after
+  as_root rm -rf "$WORK/fresh"
+  mkdir -p "$WORK/fresh"
+  bad=$(variant_bundle freshrrd bin/rrd bad)
+  before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$bad" "$root" 2>&1) || rc=$?
+  [ "$rc" -ne 0 ] || { printf '%s\n' "$out" >&2; die "首次安装失败例：坏包竟判成功"; }
+  grep -q '首次安装失败且无上一版可回退' <<<"$out" \
+    || { printf '%s\n' "$out" >&2; die "首次安装失败例：文案未点名无上一版（rc=${rc}）"; }
+  grep -q '新树已删除' <<<"$out" \
+    || { printf '%s\n' "$out" >&2; die "首次安装失败例：未声明新树已删除"; }
+  [ ! -e "$root" ] || die "首次安装失败例：${root} 仍在（新树未删除）"
+  grep -q '机器原状态已恢复' <<<"$out" \
+    || { printf '%s\n' "$out" >&2; die "首次安装失败例：未把机器拉回原状态（半更新态）"; }
+  after=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  [ "$before" = "$after" ] || die "首次安装失败例：/usr/bin/rrd 未还原（半更新态）"
+  as_root systemctl is-active --quiet rrd || die "首次安装失败例：rrd 未 active（既有安装被杀）"
+  wait_modules
+  echo "::notice title=install-smoke-freshfail::首次安装根上的坏包被拒：新树已删、二进制逐字节还原、rrd 已拉回（六模块 running）"
+}
+
 main() {
   preflight
   mkdir -p "$WORK"
@@ -256,9 +293,10 @@ main() {
   drift_negative
   malformed_case
   rollback_case
+  fresh_case
   swap_fail_case
   report_timing
-  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；换树失败后 rrd 已拉回"
+  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；换树失败后 rrd 已拉回"
 }
 
 main "$@"
