@@ -81,6 +81,44 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   PAY=/tmp/rr3-payload
   rr3_payload_assemble "$PAY" "$REL" "$MODS"
 
+  echo "== ③-b 打包器形制拒路（用法错必须退出码 2，且点名写了哪一处）=="
+  # 为什么在这里：rr3-pack 是发行版制品的**唯一**出包口，而它的形制面（未知选项 /
+  # 出口互斥 / 必给项 / 装配单路径口径）此前只有单测。现场敲错一处就可能把 deb 出到
+  # 错位置、或拿错装配单出包——出包器静默接受拼错的参数是最贵的错误（包本身是绿）。
+  # 用法错以 2 退出是脚本可分派的契约（1 = 运行期失败），两码混用等于丢掉分派面。
+  pack_reject() { # 名称 地标 参数…
+    local name=$1 want=$2 rc=0
+    shift 2
+    pack_out=$(/tmp/rr3-target/release/rr3-pack "$@" 2>&1) || rc=$?
+    if [ "$rc" -ne 2 ]; then
+      echo "FAIL ③-b: ${name} 退出码应为 2（实得 ${rc}）：${pack_out:0:300}"
+      exit 1
+    fi
+    if ! printf %s "$pack_out" | grep -qF -- "$want"; then
+      echo "FAIL ③-b: ${name} 未点名 [${want}]：${pack_out:0:300}"
+      exit 1
+    fi
+    echo "  PASS ${name}"
+  }
+  pack_reject unknown_opt "未知选项 --bogus" --bogus
+  pack_reject out_conflict "--out 与 --install-root 互斥" \
+    --payload "$PAY" --repo /work --out /tmp/x.deb --install-root /tmp/xroot
+  pack_reject missing_req "--payload/--repo 必给" --out /tmp/x.deb
+  # 装配单路径口径：换板只改装配单，所以 --profile 必须是仓根相对路径；给绝对路径
+  # 等于把部署真值搬到仓外，打包器必须当场拒（否则 staging 会按错档装配）。
+  pack_reject profile_form "须给仓根相对装配单路径" \
+    --payload "$PAY" --repo /work --out /tmp/x.deb --profile /etc/passwd
+  # 拒路必须**零副作用**：四例都在出包之前退，deb 与目标根都不该被创建。
+  for p in /tmp/x.deb /tmp/xroot; do
+    if [ -e "$p" ]; then
+      echo "FAIL ③-b: 形制拒路留下了产物 ${p}（应为零副作用）"
+      exit 1
+    fi
+  done
+  # 计数字进 timing 面（job 日志匿名 403）：注解可回读"这四例真的跑了"，
+  # 而不是只看作业绿——绿也可能来自用例被误删。
+  echo "timing pack_reject_cases=4"
+
   echo "== ④ rr3-pack 出 deb 并安装 =="
   ARCH=$(dpkg --print-architecture)
   VER="${RR3_DEB_VERSION:-$(cat VERSION)}"
