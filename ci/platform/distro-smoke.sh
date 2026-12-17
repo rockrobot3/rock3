@@ -227,7 +227,7 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   test -f /var/lib/rockrobot3/counters.json
   grep -q "\"boots\"" /var/lib/rockrobot3/counters.json
 
-  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 一条拒路；此前只有 status 进过流水线）=="
+  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 一条拒路；每个读口带时延上限，批1176）=="
   # 为什么在这里：rr3-ctl 是现场排障的唯一入口（日志/接线/契约都靠它读），但 CI 里
   # 只有 status 有过一次现场——其余子命令的命令行解析、帧往返与渲染器坏了，要到板上
   # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
@@ -238,17 +238,35 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
     echo "FAIL ${1}"
     exit 1
   }
+  # 读面时延上限（批1176）：七个读口此前只有 status 有 rtt 判据，其余"内容对就算过"——
+  # 读面退化到百 ms 级（装配快照全量扫描、契约账遍历变慢）不会让任何断言变红，只会
+  # 让现场排障变卡。上限与 status 同量级（1000ms）：只拦病态回归，不拦正常抖动；
+  # 超限点名到**具体子命令**，直接回答"卡在哪条读口"。
+  CTL_CEIL_MS=1000
+  READ_MAX_MS=0
+  READ_MAX_CMD=""
   ctl_hit() { # 名称 地标 子命令…
-    local name=$1 want=$2 out
+    local name=$1 want=$2 out t0 ms
     shift 2
+    t0=$(date +%s%3N)
     if ! out=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1); then
       ctl_fail "⑨-b: ${name} 退出非零：$(printf %s "$out" | head -3)"
+    fi
+    ms=$(( $(date +%s%3N) - t0 ))
+    # 逐条读数只进 stdout 与 FAIL 文案（notice 要简洁）；汇总行才落 timing 文件。
+    echo "timing read_${name}_ms=${ms} ceiling=${CTL_CEIL_MS}"
+    if [ "$ms" -gt "$CTL_CEIL_MS" ]; then
+      ctl_fail "⑨-b: ${name} 往返 ${ms}ms 超过上限 ${CTL_CEIL_MS}ms（读面卡顿）"
+    fi
+    if [ "$ms" -gt "$READ_MAX_MS" ]; then
+      READ_MAX_MS=$ms
+      READ_MAX_CMD=$name
     fi
     printf %s "$out" >"/tmp/ctl-${name}.out"
     if ! printf %s "$out" | grep -q "$want"; then
       ctl_fail "⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$out" | head -3)"
     fi
-    echo "  PASS ${name}"
+    echo "  PASS ${name}（${ms}ms）"
   }
   printf %s "$STATUS_OUT" >/tmp/ctl-status.out
   ctl_hit health PHASE health
@@ -276,6 +294,11 @@ docker run --rm -v "$(pwd)":/work -w /work -v "$SUM_FILE:/tmp/rr3-timing" "$IMAG
   fi
   printf %s "$out" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$out" | head -2)"
   echo "  PASS ota 拒绝路径"
+
+  # 读面时延汇总（批1176）：五个结构化读口 + 两条直读命令的最大值单独一行，发版回执
+  # 可直接引用；值落到注解面（job 日志匿名 403），无需登 runner。
+  echo "timing read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}"
+  echo "read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}" >>/tmp/rr3-timing
 
   echo "== ⑨-c 读面契约：表格里不得出现缺字段占位 ?（rrd 应答 ↔ CLI 读面的类型漂移探测器）=="
   # 为什么用 ?：CLI 的 cell/cell_bool 把"缺字段或类型不符"统一渲染成 ?（与数字口径
