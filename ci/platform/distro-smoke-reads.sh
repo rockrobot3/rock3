@@ -88,6 +88,26 @@
   printf %s "$CTL_OUT" | grep -q "二选一" \
     || ctl_fail "⑨-b: logs 同给两源未点名二选一：$(printf %s "$CTL_OUT" | head -2)"
   echo "  PASS logs 名门两拒路"
+  # 形制与命令名拒路（批1196）：名门只挡"模块名写错"，另外三类手误各有各的现场——
+  # 命令名打错、给只读子命令多塞参数、`logs` 把模块名当位置参敲。三者都必须非零退出
+  # 并**点名**是哪种手误；静默接受等于让人对着空输出或旧数据下结论。
+  # 判据共用一个 helper（拒绝 + 地标），地标取 CLI 文案里最稳定的那段中文。
+  ctl_reject() { # 名称 地标 子命令…
+    local name=$1 want=$2 rc=0
+    shift 2
+    ctl_run "$name" "$@" || rc=$?
+    [ "$rc" -gt 0 ] || ctl_fail "⑨-b: ${name} 竟被接受（应 fail-closed）"
+    printf %s "$CTL_OUT" | grep -qF -- "$want" \
+      || ctl_fail "⑨-b: ${name} 未点名 [${want}]：$(printf %s "$CTL_OUT" | head -2)"
+    echo "  PASS ${name}"
+  }
+  ctl_reject cmd_unknown "未知命令" bogus
+  # 打错命令名时还必须列出可用项——只说"未知命令"等于让人去翻文档。
+  printf %s "$CTL_OUT" | grep -q "可用：" \
+    || ctl_fail "⑨-b: 未知命令未列出可用项：$(printf %s "$CTL_OUT" | head -2)"
+  ctl_reject logs_noarg "只认 --unit <name> 或 --file" logs --unit
+  ctl_reject logs_shape "只认 --unit <name> 或 --file" logs rr3-act
+  ctl_reject cmd_extra "不接受参数" status --verbose
   # wiring/contracts 的判据账必须读得出来且无失败：装配快照与契约面在发行版档上自相
   # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
   # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
