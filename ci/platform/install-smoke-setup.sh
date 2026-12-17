@@ -171,6 +171,24 @@ bind_off() { # <目录>
     || die "挂载点卸载失败（残留 $1）"
 }
 
+# 用例小结（批1183）：GitHub 每个 step 的注解有**上限 10 条**，逐例一条 notice 会被
+# 静默截掉——本批实证：第 11/12 条的 robin / swapfail 在 annotations API 里根本不存在
+# （"写进注解"不等于"读得到"）。改为逐例记账、末尾一条汇总，超长按 900 字符截断：
+# 宁可少一条注解，不可静默丢现场。
+CASES=()
+case_add() { CASES+=("$1"); }
+report_cases() {
+  local line
+  if [ "${#CASES[@]}" -eq 0 ]; then
+    return 0
+  fi
+  line=$(printf '%s；' "${CASES[@]}")
+  line=${line%；}
+  echo "== 用例小结（${#CASES[@]} 例）=="
+  printf '%s\n' "$line"
+  echo "::notice title=install-smoke-cases::${line:0:900}"
+}
+
 # 失败用例的断言骨架（批1183）：rc 必须非零 + 期望片段逐个命中；失败时把安装器原文
 # 整段回显（注解之外的现场就在这里）。标签由调用方给，片段是策略。
 assert_failed() { # <标签> <rc> <原文> <片段…>
@@ -261,7 +279,7 @@ start_unit() {
   BOOT_MS=$(( $(now_ms) - t0 ))
   tt_ceiling boot_systemd "$BOOT_MS" "$BOOT_CEIL_MS"
   echo "     unit active，全模块 running（boot ${BOOT_MS}ms / 上限 ${BOOT_CEIL_MS}ms）"
-  echo "::notice title=install-smoke-systemd::deb 装机 + systemd unit 拉起成立，全模块 running（boot=${BOOT_MS}ms/上限 ${BOOT_CEIL_MS}ms）"
+  case_add "deb+unit boot=${BOOT_MS}ms"
 }
 
 # 版本化 bundle：真出包（仓内 profile 原样 linux，不做任何改写）+ A10 契约复核。
@@ -291,7 +309,7 @@ install_bundle() {
   SWAP_MS=$(( $(now_ms) - t0 ))
   tt_ceiling bundle_swap "$SWAP_MS" "$SWAP_CEIL_MS"
   phases=$(install_phases "$out" || true)
-  echo "::notice title=install-smoke-bundle::换树成功 commit=${commit}，全模块 running（窗口=${SWAP_MS}ms/上限 ${SWAP_CEIL_MS}ms${phases:+；$phases}）"
+  case_add "换树 swap=${SWAP_MS}ms${phases:+（${phases}）}"
 }
 
 # 装机面漂移门的单次调用（正例与负例共用同一条命令，避免两处各写一套参数）。

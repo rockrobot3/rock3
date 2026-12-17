@@ -63,7 +63,7 @@ verify_install() {
   printf '%s\n' "$out" | tail -3
   grep -q '结论：装机面.*与仓内一致' <<<"$out" \
     || die "装机面漂移门未给出「与仓内一致」结论"
-  echo "::notice title=install-smoke-drift::真包换树后装机面漂移门判一致（仓/装机逐字节）"
+  case_add "漂移门 正例一致"
 }
 
 # 漂移门负例（批222）：在真装机树上改一件 config，门必须判 DRIFT 并点名；还原后
@@ -81,7 +81,7 @@ drift_negative() {
   grep -q '^DRIFT rock3-modules/rr3-sense/config.toml' <<<"$out" \
     || die "漂移门未点名被改的 config（DRIFT 行缺席）"
   drift_probe >/dev/null || die "还原 config 后漂移门仍判红"
-  echo "::notice title=install-smoke-drift-neg::改一件 config 后漂移门判 DRIFT 并点名，还原后重回一致"
+  case_add "漂移门 负例 DRIFT"
 }
 
 # 变体包夹具（批1174）：从现成 bundle 解包 → 改一处 → 重打包，打印坏包路径。
@@ -105,7 +105,7 @@ variant_bundle() {
 # 回滚例：坏 rrd（非 ELF）能通过解包前检查，但起不来——install-bundle 必须回滚。
 # 判据：非 0 退出 + 点名回滚 + 装机树仍是上一版 + rrd 恢复 running。
 rollback_case() {
-  local bad out rc=0 commit t0 attempt why notice
+  local bad out rc=0 commit t0 attempt why
   commit=$(git rev-parse --short=12 HEAD)
   bad=$(variant_bundle badrrd bin/rrd bad)
   t0=$(now_ms)
@@ -129,12 +129,11 @@ rollback_case() {
   tt_ceiling rollback "$ROLLBACK_MS" "$ROLLBACK_CEIL_MS"
   attempt=$(grep -o '本次尝试 [0-9]*ms' <<<"$out" | tail -1 || true)
   # 失败原因进公开面（批272）：job 日志匿名 403，注解是唯一可读通道；原因只在日志里
-  # 等于公开面仍不可归因。
+  # 等于公开面仍不可归因。逐例只记短行（批1183：注解有 10 条上限，末尾统一汇总）。
   why=$(grep -oE '原因：[^；]*' <<<"$out" | tail -1 || true)
   echo "     回滚证据：rc=${rc}，$(grep '已回滚' <<<"$out" | tail -1)"
-  notice="::notice title=install-smoke-rollback::坏包回滚成立 rc=${rc}（树与二进制已回上一版，全模块 running，恢复=${ROLLBACK_MS}ms/上限 ${ROLLBACK_CEIL_MS}ms${attempt:+；$attempt}${why:+；$why}）"
-  grep -q '原因：' <<<"$notice" || die "回滚 notice 未带失败原因（公开面不可归因）"
-  echo "$notice"
+  [ -n "$why" ] || die "回滚行未带失败原因（公开面不可归因）"
+  case_add "回滚=${ROLLBACK_MS}ms（${attempt:+${attempt}；}${why}）"
 }
 
 # 坏包预检例（批309/311）：结构缺件必须在停 rrd **之前**被拒——整机不停机、树不变，
@@ -154,7 +153,7 @@ expect_pre_reject() {
   after=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
   [ "$before" = "$after" ] || die "坏包被拒后装机树却变了（${before} → ${after}）"
   as_root systemctl is-active --quiet rrd || die "坏包被拒后 rrd 不再 active（停机副作用）"
-  echo "::notice title=install-smoke-malformed::${label}：在停 rrd 前被拒（rc=${rc}），树与 unit 未变"
+  case_add "预检 ${label} 拒绝"
 }
 
 malformed_case() {
@@ -176,7 +175,7 @@ journal_case() {
     || die "journald drop-in 缺 SystemMaxUse（无上界防吃满盘）"
   as_root journalctl -u rrd --no-pager -n 5 2>/dev/null | grep -q . \
     || die "journalctl 读不到 rrd 单元行（持久化未接管本机单元日志）"
-  echo "::notice title=install-smoke-journal::journald 持久化三件在场（目录/drop-in/单元行可读），掉电可回溯"
+  case_add "journald 持久化三件"
 }
 
 # 崩溃快照例（批925，#32 发行版轨 C 对称）：kill -KILL rrd → systemd Restart
@@ -210,7 +209,7 @@ crash_snapshot_case() {
   done
   as_root systemctl is-active --quiet rrd || die "restart 后 rrd 未 active"
   wait_modules
-  echo "::notice title=install-smoke-crash::kill 快照落盘 + stop 零快照两向成立（C 对称，真装机面）"
+  case_add "kill 快照 / stop 零快照"
 }
 
 # 换树失败例（批1173）：装机根是挂载点（真板上常是独立分区）时，rename 第一步
@@ -234,7 +233,7 @@ swap_fail_case() {
   assert_failed "换树失败例" "$rc" "$out" \
     '旧树换位失败' '装机树与二进制均未改动' 'rrd 已恢复 active'
   assert_untouched "换树失败例" "$commit" "$before"
-  echo "::notice title=install-smoke-swapfail::挂载点上的换树被 EBUSY 拒，树/二进制零改动且 rrd 已拉回（六模块 running）"
+  case_add "换树失败→已拉回"
 }
 
 # 首次安装失败例（批1174）：装到一个**还不存在的安装根**（没有上一版树可回退），
@@ -254,7 +253,7 @@ fresh_case() {
     '首次安装失败且无上一版可回退' '新树已删除' '机器原状态已恢复'
   [ ! -e "$root" ] || die "首次安装失败例：${root} 仍在（新树未删除）"
   assert_untouched "首次安装失败例" "$commit" "$before"
-  echo "::notice title=install-smoke-freshfail::首次安装根上的坏包被拒：新树已删、二进制逐字节还原、rrd 已拉回（六模块 running）"
+  case_add "首次安装失败→已还原"
 }
 
 # 二进制安装位不可写例（批1182）：板侧 /usr 只读或介质故障时，`install` 在**二进制
@@ -275,7 +274,7 @@ readonly_bin_case() {
   assert_failed "只读二进制位" "$rc" "$out" \
     '二进制 rrd 安装失败' '已回滚到上一版' '二进制还原失败 3 件'
   assert_untouched "只读二进制位" "$commit" "$before"
-  echo "::notice title=install-smoke-robin::二进制位只读时在替换处失败：树与 /usr/bin 零改动，还原失败已记账，rrd 已拉回（六模块 running）"
+  case_add "只读二进制位→记账+拉回"
 }
 
 main() {
@@ -297,6 +296,7 @@ main() {
   fresh_case
   readonly_bin_case
   swap_fail_case
+  report_cases
   report_timing
   echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；首次安装失败后机器原状态已恢复；二进制位只读时零改动且 rrd 拉回；换树失败后 rrd 已拉回"
 }
