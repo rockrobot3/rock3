@@ -3,10 +3,13 @@
 # 装机器正例（批217）：真 deb → systemd 起 rrd（sim 档）→ 版本化 bundle 换树 → 回滚。
 #
 # 为什么需要它：distro-smoke 在容器里直接跑 rrd（容器没有 systemd），platforms 的
-# 装机器只验"干净机拒绝"；install-bundle.sh 的**成功换树**与**失败回滚**两条路径
-# 此前没有任何流水线执行过——它们是 RK3566 distro 快路轨的唯一落地方式，坏了要等
-# 真板才发现。GitHub hosted runner 是带 systemd 的 VM，本检查因此装真 deb、由
-# unit 拉起 rrd，再以真 unit 跑 bundle 换树与坏包回滚。
+# 装机器只验"干净机拒绝"；install-bundle.sh 的**成功换树**、**失败回滚**与
+# **换树失败**（批1173：装机根是挂载点时 rename 被 EBUSY 拒）三条路径此前没有
+# 任何流水线执行过——它们是 RK3566 distro 快路轨的唯一落地方式，坏了要等真板
+# 才发现。GitHub hosted runner 是带 systemd 的 VM，本检查因此装真 deb、由
+# unit 拉起 rrd，再以真 unit 跑 bundle 换树、坏包回滚与挂载点换树失败。
+# 安装失败的分级判据一致：**任何失败都不能让机器变哑**（树/二进制零改动且 rrd
+# 被拉回旧版），只有"首次安装失败且无上一版"才允许停服务。
 #
 # 部署真值零改：仓内 rock3-profiles/variants/distro.toml 是 hal_backend=linux（真板语义），CI 机
 # 没有硬件面。装配单是部署数据，本脚本只在 /etc 铺一份 sim 部署副本、以 unit
@@ -200,6 +203,43 @@ crash_snapshot_case() {
   echo "::notice title=install-smoke-crash::kill 快照落盘 + stop 零快照两向成立（C 对称，真装机面）"
 }
 
+# 换树失败例（批1173）：装机根是挂载点（真板上常是独立分区）时，rename 第一步
+# 就 EBUSY——这条分支此前没有任何流水线执行过，而它一旦走错（交给 ERR trap 裸退）
+# 机器人就停在"树完好、服务不起"的哑状态。判据：rc=1、原因点名"旧树换位失败"、
+# 树与 /usr/bin 二进制逐字节未动、rrd 被重新拉起且六模块 running。
+# 注入手段是 OS 级而非桩：把复制出来的假装机根自 bind 成挂载点，让 rename 必然
+# 被内核拒——与真板"安装根独立分区"同一条失败面。
+swap_fail_case() {
+  local fake="$WORK/swapfail" out rc=0 commit before after
+  as_root rm -rf "$fake"
+  as_root mkdir -p "$fake/root"
+  as_root cp -a "$ROOT/." "$fake/root/"
+  as_root mount --bind "$fake/root" "$fake/root" \
+    || die "换树失败例：bind 挂载失败（注入面不可用，判据无法成立）"
+  commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
+  # 基线取**装机位**二进制（/usr/bin/rrd）：失败发生在二进制替换之前，它必须逐字节不变。
+  before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh \
+    "$WORK/bundle.tar.gz" "$fake/root" 2>&1) || rc=$?
+  # 卸载必须在断言之前（失败也要先还宿主原状）：忙则退到惰性卸载。
+  as_root umount "$fake/root" 2>/dev/null \
+    || as_root umount -l "$fake/root" 2>/dev/null \
+    || die "换树失败例：挂载点卸载失败（残留 ${fake}/root）"
+  [ "$rc" -ne 0 ] || { printf '%s\n' "$out" >&2; die "换树失败例：rename 失败竟判成功"; }
+  grep -q '旧树换位失败' <<<"$out" \
+    || { printf '%s\n' "$out" >&2; die "换树失败例：原因未点名（rc=${rc}）"; }
+  grep -q '装机树与二进制均未改动' <<<"$out" \
+    || { printf '%s\n' "$out" >&2; die "换树失败例：未声明树/二进制未改动"; }
+  grep -q 'rrd 已恢复 active' <<<"$out" \
+    || { printf '%s\n' "$out" >&2; die "换树失败例：失败后没把 rrd 拉回（安装失败即哑）"; }
+  [ "$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")" = "$commit" ] \
+    || die "换树失败例：真装机树被改动"
+  after=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  [ "$before" = "$after" ] || die "换树失败例：/usr/bin/rrd 被改动（应为零改动）"
+  wait_modules
+  echo "::notice title=install-smoke-swapfail::挂载点上的换树被 EBUSY 拒，树/二进制零改动且 rrd 已拉回（六模块 running）"
+}
+
 main() {
   preflight
   mkdir -p "$WORK"
@@ -216,8 +256,9 @@ main() {
   drift_negative
   malformed_case
   rollback_case
+  swap_fail_case
   report_timing
-  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功"
+  echo "PASS  装机器正例：deb→systemd 全模块 running；真包换树成功且装机面无漂移；坏包预检拒绝且机器未停机；坏包回滚成功；换树失败后 rrd 已拉回"
 }
 
 main "$@"
