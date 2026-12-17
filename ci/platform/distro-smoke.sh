@@ -20,15 +20,26 @@ IMAGE="rust:bookworm"
 # 容器把 timing 行写进挂载的小文件，结束后再落到 GITHUB_STEP_SUMMARY（未设置则只刷 stdout）。
 SUM_FILE=$(mktemp "${TMPDIR:-/tmp}/rr3-distro-timing.XXXXXX")
 trap 'rm -f "$SUM_FILE"' EXIT
-# 镜像先显式拉一次（批1168）：docker run 的隐式拉取失败只剩一句 exit code，把
-# "docker.io 限流/网络"这类外部原因与脚本缺陷混在一起（2026-12-17 实证：三线同时红在
-# `auth.docker.io/token: 429 Too Many Requests`，注解里只有 setup 步骤名）。显式拉取把
-# "镜像不可得"单独点名，并对 429 给出"外部原因、稍后复跑"的处置提示。
-if ! pull_out=$(docker pull -q "$IMAGE" 2>&1); then
-  echo "::error title=distro-smoke-image::镜像拉取失败（${IMAGE}）：$(printf %s "$pull_out" | tail -2 | tr "\n" " " | cut -c1-500)"
+# 镜像先显式拉一次（批1168/1170）：docker run 的隐式拉取失败只剩一句 exit code，把
+# "docker.io 限流/鉴权/网络"这类外部原因与脚本缺陷混在一起（2026-12-17 实证：三线同时
+# 红在 `auth.docker.io/token: 429` 与 `authentication required`，注解里只有 setup 步骤
+# 名）。显式拉取把"镜像不可得"单独点名；再做**有界重试**（3 次，5/15s 退避）——
+# docker.io 的瞬时拒绝用重试跨过，真缺镜像/真写错名仍会红，不掩盖缺陷。
+pull_try=0
+while :; do
+  pull_out=$(docker pull -q "$IMAGE" 2>&1) && break
+  pull_try=$((pull_try + 1))
+  [ "$pull_try" -lt 3 ] || break
+  case "$pull_try" in
+  1) sleep 5 ;;
+  *) sleep 15 ;;
+  esac
+done
+if [ "$pull_try" -ge 3 ]; then
+  echo "::error title=distro-smoke-image::镜像拉取失败（${IMAGE}，已试 ${pull_try} 次）：$(printf %s "$pull_out" | tail -2 | tr "\n" " " | cut -c1-500)"
   case "$pull_out" in
-  *429* | *"Too Many Requests"*)
-    echo "::notice title=distro-smoke-image::docker.io 限流（429）：外部原因，与本仓改动无关，稍后复跑即可"
+  *429* | *"Too Many Requests"* | *"authentication required"*)
+    echo "::notice title=distro-smoke-image::docker.io 侧拒绝（限流/鉴权）：外部原因，与本仓改动无关，稍后复跑即可"
     ;;
   esac
   exit 1
