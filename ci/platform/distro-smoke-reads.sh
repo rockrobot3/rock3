@@ -193,7 +193,14 @@
   if grep -q "拒绝" /tmp/rrd-smoke.log; then
     ctl_fail "⑨-d: 自愈路径出现「拒绝」（模块回来了但不可用）：$(grep "拒绝" /tmp/rrd-smoke.log | tail -2 | tr "\n" " ")"
   fi
-  echo "  PASS 监督环拉回 rr3-${sup_mod}（${RESTART_MS}ms），六模块全 running"
+  # 反向自证（批1191）：健康态的 EXHAUSTED 必须是 no——否则"到上限会标 yes"的正例
+  # 可能只是渲染器写死，判据等于没判。两向都验，列才有意义。
+  heal_row=$(/usr/bin/rr3-ctl --bus-path "$SOCK" health 2>/dev/null | grep -E "^${sup_name}[[:space:]]" | head -1)
+  [ -n "$heal_row" ] || ctl_fail "⑨-d: health 表里没有 ${sup_name} 的行（EXHAUSTED 列无从核对）"
+  case "$heal_row" in
+  *yes*) ctl_fail "⑨-d: 健康态 health 却标 EXHAUSTED=yes（列不可信）：$(echo "$heal_row" | cut -c1-200)" ;;
+  esac
+  echo "  PASS 监督环拉回 rr3-${sup_mod}（${RESTART_MS}ms），六模块全 running，EXHAUSTED=no"
 
   echo "== ⑨-e 崩溃循环上限：连续崩到上限后必须停止自动拉起（防 fork 风暴）=="
   # 为什么是安全项：模块反复崩溃时监督环若**不设上限**，退避表会把拉起变成持续
@@ -232,8 +239,19 @@
   crash_n2=$(grep -c "spawn ${crash_name} pid=" /tmp/rrd-smoke.log || true)
   [ "$crash_n1" = "$crash_n2" ] \
     || ctl_fail "⑨-e: 达上限后仍被拉起（spawn ${crash_n1}→${crash_n2}，上限文案与行为不一致）"
+  # 运维可见面（批1191）：上限一旦生效，`rr3-ctl health` 的 EXHAUSTED 列必须是 yes。
+  # 只判日志等于"rrd 知道了但现场看不到"——现场只有 rr3-ctl 一条读口，看得见才叫可归因。
+  crash_health=$(/usr/bin/rr3-ctl --bus-path "$SOCK" health 2>&1) \
+    || ctl_fail "⑨-e: 上限后 health 读取失败：$(echo "$crash_health" | head -3)"
+  crash_row=$(echo "$crash_health" | grep -E "^${crash_name}[[:space:]]" | head -1)
+  [ -n "$crash_row" ] \
+    || ctl_fail "⑨-e: health 表里没有 ${crash_name} 的行（运维读不到它的终态）：$(echo "$crash_health" | head -4 | tr "\n" " ")"
+  case "$crash_row" in
+  *yes*) : ;;
+  *) ctl_fail "⑨-e: health 未把 ${crash_name} 标成 EXHAUSTED（现场看不出为什么不再拉起）：$(echo "$crash_row" | cut -c1-200)" ;;
+  esac
   echo "timing crashloop_kills=${crash_kills} crashloop_spawns=$((crash_n2 - crash_before)) ceiling_extra_spawns=0"
-  echo "  PASS 崩溃循环到上限即停（本段崩 ${crash_kills} 次），3s 内 spawn 无新增"
+  echo "  PASS 崩溃循环到上限即停（本段崩 ${crash_kills} 次），3s 内 spawn 无新增，health 标 EXHAUSTED"
 
   echo "== ⑨-f 停机面：rrd 退出后不得留下孤儿模块（下一次启动会叠成两套执行器）=="
   # 为什么是安全项而不是整洁项：模块是 rrd 的子进程，rrd 一死它们就是孤儿。若某个
