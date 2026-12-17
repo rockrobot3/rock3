@@ -268,9 +268,9 @@ readonly_bin_case() {
   bind_on "$bin" ro
   commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
   before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
-  export RR3_INSTALL_BIN="$bin"
-  out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$WORK/bundle.tar.gz" 2>&1) || rc=$?
-  unset RR3_INSTALL_BIN
+  # 环境经 sudo 会丢（env_reset）：用 `env` 显式带上，才能让安装器读到只读安装位。
+  out=$(as_root env RR3_INSTALL_BIN="$bin" bash rock3-tools/deploy/install-bundle.sh \
+    "$WORK/bundle.tar.gz" 2>&1) || rc=$?
   bind_off "$bin"
   assert_failed "只读二进制位" "$rc" "$out" \
     '二进制 rrd 安装失败' '已回滚到上一版' '二进制还原失败 3 件'

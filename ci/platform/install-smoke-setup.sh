@@ -156,6 +156,12 @@ bind_on() { # <目录> [ro]
   as_root mount --bind "$1" "$1" || die "bind 挂载失败（注入面不可用）：$1"
   if [ "${2:-}" = ro ]; then
     as_root mount -o remount,ro,bind "$1" || die "remount ro 失败（注入面不可用）：$1"
+    # 只读必须**实证**（批1182 首跑教训）：remount 退出 0 但未生效时，后面的用例会
+    # 在可写目录上"成功"，把判据变成空跑——探针写不进去才算真只读。
+    if as_root touch "$1/.rr3-ro-probe" 2>/dev/null; then
+      as_root rm -f "$1/.rr3-ro-probe" || true
+      die "只读挂载未生效（注入面不可信）：$1"
+    fi
   fi
 }
 
