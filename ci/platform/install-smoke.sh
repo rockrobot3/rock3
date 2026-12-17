@@ -310,6 +310,40 @@ profile_pin_case() {
   case_add "装配单在包内 正/负例"
 }
 
+# 无 unit 前置门例（批1194）：干净机上"先 bundle 后 deb"是最常见的误操作，安装器的
+# 第一条 fail-closed 判据（`未找到已装 rrd.service` → 先装 deb 铺 base 层）在流水线里
+# 从未执行过。本例把 unit **与它的 drop-in 目录**一并临时移开再 daemon-reload（进程仍
+# 活着，服务不受影响）——只移 unit 不够：drop-in 里也有 ExecStart，`systemctl cat` 若还
+# 读得到它，安装器就会以为 unit 在位。断言安装器**在动树之前**点名拒绝；随后恢复并
+# 复核 rrd 仍 active、树与二进制零改动。
+no_unit_case() {
+  local unit=/usr/lib/systemd/system/rrd.service
+  local drop=/etc/systemd/system/rrd.service.d
+  local out rc=0 commit before pid
+  commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
+  before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  pid=$(as_root systemctl show -p MainPID --value rrd)
+  [ -n "$pid" ] && [ "$pid" != "0" ] || die "无 unit 例：取不到 rrd MainPID（前件不成立）"
+  as_root test -f "$unit" || die "无 unit 例：${unit} 不在（前件不成立）"
+  as_root mv "$unit" "$unit.ci-hidden"
+  if as_root test -d "$drop"; then as_root mv "$drop" "$drop.ci-hidden"; fi
+  as_root systemctl daemon-reload
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  as_root mv "$unit.ci-hidden" "$unit"
+  if as_root test -d "$drop.ci-hidden"; then as_root mv "$drop.ci-hidden" "$drop"; fi
+  as_root systemctl daemon-reload
+  assert_failed "无 unit 前置门" "$rc" "$out" '未找到已装 rrd.service' '再换树'
+  [ "$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")" = "$commit" ] \
+    || die "无 unit 例：装机树被改动（判据本应在动树之前拒）"
+  [ "$(sha256sum /usr/bin/rrd | cut -d' ' -f1)" = "$before" ] \
+    || die "无 unit 例：/usr/bin/rrd 被改动（判据本应在动树之前拒）"
+  kill -0 "$pid" 2>/dev/null \
+    || die "无 unit 例：rrd 进程（pid=${pid}）被带走——判据不得动服务"
+  as_root systemctl is-active --quiet rrd \
+    || die "无 unit 例：恢复 unit 后 rrd 不 active（后续用例的装机面已被污染）"
+  case_add "无 unit 前置门→拒"
+}
+
 # 二进制安装位不可写例（批1182）：板侧 /usr 只读或介质故障时，`install` 在**二进制
 # 替换**处就失败。这条分支此前零覆盖，而旧行为是"回滚自己也崩在还原里、rrd 停在
 # 停机态"——变更根本没发生，服务却哑了。注入面用只读 bind 挂载（普通 0555 目录挡不住
@@ -350,6 +384,7 @@ main() {
   fresh_case
   check_only_case
   profile_pin_case
+  no_unit_case
   readonly_bin_case
   swap_fail_case
   report_cases
