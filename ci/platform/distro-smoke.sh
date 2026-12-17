@@ -228,115 +228,11 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   test -f /var/lib/rockrobot3/counters.json
   grep -q "\"boots\"" /var/lib/rockrobot3/counters.json
 
-  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 一条拒路；每个读口带时延上限，批1176）=="
-  # 为什么在这里：rr3-ctl 是现场排障的唯一入口（日志/接线/契约都靠它读），但 CI 里
-  # 只有 status 有过一次现场——其余子命令的命令行解析、帧往返与渲染器坏了，要到板上
-  # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
-  # 设计取舍：reboot 不跑（缺省拒但解锁面在装机环境，真跑有重启容器的风险），tail 不跑
-  # （注册型观察者要事件面，属另一套机制，sim 面无稳定事件源）。
-  # 失败行同时带 rrd 日志末段（批1177 首跑教训）：读面失败常是 rrd 侧拒因/断链，
-  # 而拒因只在 daemon 日志里；注解是唯一匿名通道，不并进去等于下一轮还得手工翻日志。
-  ctl_fail() { # <消息>：注解（含现场）+ FAIL 行 + 退出
-    echo "::error title=distro-smoke-ctl::${1:0:600}；rrd 日志末 3 行：$(tail -3 /tmp/rrd-smoke.log 2>/dev/null | tr "\n" " " | cut -c1-200)"
-    echo "FAIL ${1}"
-    exit 1
-  }
-  # 读面时延上限（批1176）：七个读口此前只有 status 有 rtt 判据，其余"内容对就算过"——
-  # 读面退化到百 ms 级（装配快照全量扫描、契约账遍历变慢）不会让任何断言变红，只会
-  # 让现场排障变卡。上限与 status 同量级（1000ms）：只拦病态回归，不拦正常抖动；
-  # 超限点名到**具体子命令**，直接回答"卡在哪条读口"。
-  CTL_CEIL_MS=1000
-  READ_MAX_MS=0
-  READ_MAX_CMD=""
-  # 计时包装（批1177）：**所有**读面走同一口径——逐次打印 read_<名>_ms，超上限即点名
-  # 该子命令；输出落 CTL_OUT，返回 rr3-ctl 自己的退出码（ota 拒路要用非零做判据）。
-  # 拒绝原因与退出码同落 CTL_OUT/CTL_RC：读面失败的归因（拒因/连接错误）只在 stderr 里，
-  # 不把现场带进 FAIL 行，下一轮仍得靠猜（批1177 首跑实证：counters 非零但无线索）。
-  ctl_run() { # 名称 子命令…
-    local name=$1 t0 ms rc=0
-    shift
-    # 内部用法护栏（批1177 首跑实证）：漏传子命令时 rr3-ctl 走 usage 退出 2，
-    # 会被读成"读面失败"——用法错误必须自己点名，别和产品故障混成一个现象。
-    [ "$#" -gt 0 ] || ctl_fail "⑨-b: ${name} 调用缺子命令（内部用法错误）"
-    t0=$(date +%s%3N)
-    CTL_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1) || rc=$?
-    CTL_RC=$rc
-    ms=$(( $(date +%s%3N) - t0 ))
-    # 逐条读数只进 stdout 与 FAIL 文案（notice 要简洁）；汇总行才落 timing 文件。
-    echo "timing read_${name}_ms=${ms} ceiling=${CTL_CEIL_MS}"
-    if [ "$ms" -gt "$CTL_CEIL_MS" ]; then
-      ctl_fail "⑨-b: ${name} 往返 ${ms}ms 超过上限 ${CTL_CEIL_MS}ms（读面卡顿）"
-    fi
-    if [ "$ms" -gt "$READ_MAX_MS" ]; then
-      READ_MAX_MS=$ms
-      READ_MAX_CMD=$name
-    fi
-    return $rc
-  }
-  ctl_hit() { # 名称 地标 子命令…
-    local name=$1 want=$2 rc=0
-    shift 2
-    ctl_run "$name" "$@" || rc=$?
-    [ "$rc" -eq 0 ] || ctl_fail "⑨-b: ${name} 退出非零：$(printf %s "$CTL_OUT" | head -3)"
-    printf %s "$CTL_OUT" >"/tmp/ctl-${name}.out"
-    if ! printf %s "$CTL_OUT" | grep -q "$want"; then
-      ctl_fail "⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$CTL_OUT" | head -3)"
-    fi
-    echo "  PASS ${name}"
-  }
-  printf %s "$STATUS_OUT" >/tmp/ctl-status.out
-  ctl_hit health PHASE health
-  ctl_hit wiring ROLES wiring
-  ctl_hit contracts CONTRACTS contracts
-  ctl_hit logs_file "spawn rr3-" logs --file
-  ctl_hit logs_unit "rrd spawn rr3-act" logs --unit rr3-act
-  # wiring/contracts 的判据账必须读得出来且无失败：装配快照与契约面在发行版档上自相
-  # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
-  # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
-  for c in wiring contracts; do
-    ctl_run "checks-$c" "$c" \
-      || ctl_fail "⑨-b: ${c} 判据账读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
-    chk=$(printf %s "$CTL_OUT" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
-    [ -n "$chk" ] || ctl_fail "⑨-b: ${c} 缺三态判据账（契约漂移）"
-    case "$chk" in *"fail=0 "*) ;; *) ctl_fail "⑨-b: ${c} 有判据失败 ${chk}" ;; esac
-    case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) ctl_fail "⑨-b: ${c} 判果全空 ${chk}" ;; esac
-  done
-  # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
-  # 标签与子命令同名（ctl_run 的第一参是读数标签，第二参起才是 rr3-ctl 参数）。
-  ctl_run counters counters \
-    || ctl_fail "⑨-b: counters 读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
-  [ -n "$CTL_OUT" ] || ctl_fail "⑨-b: counters 输出为空"
-  printf %s "$CTL_OUT" >/tmp/ctl-counters.out
-  # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
-  if ctl_run ota ota; then
-    ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）：$(printf %s "$CTL_OUT" | head -2)"
-  fi
-  printf %s "$CTL_OUT" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
-  echo "  PASS ota 拒绝路径"
+  # 读面与自愈面（⑨-b/⑨-c/⑨-d）按职责拆出（批1187，守 ⑯ 的 400 行管理档）：
+  # 判据本体只一份，两条宿主腿共用同一片段（机制与策略分离：本文件只管装与起）。
+  . ci/platform/distro-smoke-reads.sh
 
-  # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
-  # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
-  echo "timing read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}"
-
-  echo "== ⑨-c 读面契约：表格里不得出现缺字段占位 ?（rrd 应答 ↔ CLI 读面的类型漂移探测器）=="
-  # 为什么用 ?：CLI 的 cell/cell_bool 把"缺字段或类型不符"统一渲染成 ?（与数字口径
-  # 同一条），所以 ? 是**契约漂移**的机器特征——批1164 的 wiring 全 ? 就是 rrd 发三态
-  # 字符串、CLI 按布尔读。发行版档是全字段装配，读面不该有任何 ?；出现即点名到行。
-  # 只扫五个结构化读面（logs 是原始日志文本，? 可能是日志正文，不算）。
-  for f in status health wiring contracts counters; do
-    [ -f "/tmp/ctl-${f}.out" ] || ctl_fail "⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"
-    # 无命中是**正常**（grep 退 1），必须 `|| true` 兜住：`set -e` 下这一句会让整步
-    # 在"没有占位符"时反而红（批1166 四跑实证——探测器自己先坏了，延迟了真信号）。
-    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr "\n" " " || true)
-    if [ -n "$bad" ]; then
-      # 命中行自己进注解（job 日志匿名 403，tail 注解只带末段——不把现场写进消息，
-      # 下一轮还得靠猜是哪一列）。
-      ctl_fail "⑨-c: ${f} 出现缺字段占位 ?（${bad:0:600}）"
-    fi
-  done
-  echo "  PASS 五个结构化读面无占位符"
-
-  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场且无契约占位"
+  echo "distro-smoke 绿：deb 装机 → rrd 正门起全模块（${MODN}，sim 面冒烟，部署真值零改），counters 回写落盘，rr3-ctl 读口全现场且无契约占位，kill 后监督环自愈"
 ' | tee "$LOG" || exit $?
 
 # timing 回显 + 公开面（无 GITHUB_STEP_SUMMARY 时只回显）：读数是容器打到 stdout 的

@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# distro-smoke 的读面与自愈面判据段（批1187 自 distro-smoke.sh 按职责拆出）。
+#
+# 为什么单独成篇：`distro-smoke.sh` 到 410 行撞 ⑯ 的 400 行管理档，而它身上压着两件
+# 互不相干的事——"装配容器、装 deb、起 rrd"（策略面：装什么、怎么装）与"读面/判据账/
+# 自愈面"（机制面：装完之后系统是否可读、可自愈）。本片段只回答后者，由 `distro-smoke.sh`
+# 在容器内 `source` 执行——单份判据，两条宿主腿（x86_64 / aarch64）共用，不复制。
+#
+# 契约（调用方保证）：在容器内 `cd` 到仓根后 source；`SOCK` / `MODS` / `MODN` 已由
+# 调用方按仓内真值设好；`/tmp/rrd-smoke.log` 是本次 rrd 的日志。片段只读不装，
+# 退出码 0 = 全部读面与自愈面成立；任一条不成立即 `ctl_fail`（注解 + FAIL 行 + 退出）。
+# 打印面：逐读口 `timing read_<名>_ms=`、自愈 `timing supervise_restart_ms=`，
+# 供宿主侧的 notice 汇总（job 日志匿名 403，数字必须进注解面）。
+  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 一条拒路；每个读口带时延上限，批1176）=="
+  # 为什么在这里：rr3-ctl 是现场排障的唯一入口（日志/接线/契约都靠它读），但 CI 里
+  # 只有 status 有过一次现场——其余子命令的命令行解析、帧往返与渲染器坏了，要到板上
+  # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
+  # 设计取舍：reboot 不跑（缺省拒但解锁面在装机环境，真跑有重启容器的风险），tail 不跑
+  # （注册型观察者要事件面，属另一套机制，sim 面无稳定事件源）。
+  # 失败行同时带 rrd 日志末段（批1177 首跑教训）：读面失败常是 rrd 侧拒因/断链，
+  # 而拒因只在 daemon 日志里；注解是唯一匿名通道，不并进去等于下一轮还得手工翻日志。
+  ctl_fail() { # <消息>：注解（含现场）+ FAIL 行 + 退出
+    echo "::error title=distro-smoke-ctl::${1:0:600}；rrd 日志末 3 行：$(tail -3 /tmp/rrd-smoke.log 2>/dev/null | tr "\n" " " | cut -c1-200)"
+    echo "FAIL ${1}"
+    exit 1
+  }
+  # 读面时延上限（批1176）：七个读口此前只有 status 有 rtt 判据，其余"内容对就算过"——
+  # 读面退化到百 ms 级（装配快照全量扫描、契约账遍历变慢）不会让任何断言变红，只会
+  # 让现场排障变卡。上限与 status 同量级（1000ms）：只拦病态回归，不拦正常抖动；
+  # 超限点名到**具体子命令**，直接回答"卡在哪条读口"。
+  CTL_CEIL_MS=1000
+  READ_MAX_MS=0
+  READ_MAX_CMD=""
+  # 计时包装（批1177）：**所有**读面走同一口径——逐次打印 read_<名>_ms，超上限即点名
+  # 该子命令；输出落 CTL_OUT，返回 rr3-ctl 自己的退出码（ota 拒路要用非零做判据）。
+  # 拒绝原因与退出码同落 CTL_OUT/CTL_RC：读面失败的归因（拒因/连接错误）只在 stderr 里，
+  # 不把现场带进 FAIL 行，下一轮仍得靠猜（批1177 首跑实证：counters 非零但无线索）。
+  ctl_run() { # 名称 子命令…
+    local name=$1 t0 ms rc=0
+    shift
+    # 内部用法护栏（批1177 首跑实证）：漏传子命令时 rr3-ctl 走 usage 退出 2，
+    # 会被读成"读面失败"——用法错误必须自己点名，别和产品故障混成一个现象。
+    [ "$#" -gt 0 ] || ctl_fail "⑨-b: ${name} 调用缺子命令（内部用法错误）"
+    t0=$(date +%s%3N)
+    CTL_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" "$@" 2>&1) || rc=$?
+    CTL_RC=$rc
+    ms=$(( $(date +%s%3N) - t0 ))
+    # 逐条读数只进 stdout 与 FAIL 文案（notice 要简洁）；汇总行才落 timing 文件。
+    echo "timing read_${name}_ms=${ms} ceiling=${CTL_CEIL_MS}"
+    if [ "$ms" -gt "$CTL_CEIL_MS" ]; then
+      ctl_fail "⑨-b: ${name} 往返 ${ms}ms 超过上限 ${CTL_CEIL_MS}ms（读面卡顿）"
+    fi
+    if [ "$ms" -gt "$READ_MAX_MS" ]; then
+      READ_MAX_MS=$ms
+      READ_MAX_CMD=$name
+    fi
+    return $rc
+  }
+  ctl_hit() { # 名称 地标 子命令…
+    local name=$1 want=$2 rc=0
+    shift 2
+    ctl_run "$name" "$@" || rc=$?
+    [ "$rc" -eq 0 ] || ctl_fail "⑨-b: ${name} 退出非零：$(printf %s "$CTL_OUT" | head -3)"
+    printf %s "$CTL_OUT" >"/tmp/ctl-${name}.out"
+    if ! printf %s "$CTL_OUT" | grep -q "$want"; then
+      ctl_fail "⑨-b: ${name} 未见地标 [${want}]：$(printf %s "$CTL_OUT" | head -3)"
+    fi
+    echo "  PASS ${name}"
+  }
+  printf %s "$STATUS_OUT" >/tmp/ctl-status.out
+  ctl_hit health PHASE health
+  ctl_hit wiring ROLES wiring
+  ctl_hit contracts CONTRACTS contracts
+  ctl_hit logs_file "spawn rr3-" logs --file
+  ctl_hit logs_unit "rrd spawn rr3-act" logs --unit rr3-act
+  # wiring/contracts 的判据账必须读得出来且无失败：装配快照与契约面在发行版档上自相
+  # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
+  # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
+  for c in wiring contracts; do
+    ctl_run "checks-$c" "$c" \
+      || ctl_fail "⑨-b: ${c} 判据账读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
+    chk=$(printf %s "$CTL_OUT" | grep -o "CHECKS（pass=[0-9]* fail=[0-9]* not-applicable=[0-9]*）" | head -1)
+    [ -n "$chk" ] || ctl_fail "⑨-b: ${c} 缺三态判据账（契约漂移）"
+    case "$chk" in *"fail=0 "*) ;; *) ctl_fail "⑨-b: ${c} 有判据失败 ${chk}" ;; esac
+    case "$chk" in *"pass=0 fail=0 not-applicable=0）"*) ctl_fail "⑨-b: ${c} 判果全空 ${chk}" ;; esac
+  done
+  # counters：排障时读的是"有没有数"；空表也合法（模块尚未写计数），但退出码必须 0。
+  # 标签与子命令同名（ctl_run 的第一参是读数标签，第二参起才是 rr3-ctl 参数）。
+  ctl_run counters counters \
+    || ctl_fail "⑨-b: counters 读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
+  [ -n "$CTL_OUT" ] || ctl_fail "⑨-b: counters 输出为空"
+  printf %s "$CTL_OUT" >/tmp/ctl-counters.out
+  # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
+  if ctl_run ota ota; then
+    ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）：$(printf %s "$CTL_OUT" | head -2)"
+  fi
+  printf %s "$CTL_OUT" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
+  echo "  PASS ota 拒绝路径"
+
+  # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
+  # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
+  echo "timing read_max_ms=${READ_MAX_MS} read_max_cmd=${READ_MAX_CMD:-none}"
+
+  echo "== ⑨-c 读面契约：表格里不得出现缺字段占位 ?（rrd 应答 ↔ CLI 读面的类型漂移探测器）=="
+  # 为什么用 ?：CLI 的 cell/cell_bool 把"缺字段或类型不符"统一渲染成 ?（与数字口径
+  # 同一条），所以 ? 是**契约漂移**的机器特征——批1164 的 wiring 全 ? 就是 rrd 发三态
+  # 字符串、CLI 按布尔读。发行版档是全字段装配，读面不该有任何 ?；出现即点名到行。
+  # 只扫五个结构化读面（logs 是原始日志文本，? 可能是日志正文，不算）。
+  for f in status health wiring contracts counters; do
+    [ -f "/tmp/ctl-${f}.out" ] || ctl_fail "⑨-c: 缺 ${f} 的现场输出（前一段没跑？）"
+    # 无命中是**正常**（grep 退 1），必须 `|| true` 兜住：`set -e` 下这一句会让整步
+    # 在"没有占位符"时反而红（批1166 四跑实证——探测器自己先坏了，延迟了真信号）。
+    bad=$(grep -nE "(^|[[:space:]])\?([[:space:]]|$)" "/tmp/ctl-${f}.out" | head -3 | tr "\n" " " || true)
+    if [ -n "$bad" ]; then
+      # 命中行自己进注解（job 日志匿名 403，tail 注解只带末段——不把现场写进消息，
+      # 下一轮还得靠猜是哪一列）。
+      ctl_fail "⑨-c: ${f} 出现缺字段占位 ?（${bad:0:600}）"
+    fi
+  done
+  echo "  PASS 五个结构化读面无占位符"
+
+  echo "== ⑨-d 自愈面：kill 一个真模块，监督环必须把它拉回（批1187）=="
+  # 为什么在这里：模块崩溃后是否被监督环拉回，此前只有 rrd 的 e2e 夹具（合成子进程）
+  # 与 sim-chain 的仿真对端验过——**真实六模块在 deb 装机后的组合**从没跑过这条路径。
+  # 现场最常见的可用性故障正是"某个模块挂了但整机看着正常"，而它能不能自愈决定了
+  # 用户要不要断电重启。判据三层：进程真的死了（不是没杀到）→ 监督环重新 spawn
+  # （日志 spawn 行计数增长）→ status 回到 running 且其余模块不受牵连、无新拒绝。
+  # 模块集的真值取仓内（MODS），"能自愈"的那一件由**策略数据**选（模块档
+  # `restart_policy = "always"`），不按清单顺序假定——策略改了这条判据跟着走，
+  # 不会因为"第一个模块恰好改成 never"而误红。进程按 /proc/<pid>/comm 精确匹配
+  # （容器不一定有 pgrep）。
+  # 判果用 grep 锚 status 表格行（NAME/TASK/PHASE 三列，phase 在行尾；不引 awk——
+  # 本段整体处在单引号容器脚本里，awk 的单引号会截断外层串，批1187 首版即被 ⑬ 抓住）。
+  sup_mod=""
+  for m in $MODS; do
+    grep -qE "^restart_policy[[:space:]]*=[[:space:]]*\"always\"" "rock3-modules/rr3-$m/module.toml" || continue
+    sup_mod=$m
+    break
+  done
+  [ -n "$sup_mod" ] || ctl_fail "⑨-d: 无 restart_policy=always 的模块（自愈例无从构造）"
+  sup_before=$(grep -c "spawn rr3-${sup_mod} pid=" /tmp/rrd-smoke.log || true)
+  sup_pid=""
+  for p in /proc/[0-9]*; do
+    if [ "$(cat "$p/comm" 2>/dev/null || true)" = "rr3-${sup_mod}" ]; then
+      sup_pid=${p#/proc/}
+      break
+    fi
+  done
+  [ -n "$sup_pid" ] || ctl_fail "⑨-d: 取不到 rr3-${sup_mod} 的进程（自愈例前件不成立）"
+  t0=$(date +%s%3N)
+  kill -KILL "$sup_pid" || ctl_fail "⑨-d: kill -KILL rr3-${sup_mod}（pid=${sup_pid}）失败"
+  RESTART_MS=""
+  for _ in $(seq 1 60); do
+    sup_now=$(grep -c "spawn rr3-${sup_mod} pid=" /tmp/rrd-smoke.log || true)
+    if [ "$sup_now" -gt "$sup_before" ] \
+      && /usr/bin/rr3-ctl --bus-path "$SOCK" status 2>/dev/null \
+        | grep -qE "^${sup_mod}[[:space:]].*[[:space:]]running([[:space:]]|$)"; then
+      RESTART_MS=$(( $(date +%s%3N) - t0 ))
+      break
+    fi
+    sleep 0.25
+  done
+  # 上限 15s：实测重启远快于此（退避首档 + 重新注册）；只拦"根本没拉回"这一种。
+  RESTART_CEIL_MS=15000
+  [ -n "$RESTART_MS" ] || ctl_fail "⑨-d: kill 后 15s 内未回到 running（spawn 行 ${sup_before}→$(grep -c "spawn rr3-${sup_mod} pid=" /tmp/rrd-smoke.log || true)；rrd 末 3 行：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " " | cut -c1-300)）"
+  echo "timing supervise_restart_ms=${RESTART_MS} ceiling=${RESTART_CEIL_MS}"
+  [ "$RESTART_MS" -le "$RESTART_CEIL_MS" ] \
+    || ctl_fail "⑨-d: 监督环拉回 ${RESTART_MS}ms 超过上限 ${RESTART_CEIL_MS}ms（自愈退避退化）"
+  # 自愈不得牵连别人：六模块仍全 running，且这条路径不许出现"拒绝"（拒绝 = 重启后
+  # 注册/槽位对不上，属于"拉回来了但不可用"，与没拉回同罪）。
+  STATUS_OUT=$(/usr/bin/rr3-ctl --bus-path "$SOCK" status) \
+    || ctl_fail "⑨-d: 自愈后 status 读取失败"
+  for m in $MODS; do
+    grep -qE "^${m}[[:space:]].*[[:space:]]running([[:space:]]|$)" <<<"$STATUS_OUT" \
+      || ctl_fail "⑨-d: 自愈后 $m 未 running：$(echo "$STATUS_OUT" | head -8)"
+  done
+  if grep -q "拒绝" /tmp/rrd-smoke.log; then
+    ctl_fail "⑨-d: 自愈路径出现「拒绝」（模块回来了但不可用）：$(grep "拒绝" /tmp/rrd-smoke.log | tail -2 | tr "\n" " ")"
+  fi
+  echo "  PASS 监督环拉回 rr3-${sup_mod}（${RESTART_MS}ms），六模块全 running"
