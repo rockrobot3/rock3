@@ -74,6 +74,20 @@
   ctl_hit contracts CONTRACTS contracts
   ctl_hit logs_file "spawn rr3-" logs --file
   ctl_hit logs_unit "rrd spawn rr3-act" logs --unit rr3-act
+  # 名门两拒路（批1195）：现场敲错模块名是最常见的误操作，CLI 的 fail-closed 必须
+  # **点名**而不是给一段空输出——空输出会被读成"这个模块没日志"，把人引向错误方向。
+  # 判据两条：`--unit` 名字不合 `rr3-<小写字母>` 即拒；`--file` 与 `--unit` 同给即拒。
+  if ctl_run logs_badname logs --unit rr3-Sense; then
+    ctl_fail "⑨-b: logs --unit 非法名（rr3-Sense）竟被接受"
+  fi
+  printf %s "$CTL_OUT" | grep -q "模块名非法" \
+    || ctl_fail "⑨-b: logs --unit 非法名未点名：$(printf %s "$CTL_OUT" | head -2)"
+  if ctl_run logs_both logs --file --unit rr3-act; then
+    ctl_fail "⑨-b: logs --file 与 --unit 同给竟被接受"
+  fi
+  printf %s "$CTL_OUT" | grep -q "二选一" \
+    || ctl_fail "⑨-b: logs 同给两源未点名二选一：$(printf %s "$CTL_OUT" | head -2)"
+  echo "  PASS logs 名门两拒路"
   # wiring/contracts 的判据账必须读得出来且无失败：装配快照与契约面在发行版档上自相
   # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
   # 全 0 才说明判果没被读出来（本批修的正是这一处：rrd 发字符串、CLI 按布尔读）。
