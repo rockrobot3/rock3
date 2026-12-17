@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # OTA 签名/验签演练（ADR-0026，A1c）：CI 用临时测试种子走完整链路，
-# 不触碰真实私钥；正例一条 + 负例四条（镜像篡改/清单篡改/错公钥/降级）。
+# 不触碰真实私钥；正例一条 + 负例四条（镜像篡改/清单篡改/错公钥/降级）+ 形制拒路六条
+# （未知/缺子命令、写命令缺路径、公私钥源同给、降级开关孤立、install 缺 --confirm）
+# + slots 读侧对合（批1200）。退出码 1（业务拒）与 2（用法错）分开断言：运维脚本
+# 靠这两个码分派"验签不过"与"参数写错"，混成一个非零码等于把分派面丢掉。
 #
 # 用法：ota-sign-smoke.sh <rr3-ota-ctl 可执行文件>
 # 退出码：0 全部通过；1 任一步失败（文案点名失败对象）。
@@ -91,4 +94,38 @@ expect_fail "拒绝降级" \
   "$BIN" verify --manifest "$manifest" --sig "$sig" --pub "$pub" \
   --image "$image" --platform rk3566 --board radxa-zero3 --current-version 0.0.8
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + 4 负例）"
+# slots 读侧（批1200）：只读打印在册槽位与对合关系，不碰任何路径。对合写错会让
+# 现场"回滚到对侧"的处置直接落到错槽位——这条读面此前只有单测。
+slots_out="$("$BIN" slots)" || fail "slots 失败"
+for want in "rr_a  peer=rr_b" "rr_b  peer=rr_a" "rr_factory  peer=rr_factory" \
+  "模块级暂存，无对侧"; do
+  grep -qF "$want" <<<"$slots_out" \
+    || fail "slots 输出缺 [${want}]（实得：$(tr '\n' ' ' <<<"$slots_out")）"
+done
+echo "PASS  slots 读侧（三个槽位对合 + 暂存分区）"
+
+# 形制拒路（批1200）：用法错必须**退出码 2**并点名手误类型；业务拒是 1。
+# 判据两向都断：码不对（把用法错报成 1 或 0）与文案不对（拒了但没说清）都算红。
+expect_use() {
+  local needle="$1" rc=0
+  shift
+  "$@" >"$work/use.log" 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || fail "形制拒路退出码应为 2（实得 ${rc}）：$*"
+  grep -qF "$needle" "$work/use.log" \
+    || fail "形制拒路未点名 ${needle}（实得：$(tr '\n' ' ' < "$work/use.log" | cut -c1-200)）"
+}
+expect_use "未知子命令" "$BIN" bogus
+expect_use "缺子命令" "$BIN"
+# 写命令不缺省碰任何路径（模块头注释的承诺）：缺 --bootconf 必须当场拒，不能猜默认档。
+expect_use "必须显式传 --bootconf" "$BIN" switch rr_a
+expect_use "二选一" "$BIN" verify --manifest "$manifest" --sig "$sig" \
+  --pub "$pub" --pub-dir "$work"
+expect_use "只在同时给 --current-version 时有效" "$BIN" verify \
+  --manifest "$manifest" --sig "$sig" --pub "$pub" --allow-downgrade
+# install 会写目标文件：缺 --confirm 必须在碰目标之前拒（写了才发现敲错就晚了）。
+expect_use "必须显式传 --confirm" "$BIN" install --manifest "$manifest" \
+  --sig "$sig" --pub "$pub" --image "$image" --target "$work/install-target"
+[ ! -e "$work/install-target" ] || fail "install 缺 --confirm 仍碰了目标文件"
+echo "PASS  形制拒路六条（用法错一律退出码 2）"
+
+echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + 4 负例 + 6 形制拒路）"
