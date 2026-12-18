@@ -69,6 +69,12 @@
     echo "  PASS ${name}"
   }
   printf %s "$STATUS_OUT" >/tmp/ctl-status.out
+  # 欠账三格（批1212）：status 必须给出计划/活/待启，健康态下 alive = 模块数、due = 0。
+  # 这两格是"机器正在自愈中"与"稳态"的分界线：待启 > 0 时机器还没收敛，不该被当健康。
+  for want in "sup_alive = ${MODN}" "sup_due = 0"; do
+    printf %s "$STATUS_OUT" | grep -q "$want" \
+      || ctl_fail "⑨-b: status 缺欠账三格 [${want}]：$(printf %s "$STATUS_OUT" | head -8)"
+  done
   ctl_hit health PHASE health
   ctl_hit wiring ROLES wiring
   ctl_hit contracts CONTRACTS contracts
