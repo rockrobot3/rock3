@@ -293,7 +293,7 @@ docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   fi
   sup_line=$(grep "supervisor 稳态" /tmp/rrd-smoke.log | tail -1)
   wd_line=$(grep "watchdog 稳态" /tmp/rrd-smoke.log | tail -1)
-  for want in "窗口=3s" "up=${MODN} " "degraded=0" "failed=0" "低电=无"; do
+  for want in "窗口=3s" "up=${MODN} " "degraded=0" "failed=0" "低电=无" "非up=无"; do
     case "$sup_line" in
     *"$want"*) ;;
     *) echo "FAIL ⑨-g: supervisor 摘要缺 [${want}]：${sup_line}"; exit 1 ;;
