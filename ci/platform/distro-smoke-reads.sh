@@ -312,8 +312,17 @@
   *yes*) : ;;
   *) ctl_fail "⑨-e: health 未把 ${crash_name} 标成 EXHAUSTED（现场看不出为什么不再拉起）：$(echo "$crash_row" | cut -c1-200)" ;;
   esac
+  # 欠账三格的反向取证（批1213）：健康态 `sup_alive = 模块数` 分不清"真在数"与"写死常量"。
+  # 耗尽态必须少一格（该模块已无活进程、也不再排队重试）——两态合起来才证明这三格是
+  # 真值而不是渲染出来的漂亮数字。
+  crash_status=$(/usr/bin/rr3-ctl --bus-path "$SOCK" status 2>&1) \
+    || ctl_fail "⑨-e: 上限后 status 读取失败：$(echo "$crash_status" | head -3)"
+  printf %s "$crash_status" | grep -q "sup_alive = $((MODN - 1))" \
+    || ctl_fail "⑨-e: 耗尽态 sup_alive 不是 $((MODN - 1))（欠账三格与实际不符）：$(printf %s "$crash_status" | grep "sup_" | tr "\n" " ")"
+  printf %s "$crash_status" | grep -q "sup_due = 0" \
+    || ctl_fail "⑨-e: 耗尽态 sup_due 非 0（上限生效后不该再排队重试）：$(printf %s "$crash_status" | grep "sup_" | tr "\n" " ")"
   echo "timing crashloop_kills=${crash_kills} crashloop_spawns=$((crash_n2 - crash_before)) ceiling_extra_spawns=0"
-  echo "  PASS 崩溃循环到上限即停（本段崩 ${crash_kills} 次），3s 内 spawn 无新增，health 标 EXHAUSTED"
+  echo "  PASS 崩溃循环到上限即停（本段崩 ${crash_kills} 次），3s 内 spawn 无新增，health 标 EXHAUSTED，sup_alive=$((MODN - 1))"
 
   echo "== ⑨-f 停机面：rrd 退出后不得留下孤儿模块（下一次启动会叠成两套执行器）=="
   # 为什么是安全项而不是整洁项：模块是 rrd 的子进程，rrd 一死它们就是孤儿。若某个
