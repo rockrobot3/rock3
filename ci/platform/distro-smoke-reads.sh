@@ -73,6 +73,12 @@
   ctl_hit wiring ROLES wiring
   ctl_hit contracts CONTRACTS contracts
   ctl_hit logs_file "spawn rr3-" logs --file
+  # 来源行（批1210）：`logs` 读内存环、`logs --file/--unit` 读落盘，是两种东西；不标来源
+  # 时"日志怎么少了前几行"会被读成丢日志。两条读口各断言自己的来源行，顺带把**环读口**
+  # 也纳入现场（此前 ⑨-b 只跑落盘两个口，`rr3.ctl.logs` 的帧往返没人验）。
+  printf %s "$CTL_OUT" | grep -q "来源：落盘" \
+    || ctl_fail "⑨-b: logs --file 未标落盘来源：$(printf %s "$CTL_OUT" | head -2)"
+  ctl_hit logs_ring "来源：rrd 内存环" logs
   ctl_hit logs_unit "rrd spawn rr3-act" logs --unit rr3-act
   # 名门两拒路（批1195）：现场敲错模块名是最常见的误操作，CLI 的 fail-closed 必须
   # **点名**而不是给一段空输出——空输出会被读成"这个模块没日志"，把人引向错误方向。
