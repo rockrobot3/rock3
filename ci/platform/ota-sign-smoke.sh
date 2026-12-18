@@ -3,8 +3,9 @@
 # OTA 签名/验签演练（ADR-0026，A1c）：CI 用临时测试种子走完整链路，
 # 不触碰真实私钥；正例一条 + 负例四条（镜像篡改/清单篡改/错公钥/降级）+ 形制拒路六条
 # （未知/缺子命令、写命令缺路径、公私钥源同给、降级开关孤立、install 缺 --confirm）
-# + slots 读侧对合（批1200）。退出码 1（业务拒）与 2（用法错）分开断言：运维脚本
-# 靠这两个码分派"验签不过"与"参数写错"，混成一个非零码等于把分派面丢掉。
+# + slots 读侧对合 + install 正例与目标形态两拒路（批1200/1209）。退出码 1（业务拒）
+# 与 2（用法错）分开断言：运维脚本靠这两个码分派"验签不过"与"参数写错"，混成一个
+# 非零码等于把分派面丢掉。
 #
 # 用法：ota-sign-smoke.sh <rr3-ota-ctl 可执行文件>
 # 退出码：0 全部通过；1 任一步失败（文案点名失败对象）。
@@ -128,4 +129,28 @@ expect_use "必须显式传 --confirm" "$BIN" install --manifest "$manifest" \
 [ ! -e "$work/install-target" ] || fail "install 缺 --confirm 仍碰了目标文件"
 echo "PASS  形制拒路六条（用法错一律退出码 2）"
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + 4 负例 + 6 形制拒路）"
+# install 正例（批1209）：这是 CLI 里**唯一的写路径**（OTA staging 落位），此前只有
+# "缺 --confirm" 这一条拒路被告过，正例从未在流水线里真跑——而它做的是"独占建临时件
+# → 流式写 + fsync → 摘要复核 → rename"的原子落位，坏了的表现是"目标文件看着在、
+# 内容却是半截/旧版"，装到板子上才发现。判据三件：点名"安装完成"；目标与源镜像
+# **逐字节相同**（cmp，不只看大小）；再核 sha256（摘要复核是它自己的语义，这里独立复核）。
+tgt="$work/install-target"
+if ! "$BIN" install --manifest "$manifest" --sig "$sig" --pub "$pub" \
+     --image "$image" --target "$tgt" --confirm >"$work/install.log" 2>&1; then
+  fail "install 正例失败：$(tr '\n' ' ' < "$work/install.log" | cut -c1-200)"
+fi
+grep -qF "安装完成" "$work/install.log" || fail "install 正例未点名「安装完成」"
+cmp -s "$image" "$tgt" || fail "install 落位内容与源镜像不一致（原子写/摘要复核失效）"
+[ "$(sha256sum "$image" | cut -d' ' -f1)" = "$(sha256sum "$tgt" | cut -d' ' -f1)" ] \
+  || fail "install 落位 sha256 与源镜像不同"
+# 目标形态拒路（批1209）：块设备/槽位写入归 M6，普通文件以外的目标必须在写之前拒；
+# 目标=源同样是歧义（原地覆盖等于把交付物写坏），两条都属业务拒（退出码 1）。
+expect_fail "拒绝安装：源镜像与目标路径相同" "$BIN" install \
+  --manifest "$manifest" --sig "$sig" --pub "$pub" --image "$image" \
+  --target "$image" --confirm
+mkdir -p "$work/target-dir"
+expect_fail "不是普通文件" "$BIN" install --manifest "$manifest" --sig "$sig" \
+  --pub "$pub" --image "$image" --target "$work/target-dir" --confirm
+echo "PASS  install 正例（原子落位逐字节一致）+ 目标形态两拒路"
+
+echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路）"
