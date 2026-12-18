@@ -99,8 +99,11 @@ malformed_case() {
 # 否则这条锁会把后面所有用例连带挡住）。
 concurrent_case() {
   local out rc=0 commit before lock=/run/rockrobot3-install.lock
+  local cout crc=0
   commit=$(sed -n 's/^commit=//p' "$ROOT/BUNDLE_VERSION")
   before=$(sha256sum /usr/bin/rrd | cut -d' ' -f1)
+  # 持锁期间同一段脚本里再跑 --check-only（批1211）：换树窗口内的树是瞬间态，预检的
+  # 结论无意义——它必须点名"安装正在进行"而不是给一份读不懂的通过/失败。
   out=$(as_root bash -c '
     exec 9>>"$1" || exit 3
     flock -n 9 || exit 3
@@ -108,13 +111,21 @@ concurrent_case() {
     bash rock3-tools/deploy/install-bundle.sh "$2" 2>&1
     exit $?
   ' rr3-lock "$lock" "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  cout=$(as_root bash -c '
+    exec 9>>"$1" || exit 3
+    flock -n 9 || exit 3
+    bash rock3-tools/deploy/install-bundle.sh --check-only "$2" 2>&1
+    exit $?
+  ' rr3-lock "$lock" "$WORK/bundle.tar.gz" 2>&1) || crc=$?
   assert_failed "并发安装互斥例" "$rc" "$out" \
     '已有安装在进行' '未停 rrd、未动装机树'
+  assert_failed "并发预检互斥例" "$crc" "$cout" \
+    '已有安装在进行' '预检在换树窗口内没有意义'
   assert_untouched "并发安装互斥例" "$commit" "$before"
   as_root bash rock3-tools/deploy/install-bundle.sh --check-only \
     "$WORK/bundle.tar.gz" >/dev/null 2>&1 \
     || die "并发安装互斥例：持锁者退出后锁未释放（正常安装路径被挡住）"
-  case_add "并发安装→拒（不停机）"
+  case_add "并发安装/预检→拒（不停机）"
 }
 
 # 换树失败例（批1173）：装机根是挂载点（真板上常是独立分区）时，rename 第一步
