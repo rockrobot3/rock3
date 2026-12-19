@@ -42,7 +42,7 @@ rr3_step_7() {
 rr3_7a_policy() {
   local f policy_hits
   policy_hits="$(mktemp)" || { echo "ERROR: mktemp 失败。" >&2; exit 1; }
-  for f in ${mech_surfaces[@]}; do
+  for f in "${mech_surfaces[@]}"; do
     [ -f "$f" ] || continue
     sed 's://.*$::' "$f" \
       | grep -inE 'rockchip|raspberry|broadcom|espressif|allwinner|sunxi|amlogic|rk35|rk33|rv11|cm4|esp32|ina219|max7219|tp4056|es8388|sg90|cp2102|mpu6050|树莓派|if.*(vendor|product)' \
