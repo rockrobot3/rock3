@@ -3,9 +3,9 @@
 # OTA 签名/验签演练（ADR-0026，A1c）：CI 用临时测试种子走完整链路，
 # 不触碰真实私钥；正例一条 + 负例四条（镜像篡改/清单篡改/错公钥/降级）+ 形制拒路六条
 # （未知/缺子命令、写命令缺路径、公私钥源同给、降级开关孤立、install 缺 --confirm）
-# + slots 读侧对合 + install 正例与目标形态两拒路（批1200/1209）。退出码 1（业务拒）
-# 与 2（用法错）分开断言：运维脚本靠这两个码分派"验签不过"与"参数写错"，混成一个
-# 非零码等于把分派面丢掉。
+# + slots 读侧对合 + install 正例与目标形态两拒路（批1200/1209）+ M6 upgrade 正例
+# 与四拒路（缺 confirm/同槽/factory/坏镜像）。退出码 1（业务拒）与 2（用法错）分开
+# 断言：运维脚本靠这两个码分派"验签不过"与"参数写错"，混成一个非零码等于把分派面丢掉。
 #
 # 用法：ota-sign-smoke.sh <rr3-ota-ctl 可执行文件>
 # 退出码：0 全部通过；1 任一步失败（文案点名失败对象）。
@@ -153,4 +153,65 @@ expect_fail "不是普通文件" "$BIN" install --manifest "$manifest" --sig "$s
   --pub "$pub" --image "$image" --target "$work/target-dir" --confirm
 echo "PASS  install 正例（原子落位逐字节一致）+ 目标形态两拒路"
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路）"
+# upgrade 正例（M6 主机面）：验签 → 写对侧槽+回读 → 持锁上膛 → 切引导。
+# 负例先跑且都不得改槽/env/引导；正例最后断言槽头逐字节、env 四变量与引导标签。
+up="$work/upgrade"
+mkdir -p "$up/by-label"
+dd if=/dev/zero of="$up/rr_a.dev" bs=4096 count=1 status=none
+dd if=/dev/zero of="$up/rr_b.dev" bs=4096 count=1 status=none
+cp "$up/rr_b.dev" "$up/rr_b.orig"
+ln -s ../rr_b.dev "$up/by-label/rr_b"
+cat > "$up/extlinux.conf" <<'EOF'
+label rockrobot3
+    append root=LABEL=rr_a rootwait rw console=ttyS2,1500000
+EOF
+envf="$up/uboot.env"
+python3 - "$envf" <<'PY'
+import struct, sys, zlib
+size = 256
+payload = b"bootcmd=run distro_bootcmd\x00\x00"
+payload = payload.ljust(size - 4, b"\x00")
+open(sys.argv[1], "wb").write(struct.pack("<I", zlib.crc32(payload) & 0xffffffff) + payload)
+PY
+printf '%s 0 256\n' "$envf" > "$up/fw_env.config"
+printf 'console=ttyS2,1500000 root=LABEL=rr_a rootwait\n' > "$up/cmdline"
+upgrade() {
+  "$BIN" upgrade --manifest "$manifest" --sig "$sig" --pub "$pub" \
+    --platform rk3566 --board radxa-zero3 --slot rr_b --dev-dir "$up/by-label" \
+    --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
+    --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" "$@"
+}
+expect_use "必须显式传 --confirm" upgrade
+expect_fail "拒绝写入当前运行槽" "$BIN" upgrade \
+  --manifest "$manifest" --sig "$sig" --pub "$pub" --platform rk3566 \
+  --board radxa-zero3 --slot rr_a --slot-dev "$up/rr_a.dev" \
+  --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
+  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm
+expect_fail "rr_factory" "$BIN" upgrade \
+  --manifest "$manifest" --sig "$sig" --pub "$pub" --platform rk3566 \
+  --board radxa-zero3 --slot rr_factory --dev-dir "$up/by-label" \
+  --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
+  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm
+expect_fail "镜像校验失败" "$BIN" upgrade \
+  --manifest "$manifest" --sig "$sig" --pub "$pub" --image "$bad_image" \
+  --platform rk3566 --board radxa-zero3 --slot rr_b --dev-dir "$up/by-label" \
+  --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
+  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm
+cmp -s "$up/rr_b.dev" "$up/rr_b.orig" || fail "upgrade 负例改动了目标槽"
+grep -qF "root=LABEL=rr_a" "$up/extlinux.conf" || fail "upgrade 负例改动了引导配置"
+if ! upgrade --confirm > "$up/upgrade.log" 2>&1; then
+  fail "upgrade 正例失败：$(tr '\n' ' ' < "$up/upgrade.log" | cut -c1-200)"
+fi
+grep -qF "升级完成" "$up/upgrade.log" || fail "upgrade 正例未点名「升级完成」"
+img_sz="$(wc -c < "$image" | tr -d ' ')"
+head -c "$img_sz" "$up/rr_b.dev" > "$up/slot-head"
+cmp -s "$image" "$up/slot-head" || fail "槽位头部与源镜像不一致（写入/回读失败）"
+[ "$(wc -c < "$up/rr_b.dev" | tr -d ' ')" -eq 4096 ] || fail "槽位容量被意外截断"
+grep -qF "root=LABEL=rr_b" "$up/extlinux.conf" || fail "引导配置未切到 rr_b"
+grep -aqF "upgrade_available=1" "$envf" || fail "env 未上膛 upgrade_available=1"
+grep -aqF "bootcount=0" "$envf" || fail "env 未归零 bootcount"
+grep -aqF "bootlimit=3" "$envf" || fail "env 未写入 bootlimit=3"
+grep -aqF "altbootcmd=run altboot" "$envf" || fail "env 未写入 altbootcmd"
+echo "PASS  upgrade 正例（写槽+回读+上膛+切引导）+ 缺 confirm / 同槽 / factory / 坏镜像 四拒路"
+
+echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路）"
