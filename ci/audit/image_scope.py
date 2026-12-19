@@ -7,7 +7,9 @@ buildroot-scope.sh 的 rr3_scope_hit 必须同集。
 paths 少一项 = 该路径改动不触发 buildroot，scope 判定也不跑，漏标记完全静默
 （批350 假绿形态的变体：run 只跑 dtb 仍报 success）；scope 少一项 = 改动会触发
 镜像构建却不要求标记（偏宽松，但说明有人只改了一边）。本判据把"手工同源"变成
-机判，gate 全量触发即兜底。只解析两侧文本做集合差，不读提交、不触网。
+机判，gate 全量触发即兜底。S19 起另从 job 正文的真实消费面校验：叶仓输入/脚本
+引用必须被 paths 覆盖（gitlink 别名按叶仓前缀放行），REF_EXEMPT 须带理由且仍被
+引用。只解析文本做集合差，不读提交、不触网。
 
 scope 侧是正则，含 `(tag|verify)` 这类分组——先把分组与顶层 alternation 展开成
 字面量集合，再与 paths 逐项比对；展开不出来的形状按字面量处理（fail-closed：
@@ -21,8 +23,10 @@ YML = Path(".github/workflows/buildroot.yml")
 SCRIPT = Path("ci/platform/buildroot-scope.sh")
 PATHS_RE = re.compile(r'^\s+- "?([^"\n]+?)"?\s*$')
 SCOPE_RE = re.compile(r"grep -qE '([^']+)'")
-# job 正文对脚本的真实引用（批481 第三源）：`bash x.sh` 与裸 `rock3-tools/…/x.sh` 都算。
-REF_RE = re.compile(r"(?:bash\s+)?((?:rock3-tools|rock3-base)/[A-Za-z0-9_./-]+\.sh)")
+# job 正文对仓内脚本/输入路径的真实引用（S19 第三源：从真实消费面校验）。
+# 脚本（.sh/.py）与数据/清单路径都算——只认 `.sh` 会让 profiles/contracts/hardware
+# 这类非脚本输入改了不触发镜像而审计全绿。
+INPUT_RE = re.compile(r"((?:ci|rock3-[a-z-]+)/[A-Za-z0-9_./${}-]+)")
 # 引用但有意不在触发面的脚本：必须带理由，否则路径漂移会静默放过。
 REF_EXEMPT = {
     "ci/lib/log-digest.sh": "只做失败归因、不改镜像字节也不参与判据（批458 收窄）",
@@ -33,11 +37,17 @@ REF_EXEMPT = {
         "字节；其判据由 gate scripts 的 --self-test 每拍执法（批704 收窄）",
 }
 MAX_EXPAND = 64
-# gitlink 触发别名（结构迁移后）：buildroot 内容住在 rock3-base 叶仓，伞仓差集只
-# 看得见指针一行，push.paths 只能按 `rock3-base` 触发（写 `rock3-base/os/buildroot/**`
-# 在伞仓永不匹配）。判定面（rr3_scope_hit）仍按叶仓内路径记名，由别名覆盖。
-# 别名只在两侧都有对应面时放宽差集，且不参与"引用面"正向判据。
-GITLINK_ALIASES = {"rock3-base": "rock3-base/"}
+# gitlink 触发别名（结构迁移后）：镜像输入住在各叶仓，伞仓差集只看得见指针一行，
+# push.paths 只能按裸 gitlink 名触发（写叶仓内路径在伞仓永不匹配）。判定面
+# （rr3_scope_hit）仍按叶仓内路径记名，由别名覆盖；引用面校验按叶仓前缀判覆盖。
+GITLINK_ALIASES = {
+    "rock3-base": "rock3-base/",
+    "rock3-modules": "rock3-modules/",
+    "rock3-profiles": "rock3-profiles/",
+    "rock3-contracts": "rock3-contracts/",
+    "rock3-hardware": "rock3-hardware/",
+    "rock3-tools": "rock3-tools/",
+}
 
 
 def _expand(expr):
@@ -107,17 +117,56 @@ def script_scope(text):
 
 
 def script_refs(text):
-    """buildroot.yml 里真实引用的脚本（跳过注释行：注释提及不是执行）。"""
+    """buildroot.yml 活行里真实引用的仓内脚本/输入（跳过注释行：注释不是执行）。"""
     out = set()
     for line in text.splitlines():
         if line.lstrip().startswith("#"):
             continue
-        out |= {m.group(1) for m in REF_RE.finditer(line)}
+        out |= {m.group(1).rstrip(".,;:") for m in INPUT_RE.finditer(line)}
     return out
 
 
+def _covered(ref, want):
+    """引用路径是否被 paths 覆盖：精确项、目录前缀项或叶仓 gitlink 别名。"""
+    if ref in want:
+        return True
+    for item in want:
+        if item.endswith("/") and ref.startswith(item):
+            return True
+        pre = GITLINK_ALIASES.get(item)
+        if pre and ref.startswith(pre):
+            return True
+    return False
+
+
+def _two_way(want, have, bad):
+    """paths 与 scope 双向差集：别名只在对应 gitlink 真在 paths 时放宽。"""
+    for p in sorted(want - have):
+        pre = GITLINK_ALIASES.get(p)
+        if pre and any(h.startswith(pre) for h in have):
+            continue
+        bad.append(f"镜像面清单失配：{YML} 的 paths 有 {p}，{SCRIPT} 未覆盖"
+                   "（改动不触发镜像面判定，漏标记静默）")
+    for p in sorted(have - want):
+        if any(p.startswith(pre) for a, pre in GITLINK_ALIASES.items() if a in want):
+            continue
+        bad.append(f"镜像面清单失配：{SCRIPT} 的镜像面有 {p}，{YML} 的 paths 未列"
+                   "（改动跑镜像但不要求标记）")
+
+
+def _exempt_problems(refs):
+    """REF_EXEMPT 口径复核：理由非空、条目仍被 yml 真实引用（过期即点名）。"""
+    bad = []
+    for p, why in REF_EXEMPT.items():
+        if not why.strip():
+            bad.append(f"REF_EXEMPT 缺理由：{p}")
+        if p not in refs:
+            bad.append(f"REF_EXEMPT 过期：{p} 已不被 {YML} 引用（删条目或补引用）")
+    return bad
+
+
 def problems(root):
-    """双向差集 ＋ 引用面正向差集；任一侧读不到或解析为空即 fail-closed。"""
+    """双向差集 ＋ 消费面正向差集；任一侧读不到或解析为空即 fail-closed。"""
     try:
         yml = (root / YML).read_text(encoding="utf-8")
         script = (root / SCRIPT).read_text(encoding="utf-8")
@@ -129,19 +178,11 @@ def problems(root):
         bad.append(f"{YML} 解析不到 push.paths（清单前件缺失，判等无从谈起）")
     if not have:
         bad.append(f"{SCRIPT} 解析不到 rr3_scope_hit 正则（镜像面判据前件缺失）")
-    alias = {a: pre for a, pre in GITLINK_ALIASES.items() if a in want}
-    covered = any(p.startswith(pre) for p in have for pre in alias.values())
-    for p in sorted(want - have):
-        if p in alias and covered:
-            continue
-        bad.append(f"镜像面清单失配：{YML} 的 paths 有 {p}，{SCRIPT} 未覆盖"
-                   "（改动不触发镜像面判定，漏标记静默）")
-    for p in sorted(have - want):
-        if any(p.startswith(pre) for pre in alias.values()):
-            continue
-        bad.append(f"镜像面清单失配：{SCRIPT} 的镜像面有 {p}，{YML} 的 paths 未列"
-                   "（改动跑镜像但不要求标记）")
-    for p in sorted(script_refs(yml) - want - set(REF_EXEMPT)):
-        bad.append(f"镜像面清单失配：{YML} 的 job 引用 {p}，paths 未列"
-                   "（脚本改了不触发镜像；确属归因工具请写进 REF_EXEMPT 并注明理由）")
+    _two_way(want, have, bad)
+    refs = script_refs(yml)
+    bad.extend(_exempt_problems(refs))
+    for p in sorted(refs - set(REF_EXEMPT)):
+        if not _covered(p, want):
+            bad.append(f"镜像面清单失配：{YML} 的 job 引用 {p}，paths 未列"
+                       "（脚本/输入改了不触发镜像；确属归因工具请写进 REF_EXEMPT 并注明理由）")
     return bad

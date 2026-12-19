@@ -105,5 +105,5 @@ else
   grep -q '架构不符' <<<"$out" || die "契约红但未点名架构不符：$(printf %s "$out" | tail -3)"
 fi
 
-echo "PASS  原生件覆盖：两形状生效且 natives 可追溯；缺件回落交叉件；架构不符被包契约拒（${TRIPLE}，覆盖 rr3-$M1 / rr3-$M2）"
-echo "::notice title=bundle-native::覆盖目录三例成立（rr3-$M1 走 <dir>/<模块>/bin，rr3-$M2 走 <dir>/<模块>/<模块>；缺件回落；架构不符被拒）"
+echo "PASS  原生件覆盖：两形状生效且 natives 可追溯；缺件回落交叉件；架构不符被包契约拒（${TRIPLE}，覆盖 rr3-${M1} / rr3-${M2}）"
+echo "::notice title=bundle-native::覆盖目录三例成立（rr3-${M1} 走 <dir>/<模块>/bin，rr3-${M2} 走 <dir>/<模块>/<模块>；缺件回落；架构不符被拒）"

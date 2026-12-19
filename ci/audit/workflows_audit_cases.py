@@ -104,6 +104,10 @@ def _extra_cases(bads):
          ("行形须 `<芯片> | jobs:", "豁免不写自由文本")),
         ("soc_gen", "通用面作业冒充芯片覆盖被抓",
          ("覆盖腿 host-macos 是通用面", "不构成芯片覆盖")),
+        # S20 真消费面：作业存在且非通用面，但步骤/脚本不读该芯片表或装配单 → 误挂。
+        ("soc_mis", "覆盖腿未读芯片表/装配单被抓",
+         ("覆盖腿 other-leg 未读取芯片表/装配单 demo", "误挂")),
+        ("soc_stale", "覆盖行指向缺表被抓", ("指向不存在的平台表 ghost.toml",)),
         ("gate", "门禁主线入口被削被抓", ("缺判据入口 ci/check.sh",)),
         ("unreg", "自检步未入册被抓",
          ("未入 GATE_STEPS", "fake-selftest")),
@@ -295,6 +299,61 @@ def _esp_image_cases():
     ]
 
 
+def _scope_cases():
+    """S19/S20 消费面自检：叶仓别名零误报、消费路径缺 paths 必红、缺目录 fail-closed。"""
+    import tempfile
+
+    import image_scope
+    import soc_ledger
+
+    with tempfile.TemporaryDirectory() as td:
+        root = pathlib.Path(td)
+        yml = root / ".github" / "workflows"
+        yml.mkdir(parents=True)
+        (root / "ci" / "platform").mkdir(parents=True)
+        paths = (
+            '    paths:\n      - "rock3-base"\n      - "rock3-modules"\n'
+            '      - "rock3-profiles"\n      - "rock3-contracts"\n'
+            '      - "rock3-hardware"\n      - "rock3-tools"\n'
+            '      - ".github/workflows/buildroot.yml"\n'
+        )
+        scope = (
+            "#!/usr/bin/env bash\nrr3_scope_hit() {\n"
+            "  printf '%s\\n' \"$1\" | grep -qE "
+            "'^(rock3-base/os/buildroot/|rock3-modules/|"
+            "rock3-profiles/variants/distro\\.toml$|rock3-contracts/|"
+            "rock3-hardware/|rock3-tools/cli/rr3-pack/|"
+            "\\.github/workflows/buildroot\\.yml$)'\n}\n"
+        )
+        body = (
+            "name: br\non:\n  push:\n    tags: [\"v*\"]\n" + paths +
+            "permissions:\n  contents: read\nconcurrency:\n  group: br\njobs:\n"
+            "  image:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+            "    steps:\n      - run: |\n"
+            "          cat rock3-modules/rr3-act/module.toml\n"
+            "          cat rock3-profiles/variants/distro.toml\n"
+            "          cat rock3-hardware/soc/rk3566.toml\n"
+            "          bash ci/platform/buildroot-scope.sh\n"
+            "          bash ci/lib/log-digest.sh\n"
+            "          bash ci/lib/release-verify.sh\n"
+        )
+        (yml / "buildroot.yml").write_text(body, encoding="utf-8")
+        (root / "ci" / "platform" / "buildroot-scope.sh").write_text(scope, encoding="utf-8")
+        ok = image_scope.problems(root)
+        (yml / "buildroot.yml").write_text(
+            body.replace('      - "rock3-modules"\n', ""), encoding="utf-8")
+        miss = image_scope.problems(root)
+    with tempfile.TemporaryDirectory() as td:
+        nodir = soc_ledger.soc_ledger_problems(pathlib.Path(td))
+    return [
+        ("镜像面消费面别名/前缀零误报", not ok),
+        ("镜像面消费路径缺 paths 被抓",
+         any("job 引用 rock3-modules/" in b for b in miss)),
+        ("芯片覆盖账缺目录 fail-closed",
+         any("fail-closed" in b for b in nodir)),
+    ]
+
+
 def _cache_cases():
     """缓存入口单点（批1115）：合规零误报 / 缺 workspaces / 缺 all-crates / 直接引用。"""
     rel = pathlib.Path("x.yml")
@@ -311,7 +370,7 @@ def _cache_cases():
     )
     direct = (
         "jobs:\n  a:\n    steps:\n"
-        "      - uses: Swatinem/rust-cache@v2\n"
+        "      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0\n"
         "        with:\n          workspaces: rock3-base/runtime\n"
     )
     return [

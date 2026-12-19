@@ -11,8 +11,8 @@
 # 新布局装配单探测）与 scope/dtb/image 三段准入在真镜像上成立。
 #
 # 镜像 job 的准入（2026-11-29 批351 收紧；2026-12-02 批557 收窄）：image 是小时级
-# 重活，准入由 scope job 判定——触及**镜像输入面**（rock3-base/os/buildroot/ 与镜像构建/
-# 发布脚本）的推送必须在提交信息带 [buildroot-full]，否则 scope 直接红（"改了镜像面
+# 重活，准入由 scope job 判定——触及**镜像输入面**（rock3-base/os/buildroot/、模块/
+# 装配单/契约/硬件/打包器叶仓与镜像构建/发布脚本）的推送必须在提交信息带 [buildroot-full]，否则 scope 直接红（"改了镜像面
 # 却没跑镜像"曾是静默假绿，批350 run 46179219176 实证）；v* 标签与手动触发照旧免
 # 标记。判定机制住 ci/platform/buildroot-scope.sh：它的自检在 gate 的 scripts
 # 腿每次跑，且它本身**不在**触发面——准入判据只决定"是否跑镜像"、不改镜像字节，
@@ -33,6 +33,14 @@ on:
       # 叶仓差集判定（buildroot-scope.sh）——旧写法 rock3-base/os/buildroot/** 在
       # 伞仓永不匹配，是"改了镜像面却不跑镜像"的结构性假绿。
       - "rock3-base"
+      # 镜像输入住在四个叶仓（S19）：伞仓只看得见 gitlink，必须逐叶入触发面；
+      # 是否真触及镜像面由 scope 按真实消费面收窄（如 profiles 只认 variants/distro.toml）。
+      - "rock3-modules"
+      - "rock3-profiles"
+      - "rock3-contracts"
+      - "rock3-hardware"
+      # 镜像内打包器 rr3-pack 住 rock3-tools 叶仓：改打包器同样改镜像字节。
+      - "rock3-tools"
       - ".github/workflows/buildroot.yml"
       # 本流水线消费的判据/产物脚本同属触发面（2026-11-28 批339）：镜像 job 跑
       # buildroot-image-check.sh 与 cross-artifacts.sh；release 腿跑 ota-bundle.sh /
@@ -59,7 +67,8 @@ permissions:
 
 concurrency:
   group: buildroot-${{ github.ref }}
-  cancel-in-progress: true
+  # S24-4：tag 构建（发布件）不可被后到推送取消；分支推送仍按后到取消前到。
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
   CARGO_TERM_COLOR: never
@@ -86,13 +95,13 @@ jobs:
       image: ${{ steps.scope.outputs.image }}
       dtb: ${{ steps.scope.outputs.dtb }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
           # before..head 差集需要基点提交在本仓对象库里（浅克隆只有 head）。
           fetch-depth: 0
       - uses: ./.github/actions/submodules
-      - name: 判定机制自检（十一例，含漏标记必红/子模块展开）
+      - name: 判定机制自检（含漏标记必红/子模块展开/四叶镜像输入/豁免不误触）
         run: bash ci/platform/buildroot-scope.sh --self-test
       - name: 镜像面变更与 marker 判定
         id: scope
@@ -142,7 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
 
@@ -163,7 +172,7 @@ jobs:
       # 该步不取 id（批1153）：`hit` 只用于"跳过下载"，判断读的是文件在不在；
       # 空壳 id 会让读者以为命中值被下游消费，按判据清掉。
       - name: 恢复内核源码包缓存
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: /tmp/linux.tar.xz
           key: linux-${{ env.LINUX_VER }}-source-v1
@@ -176,6 +185,14 @@ jobs:
               echo "::error title=kernel-fetch::Linux ${LINUX_VER} 源码下载失败"
               exit 1
             fi
+          fi
+          # 供应链完整性（S24-3 同族）：内核 tarball 钉死 sha256（kernel.org v6.x
+          # sha256sums.asc 的 linux-6.6.tar.xz）；缓存恢复件同样校验，失败即红。
+          if ! printf '%s  %s\n' \
+            "d926a06c63dd8ac7df3f86ee1ffc2ce2a3b81a2d168484e76b5b389aba8e56d0" \
+            /tmp/linux.tar.xz | sha256sum -c -; then
+            echo "::error title=kernel-sha256::内核 tarball sha256 校验失败（缓存或下载件被替换）"
+            exit 1
           fi
           tar -xJf /tmp/linux.tar.xz -C /tmp
           src="/tmp/linux-${LINUX_VER}"
@@ -235,7 +252,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
@@ -260,7 +277,7 @@ jobs:
           title: br-deps
           log: br-deps
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           # musl：五件静态产物；gnu：brain 用 Buildroot 自带 glibc 工具链交叉构建
@@ -293,7 +310,7 @@ jobs:
       # key 含 Buildroot 版本与 defconfig 哈希；restore-keys 允许同版本配置变更后
       # 复用仍然有效的包源码（Buildroot 对每个包自带 hash/revision 校验）。
       - name: 恢复 Buildroot 下载缓存
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: /tmp/buildroot/dl
           key: br-dl-2024.02.11-${{ hashFiles('rock3-base/os/buildroot/configs/rock3_zero3_defconfig') }}
@@ -306,7 +323,7 @@ jobs:
       # 同版本缓存，defconfig 变更后旧键仍命中不变的包。首拍冷启动（命中 0），
       # 次拍起全量 make 面跨拍命中。
       - name: 恢复 Buildroot 编译缓存
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: /tmp/br-ccache
           key: br-ccache-2024.02.11-${{ hashFiles('rock3-base/os/buildroot/configs/rock3_zero3_defconfig') }}
@@ -572,7 +589,7 @@ jobs:
 
       - name: 上传构建日志（失败时）
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: buildroot-logs
           path: |
@@ -647,7 +664,7 @@ jobs:
       # 产物留档是为了让 OTA 签名链有**真实载体**可签（tag/发布面消费），
       # 不是演示下载；保留 14 天与一次全量构建的复核窗口同档。
       - name: 上传镜像与摘要
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: rock3-zero3-image
           path: |
@@ -680,11 +697,11 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: rock3-zero3-image
           path: /tmp/rr3-release
@@ -693,7 +710,7 @@ jobs:
           set -euo pipefail
           cd /tmp/rr3-release
           sha256sum -c checksums.txt
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - name: 构建 rr3-ota-ctl（宿主机）
@@ -707,11 +724,20 @@ jobs:
       - name: 版本与密钥前置（fail-closed）
         env:
           KEY_HEX: ${{ secrets.RR3_OTA_SIGNING_KEY }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
+          # 手输标签形状校验（S24-4）：经 env 传递，禁直接插值；仅允许字母数字与 . _ -。
+          if [ -n "${INPUT_TAG}" ] && ! [[ "${INPUT_TAG}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error title=tag-input::非法 tag 输入（仅允许字母数字与 . _ -）"
+            exit 1
+          fi
           # 正式制品只认 vX.Y.Z：release-tag.sh 已核"tag 与 VERSION 同源且指向 release 提交"，
           # 这里的形状门再把 rc 预发布挡在签名发布之外。
-          meta="$(bash ci/lib/release-tag.sh "${GITHUB_EVENT_NAME}" "${GITHUB_REF}" "${GITHUB_REF_NAME}" "${{ inputs.tag }}")"
+          meta="$(bash ci/lib/release-tag.sh "${EVENT_NAME}" "${REF}" "${REF_NAME}" "${INPUT_TAG}")"
           tag="$(printf '%s\n' "$meta" | sed -n 's/^tag=//p')"
           ver="$(printf '%s\n' "$meta" | sed -n 's/^version=//p')"
           if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -742,12 +768,12 @@ jobs:
       - name: 清理私钥
         if: always()
         run: rm -f "$RUNNER_TEMP/rr3-ota.key"
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: oras-project/setup-oras@v2
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2
       - name: 不可变标签检查 + 推送 ghcr
         run: |
           set -euo pipefail

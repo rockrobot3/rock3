@@ -77,11 +77,11 @@ jobs:
             platform: linux/riscv64
     name: cross / ${{ matrix.chip }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           targets: ${{ matrix.triple }}
@@ -148,7 +148,7 @@ jobs:
           echo "PASS  riscv64 binfmt 已注册（wrapper -L /usr/riscv64-linux-gnu）"
       # binfmt 走 setup-qemu（与 ipct003 同源，已在本仓长期验证）：musl 腿的执行
       # 冒烟在目标 ISA 容器里跑。riscv-gnu 腿改用 apt 的 qemu-user-static（不经 docker）。
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
         if: matrix.mode == 'musl'
       - name: 确认 riscv64 std 已装（gnu 目标）
         if: matrix.mode == 'gnu'
@@ -265,7 +265,7 @@ jobs:
         if: matrix.mode != 'native'
         run: bash ci/platform/cross-tests.sh "${{ matrix.triple }}" "${{ matrix.mode }}" "${{ matrix.platform }}"
       - name: 上传产物
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: artifacts-${{ matrix.triple }}
           # upload-artifact v4 不做 brace 展开，必须逐行列（首跑即红实证）。
@@ -283,7 +283,7 @@ jobs:
       # 单独一条上传步，避免 musl 腿因缺件被 if-no-files-found 判红。
       - name: 上传 brain 产物（with-brain 腿）
         if: matrix.extra == 'with-brain'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: artifacts-${{ matrix.triple }}-brain
           path: /tmp/rr3-build/${{ matrix.triple }}/release/rr3-brain
@@ -297,11 +297,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           targets: riscv64gc-unknown-linux-gnu
@@ -321,7 +321,7 @@ jobs:
 
       - name: riscv64 工具链在位
         run: command -v riscv64-linux-gnu-gcc && command -v riscv64-linux-gnu-ar
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
         with:
           platforms: riscv64
       - name: 构建 riscv64 运行镜像并两段冒烟
@@ -342,11 +342,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           targets: aarch64-unknown-linux-gnu
@@ -383,11 +383,11 @@ jobs:
       RR3_TRIPLE: aarch64-unknown-linux-gnu
       RR3_ARCH: aarch64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           targets: aarch64-unknown-linux-gnu
@@ -431,7 +431,7 @@ jobs:
             label: ESP32-S3
     name: esp32-gates / ${{ matrix.label }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       # 子模块检出（批1094）：recursive 拉取曾整腿死在外部可达性上（atomgit 136s
@@ -442,14 +442,14 @@ jobs:
       # 体积大且与工具链缓存面分开治理。锁文件变即换键，旧键经 restore-keys 兜底。
       - name: 缓存 crates 注册表（ESP 腿）
         id: cargo-cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
           key: cargo-esp-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: cargo-esp-${{ runner.os }}-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - uses: ./.github/actions/esp-toolchain
@@ -462,7 +462,7 @@ jobs:
       # ~2.3GB 装得下）。增量编译直压三头；lock 变即换键全量重建一拍，旧键经
       # restore-keys 兜底；Cargo fingerprint 保证跨拍产物正确性（脏件自动重编）。
       - name: 缓存 ESP target 树（增量编译）
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: /tmp/rr3-build
           key: esp-target-${{ runner.os }}-${{ matrix.chip }}-${{ hashFiles('**/Cargo.lock') }}
@@ -553,7 +553,7 @@ jobs:
       # 门产物保留。两芯片分别上传，W7 classic 重烧不再依赖本地构建。
       - name: 上传 S3 全链固件（release）
         if: matrix.chip == 'esp32s3'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: esp32s3-solo-firmware-release
           path: /tmp/rr3-build/xtensa-esp32s3-espidf/release/esp32-periph-base
@@ -561,7 +561,7 @@ jobs:
           retention-days: 7
       - name: 上传 S3 全链固件（debug 编译门）
         if: matrix.chip == 'esp32s3'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: esp32s3-solo-firmware
           path: /tmp/rr3-build/xtensa-esp32s3-espidf/debug/esp32-periph-base
@@ -569,7 +569,7 @@ jobs:
           retention-days: 7
       - name: 上传 classic 全链固件
         if: matrix.chip == 'esp32'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: esp32-classic-solo-firmware
           path: /tmp/rr3-build/xtensa-esp32-espidf/debug/esp32-periph-base
@@ -577,7 +577,7 @@ jobs:
           retention-days: 7
       - name: 上传 classic no-http 探针固件
         if: matrix.chip == 'esp32'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: esp32-classic-nohttp-firmware
           path: /tmp/rr3-build/esp32-classic-nohttp
@@ -586,7 +586,7 @@ jobs:
       # 生产烧录档（basic 功能）：整片镜像，产线/esptool 直烧 0x0 即可。
       - name: 上传 classic 整片烧录镜像
         if: matrix.chip == 'esp32'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: esp32-classic-merged-image
           path: /tmp/rr3-build/esp32-classic-safe-merged.bin
@@ -594,7 +594,7 @@ jobs:
           retention-days: 7
       - name: 上传 S3 整片烧录镜像
         if: matrix.chip == 'esp32s3'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: esp32s3-merged-image
           path: /tmp/rr3-build/esp32s3-full-merged.bin
@@ -614,7 +614,7 @@ jobs:
     timeout-minutes: 30
     name: esp32-classic-aux / ESP32（classic）
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       # 子模块检出（批1094）：本条腿 2026-12-16 红在 checkout 的 recursive 上
@@ -624,14 +624,14 @@ jobs:
       # 先跑完的那条写缓存、另一条命中或退旧键，不因拆腿变成两套键。
       - name: 缓存 crates 注册表（ESP 腿）
         id: cargo-cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
           key: cargo-esp-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: cargo-esp-${{ runner.os }}-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - uses: ./.github/actions/esp-toolchain
@@ -640,7 +640,7 @@ jobs:
       # 与 esp32-gates 的 esp32 腿同键同口径（批922）：classic 构建树两腿共享，
       # 先跑完者写缓存、另一条命中；键法与护栏见 esp32-gates 同名步骤注记。
       - name: 缓存 ESP target 树（增量编译）
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: /tmp/rr3-build
           key: esp-target-${{ runner.os }}-esp32-${{ hashFiles('**/Cargo.lock') }}
@@ -673,11 +673,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - name: 自治健康面集成（真跑）
@@ -693,11 +693,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           targets: |
@@ -706,7 +706,7 @@ jobs:
       - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - uses: ./.github/actions/esp-toolchain
         with:
           targets: esp32

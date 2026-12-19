@@ -34,4 +34,8 @@ rk3566 | jobs: arm64-deb, arm64-install, rk3566-onboard, build
 # 用例走真仓平台册（profile/tests/surgery_pins.rs 的 pi_adc_set_rej 按
 # raspberry-pi-4.toml 判）。aarch64 构建面另有 arm64-deb，但不是 Pi 专属腿。
 raspberry-pi-4 | jobs: conventions
-spacemit-k1 | jobs: cross-artifacts, riscv-image
+# 进迭时空 K1（S20 去伪）：cross-artifacts/riscv-image 是通用交叉/镜像腿，不读这张
+# 芯片表也不读 spacemit-k1 装配单——误挂已移除。真消费面在 gate 的 conventions：
+# ①b 全量测试 + ② rr-registry contract 跑 profile_spacemit.rs 与 drills.rs，装载
+# rock3-profiles/reference/spacemit-k1.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k1.toml。
+spacemit-k1 | jobs: conventions

@@ -3,8 +3,9 @@
 缓存参数 / ESP 镜像钉版 / 权限与失败显形。
 
 判据（文本扫描，不做 YAML 解析——workflow 由本仓独占维护，形状稳定）：
-- `uses:` 的第三方 action 必须落在 ACTION_MATRIX 登记的引用上——版本升级
-  走显式提交改本表，与 rust-toolchain 钉版同一纪律；本地 action（`./`）不查。
+- `uses:` 的第三方 action 必须固定完整 40 位 commit SHA 并落在 ACTION_MATRIX
+  登记表上——版本升级走显式提交改本表，与 rust-toolchain 钉版同一纪律；浮动
+  tag/分支一律判红；本地 action（`./`）不查。
 - push 触发必须收窄到 branches/tags（全分支推送白烧 CI）；publish 必须吃 tag。
 - 触发面的路径过滤（`paths`/`paths-ignore` 的解析、活性、跳过面、gate 反向）
   住 `workflow_filter.py`——批1106 按职责拆出，本文件只答引用/权限/缓存参数。
@@ -16,7 +17,8 @@
   `runs-on: ubuntu-24.04`：IDF v5.2.2 的 Python 依赖面固定在 ≤3.12，ubuntu-latest
   已漂到 3.14（2026-12-02 真红，先漏了 integration.matrix，靠护栏才抓到）。
 - 每个 workflow 必须有顶层 `permissions:`（最小权限显式化）：含
-  `contents: read`，不得 `write-all`；job 级额外授权另写，不在本门范围。
+  `contents: read`，不得 `write-all`；越权面（pull_request_target / PR 触发面
+  写权限 job 无门）与注入/取消/下载校验住 `workflow_boundary.py`。
 - 任何 `continue-on-error` 非 false 即红：失败必须显形，不能把红掩成绿
   （漂红巡检与门禁都靠退出码，掩码等于把治理面掏空）。
 - 产物面（`upload_problems`）：每条 upload-artifact 步必须显式声明
@@ -24,12 +26,22 @@
   download-artifact 点名的产物必须在同一文件里有生产端 upload。
 
 批947 从 workflow_rules.py 按职责拆出（步表对表判据与调度留原文件）；
-批1146 再拆自检面（`cert_cover_problems` → `workflow_cover.py`）。
+批1146 再拆自检面（`cert_cover_problems` → `workflow_cover.py`）；
+S24 拆边界面（越权/注入/取消/下载校验/外部面重试 → `workflow_boundary.py`）。
 行数门（400 管理档只降不升）要求规则核保持小文件。
 """
 
 import re
 
+from workflow_boundary import (
+    apt_retry_problems,
+    concurrency_problems,
+    curl_retry_problems,
+    download_problems,
+    injection_problems,
+    pr_trigger_problems,
+    privilege_problems,
+)
 from workflow_common import (
     has_key,
     jobs_of,
@@ -54,10 +66,7 @@ STEP_HEAD = re.compile(r"^\s*- ")
 UPLOAD = "actions/upload-artifact"
 DLOAD = "actions/download-artifact"
 CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
-# 外部下载面（批1192）：`curl` 作为命令词出现（排除 `curl` 前缀的其它标识符）。
-CURL_CALL = re.compile(r"(?<![\w/.-])curl(?:\s|$)")
-# 包管理面（批1197）：workflow 里裸调 `apt-get update/install`（机制应走 apt-retry 动作）。
-APT_CALL = re.compile(r"(?<![\w/.-])apt-get\s+(?:update|install)(?![\w-])")
+SHA = re.compile(r"^[0-9a-f]{40}$")
 STEP_ID = re.compile(r"^\s+id:\s*([A-Za-z0-9_-]+)\s*$", re.M)
 STEP_REF = re.compile(r"steps\.([A-Za-z0-9_-]+)\.")
 
@@ -240,6 +249,12 @@ def uses_problems(text, where):
             bad.append(f"{where}:{i} action 未钉版本: {ref}")
             continue
         name, ver = ref.rsplit("@", 1)
+        if not SHA.match(ver):
+            bad.append(
+                f"{where}:{i} action 未固定完整 SHA（浮动 tag/分支）: {ref}"
+                "（须 40 位 commit SHA 并注释原版本标签）"
+            )
+            continue
         allowed = ACTION_MATRIX.get(name)
         if allowed is None:
             bad.append(f"{where}:{i} action 未在矩阵登记: {ref}")
@@ -300,71 +315,18 @@ def dead_id_problems(text, rel):
     ]
 
 
-def _logical_lines(text):
-    """续行拼接：产出 `(起始行号, 拼接后的逻辑行)`。
-
-    为什么需要：`curl` 的参数常跨行（`\\` 续行），按物理行判会把写在下一行的
-    `--retry` 看漏——判据于是对"合规写法"误报、对"裸 curl 单行"才命中，执法面歪掉。
-    """
-    buf, start = [], None
-    for i, line in enumerate(text.splitlines(), 1):
-        if start is None:
-            start = i
-        buf.append(line)
-        if line.rstrip().endswith("\\"):
-            continue
-        yield start, " ".join(x.rstrip().rstrip("\\").strip() for x in buf)
-        buf, start = [], None
-    if buf:
-        yield start, " ".join(buf)
-
-
-def curl_retry_problems(text, rel):
-    """外部下载面必须自带有界重试（批1192）。
-
-    workflow 里每一次 `curl` 都是一条外部面：缺 `--retry` 时一次 CDN 抖动就把整条腿
-    判死（`98b1bd16` 的 actionlint 下载即此形态——代码无过、整条 gate 记红）。仓内现有
-    六处 curl 全部带重试；本判据把"必须带"钉住，防新加的下载步退化成一次失败即死。
-    """
-    bad = []
-    for lineno, logical in _logical_lines(text):
-        if not CURL_CALL.search(logical) or "--retry" in logical:
-            continue
-        bad.append(
-            f"{rel}:{lineno} curl 缺 --retry（外部面一次失败即判死："
-            "补 `--retry 3 --retry-delay 3`，必要时加 `--retry-all-errors`）"
-        )
-    return bad
-
-
-def apt_retry_problems(text, rel):
-    """包管理面必须走仓内 apt-retry 动作（批1197）。
-
-    workflow 里裸调 `apt-get update/install` 是**第二次**无重试外部面：镜像抖动一次
-    就把整条腿判死，失败行还只是裸 shell 报错（无 `::error`、无归因）。机制单点在
-    `./.github/actions/apt-retry`（3 次有界重试 + 索引自愈 + 末轮归因注解），调用方
-    只给包名/标题/日志名。仓内现有七处调用全部走动作；本判据把"不得裸调"钉住，
-    防新步骤（或从别处抄来的写法）退化成一次失败即死。
-    """
-    bad = []
-    for lineno, logical in _logical_lines(text):
-        # 注释行不是执行面（批1197 首跑自证：改点的说明文字本身提到 `apt-get install`，
-        # 判据把"解释为什么禁"当成"又犯一次"）。workflow 的注释是给人读的归因面，
-        # 判据只认能真跑的行。
-        if logical.lstrip().startswith("#"):
-            continue
-        if not APT_CALL.search(logical):
-            continue
-        bad.append(
-            f"{rel}:{lineno} 裸调 apt-get（外部面一次失败即判死且失败行无归因）："
-            "改用 `- uses: ./.github/actions/apt-retry`（packages/title/log 三参）"
-        )
-    return bad
-
-
 def policy_problems(text, rel):
     """权限与失败显形：最小权限面 + 不得掩码失败 + 子模块检出须走重试动作。"""
     bad = []
+    extra = (
+        curl_retry_problems(text, rel)
+        + apt_retry_problems(text, rel)
+        + download_problems(text, rel)
+        + injection_problems(text, rel)
+        + privilege_problems(text, rel)
+        + concurrency_problems(text, rel)
+        + pr_trigger_problems(text, rel)
+    )
     for i, line in enumerate(text.splitlines(), 1):
         if re.match(r"^\s*submodules:\s*recursive\s*$", line):
             bad.append(
@@ -385,10 +347,10 @@ def policy_problems(text, rel):
             )
     if not re.search(r"^permissions:\s*$", text, re.M):
         bad.append(f"{rel} 缺顶层 permissions（最小权限面必须显式）")
-        return bad
+        return bad + extra
     joined = "\n".join(top_block(text.splitlines(), "permissions"))
     if "write-all" in joined:
         bad.append(f"{rel} permissions 不得 write-all（按需最小授权）")
     if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
         bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
-    return bad + curl_retry_problems(text, rel) + apt_retry_problems(text, rel)
+    return bad + extra

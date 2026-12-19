@@ -41,29 +41,107 @@ gy_windows() {
 
 # —— ⑨-y 附加判据：ESP 专用工程不进门禁 ④/⑥，宿主编译看不见协议头字段漂移
 #    （0.0.8 静态审计实锤：payload_crc32 进场后 esp32-uart-echo 的 Rr3Header
-#    字面量未跟，xtensa 固件 E0063 编不过）。按构造点计数 fail-closed：
-#    剥注释后"构造数（扣除 -> Rr3Header 返回型）"必须 ≤ payload_crc32 字段数。
-#    工具链不在位的机器也能跑，是这些工程唯一不依赖 esp 环境的漂移防线。
+#    字面量未跟，xtensa 固件 E0063 编不过）。S23-3 起改结构解析：先剥注释/字符串
+#    （复用 metrics_scan.strip_code），逐构造点配对花括号并检查字面量体内确有
+#    payload_crc32 字段（或 .. 更新语法），不再按行计数（注释/串里的字段名不再假绿）。
+gy_header_parse() { # <文件…>：结构解析 Rr3Header 字面量，缺字段或解析失败即红
+  python3 - "$@" <<'PY'
+import re, sys
+from pathlib import Path
+sys.path.insert(0, "ci/audit")
+from metrics_scan import strip_code
+
+def lits(src):
+    src = strip_code(src)
+    out = []
+    for m in re.finditer(r"\bRr3Header\s*\{", src):
+        pre = src[:m.start()].rstrip()
+        if re.search(r"->\s*(?:[A-Za-z_][A-Za-z0-9_]*::)*\s*$", pre) \
+                or re.search(r"\b(?:struct|enum|impl|for)\s*$", pre):
+            continue
+        k, d = m.end() - 1, 0
+        while k < len(src):
+            d += (src[k] == "{") - (src[k] == "}")
+            if d == 0:
+                break
+            k += 1
+        if d:
+            return None
+        out.append(src[m.end():k])
+    return out
+
+bad = 0
+for rel in sys.argv[1:]:
+    try:
+        src = Path(rel).read_text(encoding="utf-8")
+    except OSError as e:
+        print(f"FAIL  ⑨-y 协议头解析读取失败 {rel}: {e}")
+        bad += 1
+        continue
+    got = lits(src)
+    if got is None:
+        print(f"FAIL  ⑨-y 协议头结构解析失败（花括号不配对）: {rel}")
+        bad += 1
+    elif any("payload_crc32" not in b and ".." not in b for b in got):
+        print(f"FAIL  ⑨-y 协议头字段漂移 {rel}：{len(got)} 处构造缺 payload_crc32（缺字段即 xtensa 编不过）")
+        bad += 1
+sys.exit(1 if bad else 0)
+PY
+}
+
 gy_header() {
-  local f h r c need hdr_bad
-  hdr_bad=0
-  while IFS= read -r f; do
-    [ -f "$f" ] || continue
-    h=$(sed 's://.*$::' "$f" | grep -c 'Rr3Header[[:space:]]*{')
-    r=$(sed 's://.*$::' "$f" | grep -c -- '->[[:space:]]*Rr3Header')
-    c=$(sed 's://.*$::' "$f" | grep -c 'payload_crc32')
-    need=$((h - r))
-    if [ "$need" -gt 0 ] && [ "$c" -lt "$need" ]; then
-      printf 'FAIL  ⑨-y 协议头字段漂移 %s：构造 %s 处、payload_crc32 %s 处（缺字段即 xtensa 编不过）\n' \
-        "$f" "$need" "$c"
-      hdr_bad=1
+  local files hdr_out hdr_rc
+  if ! command -v python3 >/dev/null 2>&1; then
+    if [ "${CI:-}" = "true" ] || [ "${RR3_CI_STRICT:-}" = "1" ]; then
+      printf 'FAIL  ⑨-y python3 缺位——ESP 协议头字段门在 CI 不可跳过（fail-closed）\n'
+      fail=1
+    else
+      printf 'SKIP  ⑨-y python3 缺位——ESP 协议头字段门不执行（本机跳过；CI 内缺工具即红）\n'
     fi
-  done < <(python3 ci/audit/workspace_files.py 'rock3-tools/*/*/src/*.rs' | grep -E '(esp|espidf)')
-  if [ "$hdr_bad" -ne 0 ]; then
-    fail=1
-  else
-    printf 'PASS  ⑨-y 协议头字段齐全（ESP 专用工程 Rr3Header 构造均带 payload_crc32）\n'
+    return
   fi
+  files="$(python3 ci/audit/workspace_files.py '*.rs' 2>&1)" || {
+    printf 'FAIL  ⑨-y 工作区枚举失败（ESP 协议头门失效）：%s\n' \
+      "$(printf '%s' "$files" | head -2)"
+    fail=1
+    return
+  }
+  files="$(printf '%s\n' "$files" | grep -E '^rock3-tools/.*/(esp|espidf)[^/]*/src/.*\.rs$' | sort -u)"
+  if [ -z "$files" ]; then
+    printf 'FAIL  ⑨-y ESP 专用工程枚举打空（门禁失效，不放行）\n'
+    fail=1
+    return
+  fi
+  hdr_out="$(gy_header_parse $files 2>&1)"
+  hdr_rc=$?
+  if [ "$hdr_rc" -eq 0 ]; then
+    printf 'PASS  ⑨-y 协议头字段齐全（ESP 专用工程 Rr3Header 构造均带 payload_crc32，结构解析 %s 件）\n' \
+      "$(printf '%s\n' "$files" | grep -c .)"
+  else
+    printf '%s\n' "$hdr_out"
+    fail=1
+  fi
+}
+
+gy_selftest() {
+  local td ok=0
+  td="$(mktemp -d)" || return 1
+  printf 'fn f() {\n    let _s = "payload_crc32";\n    let _x = Rr3Header {\n    };\n}\n' > "$td/bad.rs"
+  printf 'fn f() {\n    let _x = Rr3Header {\n        payload_crc32: 0,\n    };\n}\n' > "$td/good.rs"
+  if gy_header_parse "$td/bad.rs" >/dev/null 2>&1; then
+    echo "FAIL  ⑨-y 自检：注释/串里的 payload_crc32 仍被当字段（假绿）"
+    ok=1
+  else
+    echo "PASS  ⑨-y 自检：结构解析拦截缺字段构造（注释/串不算）"
+  fi
+  if gy_header_parse "$td/good.rs" >/dev/null 2>&1; then
+    echo "PASS  ⑨-y 自检：合法构造放行"
+  else
+    echo "FAIL  ⑨-y 自检：合法构造被误伤"
+    ok=1
+  fi
+  rm -rf "$td"
+  return "$ok"
 }
 
 rr3_step_9y() {
@@ -76,3 +154,8 @@ rr3_step_9y() {
   fi
   gy_header
 }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  gy_selftest
+  exit $?
+fi

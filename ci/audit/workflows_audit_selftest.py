@@ -16,6 +16,7 @@ from workflows_audit_cases import (
     _extra_cases,
     _live_line_cases,
     _pin_cases,
+    _scope_cases,
 )
 from workflows_audit_bads import (
     _cert_cover_bads,
@@ -28,6 +29,7 @@ from workflows_audit_bads import (
     _unreg_bads,
     _policy_cases,
 )
+from workflows_audit_boundary import boundary_cases
 from workflows_audit_fixtures import (
     _write_bad,
     _write_flows,
@@ -56,7 +58,7 @@ def self_test():
         bad7, bad7b, bad8, bad9 = _image_platform_bads(root, wf)
         bad10, bad11 = _unreg_bads(root, wf)
         doc_miss, doc_ok = _doc_table_bads(root)
-        soc_miss, soc_leg, soc_blank, soc_gen, soc_ok = _soc_bads(root)
+        soc_miss, soc_leg, soc_blank, soc_gen, soc_mis, soc_stale, soc_ok = _soc_bads(root)
         bads = {
             "tags": bad2,
             "anon": bad3,
@@ -69,6 +71,8 @@ def self_test():
             "soc_leg": soc_leg,
             "soc_blank": soc_blank,
             "soc_gen": soc_gen,
+            "soc_mis": soc_mis,
+            "soc_stale": soc_stale,
             "soc_ok": soc_ok,
             "doc_ok": doc_ok,
             "gate": bad5,
@@ -88,7 +92,9 @@ def self_test():
     cases += _live_line_cases()
     cases += _esp_image_cases()
     cases += _cache_cases()
+    cases += _scope_cases()
     cases += _policy_cases()
+    cases += boundary_cases()
     cases += _action_cases()
     cases += _id_cases()
     cases += windows_scope.selftest_cases()

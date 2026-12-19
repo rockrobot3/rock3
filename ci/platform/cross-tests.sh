@@ -132,6 +132,6 @@ for b in $bins; do
   fi
 done
 if [ "$fail" -eq 0 ]; then
-  echo "PASS  目标 ISA 单测 $n 件全过（$target, $mode）"
+  echo "PASS  目标 ISA 单测 $n 件全过（${target}, ${mode}）"
 fi
 exit "$fail"

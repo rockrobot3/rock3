@@ -47,6 +47,8 @@ ENTRIES = ("ci/check.sh", ".github/workflows/*.yml")
 # 静态看不见的调用：通配执行、矩阵拼名。理由必须写清"为什么看不见"。
 ALLOW = {
     "ci/leaves/docs-rock.sh": "由 ci/lib/leaves.sh 按 ci/leaves/*.sh 通配执行，正文里没有逐文件名",
+    "ci/leaves/rr3-sdk.sh": "由 ci/lib/leaves.sh 按 ci/leaves/*.sh 通配执行，正文里没有逐文件名",
+    "ci/platform/esp32-periph-base-check.sh": "workflows 用 ${{ matrix.chip }}-periph-base-check.sh 拼名（esp32/esp32s3 共用一条腿）",
     "ci/platform/esp32s3-periph-base-check.sh": "workflows 用 ${{ matrix.chip }}-periph-base-check.sh 拼名（esp32/esp32s3 共用一条腿）",
 }
 REF_SUFFIX = ("*.sh", "*.py")
@@ -54,6 +56,80 @@ REF_SUFFIX = ("*.sh", "*.py")
 # 会把两条豁免瞬间变成"已可达"。与伞仓 ⑬ 排除 self 同口径：检测器不参与被扫描面，
 # 但仍可作为被引用对象（check.sh 引用了它，它自己在候选里，故不会被判孤儿）。
 SELF = "wiring_audit.py"
+
+
+def _strip_hash_code(text):
+    """Python/YAML：去 # 注释与字符串字面量（保留换行与代码骨架）。"""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == "#":
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith(('"""', "'''"), i):
+            q = text[i:i + 3]
+            j = text.find(q, i + 3)
+            i = n if j < 0 else j + 3
+            out.append(" ")
+        elif c in "\"'":
+            i += 1
+            while i < n and text[i] != c:
+                i += 2 if text[i] == "\\" and i + 1 < n else 1
+            i += 1
+            out.append(" ")
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def _strip_sh_comment(line):
+    """Shell 行去 # 注释（引号内的 # 保留）。"""
+    out, quote, i = [], None, 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and quote == '"' and i + 1 < len(line):
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+            out.append(c)
+        elif c == "#" and (i == 0 or line[i - 1] in " \t\n;|&("):
+            if line.find("\n", i) >= 0:
+                out.append("\n")
+            break
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _strip_shell(text):
+    """Shell：去注释/串；含 $/反引号的引号内容保留（source/命令替换路径仍算引用）。"""
+    out = []
+    for line in text.splitlines(True):
+        t = _strip_sh_comment(line)
+        if "$" in t or "`" in t:
+            t = re.sub(r"'[^']*'", " ", t)
+        else:
+            t = re.sub(r'"[^"\n]*"', " ", t)
+            t = re.sub(r"'[^'\n]*'", " ", t)
+        out.append(t)
+    return "".join(out)
+
+
+def rr3_code(path, text):
+    """按语言剥注释/串：接线判据只看代码面引用，注释与字面量不算可达。"""
+    if path.suffix in (".py", ".yml"):
+        return _strip_hash_code(text)
+    if path.suffix == ".sh":
+        return _strip_shell(text)
+    return text
 
 
 def rr3_candidates(root):
@@ -84,7 +160,7 @@ def rr3_reach(root):
     text = {}
     for p in cands:
         try:
-            text[p] = p.read_text(encoding="utf-8", errors="replace")
+            text[p] = rr3_code(p, p.read_text(encoding="utf-8", errors="replace"))
         except OSError:
             text[p] = ""
     entries = [p for pat in ENTRIES for p in root.glob(pat)]
@@ -210,6 +286,15 @@ def self_test():
         check(root, {}, [], "接线完整零误报")
         orphan = root / "ci/audit/orphan.py"
         orphan.write_text("print(2)\n", encoding="utf-8")
+        base_sh = "python3 ci/audit/good.py\nbash ci/leaves/rock3-leaf.sh\n"
+        (root / "ci/check.sh").write_text(base_sh + "# orphan.py\n", encoding="utf-8")
+        check(root, {}, ["orphan.py"], "注释引用不算可达")
+        (root / "ci/check.sh").write_text(base_sh + 'echo "orphan.py"\n', encoding="utf-8")
+        check(root, {}, ["orphan.py"], "Shell 串引用不算可达")
+        (root / "ci/check.sh").write_text(base_sh, encoding="utf-8")
+        (root / "ci/audit/good.py").write_text('print("orphan.py")\n', encoding="utf-8")
+        check(root, {}, ["orphan.py"], "Python 串引用不算可达")
+        (root / "ci/audit/good.py").write_text("print(1)\n", encoding="utf-8")
         check(root, {}, ["orphan.py"], "孤儿判据点名")
         check(root, {"ci/audit/orphan.py": "  "}, ["无理由"], "豁免空理由即红")
         check(root, {"ci/audit/good.py": "以为看不见"}, ["已过期"], "过期豁免即红")

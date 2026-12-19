@@ -7,21 +7,36 @@
 真源叙述见 rock3-docs/docs-closed/process/ci-workflows.md。
 """
 
-# action 引用矩阵（升级 = 显式提交改本表；值 = 允许的完整引用）
+# action 引用矩阵（升级 = 显式提交改本表；值 = 允许的完整 commit SHA）。
+# S24-2：全部固定 40 位 commit SHA（注释保留原版本标签），浮动 tag/分支由
+# workflow_policy.uses_problems 直接判红；升级走人工改本表，不静默回浮动 tag。
 ACTION_MATRIX = {
-    "actions/checkout": {"v7"},
-    "actions/upload-artifact": {"v7"},
-    "actions/download-artifact": {"v8"},
-    "actions/cache": {"v5"},
-    "Swatinem/rust-cache": {"v2"},
-    "dtolnay/rust-toolchain": {"stable"},
-    "docker/setup-qemu-action": {"v4"},
-    "docker/setup-buildx-action": {"v4"},
-    "docker/login-action": {"v4"},
-    "taiki-e/install-action": {"v2"},
-    "softprops/action-gh-release": {"v3"},
-    "oras-project/setup-oras": {"v2"},
-    "sigstore/cosign-installer": {"v3"},
+    # v7
+    "actions/checkout": {"3d3c42e5aac5ba805825da76410c181273ba90b1"},
+    # v7
+    "actions/upload-artifact": {"cf430e030ddbb5b0abf93d22962f4752f3646cd9"},
+    # v8
+    "actions/download-artifact": {"9000827ccba6bdab643e8b6fd33ac0654aef8333"},
+    # v5
+    "actions/cache": {"caa296126883cff596d87d8935842f9db880ef25"},
+    # v2
+    "Swatinem/rust-cache": {"d1527c8f67ef9af357290475d4af4b0fab8f12e0"},
+    # stable 分支（2026-12-19 解析）
+    "dtolnay/rust-toolchain": {"e3de266d830a87de7ef0d2a8fd0427848d6e58f1"},
+    # v4
+    "docker/setup-qemu-action": {"99012661954931238ded8c8b007157a8430204e1"},
+    # v4
+    "docker/setup-buildx-action": {"f87e5991a6d7451dcb8d9637bfbc97413f497069"},
+    # v4
+    "docker/login-action": {"8aa5831fb8d48d8f76594c7ddde61ae58019f550"},
+    # v2
+    "taiki-e/install-action": {"8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112"},
+    # v3
+    "softprops/action-gh-release": {"76df9a0d4636bcedaa4271df5a97749b18adabf5"},
+    # v2
+    "oras-project/setup-oras": {"7aaaa39a92a58d993bf61fb110ec1fe52ce4b965"},
+    # v3
+    "sigstore/cosign-installer": {"398d4b0eeef1380460a10c8013a76f728fb906ac"},
 }
 
 # 工具链基线与作业上限（结构真源 = rock3-docs/docs-closed/process/ci-workflows.md；升级走显式提交）

@@ -46,7 +46,7 @@ runs:
     # 键按调用方 log 区分（同仓多份 apt 面互不串）；前缀 v1 供手动换键。
     - name: ${{ inputs.title }} 缓存恢复
       if: inputs.cache == 'true'
-      uses: actions/cache@v5
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       continue-on-error: true
       with:
         path: |

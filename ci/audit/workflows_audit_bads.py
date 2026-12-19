@@ -18,12 +18,7 @@ from workflow_rules import audit, doc_ver_problems
 
 
 def _policy_cases():
-    """策略面派生判据两族（批1143/1145）：产物缺件策略，与子模块远端改写单点。
-
-    产物族替代"逐名入锚"：锚只护已登记的名字，新加的腿照抄 upload 步而不写缺件
-    策略时 action 缺省 warn，没产出也绿。远端族收口"10 条流水线各抄一份 GIT_CONFIG_*"：
-    策略只许住复合动作，workflow 自带同类键即红。
-    """
+    """策略面派生判据两族（批1143/1145）：产物缺件策略与子模块远端改写单点。"""
     rel = pathlib.Path("x.yml")
     good = (
         "jobs:\n  a:\n    steps:\n"
@@ -62,6 +57,7 @@ def _policy_cases():
         "      - run: |\n"
         "          curl -fsSL -o /tmp/x.zip \\\n"
         "            --retry 3 --retry-delay 3 https://example.invalid/x.zip\n"
+        '          echo "deadbeef  /tmp/x.zip" | sha256sum -c -\n'
     )
     # 包管理面（批1197）：裸调 apt-get 的写法（含"缺了才装"的内联条件）与走动作的合规写法。
     apt_bare = (
@@ -123,9 +119,7 @@ def _doc_toolchain_bads(root):
 
 
 def _soc_bads(root):
-    """芯片覆盖账五例（批1085 立账，1086 收紧行形，1087 收口豁免，1088 收口通用
-    面）：账缺行 → 点名；腿名不存在 → 点名（自由文本时代抓不到）；旧 `exempt:`
-    行形 → 判非法；通用面作业（host-macos）→ 判非芯片覆盖；补成合法行 → 不误报。"""
+    """芯片覆盖账七例（批1085–1088 + S20 真消费面）：缺行/腿不存在/旧豁免/通用面/误挂/过期行逐一点名，补行零误报。"""
     sub = root / "soccase"
     wf = sub / ".github" / "workflows"
     wf.mkdir(parents=True)
@@ -133,6 +127,8 @@ def _soc_bads(root):
         "name: g\non:\n  push:\n    branches: [main]\n"
         "concurrency:\n  group: g\njobs:\n"
         "  demo-leg:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+        "    steps:\n      - run: cat rock3-hardware/soc/demo.toml\n"
+        "  other-leg:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
         "    steps:\n      - run: echo hi\n"
         "  host-macos:\n    runs-on: macos-latest\n    timeout-minutes: 5\n"
         "    steps:\n      - run: echo hi\n",
@@ -141,19 +137,24 @@ def _soc_bads(root):
     soc = sub / "rock3-hardware" / "soc"
     soc.mkdir(parents=True)
     (soc / "demo.toml").write_text("schema_version = 1\nplatform = \"demo\"\n", encoding="utf-8")
+    (sub / "rock3-profiles").mkdir(parents=True)
     base = sub / "ci" / "baseline"
     base.mkdir(parents=True)
     led = base / "soc-coverage.txt"
-    led.write_text("# 空账\n", encoding="utf-8")
-    miss = audit(sub)
-    led.write_text("demo | jobs: no-such-leg\n", encoding="utf-8")
-    stale = audit(sub)
-    led.write_text("demo | exempt: 某理由（写了不存在的钻取也照过）\n", encoding="utf-8")
-    ex = audit(sub)
-    led.write_text("demo | jobs: host-macos\n", encoding="utf-8")
-    gen = audit(sub)
-    led.write_text("demo | jobs: demo-leg\n", encoding="utf-8")
-    return miss, stale, ex, gen, audit(sub)
+    texts = [
+        "# 空账\n",
+        "demo | jobs: no-such-leg\n",
+        "demo | exempt: 某理由（写了不存在的钻取也照过）\n",
+        "demo | jobs: host-macos\n",
+        "demo | jobs: other-leg\n",
+        "ghost | jobs: demo-leg\n",
+        "demo | jobs: demo-leg\n",
+    ]
+    out = []
+    for text in texts:
+        led.write_text(text, encoding="utf-8")
+        out.append(audit(sub))
+    return tuple(out)
 
 
 def _doc_table_bads(root):

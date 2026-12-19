@@ -18,6 +18,13 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "0 20 * * 0"
+  # S24-5：审计在 PR 运行（与 push 同 paths：判据/基线/本文件改动即验证）。
+  pull_request:
+    paths:
+      - ".github/workflows/audit.yml"
+      - "ci/audit/ci_dur.py"
+      - "ci/audit/unsafe_audit.py"
+      - "ci/baseline/unsafe-baseline.txt"
   push:
     branches: [main, "dev/**"]
     paths:
@@ -36,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
@@ -57,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # 逐拍读数 + 统计行进注解：全量构建变慢/变快在公开面可回读，不必翻日志。
       - name: 流水线时长观测（沿用日志面不可读的替代通道）
         env:

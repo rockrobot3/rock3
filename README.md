@@ -4,7 +4,7 @@
   <a href="https://atomgit.com/rockrobot3/rock3"><img src="https://atomgit.com/rockrobot3/rock3/star/badge.svg" alt="AtomGit"></a>
   <a href="https://github.com/rockrobot3/rock3"><img src="https://img.shields.io/github/stars/rockrobot3/rock3?style=flat&logo=github&label=stars" alt="GitHub stars"></a>
   <a href="https://github.com/rockrobot3/rock3/releases/latest"><img src="https://img.shields.io/github/v/release/rockrobot3/rock3?label=version&color=5a6b7e" alt="version"></a>
-  <img src="https://img.shields.io/badge/Rust-1.100.0-DEA584?logo=rust&logoColor=white" alt="Rust 1.100.0">
+  <img src="https://img.shields.io/badge/Rust-1.100.1-DEA584?logo=rust&logoColor=white" alt="Rust 1.100.1">
   <a href="https://atomgit.com/openairymax"><img src="https://img.shields.io/badge/OpenAirymax-DA203E" alt="OpenAirymax"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-4a90d9?logo=apache&logoColor=white" alt="license Apache-2.0"></a>
 </p>

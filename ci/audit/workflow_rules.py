@@ -30,6 +30,7 @@ import action_io
 import image_scope
 import windows_scope
 from soc_ledger import soc_ledger_problems
+from workflow_boundary import download_problems, injection_problems
 from workflow_common import jobs_of, live_needle
 from workflow_graph import graph_problems
 from workflow_filter import (
@@ -375,5 +376,9 @@ def audit(root):
     # Windows 独立工程覆盖账（批738）：每个独立工程要么真编、要么带理由排除。
     bad.extend(windows_scope.problems(root))
     for p in sorted((root / ".github" / "actions").glob("*/action.yml")):
-        bad.extend(uses_problems(p.read_text(encoding="utf-8"), str(p.relative_to(root))))
+        text = p.read_text(encoding="utf-8")
+        rel = str(p.relative_to(root))
+        bad.extend(uses_problems(text, rel))
+        bad.extend(download_problems(text, rel))
+        bad.extend(injection_problems(text, rel))
     return bad

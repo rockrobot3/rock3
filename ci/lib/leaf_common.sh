@@ -47,18 +47,27 @@ rr3_leaf_abs() {
   # 叶面漏判——同一禁令两面必须同一模式集）。
   git -C "$root" grep -IE -n \
     -e '/Users/[A-Za-z0-9._-]+/' \
+    -e '/home/[A-Za-z0-9._-]+/' \
     -e '[A-Za-z0-9._-]+_projects' \
     -e 'C:\\Users\\' \
     -- . \
     ${ex1:+":(exclude)$ex1"} ${ex2:+":(exclude)$ex2"} \
     ${ex3:+":(exclude)$ex3"} ${ex4:+":(exclude)$ex4"} >/dev/null 2>&1
   hit=$?
-  if [ "$hit" -eq 0 ]; then
-    echo "FAIL  ${leaf} 仓追踪面含本机绝对路径"
-    fail=1
-  else
-    echo "PASS  ${leaf} 仓追踪面无本机绝对路径"
-  fi
+  case "$hit" in
+    0)
+      echo "FAIL  ${leaf} 仓追踪面含本机绝对路径"
+      fail=1
+      ;;
+    1)
+      echo "PASS  ${leaf} 仓追踪面无本机绝对路径"
+      ;;
+    *)
+      # 扫描器自身出错（rc≥2，如不在 git 树/索引损坏）不是"无命中"——fail-closed。
+      echo "FAIL  ${leaf} 仓本机路径扫描器执行失败（git grep rc=${hit}）"
+      fail=1
+      ;;
+  esac
 }
 
 # 工作树检查：不在 git 树内即红（无法核对的面不放行）。后者由叶子按需接
@@ -202,3 +211,40 @@ rr3_leaf_module() {
   fi
   rr3_leaf_done "$leaf"
 }
+
+# 自检（S22-4）：grep 出错不得当 PASS；/home/<user>/ 合成夹具必须命中。
+rr3_leaf_selftest() {
+  local td ok=0 plain repo clean
+  td="$(mktemp -d)" || return 1
+  plain="$td/plain"; repo="$td/repo"; clean="$td/clean"
+  mkdir -p "$plain" "$repo" "$clean"
+  git -C "$repo" init -q && printf 'p /home/tester/proj\n' > "$repo/a.txt" \
+    && git -C "$repo" add -A >/dev/null 2>&1
+  git -C "$clean" init -q && printf 'ok\n' > "$clean/a.txt" \
+    && git -C "$clean" add -A >/dev/null 2>&1
+  if ( root="$plain"; fail=0; rr3_leaf_abs fake >/dev/null; [ "$fail" -eq 1 ] ); then
+    echo "PASS  leaf_common 自检：git grep 错误判红（不当 PASS）"
+  else
+    echo "FAIL  leaf_common 自检：git grep 错误被当 PASS"
+    ok=1
+  fi
+  if ( root="$repo"; fail=0; rr3_leaf_abs fake >/dev/null; [ "$fail" -eq 1 ] ); then
+    echo "PASS  leaf_common 自检：/home/<user>/ 合成夹具命中路径门"
+  else
+    echo "FAIL  leaf_common 自检：/home/<user>/ 合成夹具漏判"
+    ok=1
+  fi
+  if ( root="$clean"; fail=0; rr3_leaf_abs fake >/dev/null; [ "$fail" -eq 0 ] ); then
+    echo "PASS  leaf_common 自检：干净仓不误报"
+  else
+    echo "FAIL  leaf_common 自检：干净仓误报"
+    ok=1
+  fi
+  rm -rf "$td"
+  return "$ok"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  rr3_leaf_selftest
+  exit $?
+fi

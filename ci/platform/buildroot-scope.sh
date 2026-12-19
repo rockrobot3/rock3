@@ -20,17 +20,21 @@ set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 # 镜像输入面路径（与 .github/workflows/buildroot.yml 的 push.paths 同源；两处同改）。
-# 前缀 rock3-base/os/buildroot/ 覆盖 defconfig/board/patches；其余是本轨消费的**产物与
-# 发布**脚本——脚本改了不跑镜像 = "判据改了没人执行"，正是本判定要关的面。
+# 前缀 rock3-base/os/buildroot/ 覆盖 defconfig/board/patches；四个叶仓按真实消费面
+# 收窄：rock3-modules/ 整仓（交叉构建 + 模块清单）、rock3-profiles 只认装配单
+# variants/distro.toml、rock3-contracts/ 与 rock3-hardware/ 整仓（rr3-pack 装配真值集）、
+# rock3-tools/cli/rr3-pack/ 是镜像内打包器。其余是本轨消费的**产物与发布**脚本——脚本
+# 改了不跑镜像 = "判据改了没人执行"，正是本判定要关的面。
 # 本脚本自身**不在**集内（批557）：准入判据只决定"是否跑镜像"、不改镜像字节，其
 # 自检由 gate 的 scripts 腿每次跑；`log-digest.sh` 只做失败归因，同样不在镜像面
 # （批455/458）。
 #
-# 结构迁移（伞仓 + 叶仓）后 buildroot 内容住在 rock3-base 叶仓：伞仓差集只看得见
-# `rock3-base` 一行 gitlink，镜像面判据必须先把 gitlink 展开成叶仓内改动（见
-# rr3_scope_expand），否则"改了 buildroot 却判非镜像面"是结构性假绿。
+# 结构迁移（伞仓 + 叶仓）后 buildroot 内容住在各叶仓：伞仓差集只看得见 gitlink
+# 一行，镜像面判据必须先把叶仓 gitlink 展开成叶仓内改动（见 rr3_scope_expand），
+# 否则"改了镜像输入却判非镜像面"是结构性假绿。
+RR3_SCOPE_LEAVES=" rock3-base rock3-modules rock3-profiles rock3-contracts rock3-hardware rock3-tools "
 rr3_scope_hit() {
-  printf '%s\n' "$1" | grep -qE '^(rock3-base/os/buildroot/|ci/platform/buildroot-image-check\.sh$|ci/platform/buildroot-boot-check\.sh$|ci/platform/cross-artifacts\.sh$|ci/lib/release-tag\.sh$|rock3-tools/deploy/ota-bundle\.sh$|\.github/workflows/buildroot\.yml$)'
+  printf '%s\n' "$1" | grep -qE '^(rock3-base/os/buildroot/|rock3-modules/|rock3-profiles/variants/distro\.toml$|rock3-contracts/|rock3-hardware/|rock3-tools/cli/rr3-pack/|ci/platform/buildroot-image-check\.sh$|ci/platform/buildroot-boot-check\.sh$|ci/platform/cross-artifacts\.sh$|ci/lib/release-tag\.sh$|rock3-tools/deploy/ota-bundle\.sh$|\.github/workflows/buildroot\.yml$)'
 }
 
 # dtb 门输入面：dts 回移补丁（dtb-backport 只构建它；defconfig 变更不影响 dtb，
@@ -39,23 +43,23 @@ rr3_scope_dtb_hit() {
   printf '%s\n' "$1" | grep -qE '^rock3-base/os/buildroot/board/radxa-zero3/patches/|^\.github/workflows/buildroot\.yml$'
 }
 
-# 子模块 gitlink 展开：`rock3-base` 一行 → 叶仓内改动清单（加仓根相对前缀），
+# 子模块 gitlink 展开：叶仓 gitlink 一行 → 叶仓内改动清单（加仓根相对前缀），
 # 判据面只保留一套路径口径。叶仓旧指针不可达（浅克隆/强推）时返回 1，调用方
 # 按"触及"处理（fail-closed：宁要求标记，不静默放过）。
 rr3_scope_expand() {
   local base="$1" head="$2" files="$3" line old new
   while IFS= read -r line; do
-    if [ "$line" != "rock3-base" ]; then
-      printf '%s\n' "$line"
-      continue
-    fi
-    old="$(git rev-parse "$base:rock3-base" 2>/dev/null || true)"
-    new="$(git rev-parse "$head:rock3-base" 2>/dev/null || true)"
+    case "$RR3_SCOPE_LEAVES" in
+      *" $line "*) ;;
+      *) printf '%s\n' "$line"; continue ;;
+    esac
+    old="$(git rev-parse "$base:$line" 2>/dev/null || true)"
+    new="$(git rev-parse "$head:$line" 2>/dev/null || true)"
     if [ -z "$old" ] || [ -z "$new" ] \
-      || ! git -C rock3-base cat-file -e "${old}^{commit}" 2>/dev/null; then
+      || ! git -C "$line" cat-file -e "${old}^{commit}" 2>/dev/null; then
       return 1
     fi
-    git -C rock3-base diff --name-only "$old" "$new" | sed 's|^|rock3-base/|'
+    git -C "$line" diff --name-only "$old" "$new" | sed "s|^|$line/|"
   done <<<"$files"
 }
 
@@ -99,7 +103,7 @@ rr3_scope_decide() {
     push:refs/tags/v*) echo "NOTE  发布标签：镜像 job 由 tag 条件触发，不要求提交标记" ;;
     push:*)
       if ! rr3_scope_marker "$msg_file"; then
-        echo "::error title=br-full-required::本次推送触及镜像面（rock3-base/os/buildroot/ 或镜像判据脚本）但提交信息缺 [buildroot-full]：补标记后重推同一改动，或 workflow_dispatch 手动触发全量镜像"
+        echo "::error title=br-full-required::本次推送触及镜像输入面（buildroot/模块/装配单/契约/硬件/打包器或镜像判据脚本）但提交信息缺 [buildroot-full]：补标记后重推同一改动，或 workflow_dispatch 手动触发全量镜像"
         return 1
       fi
       ;;
@@ -165,6 +169,11 @@ rr3_sc_repo() {
   git -C "$d" add -A
   git -C "$d" commit -qm "改准入判据自检"
   RR3_SC_SCOPE_HEAD="$(git -C "$d" rev-parse HEAD)"
+  mkdir -p "$d/ci/lib"
+  printf 'z\n' >"$d/ci/lib/release-verify.sh"
+  git -C "$d" add -A
+  git -C "$d" commit -qm "改发布总账判据"
+  RR3_SC_VERIFY_HEAD="$(git -C "$d" rev-parse HEAD)"
 }
 
 # 子模块夹具（结构迁移后的真形，批N 镜像面漏触发回归钉）：buildroot 内容住叶仓，
@@ -203,6 +212,42 @@ rr3_sc_sub() {
   RR3_SC_UMB_PATCH="$(rr3_sc_sub_pin "$umb" "$RR3_SC_LEAF_PATCH")"
   RR3_SC_UMB_DOC="$(rr3_sc_sub_pin "$umb" "$RR3_SC_LEAF_DOC")"
   RR3_SC_UMB="$umb"
+  rr3_sc_leaf_subs "$1" "$umb"
+}
+
+# 其余五个叶仓（模块/装配单/契约/硬件/打包器）各造"base → 改镜像输入"两提交并钉进伞仓。
+rr3_sc_leaf_subs() {
+  local root="$1" umb="$2" spec name rel base_var hit_var
+  for spec in rock3-modules:rr3-act/module.toml rock3-profiles:variants/distro.toml \
+    rock3-contracts:messaging/topics.toml rock3-hardware:soc/rk3566.toml \
+    rock3-tools:cli/rr3-pack/Cargo.toml; do
+    name="${spec%%:*}"; rel="${spec#*:}"
+    rr3_sc_leaf_repo "$root/$name" "$rel"
+    git -C "$umb" -c protocol.file.allow=always submodule add -q "$root/$name" "$name"
+    git -C "$umb/$name" checkout -q "$RR3_SC_TMP_BASE"
+    git -C "$umb" add "$name" && git -C "$umb" commit -qm "钉 $name base"
+    base_var="RR3_SC_${name//-/_}_BASE"
+    hit_var="RR3_SC_${name//-/_}_HIT"
+    printf -v "$base_var" '%s' "$(git -C "$umb" rev-parse HEAD)"
+    git -C "$umb/$name" checkout -q "$RR3_SC_TMP_HIT"
+    git -C "$umb" add "$name" && git -C "$umb" commit -qm "改 $name 镜像输入"
+    printf -v "$hit_var" '%s' "$(git -C "$umb" rev-parse HEAD)"
+  done
+}
+
+# 单叶仓夹具：base 文件与一次改镜像输入提交，头写回 RR3_SC_TMP_BASE/HIT。
+rr3_sc_leaf_repo() {
+  local leaf="$1" rel="$2"
+  mkdir -p "$leaf/$(dirname "$rel")"
+  git -C "$leaf" init -q
+  git -C "$leaf" config user.email selftest@example.invalid
+  git -C "$leaf" config user.name selftest
+  printf 'a\n' >"$leaf/$rel"
+  git -C "$leaf" add -A && git -C "$leaf" commit -qm base
+  RR3_SC_TMP_BASE="$(git -C "$leaf" rev-parse HEAD)"
+  printf 'b\n' >>"$leaf/$rel"
+  git -C "$leaf" add -A && git -C "$leaf" commit -qm "改镜像输入 $rel"
+  RR3_SC_TMP_HIT="$(git -C "$leaf" rev-parse HEAD)"
 }
 
 # 伞仓钉一个叶仓头并提交，回显新伞仓头（子模块夹具三例共用）。
@@ -233,6 +278,9 @@ rr3_scope_selftest() {
   # ③c 准入判据脚本自身不在镜像面（批557）：正确性由 gate 的 --self-test 守。
   rr3_sc_case "准入判据改动 → 不要求标记" 0 image=false "" \
     "$RR3_SC_TOOL_HEAD" "$RR3_SC_SCOPE_HEAD" push refs/heads/dev/hubs-01 "$RR3_SC_MSG_PLAIN" || fail=1
+  # ③d 发布总账判据只在 tag 后 release 腿跑，不在镜像输入面（REF_EXEMPT 口径）。
+  rr3_sc_case "发布总账判据改动 → 不要求标记" 0 image=false "" \
+    "$RR3_SC_SCOPE_HEAD" "$RR3_SC_VERIFY_HEAD" push refs/heads/dev/hubs-01 "$RR3_SC_MSG_PLAIN" || fail=1
   # ④ 无基点 → 按触及处理；⑤ 发布标签免标记。
   rr3_sc_case "无基点 → 按触及处理" 0 image=true "" \
     "" "$RR3_SC_DOC_HEAD" push refs/heads/dev/hubs-01 "$RR3_SC_MSG_PLAIN" || fail=1
@@ -249,6 +297,20 @@ rr3_scope_selftest() {
   # ⑦ dts 补丁面 → dtb=true（释放 dtb 门的触发判据）。
   rr3_sc_case "子模块内 dts 补丁 → dtb 面" 0 image=true "dtb=true" \
     "$RR3_SC_UMB_IMG" "$RR3_SC_UMB_PATCH" push refs/heads/main "$RR3_SC_MSG_FULL" || fail=1
+  rr3_sc_leaf_cases || fail=1
+  return "$fail"
+}
+
+# 四叶+打包器镜像输入漏标记逐叶红例（S19 mutant：改任一真实输入都必须命中）。
+rr3_sc_leaf_cases() {
+  local fail=0 spec name var base_var hit_var
+  for spec in rock3-modules rock3-profiles rock3-contracts rock3-hardware rock3-tools; do
+    name="$spec"
+    var="RR3_SC_${name//-/_}"
+    base_var="${var}_BASE"; hit_var="${var}_HIT"
+    rr3_sc_case "叶仓 ${name} 镜像输入漏标记 → 红" 1 image=true br-full-required \
+      "${!base_var}" "${!hit_var}" push refs/heads/main "$RR3_SC_MSG_PLAIN" || fail=1
+  done
   return "$fail"
 }
 

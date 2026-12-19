@@ -28,14 +28,14 @@ jobs:
     steps:
       # 全历史检出：⑬ 的提交面判据要扫全部提交（浅克隆只看到 1 条，
       # 豁免表会整体判失效而误红）。其余作业保持缺省深度以省时间。
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
           fetch-depth: 0
       - uses: ./.github/actions/submodules
       # 工具链显式钉版 1.100.1（编译器基线，不依赖 runner 镜像预装版本）；
       # components 显式声明，不依赖 runner 镜像预装的 clippy/rustfmt。
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
           components: clippy, rustfmt
@@ -48,6 +48,12 @@ jobs:
         with:
           workspaces: rock3-base/runtime
           all-crates: "true"
+      # S22 联动：check.sh ⑳ 恒传 `supply-audit.sh --strict`，conventions 腿也须
+      # 装 cargo-deny（与 supply job 同一 install-action 方式；缺工具即红在 ⑳）。
+      - name: 安装 cargo-deny（⑳ 供应链门前置）
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
+        with:
+          tool: cargo-deny
       # ⑨-y 跨平台可编面的前件（批N8 件六）：门内不设 SKIP，target 缺位即红
       - name: 安装 Windows target（⑨-y 门前置）
         run: |
@@ -100,11 +106,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - uses: ./.github/actions/rust-cache
@@ -131,15 +137,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - name: 安装 cargo-deny
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
         with:
           tool: cargo-deny
       - name: 供应链审计（全部工程根，--strict）
@@ -162,11 +168,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - uses: ./.github/actions/rust-cache
@@ -205,11 +211,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
       - uses: ./.github/actions/rust-cache
@@ -272,7 +278,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
           # 基线审计要读 base ref 的同名文件；浅克隆会让 git show 失败。
@@ -418,7 +424,7 @@ jobs:
       # 命中即不触网络，未命中回落下面原有的带重试下载（fail-closed 语义不变）。
       # 不给 `id:`：没有任何下游读它的输出，空壳 id 会被 ⑲ 的死 id 判据点名。
       - name: 缓存 actionlint 二进制（键含版本与 sha256，命中即不触 CDN）
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ~/.local/bin/actionlint
           key: actionlint-${{ runner.os }}-1.7.7-023070a287cd8ccc

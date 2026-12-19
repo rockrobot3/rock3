@@ -176,14 +176,52 @@ ga_unused() {
   done < "$ga_pins"
 }
 
+# 生产面 impl 行导出：剥行注释与 #[cfg(test)] 块（花括号配对），排除 /tests/ 路径——
+# 内联测试里的 impl 不是生产实现者（S23-1 对抗性假绿修复）。
+ga_impl_lines() {
+  local f
+  find rock3-base rock3-modules rock3-tools -name '*.rs' -not -path '*/tests/*' \
+    -not -path '*/target/*' 2>/dev/null | sort | while IFS= read -r f; do
+    LC_ALL=C awk -v F="$f" '
+      function take(rest) {
+        ob = index(rest, "{"); os = index(rest, ";")
+        if (os > 0 && (ob == 0 || os < ob)) { pending = 0; return }
+        if (ob > 0) {
+          pending = 0; skip = 1; depth = 0
+          n = gsub(/\{/, "{", rest); m = gsub(/\}/, "}", rest)
+          depth += n - m
+          if (depth <= 0) { skip = 0; depth = 0 }
+          return
+        }
+        pending = 1
+      }
+      {
+        line = $0; sub(/\/\/.*/, "", line)
+        if (skip) {
+          n = gsub(/\{/, "{", line); m = gsub(/\}/, "}", line)
+          depth += n - m
+          if (depth <= 0) { skip = 0; depth = 0 }
+          next
+        }
+        if (pending) { take(line); next }
+        if (match(line, /#\[cfg\(test\)\]/) || match(line, /#\[cfg\(all\([^]]*test/)) {
+          take(substr(line, RSTART + RLENGTH)); next
+        }
+        if (line ~ /impl[[:space:]]+[A-Za-z0-9_]+[[:space:]]+for/) print line
+      }' "$f" 2>/dev/null
+  done
+}
+
 # D 段：iface 实现者缺位（裁-17：iface 在册 ≠ 有实现者，应恒 0；硬红不进基线）。
 # 先求"零实现 iface"名单（去重一次扫面，循环内零 fork），再逐 role 判豁免：
 # status="planned" 且 planned_until 非空 = 豁免成立（终点登记在案）；否则逐角色点名硬红。
 ga_dead_iface() {
-  local r_nm r_sl r_if r_rq r_dv r_st r_pu s_nm s_st s_pu ga_dead_if
+  local r_nm r_sl r_if r_rq r_dv r_st r_pu s_nm s_st s_pu ga_dead_if ga_impls
+  ga_impls="$(mktemp)" || { printf 'FAIL  ⑨-a mktemp 失败。\n'; gate_a_fail=1; return; }
+  ga_impl_lines > "$ga_impls"
   ga_dead_if="$(awk -F'\t' '{print $3}' "$ga_roles" | sort -u | while IFS= read -r t; do
     [ -n "$t" ] || continue
-    if [ -z "$(grep -rn --include='*.rs' "impl ${t} for" rock3-base rock3-modules rock3-tools 2>/dev/null | grep -v '/tests/' || true)" ]; then
+    if ! grep -qE "impl[[:space:]]+${t}[[:space:]]+for" "$ga_impls" 2>/dev/null; then
       printf '%s\n' "$t"
     fi
   done)"
@@ -201,6 +239,7 @@ ga_dead_iface() {
     printf 'D  role %s 的 iface 实现者缺位: %s（裁-17：iface 在册 ≠ 有实现者——落 prod 实现者，或显式标 status="planned" 并给非空 planned_until 终点）\n' "$r_nm" "$r_if"
     ga_d=$((ga_d + 1))
   done < "$ga_roles"
+  rm -f "$ga_impls"
 }
 
 # 红账收口：四段合计对基线（低水位、只降不升）判红；B/D 段应恒 0，单独硬红。
@@ -272,3 +311,35 @@ rr3_step_9a() {
   #     件四起 brain 是 Rust 并入本扫面，其 Python 扫描段随退役删除；atoms 面另有
   #     ⑦-a 禁词扫面盖着，不在此重复）。Rust 面词边界 grep（防 eprintln! 子串误伤）。
 }
+
+# 自检（S23-1）：内联测试实现不算生产实现者；生产面实现正常放行。
+ga_selftest() {
+  local td ok=0
+  td="$(mktemp -d)" || return 1
+  mkdir -p "$td/rock3-modules/x/src"
+  printf 'r1\ts\tT\t\t\n' > "$td/roles"
+  : > "$td/status"
+  printf 'trait T {}\n#[cfg(test)]\nmod tests {\n    impl T for Mock {}\n}\n' \
+    > "$td/rock3-modules/x/src/a.rs"
+  if ( cd "$td" && ga_roles="$td/roles" && ga_status="$td/status" \
+       && ga_dead_iface >/dev/null && [ "$ga_d" -eq 1 ] ); then
+    echo "PASS  ⑨-a 自检：内联测试实现不计生产实现者"
+  else
+    echo "FAIL  ⑨-a 自检：内联测试实现仍被当生产实现"; ok=1
+  fi
+  printf 'trait T {}\nstruct Prod;\nimpl T for Prod {}\n#[cfg(test)]\nmod tests {\n    impl T for Mock {}\n}\n' \
+    > "$td/rock3-modules/x/src/a.rs"
+  if ( cd "$td" && ga_roles="$td/roles" && ga_status="$td/status" \
+       && ga_dead_iface >/dev/null && [ "$ga_d" -eq 0 ] ); then
+    echo "PASS  ⑨-a 自检：生产面实现放行"
+  else
+    echo "FAIL  ⑨-a 自检：生产面实现被误伤"; ok=1
+  fi
+  rm -rf "$td"
+  return "$ok"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  ga_selftest
+  exit $?
+fi

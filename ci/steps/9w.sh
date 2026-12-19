@@ -41,7 +41,7 @@ dep_use_allow() {
     unit_rs=$((unit_rs + 1))
     sed 's://.*$::' "$f" \
       | grep -nE 'rr_hal::' \
-      | grep -vE 'rr_hal::(backend::|sim|provision_store|Rr3PcmStream)' \
+      | grep -vE 'rr_hal::(backend::|sim::|provision_store::|Rr3PcmStream\b)' \
       | sed "s|^|$f:|" >> "$dep_hits"
   done < <(find rock3-modules -name '*.rs' -not -path '*/target/*' -print0 | sort -z)
   if [ "$unit_rs" -eq 0 ]; then
@@ -57,16 +57,38 @@ dep_use_allow() {
   rm -f "$dep_hits"
 }
 
-# 判据 3：板侧禁实现 crate（rr-hal/rr-bus/rrd；用 `名 =` 形状匹配依赖键，不误伤 rr-hal-api）。
+# 判据 3：板侧禁实现 crate（rr-hal/rr-bus/rrd；枚举全部固件工程，覆盖内联键/段形式/
+# 点键形态，不误伤 rr-hal-api/rr-bus-api；枚举打空或扫描器出错均 fail-closed）。
 dep_board_crate() {
-  local board_dep
-  board_dep="$(grep -E '^[[:space:]]*(rr-hal|rr-bus|rrd)[[:space:]]*=' rock3-tools/firmware/esp32-periph-base/Cargo.toml 2>/dev/null || true)"
-  if [ -n "$board_dep" ]; then
-    printf '%s\n' "$board_dep"
-    printf 'FAIL  ⑨-w 板侧 Cargo 出现实现 crate 依赖（rr-hal/rr-bus/rrd，architecture §14 全量口径）\n'
+  local boards c dep_out rc bad=0
+  boards="$(find rock3-tools/firmware -maxdepth 2 -name Cargo.toml -not -path '*/target/*' 2>/dev/null | sort)"
+  if [ -z "$boards" ]; then
+    printf 'FAIL  ⑨-w 固件工程 Cargo.toml 枚举打空（门禁失效，不放行）\n'
     dep_fail=1
-  else
-    printf 'PASS  ⑨-w 板侧零实现 crate 依赖（esp32-periph-base，rr-hal/rr-bus/rrd 三件钉住）\n'
+    return
+  fi
+  for c in $boards; do
+    if [ ! -r "$c" ]; then
+      printf 'FAIL  ⑨-w 板侧 Cargo 不可读: %s（依赖扫描无法执行）\n' "$c"
+      dep_fail=1; bad=1; continue
+    fi
+    dep_out="$(grep -nE '^[[:space:]]*(\[?[^]=]*\.)?(rr-hal|rr-bus|rrd)([[:space:]]*=|\])' "$c" 2>&1)"
+    rc=$?
+    case "$rc" in
+      0)
+        printf '%s\n' "$dep_out"
+        printf 'FAIL  ⑨-w 板侧 Cargo 出现实现 crate 依赖（%s，rr-hal/rr-bus/rrd，architecture §14 全量口径）\n' "$c"
+        dep_fail=1; bad=1 ;;
+      1) ;;
+      *)
+        printf 'FAIL  ⑨-w 板侧 Cargo 依赖扫描器失败（%s，rc=%s）: %s\n' "$c" "$rc" \
+          "$(printf '%s' "$dep_out" | head -1)"
+        dep_fail=1; bad=1 ;;
+    esac
+  done
+  if [ "$bad" -eq 0 ]; then
+    printf 'PASS  ⑨-w 板侧零实现 crate 依赖（%s 件固件工程，rr-hal/rr-bus/rrd 三件钉住）\n' \
+      "$(printf '%s\n' "$boards" | grep -c .)"
   fi
 }
 
@@ -153,7 +175,12 @@ dep_wl_base() {
 dep_toml_forms() {
   local dep_out dep_rc dep_py
   if ! command -v python3 >/dev/null 2>&1; then
-    printf 'SKIP  ⑨-w python3 缺位——依赖键 TOML 形态核不执行（内联键判据仍生效）\n'
+    if [ "${CI:-}" = "true" ] || [ "${RR3_CI_STRICT:-}" = "1" ]; then
+      printf 'FAIL  ⑨-w python3 缺位——依赖键 TOML 形态核在 CI 不可跳过（fail-closed）\n'
+      dep_fail=1
+    else
+      printf 'SKIP  ⑨-w python3 缺位——依赖键 TOML 形态核不执行（本机跳过；CI 内缺工具即红）\n'
+    fi
     return
   fi
   dep_py="${root:-}/ci/audit/cargo_deps.py"
@@ -161,7 +188,14 @@ dep_toml_forms() {
   dep_out="$(python3 "$dep_py" 2>&1)"
   dep_rc=$?
   case "$dep_rc" in
-    0) printf '%s\n' "$dep_out" | tail -1 ;;
+    0)
+      if [ -z "$dep_out" ]; then
+        printf 'FAIL  ⑨-w 依赖键 TOML 形态核输出为空（门禁失效，不放行）\n'
+        dep_fail=1
+      else
+        printf '%s\n' "$dep_out" | tail -1
+      fi
+      ;;
     *)
       printf '%s\n' "$dep_out"
       printf 'FAIL  ⑨-w 依赖键 TOML 形态核未过（见上：段形式或 target 专属依赖表违例）\n'
@@ -183,3 +217,49 @@ rr3_step_9w() {
     fail=1
   fi
 }
+
+# 自检（S22/S23）：白名单前缀边界、固件工程枚举、缺 python3 的 CI/本机口径。
+dep_selftest() {
+  local td ok=0 out
+  td="$(mktemp -d)" || return 1
+  mkdir -p "$td/rock3-modules/x/src" "$td/rock3-tools/firmware/esp32-uart-echo"
+  printf 'use rr_hal::Rr3PcmStreamExtra;\n' > "$td/rock3-modules/x/src/a.rs"
+  if ( cd "$td" && dep_fail=0 && dep_hits="$td/hits" && : > "$dep_hits" \
+       && dep_use_allow >/dev/null; [ "$dep_fail" -eq 1 ] ); then
+    echo "PASS  ⑨-w 自检：白名单前缀越界命中"
+  else
+    echo "FAIL  ⑨-w 自检：白名单前缀越界漏判"; ok=1
+  fi
+  printf 'use rr_hal::Rr3PcmStream;\n' > "$td/rock3-modules/x/src/a.rs"
+  if ( cd "$td" && dep_fail=0 && dep_hits="$td/hits2" && : > "$dep_hits" \
+       && dep_use_allow >/dev/null; [ "$dep_fail" -eq 0 ] ); then
+    echo "PASS  ⑨-w 自检：白名单合法项放行"
+  else
+    echo "FAIL  ⑨-w 自检：白名单合法项误伤"; ok=1
+  fi
+  printf '[dependencies]\nrr-hal = "1"\n' > "$td/rock3-tools/firmware/esp32-uart-echo/Cargo.toml"
+  if ( cd "$td" && dep_fail=0 && dep_board_crate >/dev/null; [ "$dep_fail" -eq 1 ] ); then
+    echo "PASS  ⑨-w 自检：固件工程枚举覆盖非板侧工程"
+  else
+    echo "FAIL  ⑨-w 自检：固件工程枚举漏判"; ok=1
+  fi
+  if ( PATH=/nonexistent; CI=true; dep_fail=0; dep_toml_forms >/dev/null 2>&1;
+       [ "$dep_fail" -eq 1 ] ); then
+    echo "PASS  ⑨-w 自检：CI 缺 python3 转红"
+  else
+    echo "FAIL  ⑨-w 自检：CI 缺 python3 未转红"; ok=1
+  fi
+  out="$( PATH=/nonexistent; unset CI RR3_CI_STRICT; dep_fail=0;
+          dep_toml_forms 2>&1; echo "|$dep_fail" )"
+  case "$out" in
+    *SKIP*'|0') echo "PASS  ⑨-w 自检：本机缺 python3 显式 SKIP" ;;
+    *) echo "FAIL  ⑨-w 自检：本机缺 python3 未按 SKIP"; ok=1 ;;
+  esac
+  rm -rf "$td"
+  return "$ok"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  dep_selftest
+  exit $?
+fi

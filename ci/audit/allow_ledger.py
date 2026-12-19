@@ -34,13 +34,14 @@ import sys
 from workspace_files import iter_files
 
 LEDGER = "ci/baseline/allow-ledger.txt"
-# 两类豁免：`#` 之后可有行内注释；带 cfg_attr 的行不算。内层属性
-# `#![allow(...)]`（整文件豁免，如测试支撑件）同属豁免，一并计数。
-PATTERNS = {
-    "dead_code": re.compile(r"^\s*#!?\[allow\(dead_code\)\]"),
-    "unused_imports": re.compile(r"^\s*#!?\[allow\(unused_imports\)\]"),
+# 两类豁免：解析 allow(...) 参数表，组合属性/同行多属性/内层 #![allow(...)] 全覆盖；
+# cfg_attr(...) 是平台条件编译，整段剥除不计。参数表内按逗号分隔的 kind 词匹配。
+KIND_PATTERNS = {
+    "dead_code": re.compile(r"(?:^|,)\s*dead_code\s*(?:,|$)"),
+    "unused_imports": re.compile(r"(?:^|,)\s*unused_imports\s*(?:,|$)"),
 }
-CFG = re.compile(r"cfg_attr\([^)]*allow\(")
+ALLOW_HEAD = re.compile(r"#!?\[\s*allow\s*\(")
+CFG_HEAD = re.compile(r"cfg_attr\s*\(")
 # 待办标记（批706）：独立词才算。词边界同时排除全部常见占位符写法。
 TODO_MARK = re.compile(r"\b(?:TODO|FIXME|XXX)\b")
 # 元数据面：本工具与账本按名字引用标记；stub_scan.py 的 todo!/FIXME 是判据
@@ -75,13 +76,76 @@ def _lines(root, rel):
         return []
 
 
+def _strip_comment(line):
+    """去掉行注释（字符串内的 // 不算）。"""
+    quote, i = None, 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == "\\":
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+        elif line.startswith("//", i):
+            return line[:i]
+        i += 1
+    return line
+
+
+def _strip_cfg_attr(line):
+    """剥除 cfg_attr(...) 整段（括号配对），保留其后的 allow 属性。"""
+    out, pos = [], 0
+    while True:
+        m = CFG_HEAD.search(line, pos)
+        if not m:
+            out.append(line[pos:])
+            return "".join(out)
+        out.append(line[pos:m.start()])
+        i, depth = m.end(), 1
+        while i < len(line) and depth:
+            depth += (line[i] == "(") - (line[i] == ")")
+            i += 1
+        pos = i
+
+
+def _allow_args(line):
+    """本行全部 allow(...) 的参数串（含同行多个/内层属性）。"""
+    line = _strip_cfg_attr(_strip_comment(line))
+    out, pos = [], 0
+    while True:
+        m = ALLOW_HEAD.search(line, pos)
+        if not m:
+            return out
+        i, depth = m.end(), 1
+        while i < len(line) and depth:
+            depth += (line[i] == "(") - (line[i] == ")")
+            i += 1
+        out.append(line[m.end():i - 1])
+        pos = i
+
+
+def _line_counts(line):
+    """单行各 kind 的 allow 条数（组合属性里每个 kind 各计一次）。"""
+    counts = {kind: 0 for kind in KIND_PATTERNS}
+    for args in _allow_args(line):
+        for kind, pat in KIND_PATTERNS.items():
+            if pat.search(args):
+                counts[kind] += 1
+    return counts
+
+
 def scan(root):
     """源码实测 → {(文件, kind): 条数}（只收 >0 的项）。"""
     got = {}
     for rel in _files(root, "*.rs"):
-        lines = _lines(root, rel)
-        for kind, pat in PATTERNS.items():
-            n = sum(1 for ln in lines if pat.match(ln) and not CFG.search(ln))
+        counts = {kind: 0 for kind in KIND_PATTERNS}
+        for ln in _lines(root, rel):
+            for kind, n in _line_counts(ln).items():
+                counts[kind] += n
+        for kind, n in counts.items():
             if n:
                 got[(rel, kind)] = n
     return got
@@ -219,6 +283,18 @@ def _self_test():
     case("判据词形本体不算待办",
          {**src, "ci/audit/stub_scan.py": 'todo!("x")\n// FIXME 词形说明\n'},
          led_ok, True)
+    case("组合属性覆盖两类",
+         {"src/a.rs": "#[allow(dead_code, unused_imports)]\nfn x() {}\n"},
+         "src/a.rs dead_code 1 | r | t\nsrc/a.rs unused_imports 1 | r | t\n", True)
+    case("组合属性漏账即红",
+         {"src/a.rs": "#[allow(dead_code)]\n#[allow(dead_code, unused_imports)]\nfn x() {}\n"},
+         led_ok, False)
+    case("同行多属性各计一次",
+         {"src/a.rs": "#[allow(dead_code)] #[allow(unused_imports)]\nfn x() {}\n"},
+         "src/a.rs dead_code 1 | r | t\nsrc/a.rs unused_imports 1 | r | t\n", True)
+    case("组合 cfg_attr 不进账",
+         {"src/a.rs": "#[cfg_attr(not(unix), allow(dead_code, unused_imports))]\nfn x() {}\n"},
+         led_ok, False)
     return 0 if ok == 0 else 1
 
 

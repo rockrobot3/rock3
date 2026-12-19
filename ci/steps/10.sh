@@ -62,13 +62,17 @@ gd_cov_export() {
 
 # 扫面前件（键集导出打空属门禁失效，fail-closed，⑨-a 同款）。
 gd_precheck() {
+  local gd_decl_bad=0
   gd_ops_n="$(grep -c . "$gd_ops" || true)"; gd_pin_n="$(grep -c . "$gd_pin" || true)"
   gd_role_n="$(grep -c . "$gd_role" || true)"; gd_dom_n="$(grep -c . "$gd_dom" || true)"
   gd_axis_n="$(grep -c . "$gd_axis" || true)"; gd_sets_n="$(grep -c . "$gd_sets" || true)"
+  case "${gd_pin_decl:-}" in ''|*[!0-9]*) gd_decl_bad=1 ;; esac
+  case "${gd_dom_decl:-}" in ''|*[!0-9]*) gd_decl_bad=1 ;; esac
   if [ "$gd_ops_n" -eq 0 ] || [ "$gd_pin_n" -eq 0 ] || [ "$gd_role_n" -eq 0 ] \
      || [ "$gd_dom_n" -eq 0 ] || [ "$gd_axis_n" -eq 0 ] || [ "$gd_sets_n" -eq 0 ] \
-     || [ "$gd_pin_decl" -ne "$gd_pin_n" ] || [ "$gd_dom_decl" -ne "$gd_dom_n" ]; then
-    printf 'FAIL  ⑩ 扫面前件不成立（ops=%s pin=%s 声明=%s role=%s domain=%s 声明=%s axis=%s 词表=%s）——键集导出打空属门禁失效，不放行\n' \
+     || [ "$gd_decl_bad" -ne 0 ] \
+     || [ "${gd_pin_decl:-0}" -ne "$gd_pin_n" ] || [ "${gd_dom_decl:-0}" -ne "$gd_dom_n" ]; then
+    printf 'FAIL  ⑩ 扫面前件不成立（ops=%s pin=%s 声明=%s role=%s domain=%s 声明=%s axis=%s 词表=%s）——键集导出打空/声明缺失属门禁失效，不放行\n' \
       "$gd_ops_n" "$gd_pin_n" "${gd_pin_decl:-空}" "$gd_role_n" "$gd_dom_n" "${gd_dom_decl:-空}" "$gd_axis_n" "$gd_sets_n"
     gate_d_fail=1
     return 1
@@ -266,3 +270,33 @@ rr3_step_10() {
     fail=1
   fi
 }
+
+# 自检（S22-3）：声明缺失不再触发算术错误后假绿，直接判红；正常声明放行。
+gd_selftest() {
+  local td ok=0
+  td="$(mktemp -d)" || return 1
+  for f in ops pin role dom axis sets; do echo x > "$td/$f"; done
+  if ( gd_ops="$td/ops"; gd_pin="$td/pin"; gd_role="$td/role"; gd_dom="$td/dom"
+       gd_axis="$td/axis"; gd_sets="$td/sets"; gd_pin_decl=""; gd_dom_decl=""
+       gate_d_fail=0; gd_precheck >/dev/null 2>&1
+       [ $? -eq 1 ] && [ "$gate_d_fail" -eq 1 ] ); then
+    echo "PASS  ⑩ 自检：空声明即红（无算术错误假绿）"
+  else
+    echo "FAIL  ⑩ 自检：空声明仍假绿"; ok=1
+  fi
+  if ( gd_ops="$td/ops"; gd_pin="$td/pin"; gd_role="$td/role"; gd_dom="$td/dom"
+       gd_axis="$td/axis"; gd_sets="$td/sets"; gd_pin_decl=1; gd_dom_decl=1
+       gate_d_fail=0; gd_precheck >/dev/null 2>&1
+       [ $? -eq 0 ] && [ "$gate_d_fail" -eq 0 ] ); then
+    echo "PASS  ⑩ 自检：正常声明放行"
+  else
+    echo "FAIL  ⑩ 自检：正常声明被误伤"; ok=1
+  fi
+  rm -rf "$td"
+  return "$ok"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  gd_selftest
+  exit $?
+fi

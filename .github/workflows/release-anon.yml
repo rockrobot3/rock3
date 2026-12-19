@@ -35,14 +35,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: false
       - uses: ./.github/actions/submodules
-      - uses: oras-project/setup-oras@v2
+      - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2
       # 签名面匿名可读（.sig 是公开仓的普通 tag）：把"签了没验"补上；身份约束固定
       # canonical 仓（ci/lib/release-verify.sh 的 SIG_ID_RE），不在工作流放宽。
-      - uses: sigstore/cosign-installer@v3
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
           cosign-release: "v2.6.5"
       - name: 匿名齐套回读（镜像三架构 + 固件 + OTA + buildroot + 签名，tag 取已发布最新正式版）

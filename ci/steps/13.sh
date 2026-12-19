@@ -4,13 +4,26 @@
 # 由 check.sh 在启动段 source；函数读写入口的全局 fail 与 root。
 # 六个检查各成一个函数（单函数 <50 行），编排与 fail 汇总留在 rr3_step_13。
 
+# python3 缺位分诊（S22）：CI 内缺工具即红（fail-closed），本机显式 SKIP 不静默放行。
+# 返回 0=在位；1=本机 SKIP（已打印）；2=CI FAIL（已打印并置 hyg_fail）。
+hyg_py_ready() {
+  command -v python3 >/dev/null 2>&1 && return 0
+  if [ "${CI:-}" = "true" ] || [ "${RR3_CI_STRICT:-}" = "1" ]; then
+    printf 'FAIL  ⑬ python3 缺位——%s（CI 内缺工具即红，fail-closed）\n' "$1" >&2
+    hyg_fail=1
+    return 2
+  fi
+  printf 'SKIP  ⑬ python3 缺位——%s（本机跳过；CI 内缺工具即红）\n' "$1"
+  return 1
+}
+
 # 两份规则文档的窄扫（批447）：它们要在**反例书写**里引用被禁模式，此前整文件
 # 排除——真泄漏写进这两份文件即静默放过。剥除按 markdown 语义（围栏代码块整段、
 # 行内代码按等长反引号配对、可跨行），判据单点在 audit/path_scan.py：逐字符开关
 # 会在正文出现不成对字面反引号时整段错位（批447 实测）。工具失败按 fail-closed 红。
 hyg_doc_scan() {
   local py out rc
-  command -v python3 >/dev/null 2>&1 || return 0
+  hyg_py_ready "规则正文/回执窄扫" || return $?
   py="$root/ci/audit/path_scan.py"
   out="$(python3 "$py" 2>&1)"
   rc=$?
@@ -38,6 +51,7 @@ hyg_repo_scan() { # 代码面扫描相位（批1032 拆相位）：git grep + rc
   # 检测器/骨架 = 模式词形本体；余皆自净（叙述禁抄字面量）。
   hy_path="$(git -c core.quotepath=false grep -IE -n --recurse-submodules \
     -e '/Users/[A-Za-z0-9._-]+/' \
+    -e '/home/[A-Za-z0-9._-]+/' \
     -e '[A-Za-z0-9._-]+_projects' \
     -e 'C:\\\\Users\\\\' \
     -- . 2>&1)"
@@ -51,8 +65,10 @@ hyg_repo_scan() { # 代码面扫描相位（批1032 拆相位）：git grep + rc
       return 1
       ;;
   esac
+  # 豁免面：规则正文/回执/泄漏规则表、检测器自身与骨架；另两处 Rust 单测夹具的
+  # 伪造 `/home/u`（非本机真实路径，S22 纳入 /home/<user>/ 判据时按测试夹具登记）。
   hy_path="$(printf '%s\n' "$hy_path" | grep -vE \
-    '^rock3-docs/docs-closed/process/(conventions|conventions-receipts)\.md:|^rock3-docs/docs-closed/leak-rules\.toml:|^ci/steps/13\.sh:|^ci/audit/(commit_msg_audit|path_scan)\.py:|^ci/leaves/|^ci/lib/leaf_common\.sh:')"
+    '^rock3-docs/docs-closed/process/(conventions|conventions-receipts)\.md:|^rock3-docs/docs-closed/leak-rules\.toml:|^ci/steps/13\.sh:|^ci/audit/(commit_msg_audit|path_scan)\.py:|^ci/leaves/|^ci/lib/leaf_common\.sh:|^rock3-modules/rr3-brain/src/adapters/cloud/cfg\.rs:|^rock3-modules/rr3-interact/src/adapters/panel/secrets/tests\.rs:')"
   hy_path="$(printf '%s\n' "$hy_path" | grep -v '^$' | head -5)"
 }
 
@@ -69,13 +85,19 @@ hyg_paths() {
   hyg_repo_scan || return
   hy_doc="$(hyg_doc_scan)"
   hy_doc_rc=$?
-  if [ "$hy_doc_rc" -eq 3 ]; then
-    # 诊断已在 hyg_doc_scan 里走 stderr 打出；捕获面若有残余内容一并回显，
-    # 不留"红而无线索"的形态。
-    [ -z "$hy_doc" ] || printf '%s\n' "$hy_doc"
-    hyg_fail=1
-    hy_doc=""
-  fi
+  case "$hy_doc_rc" in
+    0) ;;
+    1) hy_doc="" ;;   # 本机 SKIP 已在函数内明示
+    2) hyg_fail=1; hy_doc="" ;;   # CI 缺工具已 FAIL
+    3)
+      # 诊断已在 hyg_doc_scan 里走 stderr 打出；捕获面若有残余内容一并回显，
+      # 不留"红而无线索"的形态。
+      [ -z "$hy_doc" ] || printf '%s\n' "$hy_doc"
+      hyg_fail=1
+      hy_doc=""
+      ;;
+    *) hyg_fail=1; hy_doc="" ;;
+  esac
   hy_path="$(printf '%s\n%s\n' "$hy_path" "$hy_doc" | grep -v '^$' | head -5)"
   if [ -n "$hy_path" ]; then
     printf 'FAIL  ⑬ 追踪文件含本机开发路径（规则 7-b：不得暴露本地路径）:\n%s\n' \
@@ -91,17 +113,18 @@ hyg_build_dirs() {
   # 枚举面扩到工作区（批1117，与 hyg_expansion 同批的第二处）：原 `git ls-files`
   # 只看伞仓索引，叶仓把 target/ 或 build/ 追踪了不会报——叶仓独立门禁虽有同判据
   # （lib/leaf_common.sh），但那只在"叶子门禁"路径上跑，⑬ 单跑时是空面。
-  if command -v python3 >/dev/null 2>&1; then
-    hy_all="$(python3 "$root/ci/audit/workspace_files.py" 2>&1)" || {
-      printf 'FAIL  ⑬ 工作区枚举失败（构建目录门失效）：%s\n' \
-        "$(printf '%s' "$hy_all" | head -2)" >&2
-      hyg_fail=1
-      return
-    }
-  else
-    printf 'SKIP  ⑬ python3 缺位——构建目录门退回伞仓索引（叶仓不覆盖）\n'
-    hy_all="$(git ls-files)"
-  fi
+  hyg_py_ready "构建目录门"
+  case $? in
+    0) ;;
+    2) hyg_fail=1; return ;;
+    *) return ;;
+  esac
+  hy_all="$(python3 "$root/ci/audit/workspace_files.py" 2>&1)" || {
+    printf 'FAIL  ⑬ 工作区枚举失败（构建目录门失效）：%s\n' \
+      "$(printf '%s' "$hy_all" | head -2)" >&2
+    hyg_fail=1
+    return
+  }
   if [ -z "$hy_all" ]; then
     printf 'FAIL  ⑬ 枚举结果为空（构建目录门打空不放行）\n' >&2
     hyg_fail=1
@@ -127,16 +150,17 @@ hyg_unregistered() {
   # 策略下连 `git status` 都不显眼），却在主代码面上空转——索引盲区第七处。
   # 仓库清单走 workspace_files.py --repos（与提交面卫生同一份发现逻辑）：各自写
   # 一遍 `git submodule status` 会在"未初始化/缺席"的语义上漂移（批1119 收敛）。
-  if command -v python3 >/dev/null 2>&1; then
-    if ! hy_repos="$(python3 "$root/ci/audit/workspace_files.py" --repos 2>&1)"; then
-      printf 'FAIL  ⑬ 工作树枚举失败（未入册源码门失效）：%s\n' \
-        "$(printf '%s' "$hy_repos" | head -2)" >&2
-      hyg_fail=1
-      return
-    fi
-  else
-    printf 'SKIP  ⑬ python3 缺位——未入册源码门只扫伞仓根（叶仓不覆盖）\n'
-    hy_repos="."
+  hyg_py_ready "未入册源码门"
+  case $? in
+    0) ;;
+    2) hyg_fail=1; return ;;
+    *) return ;;
+  esac
+  if ! hy_repos="$(python3 "$root/ci/audit/workspace_files.py" --repos 2>&1)"; then
+    printf 'FAIL  ⑬ 工作树枚举失败（未入册源码门失效）：%s\n' \
+      "$(printf '%s' "$hy_repos" | head -2)" >&2
+    hyg_fail=1
+    return
   fi
   while IFS= read -r hy_repo; do
     [ -n "$hy_repo" ] || continue
@@ -174,12 +198,49 @@ hyg_unregistered() {
 # 20 件叶仓脚本（rock3-base/os/buildroot、rock3-tools/deploy 等）不在扫面——与
 # 批1110 语法门同型，当时只换了语法门的枚举器，同一文件里的这条漏了。判据与
 # awk 正文零改动，只换枚举器；枚举失败/打空 fail-closed（打空不放行）。
+hyg_var_scan_file() { # <文件>：扫全部 $name（含同行多个），跳过注释/单引号/${...} 形态
+  LC_ALL=C awk -v F="$1" '
+    {
+      line=$0; n=length(line); i=1
+      while (i <= n) {
+        c=substr(line,i,1)
+        if (c == "\\") { i+=2; continue }
+        if (c == "\047") {
+          j=index(substr(line,i+1), "\047")
+          i = j > 0 ? i+j+1 : n+1
+          continue
+        }
+        if (c == "#" && (i == 1 || substr(line,i-1,1) ~ /[ \t;|&(]/)) break
+        if (c != "$") { i++; continue }
+        if (substr(line,i+1,1) == "{") {
+          d=1; j=i+2
+          while (j <= n && d > 0) {
+            cc=substr(line,j,1)
+            if (cc == "{") d++
+            else if (cc == "}") d--
+            j++
+          }
+          i=j; continue
+        }
+        rest=substr(line,i+1)
+        if (match(rest, /^[A-Za-z_][A-Za-z0-9_]*/)) {
+          a=i+1+RLENGTH
+          if (a <= n && substr(line,a,1) !~ /^[ -~]$/) { print F ": " line; break }
+          i=a; continue
+        }
+        i++
+      }
+    }' "$1" 2>/dev/null
+}
+
 hyg_expansion() {
   local hy_files hy_sh
-  if ! command -v python3 >/dev/null 2>&1; then
-    printf 'SKIP  ⑬ python3 缺位——展开截断门不执行（无工作区枚举器，叶仓脚本无法覆盖）\n'
-    return
-  fi
+  hyg_py_ready "展开截断门"
+  case $? in
+    0) ;;
+    2) hyg_fail=1; return ;;
+    *) return ;;
+  esac
   hy_files="$(python3 "$root/ci/audit/workspace_files.py" '*.sh' 2>&1)" || {
     printf 'FAIL  ⑬ 工作区枚举失败（展开截断门失效）：%s\n' \
       "$(printf '%s' "$hy_files" | head -2)" >&2
@@ -192,12 +253,7 @@ hyg_expansion() {
     return
   fi
   hy_sh="$(printf '%s\n' "$hy_files" | while IFS= read -r f; do
-    LC_ALL=C awk -v F="$f" '
-      { line=$0; sub(/^[ \t]+/,"",line); if (line ~ /^#/) next }
-      match($0, /\$[A-Za-z_][A-Za-z0-9_]*/) {
-        nxt = substr($0, RSTART+RLENGTH, 1);
-        if (nxt != "" && nxt !~ /^[ -~]$/) print F ": " $0;
-      }' "$f" 2>/dev/null
+    hyg_var_scan_file "$f"
   done | head -5)"
   if [ -n "$hy_sh" ]; then
     printf 'FAIL  ⑬ shell 变量展开后紧跟非 ASCII（bash 3.2 下 unbound，须写 ${name}）:\n%s\n' "$hy_sh"
@@ -211,10 +267,12 @@ hyg_expansion() {
 # 不在其面内。判据落在 commit_msg_audit.py（豁免表只减不增，新增命中即红）。
 hyg_commits() {
   local hy_out hy_rc
-  if ! command -v python3 >/dev/null 2>&1; then
-    printf 'SKIP  ⑬ python3 缺位——提交面卫生不执行（CI runner 自带 python3）\n'
-    return
-  fi
+  hyg_py_ready "提交面卫生"
+  case $? in
+    0) ;;
+    2) hyg_fail=1; return ;;
+    *) return ;;
+  esac
   hy_out="$(python3 "$root/ci/audit/commit_msg_audit.py" 2>&1)"
   hy_rc=$?
   case "$hy_rc" in
@@ -231,10 +289,12 @@ hyg_commits() {
 # 在推送前的 ⑬ 步显形；判据单点在 audit/include_paths.py。
 hyg_includes() {
   local hy_out hy_rc
-  if ! command -v python3 >/dev/null 2>&1; then
-    printf 'SKIP  ⑬ python3 缺位——include 路径门不执行\n'
-    return
-  fi
+  hyg_py_ready "include 路径门"
+  case $? in
+    0) ;;
+    2) hyg_fail=1; return ;;
+    *) return ;;
+  esac
   hy_out="$(python3 "$root/ci/audit/include_paths.py" 2>&1)"
   hy_rc=$?
   if [ "$hy_rc" -eq 0 ]; then
@@ -247,6 +307,12 @@ hyg_includes() {
 
 hyg_syntax() { # 脚本语法门（批1110）：全部追踪 .sh（含叶仓）bash -n，单点在平台脚本
   local out rc
+  hyg_py_ready "脚本语法门（工作区枚举器）"
+  case $? in
+    0) ;;
+    2) hyg_fail=1; return ;;
+    *) return ;;
+  esac
   out="$(bash ci/platform/sh-syntax.sh 2>&1)"
   rc=$?
   printf '%s\n' "$out"
@@ -270,3 +336,61 @@ rr3_step_13() {
     fail=1
   fi
 }
+
+# 自检（S22/S23）：缺工具 CI 红/本机 SKIP、空扫面与解析错误红、/home 合成夹具命中、
+# 同行多变量与 ${...} 形态扫描。
+hyg_selftest() {
+  local td ok=0 out
+  td="$(mktemp -d)" || return 1
+  printf 'echo "$ok $bad中"\n' > "$td/bad.sh"
+  printf 'echo "${ok}中文"\n' > "$td/good.sh"
+  if [ -n "$(hyg_var_scan_file "$td/bad.sh")" ]; then
+    echo "PASS  ⑬ 自检：同行多变量中的截断命中"
+  else
+    echo "FAIL  ⑬ 自检：同行多变量漏判"; ok=1
+  fi
+  if [ -z "$(hyg_var_scan_file "$td/good.sh")" ]; then
+    echo "PASS  ⑬ 自检：\${...} 形态不误报"
+  else
+    echo "FAIL  ⑬ 自检：\${...} 形态误报"; ok=1
+  fi
+  mkdir -p "$td/repo" "$td/fake/ci/audit"
+  ( cd "$td/repo" && git init -q && printf 'p /home/tester/proj\n' > a.txt \
+      && git add -A >/dev/null 2>&1 )
+  if ( cd "$td/repo" && hyg_fail=0 && hyg_repo_scan >/dev/null; [ -n "$hy_path" ] ); then
+    echo "PASS  ⑬ 自检：/home/<user>/ 合成夹具命中路径门"
+  else
+    echo "FAIL  ⑬ 自检：/home/<user>/ 合成夹具漏判"; ok=1
+  fi
+  printf 'print("")\n' > "$td/fake/ci/audit/workspace_files.py"
+  if ( root="$td/fake"; hyg_fail=0; hyg_expansion >/dev/null 2>&1; [ "$hyg_fail" -eq 1 ] ); then
+    echo "PASS  ⑬ 自检：枚举打空即红"
+  else
+    echo "FAIL  ⑬ 自检：枚举打空未判红"; ok=1
+  fi
+  printf 'raise SystemExit(2)\n' > "$td/fake/ci/audit/workspace_files.py"
+  if ( root="$td/fake"; hyg_fail=0; hyg_expansion >/dev/null 2>&1; [ "$hyg_fail" -eq 1 ] ); then
+    echo "PASS  ⑬ 自检：解析/枚举错误即红"
+  else
+    echo "FAIL  ⑬ 自检：解析/枚举错误未判红"; ok=1
+  fi
+  if ( PATH=/nonexistent; CI=true; hyg_fail=0; hyg_py_ready "自检" >/dev/null 2>&1;
+       [ $? -eq 2 ] && [ "$hyg_fail" -eq 1 ] ); then
+    echo "PASS  ⑬ 自检：CI 缺 python3 转红"
+  else
+    echo "FAIL  ⑬ 自检：CI 缺 python3 未转红"; ok=1
+  fi
+  if ( PATH=/nonexistent; unset CI RR3_CI_STRICT; hyg_fail=0;
+       hyg_py_ready "自检" >/dev/null 2>&1; [ $? -eq 1 ] && [ "$hyg_fail" -eq 0 ] ); then
+    echo "PASS  ⑬ 自检：本机缺 python3 显式 SKIP"
+  else
+    echo "FAIL  ⑬ 自检：本机缺 python3 未按 SKIP"; ok=1
+  fi
+  rm -rf "$td"
+  return "$ok"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  hyg_selftest
+  exit $?
+fi

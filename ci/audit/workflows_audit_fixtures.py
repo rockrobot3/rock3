@@ -27,8 +27,8 @@ def _write_good(wf):
         "permissions:\n  contents: read\n"
         "concurrency:\n  group: g\njobs:\n"
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
-        "    steps:\n      - uses: actions/checkout@v7\n"
-        "      - uses: dtolnay/rust-toolchain@stable\n"
+        "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+        "      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1\n"
         '        with:\n          toolchain: "1.100.1"\n'
         "      - uses: ./.github/actions/rust-cache\n"
         "        with:\n          workspaces: rock3-base/runtime\n",
@@ -41,9 +41,9 @@ def _write_bad(wf):
     (wf / "bad.yml").write_text(
         "name: bad\non:\n  push:\njobs:\n  b:\n    runs-on: ubuntu-latest\n"
         "    needs: [nope]\n"
-        "    steps:\n      - uses: actions/checkout@v5\n"
+        "    steps:\n      - uses: actions/checkout@0000000000000000000000000000000000000000\n"
         "        with:\n          submodules: recursive\n"
-        "      - uses: dtolnay/rust-toolchain@stable\n"
+        "      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1\n"
         # 缓存入口负例：复合动作缺 workspaces（扫仓库根 = 空转）须点名。
         "      - uses: ./.github/actions/rust-cache\n"
         "      - run: echo hi\n        continue-on-error: true\n",
@@ -57,14 +57,14 @@ def _write_flows(wf):
         "name: noperm\non:\n  push:\n    branches: [main]\n"
         "concurrency:\n  group: n\njobs:\n"
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
-        "    steps:\n      - uses: actions/checkout@v7\n",
+        "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n",
         encoding="utf-8",
     )
     (wf / "integration.yml").write_text(
         "name: integ\non:\n  push:\n    branches: [main]\n  pull_request:\n"
         "concurrency:\n  group: i\njobs:\n"
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
-        "    steps:\n      - uses: actions/checkout@v7\n"
+        "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
         # 集成腿负例（批289）：distro-smoke 换成 echo，其余腿保留脚本——只有它该被点名。
         "  distro-smoke:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
         "    steps:\n      - run: echo no-op\n"
@@ -86,11 +86,11 @@ def _write_flows(wf):
         "name: pub\non:\n  push:\n    tags: [\"v*\"]\n"
         "concurrency:\n  group: p\n  cancel-in-progress: true\njobs:\n"
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
-        "    steps:\n      - uses: actions/checkout@v7\n"
+        "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
         "  build:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
         "    strategy:\n      matrix:\n        include:\n"
         "          - arch: amd64\n            platform: linux/amd64\n"
-        "    steps:\n      - uses: actions/checkout@v7\n"
+        "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
         "      - run: |\n"
         "          cargo build -q --locked --release -p rrd\n"
         "          for m in act brain connect interact power; do\n"
@@ -168,7 +168,7 @@ def _write_platforms(wf, root):
         "permissions:\n  contents: read\n"
         "concurrency:\n  group: g\njobs:\n"
         "  lint:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
-        "    steps:\n      - uses: actions/checkout@v7\n",
+        "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n",
         encoding="utf-8",
     )
     # 镜像面两份清单同源夹具（批480）：paths 两项与 scope 正则两项逐项对齐，

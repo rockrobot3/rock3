@@ -28,6 +28,8 @@ DOMAINS = {
     "component": "components",
     "interconnect": "interconnects",
     "harness": "harnesses",
+    # 第六域（S21）：此前漏在 DOMAINS 外，machines/*.toml 封闭性检查是死代码。
+    "machine": "machines",
     # 行程档案（ADR-0033 裁定 4）：不是第六域之外的新事实域，随名册封闭性入册。
     "axis": "machines/axis",
 }
@@ -106,7 +108,7 @@ try:
             if p.is_file()
         } if d.is_dir() else set()
         if key == "machine":
-            on_disk -= {row["file"] for row in index.get("axis", []) if row.get("file")}
+            on_disk = {p for p in on_disk if not p.startswith("machines/axis/")}
         strays = sorted(on_disk - registered)
         if strays:
             bad.append(f"{key} 域存在未登记文件（裁定 1 封闭性）: {strays[:5]}")
