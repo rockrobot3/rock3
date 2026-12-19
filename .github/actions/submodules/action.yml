@@ -26,7 +26,9 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        # 七个一级叶在 GitHub 有同名镜像（每次推送都同步），runner 拉它们走内网；
+        # 七个一级叶在 GitHub 有同名镜像（atomgit 为真值，镜像经 ci/mirror-sync.sh
+        # 比对分支头后推送；滞后会被流水线测成旧码，改分支后跑一次同步），
+        # runner 拉它们走内网；
         # atomgit 仍出现在规则里：嵌套叶 rr3-* 只在 atomgit，缺它递归检出就断。
         for r in rock3-base rock3-contracts rock3-docs rock3-hardware \
                  rock3-modules rock3-profiles rock3-tools; do
