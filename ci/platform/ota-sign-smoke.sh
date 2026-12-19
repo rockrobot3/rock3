@@ -4,7 +4,8 @@
 # 不触碰真实私钥；正例一条 + 负例四条（镜像篡改/清单篡改/错公钥/降级）+ 形制拒路六条
 # （未知/缺子命令、写命令缺路径、公私钥源同给、降级开关孤立、install 缺 --confirm）
 # + slots 读侧对合 + install 正例与目标形态两拒路（批1200/1209）+ M6 upgrade 正例
-# 与四拒路（缺 confirm/同槽/factory/坏镜像）。退出码 1（业务拒）与 2（用法错）分开
+# 与四拒路（缺 confirm/同槽/factory/坏镜像）+ 在线 OTA 下载链 fetch/online-upgrade
+# 正例与拒路（缺 confirm/404/镜像篡改）。退出码 1（业务拒）与 2（用法错）分开
 # 断言：运维脚本靠这两个码分派"验签不过"与"参数写错"，混成一个非零码等于把分派面丢掉。
 #
 # 用法：ota-sign-smoke.sh <rr3-ota-ctl 可执行文件>
@@ -214,4 +215,92 @@ grep -aqF "bootlimit=3" "$envf" || fail "env 未写入 bootlimit=3"
 grep -aqF "altbootcmd=run altboot" "$envf" || fail "env 未写入 altbootcmd"
 echo "PASS  upgrade 正例（写槽+回读+上膛+切引导）+ 缺 confirm / 同槽 / factory / 坏镜像 四拒路"
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路）"
+# 在线 OTA 下载链（M6 板上批）：本地 HTTP 服务按规范名提供镜像/manifest/签名，
+# fetch 只下载验签落盘；online-upgrade 完成下载→验签→标准四步升级。负例先跑且
+# 都不得改槽/env/引导；服务只绑 127.0.0.1，退出即杀。
+rel="$work/online-rel"
+mkdir -p "$rel" "$work/fetched"
+on_img="$rel/rr3-rootfs-rk3566-0.0.8.img"
+cp "$image" "$on_img"
+"$BIN" manifest --image "$on_img" --platform rk3566 --board radxa-zero3 \
+  --version 0.0.8 --key-file "$key" --out "$on_img.manifest" >/dev/null
+"$BIN" sign --manifest "$on_img.manifest" --key-file "$key" --sig-out "$on_img.sig" >/dev/null
+port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+python3 -m http.server "$port" --bind 127.0.0.1 --directory "$rel" >"$work/http.log" 2>&1 &
+http_pid=$!
+trap 'kill "$http_pid" 2>/dev/null || true; [ -z "${bad_pid:-}" ] || kill "$bad_pid" 2>/dev/null || true; rm -rf "$work"' EXIT
+for _ in $(seq 1 50); do
+  python3 -c "import socket,sys; s=socket.socket(); s.settimeout(0.2); sys.exit(0 if s.connect_ex(('127.0.0.1',$port))==0 else 1)" && break
+  sleep 0.1
+done
+base="http://127.0.0.1:$port"
+if ! "$BIN" fetch --url "$base" --platform rk3566 --board radxa-zero3 --version 0.0.8 \
+     --pub "$pub" --out-dir "$work/fetched" > "$work/fetch.log" 2>&1; then
+  fail "fetch 正例失败：$(tr '\n' ' ' < "$work/fetch.log" | cut -c1-200)"
+fi
+grep -qF "下载并验签通过" "$work/fetch.log" || fail "fetch 正例未点名「下载并验签通过」"
+cmp -s "$image" "$work/fetched/rr3-rootfs-rk3566-0.0.8.img" \
+  || fail "fetch 落盘镜像与源镜像不一致"
+[ -f "$work/fetched/rr3-rootfs-rk3566-0.0.8.img.manifest" ] || fail "fetch 缺 manifest 落盘"
+[ -f "$work/fetched/rr3-rootfs-rk3566-0.0.8.img.sig" ] || fail "fetch 缺签名落盘"
+echo "PASS  fetch 正例（规范名下载 + 验签 + 逐字节落盘）"
+
+on="$work/online-up"
+mkdir -p "$on/by-label"
+dd if=/dev/zero of="$on/rr_a.dev" bs=4096 count=1 status=none
+dd if=/dev/zero of="$on/rr_b.dev" bs=4096 count=1 status=none
+cp "$on/rr_b.dev" "$on/rr_b.orig"
+ln -s ../rr_b.dev "$on/by-label/rr_b"
+cat > "$on/extlinux.conf" <<'EOF'
+label rockrobot3
+    append root=LABEL=rr_a rootwait rw console=ttyS2,1500000
+EOF
+onen="$on/uboot.env"
+python3 - "$onen" <<'PY'
+import struct, sys, zlib
+size = 256
+payload = b"bootcmd=run distro_bootcmd\x00\x00"
+payload = payload.ljust(size - 4, b"\x00")
+open(sys.argv[1], "wb").write(struct.pack("<I", zlib.crc32(payload) & 0xffffffff) + payload)
+PY
+printf '%s 0 256\n' "$onen" > "$on/fw_env.config"
+printf 'console=ttyS2,1500000 root=LABEL=rr_a rootwait\n' > "$on/cmdline"
+online() {
+  "$BIN" online-upgrade --url "$base" --platform rk3566 --board radxa-zero3 \
+    --pub "$pub" --slot rr_b --dev-dir "$on/by-label" \
+    --cmdline "$on/cmdline" --bootconf "$on/extlinux.conf" \
+    --env "$on/fw_env.config" --limit 3 --altcmd "run altboot" "$@"
+}
+expect_use "必须显式传 --confirm" online --version 0.0.8
+expect_fail "HTTP 404" online --version 0.0.9 --confirm
+# 篡改镜像：服务目录换成镜像多一字节的另一份（manifest/签名保持原样）
+badrel="$work/online-bad"
+cp -a "$rel" "$badrel"
+printf 'x' >> "$badrel/rr3-rootfs-rk3566-0.0.8.img"
+badport="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+python3 -m http.server "$badport" --bind 127.0.0.1 --directory "$badrel" >"$work/http-bad.log" 2>&1 &
+bad_pid=$!
+for _ in $(seq 1 50); do
+  python3 -c "import socket,sys; s=socket.socket(); s.settimeout(0.2); sys.exit(0 if s.connect_ex(('127.0.0.1',$badport))==0 else 1)" && break
+  sleep 0.1
+done
+expect_fail "镜像校验失败" "$BIN" online-upgrade --url "http://127.0.0.1:$badport" \
+  --platform rk3566 --board radxa-zero3 --version 0.0.8 --pub "$pub" \
+  --slot rr_b --dev-dir "$on/by-label" --cmdline "$on/cmdline" \
+  --bootconf "$on/extlinux.conf" --env "$on/fw_env.config" --limit 3 \
+  --altcmd "run altboot" --confirm
+kill "$bad_pid" 2>/dev/null || true
+cmp -s "$on/rr_b.dev" "$on/rr_b.orig" || fail "online-upgrade 负例改动了目标槽"
+grep -qF "root=LABEL=rr_a" "$on/extlinux.conf" || fail "online-upgrade 负例改动了引导配置"
+if ! online --version 0.0.8 --confirm > "$on/online.log" 2>&1; then
+  fail "online-upgrade 正例失败：$(tr '\n' ' ' < "$on/online.log" | cut -c1-200)"
+fi
+grep -qF "升级完成" "$on/online.log" || fail "online-upgrade 正例未点名「升级完成」"
+head -c "$img_sz" "$on/rr_b.dev" > "$on/slot-head"
+cmp -s "$image" "$on/slot-head" || fail "online-upgrade 槽位头部与源镜像不一致"
+grep -qF "root=LABEL=rr_b" "$on/extlinux.conf" || fail "online-upgrade 引导配置未切到 rr_b"
+grep -aqF "upgrade_available=1" "$onen" || fail "online-upgrade env 未上膛"
+grep -aqF "altbootcmd=run altboot" "$onen" || fail "online-upgrade env 未写 altbootcmd"
+echo "PASS  online-upgrade 正例（下载→验签→写槽+回读→上膛→切引导）+ 缺 confirm / 404 / 镜像篡改 三拒路"
+
+echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路）"
