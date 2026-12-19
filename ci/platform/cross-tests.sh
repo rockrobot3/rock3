@@ -53,7 +53,11 @@ for c in "${crates[@]}"; do pkgs+=(-p "$c"); done
 if ! cargo test -q --locked --no-run --target "$target" \
   --manifest-path rock3-base/runtime/Cargo.toml "${pkgs[@]}" \
   --message-format=json >"$json" 2>"$build_log"; then
-  errs="$(grep -E '^error' "$build_log" | head -3 | tr '\n' ' ')"
+  # 去 ANSI 色再匹配（宿主/CI 环境若继承 CARGO_TERM_COLOR=always，色码会把
+  # "^error" 锚点顶掉）；|| true 防 grep 无命中在 set -e+pipefail 下于 ::error
+  # 注解前静默退出（2026-12-19 本地 riscv 腿实证：红拍零输出 rc=1，无归因）。
+  errs="$(sed -e 's/\x1b\[[0-9;]*m//g' "$build_log" | grep -E '^error' | head -3 | tr '\n' ' ' || true)"
+  [ -n "$errs" ] || errs="$(sed -e 's/\x1b\[[0-9;]*m//g' "$build_log" | tail -3 | tr '\n' ' ')"
   echo "::error title=isa-tests::${target} 测试二进制构建失败: ${errs:0:800}"
   exit 1
 fi
