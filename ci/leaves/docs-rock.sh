@@ -32,7 +32,7 @@ bad = []
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"```.*?```", re.S)
 INLINE = re.compile(r"`[^`\n]*`")
-ABS = re.compile(r"/Users/[A-Za-z0-9._-]+/|C:\\Users\\|/home/spharx/")
+ABS = re.compile(r"/Users/[A-Za-z0-9._-]+/|C:\\Users\\|/home/[A-Za-z0-9._-]+/")
 
 
 def strip_code(text):

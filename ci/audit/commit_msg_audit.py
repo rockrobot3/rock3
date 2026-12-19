@@ -25,7 +25,7 @@ from pathlib import Path
 
 from workspace_files import repo_dirs
 
-PAT = re.compile(r"/Users/|trae_projects|C:\\Users")
+PAT = re.compile(r"/Users/|[A-Za-z0-9._-]+_projects|C:\\Users")
 LOCAL_DOM = re.compile(r"@(?:localhost|[^@\s]*\.local)$")
 ALLOW_REL = "ci/baseline/commit-msg-allow.txt"
 FMT = "%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B"

@@ -4,7 +4,7 @@
 
 为什么单独一件：`rock3-docs/docs-closed/process/conventions.md` 与
 `rock3-docs/docs-closed/process/conventions-receipts.md` 要在反例书写里引用被禁模式
-（`/Users/<名>/`、`trae_projects`、`C:\\Users\\`），此前整文件排除在 ⑬ 本机路径
+（`/Users/<名>/`、`[A-Za-z0-9._-]+_projects`、`C:\\Users\\`），此前整文件排除在 ⑬ 本机路径
 扫描之外——真实本机路径写进这两份文件即静默放过（批447）。剥码语义是**单点**
 `md_prose.py`（围栏代码块整段、行内代码按等长反引号配对、可跨行）：逐字符开关会在
 正文出现不成对字面反引号时整段错位（批447 实测），⑤ 的逐行 sed 也会把跨行代码
@@ -25,7 +25,7 @@ FILES = [
     "rock3-docs/docs-closed/process/conventions.md",
     "rock3-docs/docs-closed/process/conventions-receipts.md",
 ]
-BANNED = re.compile(r"/Users/[A-Za-z0-9._-]+/|trae_projects|C:\\Users\\")
+BANNED = re.compile(r"/Users/[A-Za-z0-9._-]+/|[A-Za-z0-9._-]+_projects|C:\\Users\\")
 
 
 def scan_text(text):
@@ -41,7 +41,7 @@ def self_test():
     """五例：围栏代码块与行内代码（含跨行）放行；裸路径与未配对反引号后的裸路径命中。"""
     cases = (
         ("围栏代码块放行", "```\n/Users/a/b\n```\n", 0),
-        ("行内代码放行", "示例 `/Users/a/b` 与 `trae_projects`\n", 0),
+        ("行内代码放行", "示例 `/Users/a/b` 与 `[A-Za-z0-9._-]+_projects`\n", 0),
         ("跨行行内代码放行", "`开始\n/Users/a/b\n结束`\n", 0),
         ("裸路径命中", "泄漏 /Users/a/b\n", 1),
         ("未配对反引号不吞路径", "单个 ` 后\n/Users/a/b\n", 1),

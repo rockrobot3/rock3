@@ -51,6 +51,7 @@ docs_links() {
 
 # 导航覆盖：把 rock3-docs/README.md 里的相对链接按 rock3-docs/ 归一成仓根路径后，逐个 README 对号。
 # 本索引住在 rock3-docs/ 下，链接里的 `../` 只可能出现在开头，故一次折叠即够。
+# 闭源叶 docs-closed/ 的内部 README 由闭源叶自身维护导航，不进公开根索引的覆盖面。
 docs_nav() {
   local list="$1" bad="$2" nav f l
   nav="$(mktemp)" || return 1
@@ -64,6 +65,7 @@ docs_nav() {
   fi
   while IFS= read -r f; do
     case "$f" in
+      rock3-docs/docs-closed/*) ;;
       *README.md) [ "$f" = "rock3-docs/README.md" ] || grep -qxF "$f" "$nav" \
                     || printf '导航漏链  %s\n' "$f" >> "$bad" ;;
     esac

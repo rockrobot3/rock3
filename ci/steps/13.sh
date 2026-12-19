@@ -38,7 +38,7 @@ hyg_repo_scan() { # 代码面扫描相位（批1032 拆相位）：git grep + rc
   # 检测器/骨架 = 模式词形本体；余皆自净（叙述禁抄字面量）。
   hy_path="$(git -c core.quotepath=false grep -IE -n --recurse-submodules \
     -e '/Users/[A-Za-z0-9._-]+/' \
-    -e 'trae_projects' \
+    -e '[A-Za-z0-9._-]+_projects' \
     -e 'C:\\\\Users\\\\' \
     -- . 2>&1)"
   hy_rc=$?
