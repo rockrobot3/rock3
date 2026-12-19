@@ -88,6 +88,20 @@ rr3_esp_ready() {
 # idf-component-manager 依赖检查误报 not found → CMake Python 检查退 255）。
 rr3_esp_env() {
   export IDF_GITHUB_ASSETS=dl.espressif.com/github_assets
+  # bindgen 的 libclang 定位（乐鑫 LLVM fork 在 espup 惯例目录）：门脚本显式
+  # 注入 LIBCLANG_PATH，不依赖镜像 ENV 或调用方手工 export。
+  if [ -z "${LIBCLANG_PATH:-}" ]; then
+    local clang_lib clang_dir
+    if clang_lib="$(rr3_esp_clang_lib 2>/dev/null)"; then
+      clang_dir="$(dirname "$clang_lib")"
+      export LIBCLANG_PATH="$clang_dir"
+      # libclang 动态依赖 libLLVM-16.so 同目录；无 RPATH 时由加载器搜索路径补齐。
+      case ":${LD_LIBRARY_PATH:-}:" in
+        *":$clang_dir:"*) ;;
+        *) export LD_LIBRARY_PATH="${clang_dir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+      esac
+    fi
+  fi
   # pip 源按环境分策略（批573）：embuild 每次构建都重跑 install-python-env，
   # 该步走 pip——GitHub runner 不在国内，国内镜像一旦被限流/屏蔽，整条 ESP 腿红在
   # esp-idf-sys build script（2026-12-02 00:31Z 起两连红，此前 30 分钟的 run 仍绿
