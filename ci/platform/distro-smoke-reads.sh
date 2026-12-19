@@ -137,11 +137,12 @@
     || ctl_fail "⑨-b: counters 读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
   [ -n "$CTL_OUT" ] || ctl_fail "⑨-b: counters 输出为空"
   printf %s "$CTL_OUT" >/tmp/ctl-counters.out
-  # ota 拒路（M6 前 rrd 侧恒拒）：退出码必须非 0 且点名被拒——静默成功等于假交付。
+  # ota 拒路（CLI 侧先校验参数面，缺参即拒；rrd 侧另有恒拒门兜底）：退出码必须非 0
+  # 且点名被拒——空参时 CLI 列全参数面与确认门，静默成功等于假交付。
   if ctl_run ota ota; then
     ctl_fail "⑨-b: ota 竟然被接受（rrd 侧应恒拒）：$(printf %s "$CTL_OUT" | head -2)"
   fi
-  printf %s "$CTL_OUT" | grep -q "被拒" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
+  printf %s "$CTL_OUT" | grep -q "在线升级参数" || ctl_fail "⑨-b: ota 拒绝未点名被拒：$(printf %s "$CTL_OUT" | head -2)"
   echo "  PASS ota 拒绝路径"
   # reboot 缺省拒（批1201）：这是全 CLI 面**最高危**的写命令，双重门（cfg(linux) 且
   # env RR3_REBOOT_OK=1）的"缺省恒拒"此前只有单测，没有一次在真 deb 装机面 + 真套接字

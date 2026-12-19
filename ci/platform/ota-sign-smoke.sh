@@ -341,9 +341,19 @@ echo "PASS  U-Boot 回滚链 arm/ok（四变量上膛/解除保留落点上限�
 # 「普通文件门」拒（块设备槽位只走 upgrade）。无可用 loop 设备（普通容器/CI 无特权）
 # 时显式 SKIP，不静默冒充已覆盖。
 if command -v losetup >/dev/null 2>&1 && losetup -f >/dev/null 2>&1; then
+  blk_cov=""
   truncate -s 4M "$work/blk-a.img" "$work/blk-b.img"
-  lo_a="$(losetup -f --show "$work/blk-a.img")"
-  lo_b="$(losetup -f --show "$work/blk-b.img")"
+  # 探测通过不等于真挂得上（runner 环境可能轮换后收走 /dev/loop 权限）：
+  # setup 失败不走红，显式 SKIP 并点名原因，不静默冒充已覆盖。
+  lo_a="$(losetup -f --show "$work/blk-a.img" 2>/dev/null)" || lo_a=""
+  if [ -z "$lo_a" ]; then
+    echo "SKIP  真实块设备槽位演练（loop 挂载被运行环境拒绝，探测可用但 setup 失败）"
+  else
+  lo_b="$(losetup -f --show "$work/blk-b.img" 2>/dev/null)" || lo_b=""
+  if [ -z "$lo_b" ]; then
+    losetup -d "$lo_a" 2>/dev/null || true
+    echo "SKIP  真实块设备槽位演练（第二块 loop 挂载被运行环境拒绝）"
+  else
   [ -b "$lo_a" ] && [ -b "$lo_b" ] || fail "loop 块设备未建立"
   expect_fail "不是普通文件" "$BIN" install --manifest "$manifest" \
     --sig "$sig" --pub "$pub" --image "$image" --target "$lo_b" --confirm
@@ -361,8 +371,16 @@ if command -v losetup >/dev/null 2>&1 && losetup -f >/dev/null 2>&1; then
   [ "$(blockdev --getsize64 "$lo_b")" -eq 4194304 ] || fail "块设备容量被意外改写"
   grep -qF "root=LABEL=rr_b" "$up/extlinux.conf" || fail "块设备引导未切到 rr_b"
   echo "PASS  真实块设备槽位（loop 写槽+回读+上膛+切引导 + install 普通文件门拒）"
+  blk_cov="已覆盖"
+  fi
+  fi
 else
   echo "SKIP  真实块设备槽位演练（无可用 loop 设备；特权容器内运行覆盖）"
+  blk_cov=""
 fi
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路 + rollback arm/ok 与 3 拒路 + 块设备槽位）"
+if [ -n "$blk_cov" ]; then
+  echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路 + rollback arm/ok 与 3 拒路 + 块设备槽位）"
+else
+  echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路 + rollback arm/ok 与 3 拒路 + 块设备槽位 SKIP 未冒充）"
+fi
