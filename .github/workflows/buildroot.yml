@@ -253,7 +253,10 @@ jobs:
       - name: 安装 Buildroot 宿主依赖
         uses: ./.github/actions/apt-retry
         with:
-          packages: build-essential git wget cpio unzip rsync bc bison flex libssl-dev libncurses-dev python3 file
+          # gcc-aarch64-linux-gnu：交叉构建注入产物步里 rr3-ota-ctl 的在线升级链
+          # 带 ureq+rustls(ring)，musl 腿需目标 C 编译器（ring 自带 C 源不碰 libc
+          # 头，链接走 rust-lld 自含 musl；与 platforms 瑞芯微腿同口径，批B61）。
+          packages: build-essential git wget cpio unzip rsync bc bison flex libssl-dev libncurses-dev python3 file gcc-aarch64-linux-gnu
           title: br-deps
           log: br-deps
 
@@ -313,6 +316,9 @@ jobs:
       # 交叉构建失败极少是环境问题，多是本仓代码/特性组合问题：日志归因交给
       # ci/lib/log-digest.sh 的单点口径（与 br-* 各步同一套噪音过滤）。
       - name: 交叉构建注入产物（aarch64-musl 静态）
+        env:
+          CC_aarch64_unknown_linux_musl: aarch64-linux-gnu-gcc
+          AR_aarch64_unknown_linux_musl: aarch64-linux-gnu-ar
         run: |
           set -o pipefail
           if ! bash ci/platform/cross-artifacts.sh aarch64-unknown-linux-musl \

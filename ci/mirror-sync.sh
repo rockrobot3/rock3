@@ -39,12 +39,12 @@ push_repo() { # 仓 分支
   [ "$repo" != "rock3" ] && workdir="$root/$repo"
   head_local="$(git -C "$workdir" rev-parse "$branch" 2>/dev/null || true)"
   if [ -z "$head_local" ]; then
-    echo "SKIP  $repo：本地分支 $branch 不存在"
+    echo "SKIP  ${repo}：本地分支 ${branch} 不存在"
     return 0
   fi
   head_remote="$(git ls-remote "$remote" "refs/heads/$branch" 2>/dev/null | cut -f1 || true)"
   if [ "$head_remote" = "$head_local" ]; then
-    echo "SKIP  $repo@$branch：镜像已是最新（$head_local）"
+    echo "SKIP  ${repo}@${branch}：镜像已是最新（${head_local}）"
     return 0
   fi
   if [ -n "$token_file" ] && [ -f "$token_file" ]; then
