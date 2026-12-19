@@ -36,7 +36,7 @@ if ! LD_PRELOAD="$so" RR3_HW_SHIM=1 cargo test --locked -q \
   fail "hw_chardev_shim 用例失败：$(tr '\n' ' ' < "$out" | cut -c1-400)"
 fi
 for mark in SHIM-GPIO-OK SHIM-GPIO-BUSY-OK SHIM-INA-OK SHIM-INA-REJECT-OK; do
-  grep -qF "$mark" "$out" || fail "未观察到标记 $mark（垫片未生效或用例被跳过）"
+  grep -qF "$mark" "$out" || fail "未观察到标记 ${mark}（垫片未生效或用例被跳过）"
 done
 echo "PASS  GPIO chardev 全链（请求句柄/写高读高/写低读低 + EBUSY→Busy 拒路）"
 echo "PASS  INA219 全链（ID 校验/写校准/电压 4000mV·80%/充电判定 + 坏 ID/错地址拒路）"

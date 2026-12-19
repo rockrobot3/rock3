@@ -228,7 +228,16 @@ cp "$image" "$on_img"
 port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$rel" >"$work/http.log" 2>&1 &
 http_pid=$!
-trap 'kill "$http_pid" 2>/dev/null || true; [ -z "${bad_pid:-}" ] || kill "$bad_pid" 2>/dev/null || true; rm -rf "$work"' EXIT
+lo_a=""
+lo_b=""
+cleanup() {
+  kill "$http_pid" 2>/dev/null || true
+  [ -z "${bad_pid:-}" ] || kill "$bad_pid" 2>/dev/null || true
+  [ -z "$lo_a" ] || losetup -d "$lo_a" 2>/dev/null || true
+  [ -z "$lo_b" ] || losetup -d "$lo_b" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 for _ in $(seq 1 50); do
   python3 -c "import socket,sys; s=socket.socket(); s.settimeout(0.2); sys.exit(0 if s.connect_ex(('127.0.0.1',$port))==0 else 1)" && break
   sleep 0.1
@@ -327,4 +336,33 @@ expect_use "只收无符号整数" "$BIN" rollback arm --limit abc --altcmd "run
 expect_fail "bootlimit 不得为 0" "$BIN" rollback arm --limit 0 --altcmd "run x" --env "$up/fw_env.config"
 echo "PASS  U-Boot 回滚链 arm/ok（四变量上膛/解除保留落点上限）+ 三拒路"
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路 + rollback arm/ok 与 3 拒路）"
+# 真实块设备槽位演练（容器特权 + loop 设备，无板）：两块 4MiB loop 块设备冒充
+# rr_a/rr_b，upgrade 写块设备槽 + 回读 + 上膛 + 切引导；install 目标为块设备必须按
+# 「普通文件门」拒（块设备槽位只走 upgrade）。无可用 loop 设备（普通容器/CI 无特权）
+# 时显式 SKIP，不静默冒充已覆盖。
+if command -v losetup >/dev/null 2>&1 && losetup -f >/dev/null 2>&1; then
+  truncate -s 4M "$work/blk-a.img" "$work/blk-b.img"
+  lo_a="$(losetup -f --show "$work/blk-a.img")"
+  lo_b="$(losetup -f --show "$work/blk-b.img")"
+  [ -b "$lo_a" ] && [ -b "$lo_b" ] || fail "loop 块设备未建立"
+  expect_fail "不是普通文件" "$BIN" install --manifest "$manifest" \
+    --sig "$sig" --pub "$pub" --image "$image" --target "$lo_b" --confirm
+  printf 'label rockrobot3\n    append root=LABEL=rr_a rootwait rw\n' > "$up/extlinux.conf"
+  if ! "$BIN" upgrade --manifest "$manifest" --sig "$sig" --pub "$pub" \
+       --platform rk3566 --board radxa-zero3 --slot rr_b --slot-dev "$lo_b" \
+       --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
+       --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm \
+       > "$work/blk-up.log" 2>&1; then
+    fail "upgrade 写块设备失败：$(tr '\n' ' ' < "$work/blk-up.log" | cut -c1-200)"
+  fi
+  grep -qF "升级完成" "$work/blk-up.log" || fail "块设备 upgrade 未点名「升级完成」"
+  dd if="$lo_b" of="$work/blk-head" bs=1 count="$img_sz" status=none
+  cmp -s "$image" "$work/blk-head" || fail "块设备槽头部与源镜像不一致"
+  [ "$(blockdev --getsize64 "$lo_b")" -eq 4194304 ] || fail "块设备容量被意外改写"
+  grep -qF "root=LABEL=rr_b" "$up/extlinux.conf" || fail "块设备引导未切到 rr_b"
+  echo "PASS  真实块设备槽位（loop 写槽+回读+上膛+切引导 + install 普通文件门拒）"
+else
+  echo "SKIP  真实块设备槽位演练（无可用 loop 设备；特权容器内运行覆盖）"
+fi
+
+echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路 + rollback arm/ok 与 3 拒路 + 块设备槽位）"

@@ -155,8 +155,9 @@ jobs:
 
   # ALSA 真后端编译门（覆盖缺口）：`--features alsa` 不是默认特性，conventions
   # 的 check.sh（默认特性）与 macOS 腿都不编译 `linux.rs` 与 backend 的 alsa
-  # 分支——没有本 job，那半边代码只在板子上第一次编译。只做 check（含测试目标
-  # 编译），不打开音频设备：运行期行为归板上批。
+  # 分支——没有本 job，那半边代码只在板子上第一次编译。单测走 ALSA null PCM
+  # 验证 open/write/read 真库路径与拒路；硬件专有面（GPIO/INA219/PWM 假设备
+  # 垫片）同 job 跑 hw-shim-smoke。
   alsa:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -186,13 +187,15 @@ jobs:
               --sig 'error(\[|:)' --tail 12
             exit 1
           fi
-          # 单测不打开音频设备（选择器只在 open 时真连 PCM），CI 无设备也可跑。
+          # 单测走 ALSA null PCM（无真声卡也可跑）：open/写/读与坏设备拒路。
           if ! cargo test --locked -q --manifest-path rock3-base/runtime/Cargo.toml \
                -p rr-hal --features alsa --lib 2>&1 | tee /tmp/alsa-test.log; then
             bash ci/lib/log-digest.sh --title alsa-test --log /tmp/alsa-test.log \
               --sig 'error(\[|:)|FAILED|panicked at' --tail 12
             exit 1
           fi
+      - name: 硬件专有面假设备垫片（GPIO/INA219/PWM）
+        run: bash ci/platform/hw-shim-smoke.sh
 
   # OTA 发布制品组包/签名/复验门（ADR-0028 机制半边）：判据住在
   # rock3-tools/deploy/ota-bundle.sh，不能只在打标签那天第一次真跑。本 job 用 1MiB
