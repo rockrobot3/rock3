@@ -65,10 +65,10 @@ hyg_repo_scan() { # 代码面扫描相位（批1032 拆相位）：git grep + rc
       return 1
       ;;
   esac
-  # 豁免面：规则正文/回执/泄漏规则表、检测器自身与骨架；另两处 Rust 单测夹具的
-  # 伪造 `/home/u`（非本机真实路径，S22 纳入 /home/<user>/ 判据时按测试夹具登记）。
+  # 豁免面：规则正文/回执/泄漏规则表、检测器自身与骨架（原两处 Rust 单测夹具的
+  # 伪造 `/home/u` 已于 S27 回正为 `/tmp/rr3-test-home` 合成路径，豁免随之收窄）。
   hy_path="$(printf '%s\n' "$hy_path" | grep -vE \
-    '^rock3-docs/docs-closed/process/(conventions|conventions-receipts)\.md:|^rock3-docs/docs-closed/leak-rules\.toml:|^ci/steps/13\.sh:|^ci/audit/(commit_msg_audit|path_scan)\.py:|^ci/leaves/|^ci/lib/leaf_common\.sh:|^rock3-modules/rr3-brain/src/adapters/cloud/cfg\.rs:|^rock3-modules/rr3-interact/src/adapters/panel/secrets/tests\.rs:')"
+    '^rock3-docs/docs-closed/process/(conventions|conventions-receipts)\.md:|^rock3-docs/docs-closed/leak-rules\.toml:|^ci/steps/13\.sh:|^ci/audit/(commit_msg_audit|path_scan)\.py:|^ci/leaves/|^ci/lib/leaf_common\.sh:')"
   hy_path="$(printf '%s\n' "$hy_path" | grep -v '^$' | head -5)"
 }
 
