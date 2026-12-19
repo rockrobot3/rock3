@@ -303,4 +303,28 @@ grep -aqF "upgrade_available=1" "$onen" || fail "online-upgrade env 未上膛"
 grep -aqF "altbootcmd=run altboot" "$onen" || fail "online-upgrade env 未写 altbootcmd"
 echo "PASS  online-upgrade 正例（下载→验签→写槽+回读→上膛→切引导）+ 缺 confirm / 404 / 镜像篡改 三拒路"
 
-echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路）"
+# U-Boot 回滚链（标准序第 4/6 步）：ok 解除两变量保留落点/上限；arm 重上膛四变量；
+# 形制拒路（limit 非数/缺 altcmd 退出码 2）与业务拒（limit=0 退出码 1）。
+if ! "$BIN" rollback ok --env "$up/fw_env.config" > "$work/rb-ok.log" 2>&1; then
+  fail "rollback ok 失败：$(tr '\n' ' ' < "$work/rb-ok.log" | cut -c1-200)"
+fi
+grep -qF "回滚链已解除" "$work/rb-ok.log" || fail "rollback ok 未点名解除"
+grep -aqF "upgrade_available=0" "$envf" || fail "rollback ok 未清 upgrade_available"
+grep -aqF "bootcount=0" "$envf" || fail "rollback ok 未归零 bootcount"
+grep -aqF "bootlimit=3" "$envf" || fail "rollback ok 不应清除 bootlimit"
+grep -aqF "altbootcmd=run altboot" "$envf" || fail "rollback ok 不应清除 altbootcmd"
+if ! "$BIN" rollback arm --limit 5 --altcmd "run altboot2" --env "$up/fw_env.config" \
+     > "$work/rb-arm.log" 2>&1; then
+  fail "rollback arm 失败：$(tr '\n' ' ' < "$work/rb-arm.log" | cut -c1-200)"
+fi
+grep -qF "回滚链已上膛" "$work/rb-arm.log" || fail "rollback arm 未点名上膛"
+grep -aqF "upgrade_available=1" "$envf" || fail "rollback arm 未上膛"
+grep -aqF "bootcount=0" "$envf" || fail "rollback arm 未归零 bootcount"
+grep -aqF "bootlimit=5" "$envf" || fail "rollback arm 未写 bootlimit=5"
+grep -aqF "altbootcmd=run altboot2" "$envf" || fail "rollback arm 未写 altbootcmd"
+expect_use "必须显式传 --altcmd" "$BIN" rollback arm --limit 5 --env "$up/fw_env.config"
+expect_use "只收无符号整数" "$BIN" rollback arm --limit abc --altcmd "run x" --env "$up/fw_env.config"
+expect_fail "bootlimit 不得为 0" "$BIN" rollback arm --limit 0 --altcmd "run x" --env "$up/fw_env.config"
+echo "PASS  U-Boot 回滚链 arm/ok（四变量上膛/解除保留落点上限）+ 三拒路"
+
+echo "PASS  ota-sign-smoke（keypub→manifest→sign→verify + slots 读侧 + install 正例 + 4 负例 + 6 形制拒路 + 2 目标形态拒路 + upgrade 正例与 4 拒路 + fetch/online-upgrade 正例与 3 拒路 + rollback arm/ok 与 3 拒路）"
