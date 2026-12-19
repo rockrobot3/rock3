@@ -154,6 +154,17 @@ expect_fail "不是普通文件" "$BIN" install --manifest "$manifest" --sig "$s
   --pub "$pub" --image "$image" --target "$work/target-dir" --confirm
 echo "PASS  install 正例（原子落位逐字节一致）+ 目标形态两拒路"
 
+# S01 信任边界（批B60）：rr3-ota-ctl 生产面只读装配注入的受控目录/主机表，缺表
+# fail-closed 拒。本演练以临时目录与回环 HTTP 服务作受控面，显式注入；不改变
+# 生产缺省（部署不设即拒）。
+export RR3_OTA_TRUST_SLOT_DEV="$work"
+export RR3_OTA_TRUST_KEYS="$work"
+export RR3_OTA_TRUST_HOSTS="127.0.0.1"
+export RR3_OTA_TRUST_ALLOW_HTTP=1
+# 主机面冒烟以普通文件模拟槽位（无块设备）：双重显式（本环境 + 命令行旗标）才放行，
+# 生产缺省忽略（生产面拒任意普通文件槽位）。
+export RR3_OTA_TEST_ALLOW_REGULAR=1
+
 # upgrade 正例（M6 主机面）：验签 → 写对侧槽+回读 → 持锁上膛 → 切引导。
 # 负例先跑且都不得改槽/env/引导；正例最后断言槽头逐字节、env 四变量与引导标签。
 up="$work/upgrade"
@@ -180,24 +191,25 @@ upgrade() {
   "$BIN" upgrade --manifest "$manifest" --sig "$sig" --pub "$pub" \
     --platform rk3566 --board radxa-zero3 --slot rr_b --dev-dir "$up/by-label" \
     --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
-    --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" "$@"
+    --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" \
+    --test-allow-regular-slot --test-allow-cmdline "$@"
 }
 expect_use "必须显式传 --confirm" upgrade
 expect_fail "拒绝写入当前运行槽" "$BIN" upgrade \
   --manifest "$manifest" --sig "$sig" --pub "$pub" --platform rk3566 \
   --board radxa-zero3 --slot rr_a --slot-dev "$up/rr_a.dev" \
   --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
-  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm
+  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --test-allow-regular-slot --test-allow-cmdline --confirm
 expect_fail "rr_factory" "$BIN" upgrade \
   --manifest "$manifest" --sig "$sig" --pub "$pub" --platform rk3566 \
   --board radxa-zero3 --slot rr_factory --dev-dir "$up/by-label" \
   --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
-  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm
+  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --test-allow-regular-slot --test-allow-cmdline --confirm
 expect_fail "镜像校验失败" "$BIN" upgrade \
   --manifest "$manifest" --sig "$sig" --pub "$pub" --image "$bad_image" \
   --platform rk3566 --board radxa-zero3 --slot rr_b --dev-dir "$up/by-label" \
   --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
-  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm
+  --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --test-allow-regular-slot --test-allow-cmdline --confirm
 cmp -s "$up/rr_b.dev" "$up/rr_b.orig" || fail "upgrade 负例改动了目标槽"
 grep -qF "root=LABEL=rr_a" "$up/extlinux.conf" || fail "upgrade 负例改动了引导配置"
 if ! upgrade --confirm > "$up/upgrade.log" 2>&1; then
@@ -278,7 +290,8 @@ online() {
   "$BIN" online-upgrade --url "$base" --platform rk3566 --board radxa-zero3 \
     --pub "$pub" --slot rr_b --dev-dir "$on/by-label" \
     --cmdline "$on/cmdline" --bootconf "$on/extlinux.conf" \
-    --env "$on/fw_env.config" --limit 3 --altcmd "run altboot" "$@"
+    --env "$on/fw_env.config" --limit 3 --altcmd "run altboot" \
+    --test-allow-regular-slot --test-allow-cmdline "$@"
 }
 expect_use "必须显式传 --confirm" online --version 0.0.8
 expect_fail "HTTP 404" online --version 0.0.9 --confirm
@@ -297,7 +310,7 @@ expect_fail "镜像校验失败" "$BIN" online-upgrade --url "http://127.0.0.1:$
   --platform rk3566 --board radxa-zero3 --version 0.0.8 --pub "$pub" \
   --slot rr_b --dev-dir "$on/by-label" --cmdline "$on/cmdline" \
   --bootconf "$on/extlinux.conf" --env "$on/fw_env.config" --limit 3 \
-  --altcmd "run altboot" --confirm
+  --altcmd "run altboot" --test-allow-regular-slot --test-allow-cmdline --confirm
 kill "$bad_pid" 2>/dev/null || true
 cmp -s "$on/rr_b.dev" "$on/rr_b.orig" || fail "online-upgrade 负例改动了目标槽"
 grep -qF "root=LABEL=rr_a" "$on/extlinux.conf" || fail "online-upgrade 负例改动了引导配置"
@@ -361,7 +374,7 @@ if command -v losetup >/dev/null 2>&1 && losetup -f >/dev/null 2>&1; then
   if ! "$BIN" upgrade --manifest "$manifest" --sig "$sig" --pub "$pub" \
        --platform rk3566 --board radxa-zero3 --slot rr_b --slot-dev "$lo_b" \
        --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
-       --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --confirm \
+       --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --test-allow-regular-slot --test-allow-cmdline --confirm \
        > "$work/blk-up.log" 2>&1; then
     fail "upgrade 写块设备失败：$(tr '\n' ' ' < "$work/blk-up.log" | cut -c1-200)"
   fi

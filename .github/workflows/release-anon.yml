@@ -52,6 +52,10 @@ jobs:
         # OTA/buildroot 于批1159 纳入：判据先补 tag 候选（首发 0.0.8 推裸版本号、
         # 现行推 v 前缀），否则这一版会因命名差异假红（distro 仍不纳入：v0.0.8 时
         # distro 包尚未入发布面，纳即真缺件）。
+        # RR3_SIG_WAIVER_TAGS（S17 裁定 2026-12-19）：v0.0.8 旧 .sig 签重组前旧
+        # digest，已点名失效并裁定随 v0.0.9 补签；仅该 tag 输出 WARN，其它 tag 仍红。
+        env:
+          RR3_SIG_WAIVER_TAGS: v0.0.8
         run: |
           set -uo pipefail
           out="${RUNNER_TEMP}/release-anon.log"

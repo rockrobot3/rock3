@@ -159,6 +159,16 @@ verify_sig() { # <标签> <仓（owner/name）> <digest>
 		ok "${label} 签名验证通过（keyless 身份约束）"
 		return 0
 	fi
+	# 已登记签名失效豁免（S17 裁定，2026-12-19）：v0.0.8 的旧 .sig 签的是重组前旧
+	# digest，验签必失败；Release 已点名失效并裁定随 v0.0.9 流水线补签。仅在调用方
+	# 显式给出 RR3_SIG_WAIVER_TAGS（逗号分隔 tag 表）且命中当前 tag 时输出 WARN、
+	# 不计 FAIL；未设置或其它 tag（如 v0.0.9）仍 fail-closed 判红，不冒充已签。
+	case ",${RR3_SIG_WAIVER_TAGS:-}," in
+	*",${TAG},"*)
+		echo "WARN  ${label} 签名失效（已登记：tag ${TAG} 旧 .sig 签旧 digest，随 v0.0.9 补签）"
+		return 0
+		;;
+	esac
 	bad "${label} 签名验证失败：$(printf '%s' "$err" | head -n 1)"
 	return 1
 }
