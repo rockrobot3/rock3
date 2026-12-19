@@ -15,9 +15,12 @@
 # （ci/lib/runtime-members.sh，= rock3-modules/rr3-*/module.toml），不再在脚本里抄名字。
 # 协议契约探针 `ipct003_dump` 不进产品清单，只供各芯片环境真跑 128B 头 golden 对拍。
 # brain 只在第四参 with-brain 时构建：ureq+rustls(ring) 需目标 C 工具链（CC/AR
-# 由调用方按三元组注入）；有 C 工具链的腿（原生 x86_64、apt 交叉 riscv64）带上，
-# musl/rust-lld 腿无目标 C 工具链，保持不构建（与 pack-bundle 的 ③ / build-onboard
-# 板上原生构建同一分工）。
+# 由调用方按三元组注入）；有 C 工具链的腿（原生 x86_64、apt 交叉 riscv64、apt
+# 交叉 gcc 注入的 aarch64 musl）带上，无 C 工具链的腿保持不构建（与 pack-bundle
+# 的 ③ / build-onboard 板上原生构建同一分工）。rr3-ota-ctl 自批B60 起同样带
+# ureq+rustls(ring) 且在全部腿都是必建交付物——musl 腿的 CC/AR 由 platforms
+# 流水线注入 aarch64-linux-gnu-gcc（ring 自带 C 源不碰 libc 头，链接走 rust-lld
+# 自含 musl，2026-12-19 本机实证静态可编）。
 #
 # 构建器：cargo；musl 目标加 rust-lld（承载全静态、零外部工具链），gnu 目标
 # 用系统/交叉链接器（调用方经 CARGO_TARGET_<TRIPLE>_LINKER 注入）。

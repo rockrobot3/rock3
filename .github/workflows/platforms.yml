@@ -30,18 +30,23 @@ jobs:
   #   进迭时空 SpacemiT K1/K3 → riscv64-musl（cross 镜像提供 musl 交叉工具链）。
   # 每条腿三件事同口径：① 七件产物构建 + ELF 断言（有目标 C 工具链的腿再带
   # brain——ureq+rustls(ring) 需 CC/AR，原生 x86_64 与 apt 交叉 riscv64 满足，
-  # 瑞芯微 musl 腿走 rust-lld 无目标 C 工具链，brain 归板上原生构建）；② 目标 ISA
+  # 瑞芯微 musl 腿走 rust-lld，C 编译面由 apt 交叉 gcc 注入：rr3-ota-ctl 在线
+  # 升级链（批B60）同引 ring，该件在全部腿都是必建交付物，musl 腿以
+  # aarch64-linux-gnu-gcc 作 CC 实证可编（ring 自带 C 源不碰 libc 头，链接走
+  # rust-lld 自含 musl）；brain 仍归板上原生构建）；② 目标 ISA
   # 真执行（native 直跑 / musl 进 alpine 容器 / riscv-gnu 经 qemu-user-static）并
   # 断言用法输出；③ 上传产物。
   cross-artifacts:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # 交叉链接器与目标 C 工具链（只对 riscv64 gnu 目标生效，其他腿 cargo 不读取）。
-    # 构建步与目标 ISA 单测步共用同一份注入，避免两处各写一套。
+    # 交叉链接器与目标 C 工具链（riscv64 gnu 与 aarch64 musl 各自生效，其他腿
+    # cargo 不读取）。构建步与目标 ISA 单测步共用同一份注入，避免两处各写一套。
     env:
       CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
       CC_riscv64_unknown_linux_gnu: riscv64-linux-gnu-gcc
       AR_riscv64_unknown_linux_gnu: riscv64-linux-gnu-ar
+      CC_aarch64_unknown_linux_musl: aarch64-linux-gnu-gcc
+      AR_aarch64_unknown_linux_musl: aarch64-linux-gnu-ar
       # 与 `.cargo/config.toml` 的 [build] target-dir 同值：只是为了把落点写成**环境
       # 变量**让 rust-cache 看得见（config.toml 的写法它不读，缓存因此近乎空转）。
       CARGO_TARGET_DIR: /tmp/rr3-build
@@ -87,6 +92,21 @@ jobs:
       - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
+      # 瑞芯微 musl 腿的 C 编译面（批B61）：rr3-ota-ctl 在线升级链引入
+      # ureq+rustls(ring)，musl 全静态交付件必须有目标 C 编译器；apt 交叉 gcc
+      # 作 CC（ring 自带 C 源不碰 libc 头，链接仍走 rust-lld 自含 musl），
+      # 本机与 arm64-deb 门同口径实证可编。
+      - uses: ./.github/actions/apt-retry
+        if: matrix.triple == 'aarch64-unknown-linux-musl'
+        with:
+          packages: gcc-aarch64-linux-gnu
+          title: apt-aarch64
+          log: apt-aarch64
+      - name: aarch64 交叉 gcc 在位（musl 腿 ring 编译面）
+        if: matrix.triple == 'aarch64-unknown-linux-musl'
+        run: |
+          set -o pipefail
+          command -v aarch64-linux-gnu-gcc && command -v aarch64-linux-gnu-ar
       # riscv64 缺 musl 交叉工具链（rust-lld 找不到 -lc/-lgcc_s），故该腿走 gnu：
       # apt 交叉 gcc + qemu-user（执行用 -L 指向 riscv64 sysroot）。
       # 2026-11-16 首跑实证：cross 镜像链路不可控（链接走宿主 cc 直接失败）。
