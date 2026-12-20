@@ -48,7 +48,7 @@ fail=0
 tripwire=0
 tw_out="$(mktemp)" || { echo "ERROR: mktemp 失败，无法捕获 tripwire 扫描输出。" >&2; exit 1; }
 tw_rc=0
-grep -RnE 'global_allocator|extern crate std' rr-mech/src rr-core/src rr-hal-api/src \
+grep -RnE 'global_allocator|extern crate std' kernel/rr-mech/src kernel/rr-core/src sdk/rr-hal-api/src \
   --include='*.rs' > "$tw_out" 2>/dev/null || tw_rc=$?
 if [ "$tw_rc" -gt 1 ]; then
   echo "FAIL  机制核 tripwire 扫描器执行失败（grep rc=${tw_rc}，扫面不可用）——门禁失效，不放行" >&2
