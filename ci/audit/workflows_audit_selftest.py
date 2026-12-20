@@ -11,7 +11,7 @@ import windows_scope
 from workflow_catalog import TOOLCHAIN
 from workflow_docs import doc_table_problems
 from workflow_filter import filter_cases
-from workflow_policy import step_problems
+from workflow_policy import flow_problems, step_problems
 from workflow_rules import audit
 from workflows_audit_act import _action_cases, _id_cases
 from workflows_audit_cases import (
@@ -74,6 +74,21 @@ def _named_step_cases():
         ("命名步内 uses 逃逸工具链钉版被抓", any("工具链未显式钉" in b for b in bad)),
         ("命名步内 uses 逃逸缓存参数被抓", any("缺 workspaces" in b for b in bad)),
         ("命名步内 uses 合规零误报", not step_problems(rel, [("a", good_block)])),
+    ]
+
+
+def _flow_cases():
+    """结构性键行内映射 `{…}` 必须点名拒（文本门禁不能失明）。"""
+    rel = pathlib.Path("x.yml")
+    bad = flow_problems(
+        "on: { push: { branches: [main] } }\npermissions: { contents: read }\n", rel
+    )
+    good = flow_problems(
+        "on:\n  push:\n    branches: [main]\npermissions:\n  contents: read\n", rel
+    )
+    return [
+        ("行内映射结构性键被抓", any("行内映射" in b for b in bad)),
+        ("块式写法零误报", not good),
     ]
 
 
@@ -162,6 +177,7 @@ def self_test():
     cases += _s32_cases()
     cases += _s34_cases()
     cases += _named_step_cases()
+    cases += _flow_cases()
     cases += _doc_dup_cases()
     for name, ok in cases:
         print(("PASS  " if ok else "FAIL  ") + name)

@@ -329,6 +329,23 @@ def dead_id_problems(text, rel):
     ]
 
 
+FLOW_KEY = re.compile(
+    r"^\s*(?:on|permissions|push|pull_request|pull_request_target|"
+    r"workflow_dispatch|workflow_call|schedule|concurrency):\s*\{"
+)
+
+
+def flow_problems(text, rel):
+    """结构性键用 YAML 行内映射 `{…}` 时文本门禁会失明（如 `pull_request: {}`、
+    `permissions: { contents: write }`、`push: { branches: [...] }`）——一律点名拒，
+    要求块式写法，避免触发面/权限/越权判据被绕过。"""
+    return [
+        f"{rel}:{i} 结构性键使用行内映射 {{…}}（文本门禁失明，改块式写法）: {line.strip()}"
+        for i, line in enumerate(text.splitlines(), 1)
+        if FLOW_KEY.match(line)
+    ]
+
+
 def policy_problems(text, rel):
     """权限与失败显形：最小权限面 + 不得掩码失败 + 子模块检出须走重试动作。"""
     bad = []
@@ -342,6 +359,7 @@ def policy_problems(text, rel):
         + pr_trigger_problems(text, rel)
         + write_perm_problems(text, rel)
         + mask_problems(text, rel)
+        + flow_problems(text, rel)
     )
     for i, line in enumerate(text.splitlines(), 1):
         if re.match(r"^\s*submodules:\s*recursive\s*$", line):

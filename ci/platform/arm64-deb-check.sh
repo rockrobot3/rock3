@@ -25,6 +25,8 @@ DEB=""
 # 模块清单取仓内真值（不存在即失败），不抄六件名字。
 . ci/lib/runtime-members.sh
 MODULES=$(rr3_modules .)
+FIRST_MOD="$(printf '%s\n' "$MODULES" | head -n1)"
+ELF_N=$((3 + $(printf '%s\n' "$MODULES" | wc -l)))
 # 前置命令判据单点（批1026）。
 . ci/lib/cmd-require.sh
 # 注入载荷装配单点（批1026；两轨同源约定 rr3-modules/<name>/{bin,manifest.toml}）。
@@ -144,7 +146,7 @@ expect_fail() {
 }
 
 bad_arch() { sed -i 's/^Architecture: .*/Architecture: amd64/' "$1/DEBIAN/control"; }
-bad_member() { rm -f "$1/usr/lib/rockrobot3/modules/rr3-brain/rr3-brain"; }
+bad_member() { rm -f "$1/usr/lib/rockrobot3/modules/rr3-${FIRST_MOD}/rr3-${FIRST_MOD}"; }
 bad_elf() { cp /bin/true "$1/usr/bin/rrd"; }
 
 # 三条负例：control 架构、模块成员缺件、ELF 架构。任一条漏抓即红。
@@ -153,7 +155,7 @@ negative_cases() {
   d=$(make_bad arch bad_arch)
   expect_fail "control 架构改错" "Architecture=amd64" "$d" assert_control
   d=$(make_bad member bad_member)
-  expect_fail "模块成员缺件" "rock3-modules/rr3-brain/rr3-brain" "$d" assert_tree
+  expect_fail "模块成员缺件" "rock3-modules/rr3-${FIRST_MOD}/rr3-${FIRST_MOD}" "$d" assert_tree
   d=$(make_bad elf bad_elf)
   expect_fail "ELF 架构不符" "usr/bin/rrd 非 aarch64 ELF" "$d" assert_content
   echo "::notice title=arm64-deb-neg::负例 3/3 被抓：control 架构 / 模块缺件 / ELF 架构（门看得见）"
@@ -169,8 +171,8 @@ main() {
   assert_tree "$DEB"
   assert_content "$DEB"
   negative_cases
-  echo "PASS  aarch64 deb 结构：$(dpkg-deb -f "$DEB" Package) $(dpkg-deb -f "$DEB" Version) ${ARCH}；三入口/全模块/四册/平台册/接线/unit/postinst 齐，九件 ELF 全 aarch64；负例 3/3 被抓（不冒充安装）"
-  echo "::notice title=arm64-deb::$(dpkg-deb -f "$DEB" Package) $(dpkg-deb -f "$DEB" Version) ${ARCH}；全模块/四册/平台册/接线/unit/postinst 齐，九件 ELF 全 aarch64；负例 3/3 被抓（结构门，不冒充安装）"
+  echo "PASS  aarch64 deb 结构：$(dpkg-deb -f "$DEB" Package) $(dpkg-deb -f "$DEB" Version) ${ARCH}；三入口/全模块/四册/平台册/接线/unit/postinst 齐，${ELF_N} 件 ELF 全 aarch64；负例 3/3 被抓（不冒充安装）"
+  echo "::notice title=arm64-deb::$(dpkg-deb -f "$DEB" Package) $(dpkg-deb -f "$DEB" Version) ${ARCH}；全模块/四册/平台册/接线/unit/postinst 齐，${ELF_N} 件 ELF 全 aarch64；负例 3/3 被抓（结构门，不冒充安装）"
 }
 
 main "$@"

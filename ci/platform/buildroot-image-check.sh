@@ -34,7 +34,7 @@ slots="${3:-/tmp/rr3-slots.txt}"
 
 # 五个 ext4 分区：文件名 → 期望卷标（与 genimage.cfg / 分区布局文档同源）。
 rr3_br_fsck() {
-  local spec f want img got
+  local spec f want img got log
   for spec in rr_a:rr_a rr_b:rr_b rr_factory:rr_factory rr_staging:rr_staging data:rr_data; do
     f="${spec%%:*}"
     want="${spec##*:}"
@@ -43,11 +43,17 @@ rr3_br_fsck() {
       echo "::error title=br-fs::${f}.ext4 缺失"
       exit 1
     fi
-    if ! "${host}/sbin/e2fsck" -fn "$img" >"/tmp/fsck-${f}.log" 2>&1; then
+    log="$(mktemp)" || {
+      echo "::error title=br-fsck::mktemp 失败，无法捕获 e2fsck 输出"
+      exit 1
+    }
+    if ! "${host}/sbin/e2fsck" -fn "$img" >"$log" 2>&1; then
       echo "::error title=br-fsck::${f}.ext4 未过 e2fsck -fn"
-      tail -8 "/tmp/fsck-${f}.log"
+      tail -8 "$log"
+      rm -f "$log"
       exit 1
     fi
+    rm -f "$log"
     got=$("${host}/sbin/dumpe2fs" -h "$img" 2>/dev/null | sed -n 's/^Filesystem volume name:[[:space:]]*//p') || {
       echo "::error title=br-label::${f}.ext4 dumpe2fs 失败（标签无法读取，不放行）"
       exit 1

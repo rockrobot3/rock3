@@ -8,7 +8,8 @@
 # --force-with-lease 防竞态），无差异的仓显式 SKIP，不做静默空推。
 #
 # 用法：ci/mirror-sync.sh [token 路径缺省 ~/.config/rock3/github.token]
-#   推送凭据：credential store（~/.git-credentials）或传入 token 路径逐仓注入。
+#   推送凭据：credential store（~/.git-credentials）或传入 token 路径经
+#   GIT_ASKPASS 临时脚本注入（token 不进命令行 argv / 进程列表）。
 #
 # 分支映射（与各叶工作分支一致，改分支先改这里）：
 #   伞仓 rock3 → main；contracts/base/tools/profiles/hardware → dev/hubs-01；
@@ -20,6 +21,24 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   exit 1
 }
 token_file="${1:-$HOME/.config/rock3/github.token}"
+askpass=""
+if [ -n "$token_file" ] && [ -f "$token_file" ]; then
+  RR3_GH_TOKEN="$(cat "$token_file")"
+  export RR3_GH_TOKEN
+  askpass="$(mktemp)" || {
+    echo "ERROR: mktemp 失败，无法创建 GIT_ASKPASS 临时脚本" >&2
+    exit 1
+  }
+  cat >"$askpass" <<'EOF'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s' "x-access-token" ;;
+  *) printf '%s' "$RR3_GH_TOKEN" ;;
+esac
+EOF
+  chmod 700 "$askpass"
+  trap 'rm -f "$askpass"; unset RR3_GH_TOKEN' EXIT
+fi
 
 repos=(
   "rock3 main"
@@ -56,10 +75,11 @@ push_repo() { # 仓 分支
     echo "SKIP  ${repo}@${branch}：镜像已是最新（${head_local}）"
     return 0
   fi
-  if [ -n "$token_file" ] && [ -f "$token_file" ]; then
-    git -C "$workdir" push "https://x-access-token:$(cat "$token_file")@github.com/rockrobot3/${repo}.git" \
+  if [ -n "$askpass" ]; then
+    GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 \
+      git -C "$workdir" push "$remote" \
       "${head_local}:refs/heads/${branch}" --force-with-lease="refs/heads/${branch}:${head_remote:-}" 2>&1 \
-      | sed "s|x-access-token:[^@]*|x-access-token:***|g" || push_rc=$?
+      | sed 's|//[^@]*@|//***@|g' || push_rc=$?
   else
     git -C "$workdir" push "$remote" "${head_local}:refs/heads/${branch}" \
       --force-with-lease="refs/heads/${branch}:${head_remote:-}" 2>&1 \
