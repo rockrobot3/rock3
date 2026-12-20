@@ -558,7 +558,10 @@ cache-prune 必须有窄 `paths`（禁止通配/整树退化）；audit/coverage
 等）也按名钉住——腿在而步骤被删即"名存实亡"红；上板入口的干跑面
 （`flash-artifact-check.sh`，批1184：发布件上板唯一入口的五条输入校验）同样入锚；
 `riscv-image` 构建门（腿 +
-`build-riscv-image.sh`）同样钉住。**权限与失败显形**：顶层
+`build-riscv-image.sh`）同样钉住。S32 新增 `k3-profile`（读 `spacemit-k3` 表/装配档，
+跑 `spacemit_k3_shape` + `spacemit_k3_drill`）与 `pi64-arm`（原生 `ubuntu-24.04-arm`
+读 `raspberry-pi-4` 表/档 `pi4b_*` + 真装 `install-smoke.sh`），同样入
+`CHIP_MATRIX`/`JOB_STEPS`；通用 riscv64/aarch64 腿不冒充 K3/树莓派覆盖。**权限与失败显形**：顶层
 `permissions:` 必须存在、含 `contents: read`、不得 `write-all`，且顶层不得声明写权限
 （写权限下沉到必要 job）；每个 job 必填正整数 `timeout-minutes:`；顶层 `concurrency:`
 必须带 `group:`；任何
@@ -643,14 +646,17 @@ scope 侧的正则分组（`release-(tag|verify)\.sh`）先展开成字面量再
 |---|---|---|---|---|---|
 | 英特尔 / AMD（x86_64） | gate + integration 全量；`cross` x86_64 | 原生直跑 `rrd` / `rr3-ctl` | `ipct003_dump` golden | `publish` linux/amd64 镜像 | 工控真板未上（A 轨） |
 | 瑞芯微 RK3566/RK3588（aarch64） | `cross` aarch64-musl 七件；`arm64-deb` gnu 六模块结构门；`buildroot` 全量镜像（aarch64） | alpine arm64 容器真跑；`arm64-install` 原生 arm64 宿主真装 aarch64 glibc deb（systemd 起 rrd 六模块 + 真包换树/坏包回滚）；`distro-smoke-arm` 原生 aarch64 上的容器冒烟（容器内构建 → rr3-pack 单测 → deb → rrd 六模块） | 容器内 `ipct003_dump` golden | buildroot 镜像 artifact；`publish` linux/arm64 | 实烧/串口 shell 不在 CI |
-| 进迭时空 K1/K3（riscv64） | `cross` riscv64-gnu 七件；`riscv-image` QEMU 构建门 | `qemu-riscv64` 真跑 | qemu 内 golden 对拍（第 5 路编译期 const 已接） | `publish` linux/riscv64（并入三架构清单） | 真板环境缺（上板归板批次） |
+| 进迭时空 K1（riscv64） | `cross` riscv64-gnu 七件；`riscv-image` QEMU 构建门；`conventions` 装载 `spacemit-k1` 表/档 | `qemu-riscv64` 真跑 | qemu 内 golden 对拍（第 5 路编译期 const 已接） | `publish` linux/riscv64（并入三架构清单） | 真板环境缺（上板归板批次） |
+| 进迭时空 K3（riscv64） | `cross` riscv64-gnu 七件（与 K1 共用基线）；`riscv-image`；**`k3-profile`** 真实消费 `spacemit-k3` 表/装配档（`spacemit_k3_shape` + `spacemit_k3_drill`） | `qemu-riscv64` 真跑（标量基线） | qemu 内 golden 对拍 + K3 装载门正反例 | `publish` linux/riscv64（同架构） | 真板环境缺；RVA23 向量/AI 未验（可选官方工具链/Bianbu 3.x） |
+| 树莓派 4B / 64-bit（aarch64） | `cross` aarch64-musl 静态产物已有；`arm64-deb` 结构门；**`pi64-arm`** 在原生 `ubuntu-24.04-arm` 上跑 `soc-profile-check.sh` 的 `pi4b_*`（读 `raspberry-pi-4` 表/档）+ `install-smoke.sh` 真装 | `arm64-install` / `pi64-arm` 原生 arm64 真装；`distro-smoke-arm` 容器冒烟（复用） | 容器内 `ipct003_dump` golden | `publish` linux/arm64（同架构） | 真板/W8 归证据册与 §0.10 敞口，不冒充真板 |
 | ESP32（classic） | `esp32-gates`：periph-base ＋ `esp32-classic-aux`：uart-echo / espidf-std / 哨兵 / act-sense（批511 拆腿、批728 再平衡）＋ 上板入口干跑（`flash-artifact-check.sh`，批1184） | **无运行腿**（xtensa 无 qemu，运行归真板） | 编译期 const + `ipct003` 第④路 | tag release 固件 ELF（`firmware` job） | 真板运行证据不在 CI |
 | ESP32-S3 | `esp32-gates`：periph-base S3 / act-sense S3 / 上板入口干跑（`flash-artifact-check.sh`，批1184） | **无运行腿** | xtensa 编译期 | tag release 固件 ELF（`firmware` 双芯片 + ghcr） | 真板运行证据不在 CI |
 | 宿主 Windows x86_64 | `hosts.yml` / `host-windows`：workspace check + test；独立工程中性子集（`cli/rr3-mkmod` / `cli/rr3-codegen` / `cli/rr3-ctl` / `cli/rr3-pack`） | 原生 | 由测试面覆盖 | — | 依赖 UDS/termios/HAL 实现面的独立工程按平台缺省排除（理由在缺口④） |
 | 宿主 macOS | `hosts.yml` / `host-macos`：workspace 全量测试 + 独立工程测试（单腿串行，续轮二十五合并；批518 起独立成册，macOS 执行位争用不再染红 platforms） | 原生 | 由测试面覆盖 | — | esp 条件工程按门禁口径排除 |
 
 **已知缺口两条**（下一轮补腿对象，不冒充已覆盖）：① 三块真板（esp32 / rock3 /
-spacemit）的运行证据不属 CI 能力，归板上批次；② Windows 独立工程门**部分收口**
+spacemit）的运行证据不属 CI 能力，归板上批次；树莓派 4B 真板/W8 干净机记录同样
+归证据册与 §0.10 敞口，`pi64-arm` 只证原生 arm64 装机与 Pi 表/档装载；② Windows 独立工程门**部分收口**
 （续轮十六起，续轮十八扩面）：
 已覆盖 4 个可跨平台编译的工程（`rock3-tools/cli/rr3-mkmod` / `rock3-tools/cli/rr3-codegen` /
 `rock3-tools/cli/rr3-ctl` / `rock3-tools/cli/rr3-pack`，Unix 专属动作各自 `cfg` 门控；rrctl 的 UDS

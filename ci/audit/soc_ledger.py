@@ -38,8 +38,12 @@ SOC_GENERIC = {
     "buildroot-assembly": "rr3-pack 装配冒烟（宿主），不验芯片",
     "matrix": "点验矩阵出数（人工搬运），不是判据",
     "distro-smoke": "发行版冒烟（宿主容器），不按芯片归属",
+    "distro-smoke-arm": "发行版冒烟（原生 arm64 宿主容器），按架构不按芯片归属",
     "install-smoke": "装机冒烟（宿主 x86_64＋真 systemd＋dpkg），不按芯片归属",
     "ota-sign": "OTA 签名冒烟（宿主编排），不按芯片归属",
+    # S32 收口：通用交叉/镜像腿按架构覆盖，不读单芯片表，不得写进 K1/K3 等芯片行。
+    "cross-artifacts": "跨架构构建/执行矩阵（按架构不按芯片归属）",
+    "riscv-image": "RISC-V 运行镜像构建门（按架构不按芯片归属）",
 }
 
 
@@ -235,3 +239,25 @@ def soc_ledger_problems(root):
         if c not in seen
     )
     return bad
+
+
+def main():
+    import pathlib
+    import sys
+
+    if "--self-test" in sys.argv[1:]:
+        from workflows_audit_selftest import self_test
+
+        return self_test()
+    root = pathlib.Path(__file__).resolve().parents[2]
+    bad = soc_ledger_problems(root)
+    for item in bad:
+        print(item)
+    if bad:
+        return 1
+    print("PASS  芯片表覆盖账（soc-coverage.txt）全行通过")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

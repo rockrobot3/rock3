@@ -222,6 +222,7 @@ REQUIRED_JOBS = {
     ),
     "platforms.yml": (
         "cross-artifacts", "riscv-image", "arm64-deb", "arm64-install",
+        "k3-profile", "pi64-arm",
         "esp32-gates", "esp32-classic-aux", "autonomy-face", "ipct003",
     ),
     # 宿主等价面独立成册（批518）：不计入芯片覆盖，但两腿的判据入口同样受

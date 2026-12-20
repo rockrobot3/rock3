@@ -58,11 +58,13 @@ CACHE_ACTION = "./.github/actions/rust-cache"
 # 跨多清单共写仓根 target-dir 的作业：rust-cache 必须全量缓存共享依赖
 CACHE_ALL_JOBS = {
     "conventions", "sim-assemble", "sim-chain", "matrix", "install-smoke",
-    "arm64-deb", "arm64-install",
+    "arm64-deb", "arm64-install", "pi64-arm",
 }
 
 # 五芯片验证面（platforms.yml）：每条矩阵腿都是独立开发板环境的回执，
 # 删除/改名任何一条即"某芯片不再被流水线验证"——用显式清单钉住。
+# S32：K3 与树莓派 64-bit 各补真实消费腿（读芯片表/装配档），通用 riscv64/
+# aarch64 腿不冒充芯片覆盖。
 CHIP_MATRIX = {
     "cross-artifacts": [
         "x86_64-unknown-linux-gnu",       # 英特尔 / AMD
@@ -72,6 +74,19 @@ CHIP_MATRIX = {
     "esp32-gates": ["chip: esp32", "chip: esp32s3"],
     # RISC-V 发布镜像构建门：腿与脚本都钉住，删掉即"镜像路径不再被验证"。
     "riscv-image": ["build-riscv-image.sh"],
+    # K3 真实消费腿（S32）：读 spacemit-k3 表与装配档；改档路径/删腿即红。
+    "k3-profile": [
+        "spacemit-k3",
+        "rock3-profiles/reference/spacemit-k3.toml",
+    ],
+    # 树莓派 64-bit 专属腿（S32）：原生 arm64 宿主 + Pi 表/装配档真实消费；
+    # 改 triple/runner/芯片档路径即红。
+    "pi64-arm": [
+        "raspberry-pi-4",
+        "rock3-profiles/rigs/pi4b-host.toml",
+        "aarch64-unknown-linux-gnu",
+        "ubuntu-24.04-arm",
+    ],
 }
 
 # 矩阵腿的验证步骤（脚本名即判据锚）：腿在而步骤被删，等于覆盖名存实亡。
@@ -180,6 +195,18 @@ JOB_STEPS = {
     # 原生 arm64 宿主上真装（deb→systemd→换树→回滚）。锚钉脚本名，腿名在而
     # 入口被换成 echo 时仍红。
     "arm64-install": ["install-smoke.sh"],
+    # K3 真实消费腿（S32）：入口与两项既有装载门测试逐条钉住，换 echo/删测试即红。
+    "k3-profile": [
+        "soc-profile-check.sh",
+        "spacemit_k3_shape",
+        "spacemit_k3_drill",
+    ],
+    # 树莓派 64-bit 专属腿（S32）：Pi 表/档装载 + 原生 arm64 真装两步入锚。
+    "pi64-arm": [
+        "soc-profile-check.sh",
+        "pi4b_",
+        "install-smoke.sh",
+    ],
     "esp32-gates": [
         "periph-base-check.sh",
         # 上板入口的干跑面（批1184）：flash-artifact.sh 是发布件上板的唯一入口，

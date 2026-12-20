@@ -29,18 +29,20 @@ esp32s3 | jobs: esp32-gates, firmware
 # `workflow_release` 的 `arch: arm64` / `image-smoke.sh run` 两针执法，分工不同：
 # 那边管"发布腿有没有跑冒烟"，本账管"这张表由谁验"）。
 rk3566 | jobs: arm64-deb, arm64-install, rk3566-onboard, build
-# Pi 是宿主/板端点形态：不经交叉工具链、仓内无独立芯片构建腿（真板取证待硬件）。
-# 本行指"验这张表"的作业——gate 的 conventions 跑 ①b 全量测试，其中 rrd 装载期
-# 用例走真仓平台册（profile/tests/surgery_pins.rs 的 pi_adc_set_rej 按
-# raspberry-pi-4.toml 判）。aarch64 构建面另有 arm64-deb，但不是 Pi 专属腿。
-raspberry-pi-4 | jobs: conventions
+# Pi 64-bit 专属腿（S32）：pi64-arm 在原生 ubuntu-24.04-arm 上跑 soc-profile-check.sh
+# 的 pi4b_* 形状/装载演练（读 rock3-profiles/rigs/pi4b-host.toml 等并据 chip 选
+# rock3-hardware/soc/raspberry-pi-4.toml），再跑 install-smoke.sh 真装 deb。gate 的
+# conventions 仍跑 ①b 全量测试（含 pi_adc_set_rej）。真板证据仍归证据册/W8 敞口，
+# 不冒充真板；同架构 arm64-deb/arm64-install/distro-smoke-arm 是通用架构腿，不入本行。
+raspberry-pi-4 | jobs: pi64-arm, conventions
 # 进迭时空 K1（S20 去伪）：cross-artifacts/riscv-image 是通用交叉/镜像腿，不读这张
 # 芯片表也不读 spacemit-k1 装配单——误挂已移除。真消费面在 gate 的 conventions：
 # ①b 全量测试 + ② rr-registry contract 跑 profile_spacemit.rs 与 drills.rs，装载
 # rock3-profiles/reference/spacemit-k1.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k1.toml。
 spacemit-k1 | jobs: conventions
-# 进迭时空 K3（S31 立册）：无专属 CI 腿——cross-artifacts/riscv-image 通用交叉/镜像
-# 腿不读 K3 表也不读 spacemit-k3 装配单。真消费面在 gate conventions：② rr-registry
-# contract 跑 profile_spacemit.rs 的 spacemit_k3_shape，①b/rrd 跑 spacemit_k3_drill，
-# 装载 rock3-profiles/reference/spacemit-k3.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k3.toml。
-spacemit-k3 | jobs: conventions
+# 进迭时空 K3（S31 立册，S32 补真实消费腿）：cross-artifacts/riscv-image 是通用
+# 交叉/镜像腿，不读 K3 表，不得写进本行。k3-profile 跑 soc-profile-check.sh 的
+# spacemit_k3_shape（rr-registry contract）+ spacemit_k3_drill（rrd 装载门），真实消费
+# rock3-profiles/reference/spacemit-k3.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k3.toml；
+# gate conventions 的 ①b/② 仍兜底全量装载测试。
+spacemit-k3 | jobs: k3-profile, conventions
