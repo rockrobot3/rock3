@@ -28,7 +28,8 @@ import pathlib
 import re
 import sys
 
-from workflow_common import live_needle, trigger_block
+from workflow_common import jobs_of, live_needle, trigger_block
+from workflow_graph import needs_of
 
 FILTER_KEYS = ("paths", "paths-ignore")
 FILTER_FLOW = re.compile(r"^\s*(paths|paths-ignore):\s*\[(.*)\]\s*(?:#.*)?$")
@@ -238,6 +239,69 @@ def self_path_problems(text, rel):
         f"{rel} push.paths 未含自身 {own}"
         "（改本文件不会触发本线：定义改坏了要等别的改动才验证）"
     ]
+
+
+# 窄路径触发面（S29-3）：这些流水线必须显式 paths 且只允许具体文件/目录项，
+# 退化为全量触发或写成 `**` 通配都算触发面失守。
+NARROW = ("audit.yml", "coverage.yml", "cache-prune.yml", "release-anon.yml")
+PR_NARROW = ("audit.yml", "coverage.yml")
+
+
+def _narrow_bad(text, rel):
+    """窄路径流水线：push（及 audit/coverage 的 pull_request）必须有窄 paths。"""
+    bad = []
+    for trig in ("push", "pull_request"):
+        if trig == "pull_request" and rel.name not in PR_NARROW:
+            continue
+        if not trigger_lines(text, trig):
+            if trig == "push":
+                bad.append(f"{rel} 缺 push 触发（窄路径面必须可验证）")
+            continue
+        pats = trigger_paths(text, trig)
+        if not pats:
+            bad.append(f"{rel} {trig} 触发缺 paths（窄路径面退化为全量触发）")
+            continue
+        for pat in pats:
+            if "*" in pat or pat in (".", "/") or pat.endswith("/"):
+                bad.append(
+                    f"{rel} {trig} paths `{pat}` 过宽"
+                    "（窄路径面只允许具体文件/目录项，禁止通配或整树）"
+                )
+    return bad
+
+
+def _buildroot_bad(text, rel):
+    """buildroot 触发面（S29-3）：paths 白名单 + tag + image 的 scope 准入接线。"""
+    bad = []
+    lines = text.splitlines()
+    idx = next((i for i, l in enumerate(lines) if l.rstrip() == "  push:"), None)
+    block = trigger_block(lines, idx) if idx is not None else []
+    live = [b for b in block if not b.lstrip().startswith("#")]
+    if not any(re.match(r"^\s+tags:\s*", b) for b in live):
+        bad.append(f"{rel} push 触发缺 tags: v*（发布面）")
+    if not any(re.match(r"^\s+paths:\s*$", b) for b in live):
+        bad.append(f"{rel} push 触发缺 paths 白名单（镜像面触发过宽）")
+    image = dict(jobs_of(text)).get("image")
+    if image is None:
+        bad.append(f"{rel} 缺 job image（镜像面准入判据失去执法对象）")
+        return bad
+    if "scope" not in needs_of(image):
+        bad.append(f"{rel} job image 缺 needs: scope（镜像面准入未接线）")
+    if not live_needle(image, "needs.scope.outputs.image"):
+        bad.append(f"{rel} job image if 缺 needs.scope.outputs.image（scope 准入未接入）")
+    if not live_needle(image, "[buildroot-full]"):
+        bad.append(f"{rel} job image if 缺 [buildroot-full]（镜像面显式准入标记未接入）")
+    return bad
+
+
+def matrix_problems(text, rel):
+    """触发面矩阵（S29-3）：窄路径面与 buildroot 准入的补充判据。"""
+    bad = []
+    if rel.name in NARROW:
+        bad.extend(_narrow_bad(text, rel))
+    if rel.name == "buildroot.yml":
+        bad.extend(_buildroot_bad(text, rel))
+    return bad
 
 
 def filter_cases():

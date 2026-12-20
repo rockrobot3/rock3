@@ -174,7 +174,7 @@ def _doc_table_bads(root):
     md = doc / "ci-workflows.md"
     md.write_text("| `other.yml` | x | y |\n", encoding="utf-8")
     missing = audit(sub)
-    md.write_text("| `gate.yml` | x | y |\n", encoding="utf-8")
+    md.write_text("| `gate.yml` | | y |\n", encoding="utf-8")
     return missing, audit(sub)
 
 

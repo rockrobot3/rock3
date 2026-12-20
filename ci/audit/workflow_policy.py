@@ -196,7 +196,7 @@ def step_problems(rel, jobs):
                 step_block(block, i), "toolchain", TOOLCHAIN
             ):
                 bad.append(f"{rel} job {name} 工具链未显式钉 {TOOLCHAIN}（with.toolchain 缺失或漂移）")
-            if ref.startswith("Swatinem/rust-cache"):
+            if "rust-cache" in ref and ref != CACHE_ACTION:
                 bad.append(
                     f"{rel} job {name} 直接引用 {ref}（唯一入口是 {CACHE_ACTION}："
                     "机制单点，漏参数不会有门变红）"
@@ -276,10 +276,12 @@ def trigger_problems(text, rel):
         block = trigger_block(lines, i)
         if not any(re.match(r"^\s+(branches|tags):", b) for b in block):
             bad.append(f"{rel} push 触发缺 branches/tags 范围（全分支推送会白烧 CI）")
-        if rel.name == "publish.yml" and not any(
-            re.match(r"^\s+tags:", b) for b in block
-        ):
-            bad.append(f"{rel} 发布面必须由 tag 触发（push.tags 缺失）")
+        if rel.name == "publish.yml":
+            live = [b for b in block if not b.lstrip().startswith("#")]
+            if not any(re.match(r"^\s+tags:", b) for b in live):
+                bad.append(f"{rel} 发布面必须由 tag 触发（push.tags 缺失）")
+            if not any(re.search(r"^\s+branches:.*\bmain\b", b) for b in live):
+                bad.append(f"{rel} 发布面 push 触发缺 branches: main（main 推送发 edge）")
     return bad
 
 
@@ -353,4 +355,9 @@ def policy_problems(text, rel):
         bad.append(f"{rel} permissions 不得 write-all（按需最小授权）")
     if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
         bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
+    if re.search(r"^\s+[A-Za-z0-9_-]+:\s*write\s*$", joined, re.M):
+        bad.append(
+            f"{rel} 顶层 permissions 不得声明写权限"
+            "（最小权限：写权限下沉到必要 job，顶层只留 contents: read）"
+        )
     return bad + extra

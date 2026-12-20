@@ -207,24 +207,46 @@ JOB_STEPS = {
         "espidf-sentinel-check.sh",
         "rr3-act-sense-espidf-check.sh",
     ],
-    # 宿主等价面与自治/对拍腿（批493 补钉）：这四腿此前只有 job 名在场，判据命令
-    # 换成 `echo` 不会红——宿主测试与跨架构对拍是本仓"非 Linux 平台也真跑"的
-    # 唯一回执，入口不可静默消失。
-    "host-macos": ["cargo test --locked --workspace", "cargo test --locked -q --manifest-path"],
-    # Windows L1：workspace 编译/测试 + 独立工程"中性子集"。四条路径逐条入锚
-    # （批736）：数组是手维护的，此前删一行/清空数组都不用红——审计只钉住
-    # workspace 那一步，Windows 独立面会静默缩水。排除面（rock3-modules/ota/esp/UDS
-    # 工具）是已知覆盖缺口，改子集须同批评审。
-    "host-windows": [
-        "cargo check --locked --workspace",
-        "rock3-tools/cli/rr3-mkmod",
-        "rock3-tools/libs/periph-mech",
-        "rock3-tools/cli/rr3-codegen",
-        "rock3-tools/cli/rr3-pack",
-        "rock3-tools/cli/rr3-ctl",
-    ],
+    # 自治/对拍腿（批493 补钉）：此前只有 job 名在场，判据命令换成 `echo` 不会红——
+    # 跨架构对拍是"非 Linux 平台也真跑"的唯一回执，入口不可静默消失。
     "autonomy-face": ["ci/platform/autonomy-face.sh"],
     "ipct003": ["ci/platform/ipct003.sh --strict"],
+}
+
+# 辅助/治理工作流步级入口（S29-1）：job 名在 REQUIRED_JOBS，步级判据入口同表钉住——
+# 删 job / 改名 / 把步骤换成 echo 都点名到 job 与入口。hosts 两腿自 JOB_STEPS 归并，
+# 与 audit / release-anon / cache-prune 共用同一张契约表。
+AUX_STEPS = {
+    "hosts.yml": {
+        "host-macos": [
+            "cargo test --locked --workspace",
+            "cargo test --locked -q --manifest-path",
+        ],
+        # Windows L1：workspace 编译/测试 + 独立工程"中性子集"逐条入锚（批736）——
+        # 数组手维护，删一行/清空数组即红，Windows 独立面不得静默缩水。
+        "host-windows": [
+            "cargo check --locked --workspace",
+            "rock3-tools/cli/rr3-mkmod",
+            "rock3-tools/libs/periph-mech",
+            "rock3-tools/cli/rr3-codegen",
+            "rock3-tools/cli/rr3-pack",
+            "rock3-tools/cli/rr3-ctl",
+        ],
+    },
+    "audit.yml": {
+        "unsafe": ["ci/audit/unsafe_audit.py --verbose"],
+        "durations": ["ci/audit/ci_dur.py --workflow"],
+    },
+    "release-anon.yml": {
+        "anon": [
+            "ci/lib/release-verify.sh --tag auto",
+            "--with-signature",
+            "--classes image,firmware,ota,buildroot",
+        ],
+    },
+    "cache-prune.yml": {
+        "prune": ["ci/audit/cache_prune.py"],
+    },
 }
 
 

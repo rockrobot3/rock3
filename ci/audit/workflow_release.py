@@ -244,6 +244,8 @@ REQUIRED_JOBS = {
     # （判据见 ci_sched 的活性/结论两分），删 job 或改名的静默代价与门禁腿相同，
     # 故同样入册。
     "audit.yml": ("unsafe", "durations"),
+    # 缓存预算治理（S29-1）：prune 是唯一删除执行点，job 名与步级入口同样入契约。
+    "cache-prune.yml": ("prune",),
 }
 
 # 正式制品面（buildroot.yml）：job 名 → 必须进 ghcr 的制品名。

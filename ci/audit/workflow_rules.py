@@ -31,15 +31,17 @@ import image_scope
 import windows_scope
 from soc_ledger import soc_ledger_problems
 from workflow_boundary import download_problems, injection_problems
-from workflow_common import jobs_of, live_needle
+from workflow_common import jobs_of, live_needle, top_block
 from workflow_graph import graph_problems
 from workflow_filter import (
     filter_problems,
     gate_full_problems,
     self_path_problems,
     skip_doc_problems,
+    matrix_problems,
 )
 from workflow_cover import cert_cover_problems
+from workflow_docs import doc_table_problems, doc_ver_problems
 from workflow_policy import (
     dead_id_problems,
     dispatch_problems,
@@ -59,40 +61,17 @@ from workflow_release import (
 )
 
 from workflow_catalog import (
+    AUX_STEPS,
     CHIP_MATRIX,
     COVERAGE_STEPS,
     GATE_STEPS,
     INTEGRATION_STEPS,
     JOB_STEPS,
     MAX_JOBS,
-    TOOLCHAIN,
 )
 
 SELFTEST_RUN = re.compile(r"(\S+\.(?:py|sh))\s+--self-test")
 BASH_RUN = re.compile(r"(?:^|\s)bash\s+(\S+\.(?:sh|py))")
-DOC_TOOLCHAIN = re.compile(r'with\.toolchain:\s*"([0-9][0-9.]*)"')
-
-
-def doc_ver_problems(root):
-    """文档里的工具链复述必须等于 TOOLCHAIN（批1124）。
-
-    为什么：批936 把工具链升到 1.100.1，`ci/README` 里"必须 with.toolchain: X"
-    的复述却停在 1.100.0，漂了六个批次无人发现——读者照文档写会被门禁判红，
-    而门禁只核 workflow 文本、不核文档。复述即契约，必须与常量对表。
-    文档不可读（CI 匿名检出或子仓未挂）返回空：没有可核的复述不是判据失效。
-    """
-    doc = root / "ci" / "README.md"
-    if not doc.is_file():
-        return []
-    bad = []
-    for i, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
-        m = DOC_TOOLCHAIN.search(line)
-        if m and m.group(1) != TOOLCHAIN:
-            bad.append(
-                f"ci/README.md:{i} 工具链复述 {m.group(1)} ≠ 真值 {TOOLCHAIN}"
-                "（升版须同批对表：文档写错的版本会让读者照抄后门禁判红）"
-            )
-    return bad
 
 
 def _missing(block, rel, job, needles, kind, note):
@@ -156,21 +135,11 @@ def _unreg_platform(pairs, rel):
 def chip_problems(text, rel):
     """五芯片验证面：矩阵腿缺一条即红，腿内验证步骤缺一即红。
 
-    JOB_STEPS 的遍历面必须覆盖全部键（批493 根因）：宿主等价面/自治/对拍腿不在
-    CHIP_MATRIX 里，此前只按 CHIP_MATRIX 遍历 ⇒ 给它们补的表永远不被检查。
-    批947 反向防漏（platforms）：全部 job 的活行 bash 调用须入步表。hosts 不做
-    反向：其 bash 调用是依赖预取管道（fetch.sh），判据是已入册的 cargo test。
+    JOB_STEPS 的遍历面必须覆盖全部键（批493 根因）：自治/对拍腿不在 CHIP_MATRIX
+    里，此前只按 CHIP_MATRIX 遍历 ⇒ 给它们补的表永远不被检查。批947 反向防漏
+    （platforms）：全部 job 的活行 bash 调用须入步表。hosts 步级契约已并入
+    AUX_STEPS（S29-1），由 aux_steps_problems 统一核。
     """
-    if rel.name == "hosts.yml":
-        # 宿主两腿已独立成册（批518）：判据入口不能因为"job 不在 platforms.yml"而失去
-        # 检查（原遍历会 block is None 静默跳过——那正是"补了表却永不生效"的旧病）。
-        return _entry_problems(
-            text,
-            rel,
-            {j: JOB_STEPS[j] for j in ("host-windows", "host-macos")},
-            "验证步骤",
-            "宿主腿判据入口被削",
-        )
     if rel.name != "platforms.yml":
         return []
     jobs = dict(jobs_of(text))
@@ -191,6 +160,14 @@ def _entry_problems(text, rel, table, kind, note):
             if not live_needle(block, needle):
                 bad.append(f"{rel} job {job} 缺{kind} {needle}（{note}）")
     return bad
+
+
+def aux_steps_problems(text, rel):
+    """辅助/治理工作流步级入口（S29-1）：hosts / audit / release-anon / cache-prune。"""
+    table = AUX_STEPS.get(rel.name)
+    if not table:
+        return []
+    return _entry_problems(text, rel, table, "判据入口", "辅助面判据入口被削")
 
 
 def _unreg_steps(block, pattern, anchors, msg_tpl):
@@ -264,27 +241,18 @@ def integration_problems(text, rel):
     return bad + _unreg_integration(text, rel)
 
 
-def workflow_problems(path, root):
-    text = path.read_text(encoding="utf-8")
-    rel = path.relative_to(root)
-    bad = uses_problems(text, str(rel))
-    bad.extend(trigger_problems(text, rel))
-    bad.extend(skip_doc_problems(text, rel))
-    bad.extend(gate_full_problems(text, rel))
-    bad.extend(self_path_problems(text, rel))
-    bad.extend(dispatch_problems(text, rel))
-    bad.extend(chip_problems(text, rel))
-    bad.extend(release_problems(text, rel))
-    bad.extend(artifacts_problems(text, rel))
-    bad.extend(anon_problems(text, rel))
-    bad.extend(integration_problems(text, rel))
-    bad.extend(gate_problems(text, rel))
-    bad.extend(coverage_problems(text, rel))
+def _layout_problems(text, rel, jobs):
+    """编排最小契约（S29-2）：concurrency / job 覆盖 / 上限 / 每 job 超时。"""
+    bad = []
     if not re.search(r"^concurrency:\s*$", text, re.M):
         bad.append(f"{rel} 缺顶层 concurrency（同 ref 并发组）")
+    elif not any(
+        re.match(r"^\s+group:\s*\S", line)
+        for line in top_block(text.splitlines(), "concurrency")
+    ):
+        bad.append(f"{rel} 顶层 concurrency 缺 group（并发组名必填）")
     if rel.name == "publish.yml" and not re.search(r"cancel-in-progress:\s*false", text):
         bad.append(f"{rel} 发布面必须 cancel-in-progress: false（发布不可中断）")
-    jobs = jobs_of(text)
     if not jobs:
         bad.append(f"{rel} 没有可识别的 job")
     names = {n for n, _ in jobs}
@@ -294,8 +262,33 @@ def workflow_problems(path, root):
     if len(jobs) > MAX_JOBS:
         bad.append(f"{rel} job 定义 {len(jobs)} > 上限 {MAX_JOBS}（塞不下就拆流水线）")
     for name, block in jobs:
-        if not any(re.match(r"^\s{4}timeout-minutes:", l) for l in block):
-            bad.append(f"{rel} job {name} 缺 timeout-minutes")
+        if not any(
+            re.match(r"^\s{4}timeout-minutes:\s*[1-9]\d*\s*$", l) for l in block
+        ):
+            bad.append(f"{rel} job {name} 缺 timeout-minutes（每个 job 必填正整数超时）")
+    return bad
+
+
+def workflow_problems(path, root):
+    text = path.read_text(encoding="utf-8")
+    rel = path.relative_to(root)
+    bad = uses_problems(text, str(rel))
+    bad.extend(trigger_problems(text, rel))
+    bad.extend(matrix_problems(text, rel))
+    bad.extend(skip_doc_problems(text, rel))
+    bad.extend(gate_full_problems(text, rel))
+    bad.extend(self_path_problems(text, rel))
+    bad.extend(dispatch_problems(text, rel))
+    bad.extend(chip_problems(text, rel))
+    bad.extend(aux_steps_problems(text, rel))
+    bad.extend(release_problems(text, rel))
+    bad.extend(artifacts_problems(text, rel))
+    bad.extend(anon_problems(text, rel))
+    bad.extend(integration_problems(text, rel))
+    bad.extend(gate_problems(text, rel))
+    bad.extend(coverage_problems(text, rel))
+    jobs = jobs_of(text)
+    bad.extend(_layout_problems(text, rel, jobs))
     bad.extend(step_problems(rel, jobs))
     bad.extend(upload_problems(text, rel))
     bad.extend(action_io.problems(text, rel, root))
@@ -318,42 +311,6 @@ def missing_workflows(wf_dir):
     for name in REQUIRED_JOBS:
         if not (wf_dir / name).is_file():
             bad.append(f"缺 workflow {name}（覆盖契约被削，改表须同批评审）")
-    return bad
-
-
-def doc_table_problems(root, wf_dir):
-    r"""文档作业表 ↔ workflow 文件双向对表（批1080 立表向，批1091 补反向）：
-    每个 `*.yml` 须在 `process/ci-workflows.md` 的作业表里有自己的一行，且文档
-    表里每一行的 `*.yml` 都必须真有对应文件。
-
-    为什么需要：2026-12-01 批489 实证过同型缺口（`release-anon.yml` 整行缺失，
-    正文却在数"七条流水线"），而结构审计只钉 `REQUIRED_JOBS` 的 job 名——
-    新增一条 workflow 忘了入册，不会有任何门变红。反向同样会漂：workflow 删了
-    或改名了，文档里那一行还在，读者照着文档去找一个不存在的文件（批1080 首版
-    只做表向，是单向门）。判据只认表格行形态（竖线 + 反引号包住的文件名 +
-    竖线），正文顺带提及不算登记。
-    文档缺（未检出闭源叶 `docs-closed`，CI 侧检出会略过它）时返回空：
-    CLI 另打 `SKIP` 行明说，不冒充已核。
-    """
-    doc = root.joinpath("rock3-docs", "docs-closed", "process", "ci-workflows.md")
-    if not doc.is_file():
-        return []
-    text = doc.read_text(encoding="utf-8")
-    files = sorted(p.name for p in wf_dir.glob("*.yml"))
-    bad = [
-        f"{p} 未在 process/ci-workflows.md 的作业表登记"
-        "（新 workflow 须同批入册：见该文件作业表行形）"
-        for p in files
-        if not re.search(r"^\|\s*`" + re.escape(p) + r"`\s*\|", text, re.M)
-    ]
-    known = set(files)
-    for i, line in enumerate(text.splitlines(), 1):
-        m = re.match(r"^\|\s*`([A-Za-z0-9_.-]+\.yml)`\s*\|", line)
-        if m and m.group(1) not in known:
-            bad.append(
-                f"process/ci-workflows.md:{i} 行 `{m.group(1)}` 在 .github/workflows/ "
-                "不存在（过期行：删行或补文件，别让文档指着空气）"
-            )
     return bad
 
 

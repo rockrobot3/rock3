@@ -30,6 +30,7 @@ from workflows_audit_bads import (
     _policy_cases,
 )
 from workflows_audit_boundary import boundary_cases
+from workflows_audit_s29 import _s29_cases
 from workflows_audit_fixtures import (
     _write_bad,
     _write_flows,
@@ -99,6 +100,7 @@ def self_test():
     cases += _id_cases()
     cases += windows_scope.selftest_cases()
     cases += filter_cases()
+    cases += _s29_cases()
     for name, ok in cases:
         print(("PASS  " if ok else "FAIL  ") + name)
     return 0 if all(ok for _, ok in cases) else 1
