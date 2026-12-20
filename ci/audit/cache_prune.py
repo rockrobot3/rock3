@@ -39,6 +39,8 @@ def parse_rules(text):
         parts = [p.strip() for p in line.split("|", 1)]
         if len(parts) != 2 or not parts[0] or not parts[1]:
             raise ValueError(f"{LIST}:{no} 行形不合（应为 <键前缀> | <理由>）")
+        if "*" in parts[0]:
+            raise ValueError(f"{LIST}:{no} 前缀不得含通配符 {parts[0]}（只认具体无生产者前缀）")
         if parts[0] in seen:
             raise ValueError(f"{LIST}:{no} 重复前缀 {parts[0]}")
         seen.add(parts[0])
@@ -62,8 +64,8 @@ def _retain_fields(no, head):
         if not sep or key not in ("strip", "keep") or not val.isdigit():
             raise ValueError(f"{LIST}:{no} retain 参数坏：{tok}（只认 strip=N keep=K）")
         vals[key] = int(val)
-    if not prefix or vals.get("strip", 0) < 1 or vals.get("keep", 0) < 1:
-        raise ValueError(f"{LIST}:{no} retain 前缀空或 strip/keep < 1")
+    if not prefix or "*" in prefix or vals.get("strip", 0) < 1 or vals.get("keep", 0) < 1:
+        raise ValueError(f"{LIST}:{no} retain 前缀空/含通配符或 strip/keep < 1")
     return prefix, vals
 
 
@@ -220,7 +222,11 @@ def _self_test():
     case("前缀命中且不误伤", [c["key"] for c in hits] == ["esp-Linux-esp32-v0.17.1"])
     case("汇总口径", summarize(hits) == (1, 2_700_000_000))
     case("GB 两位小数", fmt(2_700_000_000) == "2.70")
-    for name, text in (("空清单拒", "# 只有注释\n"), ("坏行拒", "no-reason\n")):
+    for name, text in (
+        ("空清单拒", "# 只有注释\n"),
+        ("坏行拒", "no-reason\n"),
+        ("通配符前缀拒", "* | 通用清扫\n"),
+    ):
         try:
             parse_rules(text)
             case(name, False)
@@ -240,6 +246,9 @@ def _self_test():
     killed = superseded(gen, retains)
     case("世代保留只删旧世代", [c["id"] for c in killed] == [2])
     case("世代保留不误伤别族/短键", all(c["id"] not in (3, 4) for c in killed))
+    aged = [{"id": 9, "key": "still-in-use", "last_accessed_at": "2020-01-01"}]
+    case("不做按年龄通用清扫-前缀", not matching(aged, rules))
+    case("不做按年龄通用清扫-世代", not superseded(aged, retains))
     bad = (
         "retain p strip=0 keep=1 | x\n",
         "retain p strip=1 | x\n",

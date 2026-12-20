@@ -30,7 +30,8 @@ import action_io
 import image_scope
 import windows_scope
 from soc_ledger import soc_ledger_problems
-from workflow_boundary import download_problems, injection_problems
+from workflow_boundary import download_problems, injection_problems, mask_problems
+from workflow_cache import cache_key_problems, esp_cache_problems
 from workflow_common import jobs_of, live_needle, top_block
 from workflow_graph import graph_problems
 from workflow_filter import (
@@ -46,6 +47,7 @@ from workflow_policy import (
     dead_id_problems,
     dispatch_problems,
     esp_image_problems,
+    matrix_sha_problems,
     policy_problems,
     step_problems,
     trigger_problems,
@@ -294,6 +296,7 @@ def workflow_problems(path, root):
     bad.extend(action_io.problems(text, rel, root))
     bad.extend(dead_id_problems(text, rel))
     bad.extend(esp_image_problems(text, rel))
+    bad.extend(cache_key_problems(text, str(rel)))
     bad.extend(graph_problems(rel, jobs))
     bad.extend(policy_problems(text, rel))
     if rel.name == "buildroot.yml":
@@ -328,6 +331,7 @@ def audit(root):
     bad.extend(action_io.dead_problems(root, wf_dir))
     bad.extend(action_io.dead_inputs(root, wf_dir))
     bad.extend(filter_problems(root, wf_dir))
+    bad.extend(matrix_sha_problems())
     for p in files:
         bad.extend(workflow_problems(p, root))
     # Windows 独立工程覆盖账（批738）：每个独立工程要么真编、要么带理由排除。
@@ -338,4 +342,8 @@ def audit(root):
         bad.extend(uses_problems(text, rel))
         bad.extend(download_problems(text, rel))
         bad.extend(injection_problems(text, rel))
+        bad.extend(cache_key_problems(text, rel))
+        bad.extend(mask_problems(text, rel))
+        if rel.endswith("esp-toolchain/action.yml"):
+            bad.extend(esp_cache_problems(text, rel))
     return bad

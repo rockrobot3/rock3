@@ -19,3 +19,4 @@ retain esp-tools- strip=1 keep=1 | esp 工具链缓存只含不可变工具目�
 # 每次 install.sh 都改内容 → 同键多版本堆积（实测 4 版 11.92 GB）。新键前缀为
 # esp-tools-*，旧 esp-<image>-* 前缀已无生产者，整族出清。
 esp-ubuntu24- | 旧 esp 缓存键（含可变 IDF/python_env）：键换代后无生产者，整族出清（2026-12-10）
+idf-src-v5.2.2 | 2026-12-20 起 IDF 树缓存键带 ImageOS 谱系（idf-src-<ImageOS>-v5.2.2），旧键无生产者；只缓存钉版只读源码树

@@ -10,6 +10,7 @@ curl/apt 外部面重试收在本篇。判据同为文本扫描，与 workflow �
 
 import re
 
+from workflow_catalog import FAIL_OPEN_CACHE, WRITE_JOBS
 from workflow_common import jobs_of, top_block, trigger_block
 
 # 外部下载面（批1192）：`curl` 作为命令词出现（排除 `curl` 前缀的其它标识符）。
@@ -21,6 +22,8 @@ DL_CALL = re.compile(r"(?<![\w/.-])(curl|wget)(?:\s|$)")
 CURL_OUT = re.compile(r"(?:^|\s)(?:-o|--output|-O|--remote-name)(?:\s|$)")
 SHA_CHECK = re.compile(r"sha256sum\s+(?:-c|--check)(?:\s|$)")
 INPUT_EXPR = re.compile(r"\$\{\{\s*(?:github\.event\.)?inputs\.[A-Za-z0-9_-]+")
+SECRET_EXPR = re.compile(r"\$\{\{\s*secrets\.[A-Za-z0-9_]+")
+CONTINUE = re.compile(r"^\s*continue-on-error:\s*(?!false\b)(.*)$", re.M | re.I)
 PR_TARGET = re.compile(r"^\s*pull_request_target\s*:", re.M)
 PR_TRIGGER = re.compile(r"^  pull_request:\s*$", re.M)
 GATE_HINT = re.compile(r"(?:github\.event_name|refs/tags|github\.ref_type)")
@@ -152,12 +155,15 @@ def injection_problems(text, rel):
     bad = []
     for lineno, block in _run_blocks(text):
         for off, line in enumerate(block):
-            if line.lstrip().startswith("#"):
-                continue
             if INPUT_EXPR.search(line):
                 bad.append(
                     f"{rel}:{lineno + off} run 步直接插值 inputs.*（shell 注入面）："
                     "改经 env 传递并校验合法形状"
+                )
+            if SECRET_EXPR.search(line):
+                bad.append(
+                    f"{rel}:{lineno + off} run 步直接插值 secrets.*（凭据暴露面）："
+                    "改经 env 传递，密钥只在必要 job 注入"
                 )
     return bad
 
@@ -264,3 +270,35 @@ def pr_trigger_problems(text, rel):
     if re.search(r"^  pull_request:\s*$", text, re.M):
         return []
     return [f"{rel} 缺 pull_request 触发（覆盖率/审计须在 PR 运行）"]
+
+
+def write_perm_problems(text, rel):
+    """job 级写权限最小授权（S30-2）：必须登记在 WRITE_JOBS 且带理由。"""
+    bad = []
+    for job, block in jobs_of(text):
+        allowed = WRITE_JOBS.get((rel.name, job), {})
+        for scope in _job_write_scopes(block):
+            if allowed.get(scope, "").strip():
+                continue
+            bad.append(
+                f"{rel} job {job} 写权限 {scope} 未登记或理由留白"
+                "（写权限只许必要 job 按需声明，并在 workflow_catalog.WRITE_JOBS 写清理由）"
+            )
+    return bad
+
+
+def mask_problems(text, rel):
+    """失败显形（S30-4）：continue-on-error 非 false 即红，唯一例外是登记缓存步。"""
+    name = str(rel).replace("\\", "/")
+    allowed = FAIL_OPEN_CACHE.get(name)
+    lines = [""] + text.splitlines()
+    bad = []
+    for m in CONTINUE.finditer(text):
+        no = text.count("\n", 0, m.start()) + 1
+        if allowed and "uses: actions/cache" in lines[no - 1]:
+            continue
+        bad.append(
+            f"{rel}:{no} continue-on-error 掩盖失败（{m.group(1).strip() or '空值'}）"
+            "——红必须显形；fail-open 缓存步须登记 FAIL_OPEN_CACHE"
+        )
+    return bad

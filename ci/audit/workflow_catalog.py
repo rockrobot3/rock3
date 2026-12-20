@@ -216,6 +216,36 @@ JOB_STEPS = {
 # 辅助/治理工作流步级入口（S29-1）：job 名在 REQUIRED_JOBS，步级判据入口同表钉住——
 # 删 job / 改名 / 把步骤换成 echo 都点名到 job 与入口。hosts 两腿自 JOB_STEPS 归并，
 # 与 audit / release-anon / cache-prune 共用同一张契约表。
+# 写权限按 job 最小授权（S30-2）：(workflow 文件, job) -> {scope: 理由}。
+# 顶层只许 contents: read；job 级写权限必须逐项在本表登记且理由非空，未登记即红。
+WRITE_JOBS = {
+    ("publish.yml", "build"): {"packages": "推送运行镜像到 ghcr"},
+    ("publish.yml", "build-riscv64"): {"packages": "推送 riscv64 运行镜像到 ghcr"},
+    ("publish.yml", "merge"): {
+        "packages": "推送三架构合并清单到 ghcr",
+        "id-token": "keyless 签名换取 OIDC token",
+    },
+    ("publish.yml", "firmware"): {
+        "contents": "写 Release 资产",
+        "packages": "推送固件到 ghcr",
+        "id-token": "keyless 签名固件 OCI",
+    },
+    ("publish.yml", "distro-bundle"): {
+        "contents": "写 Release 资产",
+        "packages": "推送 distro 包到 ghcr",
+        "id-token": "keyless 签名 distro OCI",
+    },
+    ("buildroot.yml", "release"): {"packages": "推送 OTA/buildroot 到 ghcr"},
+    ("cache-prune.yml", "prune"): {"actions": "删除无生产者缓存键"},
+}
+
+# 失败显形唯一登记例外（S30-4）：只许 `uses: actions/cache` 的缓存恢复步带
+# continue-on-error: true——缓存是加速面非判据面，恢复失败退回现状（fail-open）。
+# 其余任何 continue-on-error 非 false 一律红；新增例外须同批评审并写明理由。
+FAIL_OPEN_CACHE = {
+    ".github/actions/apt-retry/action.yml": "apt 缓存是加速面非判据面，恢复失败退回现状",
+}
+
 AUX_STEPS = {
     "hosts.yml": {
         "host-macos": [

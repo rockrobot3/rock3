@@ -39,8 +39,10 @@ from workflow_boundary import (
     curl_retry_problems,
     download_problems,
     injection_problems,
+    mask_problems,
     pr_trigger_problems,
     privilege_problems,
+    write_perm_problems,
 )
 from workflow_common import (
     has_key,
@@ -65,7 +67,6 @@ USES_ANY = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)")
 STEP_HEAD = re.compile(r"^\s*- ")
 UPLOAD = "actions/upload-artifact"
 DLOAD = "actions/download-artifact"
-CONTINUE_ON_ERROR = re.compile(r"^\s*continue-on-error:\s*(.*)$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 STEP_ID = re.compile(r"^\s+id:\s*([A-Za-z0-9_-]+)\s*$", re.M)
 STEP_REF = re.compile(r"steps\.([A-Za-z0-9_-]+)\.")
@@ -237,6 +238,19 @@ def esp_image_problems(text, rel):
     return bad
 
 
+def matrix_sha_problems(matrix=None):
+    """ACTION_MATRIX 自身完整性（S30-1）：允许值必须是 40 位小写 SHA。"""
+    table = ACTION_MATRIX if matrix is None else matrix
+    bad = []
+    for name, shas in sorted(table.items()):
+        bad.extend(
+            f"ACTION_MATRIX {name} 允许值 {sha} 不是 40 位小写 SHA（禁止浮动 tag/分支）"
+            for sha in sorted(shas)
+            if not SHA.match(sha)
+        )
+    return bad
+
+
 def uses_problems(text, where):
     """逐行核对 action 引用（本地 action 跳过）。"""
     bad = []
@@ -328,6 +342,8 @@ def policy_problems(text, rel):
         + privilege_problems(text, rel)
         + concurrency_problems(text, rel)
         + pr_trigger_problems(text, rel)
+        + write_perm_problems(text, rel)
+        + mask_problems(text, rel)
     )
     for i, line in enumerate(text.splitlines(), 1):
         if re.match(r"^\s*submodules:\s*recursive\s*$", line):
@@ -339,14 +355,6 @@ def policy_problems(text, rel):
         # atomgit 兜底 / docs-closed 略过）——10 条流水线曾各抄一份，改一处必漏九处。
         if re.match(r"^\s+GIT_CONFIG_KEY_\d+:\s*(?:url\.|submodule\.)", line):
             bad.append(f"{rel}:{i} 不得自带 GIT_CONFIG_KEY 远端改写（策略单点在动作，批1145）")
-        m = CONTINUE_ON_ERROR.match(line)
-        if not m:
-            continue
-        value = m.group(1).strip().strip('"').strip("'").lower()
-        if value != "false":
-            bad.append(
-                f"{rel}:{i} continue-on-error 掩盖失败（{m.group(1).strip() or '空值'}）——红必须显形"
-            )
     if not re.search(r"^permissions:\s*$", text, re.M):
         bad.append(f"{rel} 缺顶层 permissions（最小权限面必须显式）")
         return bad + extra
@@ -355,9 +363,19 @@ def policy_problems(text, rel):
         bad.append(f"{rel} permissions 不得 write-all（按需最小授权）")
     if not re.search(r"^\s+contents:\s*read\s*$", joined, re.M):
         bad.append(f"{rel} permissions 缺 contents: read（checkout 最小面）")
+    rest = re.sub(r"^\s+contents:\s*read\s*$", "", joined, flags=re.M)
+    leftover = [
+        line.strip()
+        for line in rest.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
     if re.search(r"^\s+[A-Za-z0-9_-]+:\s*write\s*$", joined, re.M):
         bad.append(
             f"{rel} 顶层 permissions 不得声明写权限"
             "（最小权限：写权限下沉到必要 job，顶层只留 contents: read）"
+        )
+    elif leftover:
+        bad.append(
+            f"{rel} 顶层 permissions 只许 contents: read（多出 {', '.join(leftover)}）"
         )
     return bad + extra

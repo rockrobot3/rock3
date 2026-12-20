@@ -39,6 +39,8 @@ runs:
         # ci/baseline/cache-prune.txt 的"无生产者"清单出清。
         image="${ImageOS:-$RUNNER_OS}"
         echo "key=esp-tools-${image}-${TARGETS//,/-}-v0.17.1-idf5.2.2" >> "$GITHUB_OUTPUT"
+        # IDF 源码树键同样带 ImageOS 谱系（S30-3）：镜像漂移不跨谱系复用。
+        echo "idf_key=idf-src-${image}-v5.2.2" >> "$GITHUB_OUTPUT"
     - name: 缓存 esp 工具链（只缓存不可变面）
       id: tools
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -58,7 +60,7 @@ runs:
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ~/.espressif/frameworks/esp-idf-v5.2.2
-        key: idf-src-v5.2.2
+        key: ${{ steps.ck.outputs.idf_key }}
     - name: 安装 esp 工具链（espup 钉版）
       shell: bash
       env:
