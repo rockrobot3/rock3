@@ -39,3 +39,8 @@ raspberry-pi-4 | jobs: conventions
 # ①b 全量测试 + ② rr-registry contract 跑 profile_spacemit.rs 与 drills.rs，装载
 # rock3-profiles/reference/spacemit-k1.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k1.toml。
 spacemit-k1 | jobs: conventions
+# 进迭时空 K3（S31 立册）：无专属 CI 腿——cross-artifacts/riscv-image 通用交叉/镜像
+# 腿不读 K3 表也不读 spacemit-k3 装配单。真消费面在 gate conventions：② rr-registry
+# contract 跑 profile_spacemit.rs 的 spacemit_k3_shape，①b/rrd 跑 spacemit_k3_drill，
+# 装载 rock3-profiles/reference/spacemit-k3.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k3.toml。
+spacemit-k3 | jobs: conventions
