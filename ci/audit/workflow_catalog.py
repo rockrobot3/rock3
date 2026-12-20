@@ -39,6 +39,24 @@ ACTION_MATRIX = {
     "sigstore/cosign-installer": {"398d4b0eeef1380460a10c8013a76f728fb906ac"},
 }
 
+# action 版本标签（S34 文档复述对表用）：键与 ACTION_MATRIX 同集，值 = 文档可复述的
+# 版本标签；升级 action 时与 ACTION_MATRIX 的 SHA 同批改本表，文档复述对表机械取数。
+ACTION_TAGS = dict((
+    ("actions/checkout", "v7"),
+    ("actions/upload-artifact", "v7"),
+    ("actions/download-artifact", "v8"),
+    ("actions/cache", "v5"),
+    ("Swatinem/rust-cache", "v2"),
+    ("dtolnay/rust-toolchain", "stable"),
+    ("docker/setup-qemu-action", "v4"),
+    ("docker/setup-buildx-action", "v4"),
+    ("docker/login-action", "v4"),
+    ("taiki-e/install-action", "v2"),
+    ("softprops/action-gh-release", "v3"),
+    ("oras-project/setup-oras", "v2"),
+    ("sigstore/cosign-installer", "v3"),
+))
+
 # 工具链基线与作业上限（结构真源 = rock3-docs/docs-closed/process/ci-workflows.md；升级走显式提交）
 # 2026-12-12 批936：1.100.0 → 1.100.1（stable patch，2026-11-25；全 yml 同批对表）。
 TOOLCHAIN = "1.100.1"

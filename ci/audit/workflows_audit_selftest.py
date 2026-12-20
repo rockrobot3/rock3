@@ -33,6 +33,7 @@ from workflows_audit_boundary import boundary_cases
 from workflows_audit_s29 import _s29_cases
 from workflows_audit_s30 import _s30_cases
 from workflows_audit_s32 import _s32_cases
+from workflows_audit_s34 import _s34_cases
 from workflows_audit_fixtures import (
     _write_bad,
     _write_flows,
@@ -105,6 +106,7 @@ def self_test():
     cases += _s29_cases()
     cases += _s30_cases()
     cases += _s32_cases()
+    cases += _s34_cases()
     for name, ok in cases:
         print(("PASS  " if ok else "FAIL  ") + name)
     return 0 if all(ok for _, ok in cases) else 1
