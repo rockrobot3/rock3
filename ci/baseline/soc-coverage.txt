@@ -46,3 +46,9 @@ spacemit-k1 | jobs: conventions
 # rock3-profiles/reference/spacemit-k3.toml 并据其 chip 选 rock3-hardware/soc/spacemit-k3.toml；
 # gate conventions 的 ①b/② 仍兜底全量装载测试。
 spacemit-k3 | jobs: k3-profile, conventions
+# S33 复核（2026-12-20）：六行逐行核对，行内只列真实消费该芯片表/装配档的作业；通用面
+# （ipct003 / install-smoke / distro-smoke / distro-smoke-arm / cross-artifacts /
+# riscv-image / autonomy-face / sim-* / buildroot-assembly / matrix / ota-sign）不入芯片行。
+# rk3566 行的 arm64-deb/arm64-install/build 分别断言 rk3566.toml 入包、以 distro.toml
+# （chip=rk3566）真装与镜像冒烟，属目标架构真实消费面（批1158/1171 立账）；Pi 行同架构
+# 通用腿不入行。soc_ledger.py PASS。

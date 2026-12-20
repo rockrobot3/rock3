@@ -646,17 +646,32 @@ scope 侧的正则分组（`release-(tag|verify)\.sh`）先展开成字面量再
 |---|---|---|---|---|---|
 | 英特尔 / AMD（x86_64） | gate + integration 全量；`cross` x86_64 | 原生直跑 `rrd` / `rr3-ctl` | `ipct003_dump` golden | `publish` linux/amd64 镜像 | 工控真板未上（A 轨） |
 | 瑞芯微 RK3566/RK3588（aarch64） | `cross` aarch64-musl 七件；`arm64-deb` gnu 六模块结构门；`buildroot` 全量镜像（aarch64） | alpine arm64 容器真跑；`arm64-install` 原生 arm64 宿主真装 aarch64 glibc deb（systemd 起 rrd 六模块 + 真包换树/坏包回滚）；`distro-smoke-arm` 原生 aarch64 上的容器冒烟（容器内构建 → rr3-pack 单测 → deb → rrd 六模块） | 容器内 `ipct003_dump` golden | buildroot 镜像 artifact；`publish` linux/arm64 | 实烧/串口 shell 不在 CI |
-| 进迭时空 K1（riscv64） | `cross` riscv64-gnu 七件；`riscv-image` QEMU 构建门；`conventions` 装载 `spacemit-k1` 表/档 | `qemu-riscv64` 真跑 | qemu 内 golden 对拍（第 5 路编译期 const 已接） | `publish` linux/riscv64（并入三架构清单） | 真板环境缺（上板归板批次） |
-| 进迭时空 K3（riscv64） | `cross` riscv64-gnu 七件（与 K1 共用基线）；`riscv-image`；**`k3-profile`** 真实消费 `spacemit-k3` 表/装配档（`spacemit_k3_shape` + `spacemit_k3_drill`） | `qemu-riscv64` 真跑（标量基线） | qemu 内 golden 对拍 + K3 装载门正反例 | `publish` linux/riscv64（同架构） | 真板环境缺；RVA23 向量/AI 未验（可选官方工具链/Bianbu 3.x） |
+| 进迭时空 K1（riscv64） | `cross` riscv64-gnu 七件；`riscv-image` QEMU 构建门；`conventions` 装载 `spacemit-k1` 表/档 | `qemu-riscv64` 目标 ISA 冒烟（QEMU 非真板） | qemu 内 golden 对拍（第 5 路编译期 const 已接） | `publish` linux/riscv64（并入三架构清单） | 真板环境缺（上板归板批次）；通用 riscv64 腿不读 K1 表、不构成芯片覆盖 |
+| 进迭时空 K3（riscv64） | `cross` riscv64-gnu 七件（与 K1 共用基线）；`riscv-image`；**`k3-profile`** 真实消费 `spacemit-k3` 表/装配档（`spacemit_k3_shape` + `spacemit_k3_drill`） | `qemu-riscv64` 目标 ISA 冒烟（QEMU 非真板；标量基线） | qemu 内 golden 对拍 + K3 装载门正反例 | `publish` linux/riscv64（同架构） | 真板环境缺；RVA23 向量/AI 未验（可选官方工具链/Bianbu 3.x）；通用 riscv64 腿不读 K3 表 |
 | 树莓派 4B / 64-bit（aarch64） | `cross` aarch64-musl 静态产物已有；`arm64-deb` 结构门；**`pi64-arm`** 在原生 `ubuntu-24.04-arm` 上跑 `soc-profile-check.sh` 的 `pi4b_*`（读 `raspberry-pi-4` 表/档）+ `install-smoke.sh` 真装 | `arm64-install` / `pi64-arm` 原生 arm64 真装；`distro-smoke-arm` 容器冒烟（复用） | 容器内 `ipct003_dump` golden | `publish` linux/arm64（同架构） | 真板/W8 归证据册与 §0.10 敞口，不冒充真板 |
 | ESP32（classic） | `esp32-gates`：periph-base ＋ `esp32-classic-aux`：uart-echo / espidf-std / 哨兵 / act-sense（批511 拆腿、批728 再平衡）＋ 上板入口干跑（`flash-artifact-check.sh`，批1184） | **无运行腿**（xtensa 无 qemu，运行归真板） | 编译期 const + `ipct003` 第④路 | tag release 固件 ELF（`firmware` job） | 真板运行证据不在 CI |
 | ESP32-S3 | `esp32-gates`：periph-base S3 / act-sense S3 / 上板入口干跑（`flash-artifact-check.sh`，批1184） | **无运行腿** | xtensa 编译期 | tag release 固件 ELF（`firmware` 双芯片 + ghcr） | 真板运行证据不在 CI |
 | 宿主 Windows x86_64 | `hosts.yml` / `host-windows`：workspace check + test；独立工程中性子集（`cli/rr3-mkmod` / `cli/rr3-codegen` / `cli/rr3-ctl` / `cli/rr3-pack`） | 原生 | 由测试面覆盖 | — | 依赖 UDS/termios/HAL 实现面的独立工程按平台缺省排除（理由在缺口④） |
 | 宿主 macOS | `hosts.yml` / `host-macos`：workspace 全量测试 + 独立工程测试（单腿串行，续轮二十五合并；批518 起独立成册，macOS 执行位争用不再染红 platforms） | 原生 | 由测试面覆盖 | — | esp 条件工程按门禁口径排除 |
 
-**已知缺口两条**（下一轮补腿对象，不冒充已覆盖）：① 三块真板（esp32 / rock3 /
-spacemit）的运行证据不属 CI 能力，归板上批次；树莓派 4B 真板/W8 干净机记录同样
-归证据册与 §0.10 敞口，`pi64-arm` 只证原生 arm64 装机与 Pi 表/档装载；② Windows 独立工程门**部分收口**
+**五族 CI 标准环境可验面 vs 真板待验面（S33 分账，2026-12-20）**：
+
+> 本表逐族把 CI 能证明的面与真板待验面分账；CI 只证构建/结构/QEMU 目标 ISA/原生 runner/干跑，
+> 真板结论只认证据册与 `status.md` 敞口表。QEMU 不冒充真板，通用架构腿不冒充芯片覆盖；
+> 敞口归属只引用既有编号/尾单步骤，不新增敞口编号。
+
+| 芯片族 | CI 标准环境可验面（构建/结构/QEMU/原生 runner/干跑） | 真板待验面（启动/串口/外设/分区/OTA/功耗/时序） | 敞口/归属 |
+|---|---|---|---|
+| ESP32 classic | `esp32-gates` classic 腿（`periph-base`、整片镜像装配、上板入口 `flash-artifact.sh --check-only` 干跑）+ `esp32-classic-aux`（uart-echo/espidf-std/哨兵/act-sense）+ `publish` firmware classic safe ELF/整片/bootloader；xtensa 编译期契约；**无运行腿** | 真板启动/串口日志、双麦/OLED/舵机/GPIO 外设读数动作、分区表与烧录后自检、OTA（重烧/NVS 语义）、功耗/时序；终态 classic safe 档（TLS 全链 No-Go），证据 0013/0014/0023–0025 | 烧录后自检自动化归 #28 等既有敞口；不新增编号 |
+| ESP32-S3（N16R8） | `esp32-gates` S3 腿（`periph-base` 含 16MB 整片装配、`act-sense`）+ `publish` firmware S3 full ELF/整片/同版 bootloader + 上板入口干跑；`autonomy-face` 为宿主机制面不计 S3 运行；**无运行腿** | 真板启动/串口、麦克风/功放/OLED/舵机/外设、PSRAM/分区与烧录后自检、OTA、功耗/时序；证据 0015/0018/0019/0021/0022 | 烧录后自检自动化归 #28 等既有敞口；不新增编号 |
+| 瑞芯微 RK3566 | `cross-artifacts` aarch64-musl 七件+静态断言；`arm64-deb` 结构门；`arm64-install` 原生 `ubuntu-24.04-arm` 真装（deb→systemd→换树→回滚）；`rk3566-onboard` 静态点验；`buildroot` dtb-backport/image（`ubuntu-22.04` 全量镜像+六分区/内容断言）；`publish` build arm64 镜像冒烟；`buildroot-assembly`/`distro-smoke-arm` 为通用装配/架构腿，不计芯片覆盖 | Radxa ZERO 3 未采购；真板启动/U-Boot/串口 shell/maskrom 实烧、GPIO/I2C/PWM/电池/链路外设读数动作、分区终判、M6 OTA 板上件、出厂轨装载门真跑、功耗/时序 | #6（M1 板上四件）/#10（M6 OTA 板上件）/#20（出厂轨装载门真实运行证据）；外设/标定另见 #7/#12/#17/#19 |
+| 进迭时空 K1 | `gate conventions` 真实消费 `spacemit-k1` 表/装配档（①b 全量测试 + ② rr-registry 契约 + rrd 装载 drill）；通用 riscv64 腿（`cross-artifacts`、`riscv-image` QEMU 两段、`publish` build-riscv64、`ipct003` 编译期对拍）不读 K1 表、不构成芯片覆盖 | 真板启动/引导链（U-Boot/OpenSBI）、串口日志、外设取值与绑定实录、分区/安装链、M2/M5/M6 验收、功耗/时序全部待硬件 | 到板转实或登记未覆盖归 S15 纪律（尾单）；不新增编号 |
+| 进迭时空 K3 | `platforms`/`k3-profile`（S32）跑 `soc-profile-check.sh` 的 `spacemit_k3_shape` + `spacemit_k3_drill`，真实读 `spacemit-k3` 表/装配档；`gate conventions` 兜底；通用 riscv64 腿不读 K3 表、不构成 K3 覆盖；RVA23 向量/AI 未验（另列可选官方工具链/Bianbu 3.x） | 真板启动/串口/外设/分区/OTA/功耗/时序全部待硬件；外设键全待器件；引导链与分区布局未定 | 到货按 S15 同纪律；不新增编号 |
+| 树莓派 4B / 64-bit | `platforms`/`pi64-arm`（S32，原生 `ubuntu-24.04-arm`：`soc-profile-check.sh` 的 `pi4b_*` 读 `raspberry-pi-4` 表/档 + `install-smoke.sh` 真装）；`cross-artifacts` aarch64-musl、`arm64-deb` 结构门、`distro-smoke-arm`、`publish` build arm64（同架构通用腿，不构成 Pi 专属覆盖） | 真板启动/串口/外设（真麦/真舵机/电池 INA219 等）与 OTA/功耗/时序；W8 干净机器到能对话记录（S14-3）；真板已实测证据 0008/0010/0016/0017/0020，`soc/raspberry-pi-4.toml` 部分键待器件；同族 Pi 5 等未在册/评估中 | W8/S14（尾单）；外设/标定/OTA 另见 #7/#12/#17/#19/#10；不新增编号 |
+
+**已知缺口两条**（下一轮补腿对象，不冒充已覆盖）：① 五族真板运行证据（ESP32 classic/S3、
+RK3566、K1、K3、树莓派 4B）不属 CI 能力，归板上批次与证据册；树莓派 4B 真板/W8 干净机记录
+同样归证据册与 §0.10 敞口，`pi64-arm` 只证原生 arm64 装机与 Pi 表/档装载；② Windows 独立工程门**部分收口**
 （续轮十六起，续轮十八扩面）：
 已覆盖 4 个可跨平台编译的工程（`rock3-tools/cli/rr3-mkmod` / `rock3-tools/cli/rr3-codegen` /
 `rock3-tools/cli/rr3-ctl` / `rock3-tools/cli/rr3-pack`，Unix 专属动作各自 `cfg` 门控；rrctl 的 UDS
