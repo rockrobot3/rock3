@@ -43,6 +43,7 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
   exit 1
 }
 cd "$root" || exit 1
+root_real="$(cd "$root" && pwd -P)"
 export PATH="$HOME/.cargo/bin:$PATH"
 
 usage() {
@@ -283,7 +284,10 @@ printf '状态: %s ｜ %s\n\n' "$st7" "$tx7"
 if [ -n "$manual_col" ]; then
   echo "--- [手测] 回填：列$manual_col ← $manual_evidence ---"
   ev="$manual_evidence"
-  case "$ev" in /*) ;; *) ev="$root/$ev" ;; esac
+  ev_dir="$(cd "$(dirname "$ev")" 2>/dev/null && pwd -P)" || ev_dir=""
+  if [ -n "$ev_dir" ]; then
+    ev="$ev_dir/$(basename "$ev")"
+  fi
   reasons=""
   if [ ! -f "$ev" ]; then
     reasons="文件不存在"
@@ -291,9 +295,10 @@ if [ -n "$manual_col" ]; then
     reasons="文件为空"
   else
     case "$ev" in
-      "$root"/*) ;;
+      "$root_real"/*) ;;
       *) reasons="不在仓内（--evidence 须为仓内证据文件，随仓提交留痕）；" ;;
     esac
+    [ -L "$ev" ] && reasons="不在仓内（--evidence 须为仓内实体文件，不得符号链接）；"
     grep -q '环境指纹' "$ev" || reasons="${reasons}缺[环境指纹]；"
     grep -q '采样窗口' "$ev" || reasons="${reasons}缺[采样窗口]；"
     grep -q '样本数' "$ev" || reasons="${reasons}缺[样本数]；"

@@ -295,7 +295,7 @@ rr3_step_9a() {
     ga_dead_iface
     ga_ledger
   fi
-  rm -f "$ga_slots" "$ga_roles" "$ga_traits" "$ga_desc" "$ga_pins"
+  rm -f "$ga_slots" "$ga_roles" "$ga_traits" "$ga_desc" "$ga_pins" "$ga_status"
   if [ "$gate_a_fail" -ne 0 ]; then
     fail=1
   fi

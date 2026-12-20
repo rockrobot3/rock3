@@ -5,15 +5,15 @@
 # （trap 覆盖关系见 gd_tmp_files 注）。六个导出段与四段判据各自成函数，编排留在
 # rr3_step_10。
 
-# 临时目录与 trap：本两行 trap 是 ⑨-a trap（tmpout + ga 五文件）的超集，⑨-a 清单
+# 临时目录与 trap：本两行 trap 是 ⑨-a trap（tmpout + ga 六文件）的超集，⑨-a 清单
 # 必须原样保留在本行内——单独改 ⑨-a 或本步时两处同看。
 gd_tmp_files() {
   gd_dir="$(mktemp -d)" || { echo "ERROR: mktemp 失败。" >&2; exit 1; }
   gd_ops="$gd_dir/ops"; gd_pin="$gd_dir/pin"; gd_role="$gd_dir/role"; gd_dom="$gd_dir/dom"
   gd_axis="$gd_dir/axis"; gd_cov="$gd_dir/cov"; gd_cov_raw="$gd_dir/cov_raw"
   gd_sets="$gd_dir/sets"; gd_den="$gd_dir/den"; gd_diff="$gd_dir/diff"
-  trap 'rm -f "$tmpout" "$ga_slots" "$ga_roles" "$ga_traits" "$ga_desc" "$ga_pins"; rm -rf "$gd_dir"' EXIT
-  trap 'rm -f "$tmpout" "$ga_slots" "$ga_roles" "$ga_traits" "$ga_desc" "$ga_pins"; rm -rf "$gd_dir"; exit 130' INT TERM
+  trap 'rm -f "$tmpout" "$ga_slots" "$ga_roles" "$ga_traits" "$ga_desc" "$ga_pins" "$ga_status"; rm -rf "$gd_dir"' EXIT
+  trap 'rm -f "$tmpout" "$ga_slots" "$ga_roles" "$ga_traits" "$ga_desc" "$ga_pins" "$ga_status"; rm -rf "$gd_dir"; exit 130' INT TERM
 }
 
 # 分母五路导出。ops 路 = 件级 assemble.toml ＋ 组合件级 composite.toml（批N4 件五

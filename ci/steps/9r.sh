@@ -4,11 +4,15 @@
 
 rr3_step_9r() {
   gate_r_fail=0
+  local gr_rc=0
   gr_rs="$(grep -rnE '(^|[^A-Za-z_])(println|print)!\(' \
     rock3-modules/rr3-act/src rock3-modules/rr3-brain/src rock3-modules/rr3-connect/src \
     rock3-modules/rr3-interact/src rock3-modules/rr3-power/src rock3-modules/rr3-sense/src \
-    --include='*.rs' 2>/dev/null || true)"
-  if [ -n "$gr_rs" ]; then
+    --include='*.rs' 2>/dev/null)" || gr_rc=$?
+  if [ "$gr_rc" -gt 1 ]; then
+    gate_r_fail=1
+    printf 'FAIL  ⑨-r 模块生产码 stdout 扫描器执行失败（grep rc=%s，扫面不可用）——门禁失效，不放行\n' "$gr_rc"
+  elif [ -n "$gr_rs" ]; then
     gate_r_fail=1
     printf '%s\n' "$gr_rs"
     printf 'FAIL  ⑨-r 模块生产码 stdout 留痕命中（见上行号）——stdout 被 supervisor 接成 Stdio::null()，留痕按设计不可达：改 eprintln!（stderr 落 per-unit 日志 <socket>.log/<unit>.log，门 r 定形批N4 件八）\n'
@@ -37,3 +41,15 @@ rr3_step_9r() {
   #     运行时半边（非空差逐枚点名）住 rrd 自检 truth_set check 与 boot 记账
   #     fail-closed，本门只执法静态面——两半合成 ⑨-z 全貌。
 }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  td="$(mktemp -d)" || exit 1
+  if ( cd "$td" && fail=0 && rr3_step_9r >/dev/null 2>&1; [ "$fail" -eq 1 ] ); then
+    echo "PASS  ⑨-r 自检：扫描面缺目录（grep 错误）fail-closed 判红"
+    rm -rf "$td"
+    exit 0
+  fi
+  echo "FAIL  ⑨-r 自检：扫描面不可用被当零命中放行"
+  rm -rf "$td"
+  exit 1
+fi

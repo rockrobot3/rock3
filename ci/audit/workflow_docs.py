@@ -139,7 +139,13 @@ def doc_table_problems(root, wf_dir):
                 "不存在（过期行：删行或补文件，别让文档指着空气）"
             )
             continue
-        rows.setdefault(name, (i, m.group(2)))
+        if name in rows:
+            bad.append(
+                f"process/ci-workflows.md:{i} 行 `{name}` 重复登记"
+                "（同一 workflow 只许一行：重复行会掩盖过期 job 列表）"
+            )
+            continue
+        rows[name] = (i, m.group(2))
     for name in files:
         if name not in rows:
             bad.append(

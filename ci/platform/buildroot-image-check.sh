@@ -48,7 +48,10 @@ rr3_br_fsck() {
       tail -8 "/tmp/fsck-${f}.log"
       exit 1
     fi
-    got=$("${host}/sbin/dumpe2fs" -h "$img" 2>/dev/null | sed -n 's/^Filesystem volume name:[[:space:]]*//p')
+    got=$("${host}/sbin/dumpe2fs" -h "$img" 2>/dev/null | sed -n 's/^Filesystem volume name:[[:space:]]*//p') || {
+      echo "::error title=br-label::${f}.ext4 dumpe2fs 失败（标签无法读取，不放行）"
+      exit 1
+    }
     if [ "$got" != "$want" ]; then
       echo "::error title=br-label::${f}.ext4 标签 '$got' != '$want'（槽位标签漂移）"
       exit 1
@@ -61,9 +64,17 @@ rr3_br_fsck() {
 # lost+found。genimage 的 `empty = true` 一旦漏写/写错，会把整个 rootpath 灌进分区
 #（genimage.cfg 注释与 patches/README 第 8 条记录的病形），而标签与 e2fsck 仍全绿。
 rr3_br_empty_fs() {
-  local f extra
+  local f raw extra
   for f in data.ext4 rr_staging.ext4; do
-    extra=$("${host}/sbin/debugfs" -R "ls -l /" "${d}/${f}" 2>/dev/null \
+    raw=$("${host}/sbin/debugfs" -R "ls -l /" "${d}/${f}" 2>/dev/null) || {
+      echo "::error title=br-empty::${f} debugfs 读取根目录失败（空分区断言无法执行，不放行）"
+      exit 1
+    }
+    if [ -z "$raw" ]; then
+      echo "::error title=br-empty::${f} debugfs 根目录输出为空（空分区断言无法执行，不放行）"
+      exit 1
+    fi
+    extra=$(printf '%s\n' "$raw" \
       | awk '$1 ~ /^[0-9]+$/ { n = $NF; if (n != "." && n != ".." && n != "lost+found") print }' \
       | head -5)
     if [ -n "$extra" ]; then
@@ -302,4 +313,4 @@ rr3_br_getty
 rr3_br_fit
 # 出厂轨装载门真跑（批923 #20 用户态半边）：qemu-aarch64 按 S99rrd 同参真起
 # 一轮——正例 boot 序 6 项、负例坏接线档拒起；spawn 面边界归真板不冒领。
-bash ci/platform/buildroot-boot-check.sh "$1" "$2"
+bash ci/platform/buildroot-boot-check.sh "$d" "$host"

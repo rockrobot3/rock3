@@ -38,12 +38,22 @@ if ! command -v cargo-deny > /dev/null 2>&1; then
   exit 0
 fi
 
+roots="$(find rock3-base rock3-modules rock3-tools -name Cargo.toml \
+           -not -path "*/target/*" -not -path "rock3-base/runtime/*/Cargo.toml" | sort)" || {
+  echo "ERROR: 工程根枚举失败（find 非零退出）——门禁失效，不放行。" >&2
+  exit 1
+}
+if [ -z "$roots" ]; then
+  echo "ERROR: 工程根枚举为空——门禁失效，不放行。" >&2
+  exit 1
+fi
+
 fail=0
 count=0
 while IFS= read -r m; do
   d="${m%/Cargo.toml}"
   count=$((count + 1))
-  log="$(mktemp)"
+  log="$(mktemp)" || { echo "ERROR: mktemp 失败。" >&2; exit 1; }
   # --locked：审计的就是锁文件解析出的那棵树；锁与 manifest 漂移即红（先同步锁）。
   # 公共选项（--manifest-path / --locked / --config）必须放在子命令之前——放到
   # check 之后会被 clap 当未知参数拒掉，表现为"全部工程根瞬时失败"（首跑实证）。
@@ -62,8 +72,7 @@ while IFS= read -r m; do
     fail=1
   fi
   rm -f "$log"
-done < <(find rock3-base rock3-modules rock3-tools -name Cargo.toml \
-           -not -path "*/target/*" -not -path "rock3-base/runtime/*/Cargo.toml" | sort)
+done <<< "$roots"
 
 if [ "$fail" -ne 0 ]; then
   echo "供应链审计存在失败项（策略见 .cargo/deny.toml：许可证入册改 allow，公告无例外）"

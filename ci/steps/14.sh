@@ -46,6 +46,11 @@ gs_measure() {
     return 1
   fi
   gs_end=$(awk -v s="$gs_start" 'NR>=s && /^}/ {print NR; exit}' "$gs_file")
+  if [ -z "$gs_end" ] || [ "$gs_end" -lt "$gs_start" ]; then
+    printf 'FAIL  ⑭ 基线锚函数体未闭合: %s 起于 %s 行但找不到行首 "}" 收尾（解析失败，不放行）\n' "$gs_fn" "$gs_start"
+    gs_fail=1
+    return 1
+  fi
   gs_fn_lines=$((gs_end - gs_start + 1))
   gs_reads=$(awk -v s="$gs_start" -v e="$gs_end" \
     'NR>=s && NR<=e && /read_to_string/' "$gs_file" | wc -l | tr -d ' ')
@@ -88,3 +93,17 @@ rr3_step_14() {
     fail=1
   fi
 }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  td="$(mktemp -d)" || exit 1
+  printf 'pub fn rr3_boot_with_probe(\n    x: u8,\n' > "$td/profile.rs"
+  if ( prof_src="$td/profile.rs" gs_base="$td/base" gs_fail=0 \
+       && ! gs_measure >/dev/null 2>&1 && [ "$gs_fail" -eq 1 ] ); then
+    echo "PASS  ⑭ 自检：锚函数体未闭合 fail-closed 判红（不产生负行数假绿）"
+    rm -rf "$td"
+    exit 0
+  fi
+  echo "FAIL  ⑭ 自检：锚函数体未闭合未判红"
+  rm -rf "$td"
+  exit 1
+fi

@@ -7,10 +7,18 @@
 # Windows 红 crate 基线：target 未装即 fail-closed；装了就跑 cross check 取红 crate 数。
 gy_windows() {
   if rustup target list --installed 2>/dev/null | grep -q '^x86_64-pc-windows-msvc$'; then
+    gy_rc=0
+    cargo check --locked --manifest-path rock3-base/runtime/Cargo.toml \
+      --target x86_64-pc-windows-msvc --keep-going >"$gy_log" 2>&1 || gy_rc=$?
     gy_red=0
-    if ! cargo check --locked --manifest-path rock3-base/runtime/Cargo.toml \
-           --target x86_64-pc-windows-msvc --keep-going >"$gy_log" 2>&1; then
+    if [ "$gy_rc" -ne 0 ]; then
       gy_red="$(grep -oE 'could not compile `[a-z0-9_-]+`' "$gy_log" | sort -u | wc -l | tr -d ' ')"
+      if [ "$gy_red" -eq 0 ]; then
+        printf 'FAIL  ⑨-y Windows cargo check 非零退出（rc=%s）但输出无 "could not compile" 归因（工具链/网络/配置级失败，非已知红 crate）——fail-closed，不放行\n' "$gy_rc"
+        tail -5 "$gy_log"
+        gate_y_fail=1
+        return
+      fi
     fi
     gy_b="$(grep -vE '^[[:space:]]*(#|$)' ci/baseline/gate-win-baseline.txt 2>/dev/null | sed -n '1p' | tr -d '[:space:]')"
     case "$gy_b" in
@@ -138,6 +146,30 @@ gy_selftest() {
     echo "PASS  ⑨-y 自检：合法构造放行"
   else
     echo "FAIL  ⑨-y 自检：合法构造被误伤"
+    ok=1
+  fi
+  local bd="$td/win" b="$td/bin"
+  mkdir -p "$bd/ci/baseline" "$b"
+  printf '0\n' > "$bd/ci/baseline/gate-win-baseline.txt"
+  printf '#!/usr/bin/env bash\necho x86_64-pc-windows-msvc\n' > "$b/rustup"
+  printf '#!/usr/bin/env bash\necho "error: failed to get foo as a dependency"\nexit 101\n' > "$b/cargo"
+  chmod +x "$b/rustup" "$b/cargo"
+  if ( cd "$bd" && PATH="$b:$PATH" gy_log="$td/w.log" gate_y_fail=0 fail=0 \
+       && gy_windows >/dev/null && [ "$gate_y_fail" -eq 1 ] ); then
+    echo "PASS  ⑨-y 自检：cargo 非编译错误失败 fail-closed（红 crate 0 不放行）"
+  else
+    echo "FAIL  ⑨-y 自检：cargo 非编译错误失败被当 0 红放行"
+    ok=1
+  fi
+  printf '1\n' > "$bd/ci/baseline/gate-win-baseline.txt"
+  printf '%s\n' '#!/usr/bin/env bash' \
+    "echo 'error: could not compile \`foo\` (lib) due to 1 previous error'" \
+    'exit 101' > "$b/cargo"
+  if ( cd "$bd" && PATH="$b:$PATH" gy_log="$td/w.log" gate_y_fail=0 fail=0 \
+       && gy_windows >/dev/null && [ "$gate_y_fail" -eq 0 ] && [ "$gy_red" -eq 1 ] ); then
+    echo "PASS  ⑨-y 自检：已知红 crate 在基线内放行"
+  else
+    echo "FAIL  ⑨-y 自检：已知红 crate 在基线内被误伤"
     ok=1
   fi
   rm -rf "$td"

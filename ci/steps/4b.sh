@@ -3,11 +3,17 @@
 # 由 check.sh 在启动段 source；函数读写入口的全局 fail via run。
 
 rr3_step_4b() {
+  local found=0
   while IFS= read -r -d '' manifest; do
+    found=1
     run sh -c "cargo clippy --locked -q --all-targets --manifest-path '$manifest' -- -D warnings"
   done < <(find rock3-modules rock3-tools rock3-base/ota -name Cargo.toml -not -path "*/target/*" \
                       -not -path "rock3-base/runtime/*" -not -path "rock3-tools/firmware/esp32-uart-echo/*" \
                       -not -path "rock3-tools/firmware/espidf-std-hello/*" -not -path "rock3-tools/firmware/espidf-sentinel/*" \
                       -not -path "rock3-tools/firmware/esp32-periph-base/*" \
                       -print0 | sort -z)
+  if [ "$found" -ne 1 ]; then
+    printf 'FAIL  ④b 独立工程枚举打空（find 无 Cargo.toml）——门禁失效，不放行\n'
+    fail=1
+  fi
 }

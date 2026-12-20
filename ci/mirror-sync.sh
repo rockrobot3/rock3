@@ -35,30 +35,45 @@ repos=(
 push_repo() { # 仓 分支
   local repo=$1 branch=$2
   local remote="https://github.com/rockrobot3/${repo}.git"
-  local workdir="$root" head_local head_remote
-  [ "$repo" != "rock3" ] && workdir="$root/$repo"
-  head_local="$(git -C "$workdir" rev-parse "$branch" 2>/dev/null || true)"
+  local workdir="$root" head_local head_remote ls_out ls_rc=0 push_rc=0
+  [ "$repo" != "rock3" ] && workdir="$root/${repo}"
+  if ! git -C "$workdir" rev-parse --git-dir >/dev/null 2>&1; then
+    echo "FAIL  ${repo}：${workdir} 不是 git 工作树（无法比对本地分支）" >&2
+    return 1
+  fi
+  head_local="$(git -C "$workdir" rev-parse --verify --quiet "refs/heads/${branch}" 2>/dev/null)" || head_local=""
   if [ -z "$head_local" ]; then
     echo "SKIP  ${repo}：本地分支 ${branch} 不存在"
     return 0
   fi
-  head_remote="$(git ls-remote "$remote" "refs/heads/$branch" 2>/dev/null | cut -f1 || true)"
+  ls_out="$(git ls-remote "$remote" "refs/heads/${branch}" 2>/dev/null)" || ls_rc=$?
+  if [ "$ls_rc" -ne 0 ]; then
+    echo "FAIL  ${repo}：git ls-remote 失败（rc=${ls_rc}，网络或凭据不可用），无法判定镜像状态" >&2
+    return 1
+  fi
+  head_remote="$(printf '%s\n' "$ls_out" | cut -f1)"
   if [ "$head_remote" = "$head_local" ]; then
     echo "SKIP  ${repo}@${branch}：镜像已是最新（${head_local}）"
     return 0
   fi
   if [ -n "$token_file" ] && [ -f "$token_file" ]; then
     git -C "$workdir" push "https://x-access-token:$(cat "$token_file")@github.com/rockrobot3/${repo}.git" \
-      "$head_local:refs/heads/$branch" --force-with-lease="refs/heads/$branch:${head_remote:-}" 2>&1 | sed "s|x-access-token:[^@]*|x-access-token:***|g"
+      "${head_local}:refs/heads/${branch}" --force-with-lease="refs/heads/${branch}:${head_remote:-}" 2>&1 \
+      | sed "s|x-access-token:[^@]*|x-access-token:***|g" || push_rc=$?
   else
-    git -C "$workdir" push "$remote" "$head_local:refs/heads/$branch" \
-      --force-with-lease="refs/heads/$branch:${head_remote:-}" 2>&1 | sed 's|//[^@]*@|//***@|g'
+    git -C "$workdir" push "$remote" "${head_local}:refs/heads/${branch}" \
+      --force-with-lease="refs/heads/${branch}:${head_remote:-}" 2>&1 \
+      | sed 's|//[^@]*@|//***@|g' || push_rc=$?
   fi
-  echo "PUSH  $repo@$branch → $head_local"
+  if [ "$push_rc" -ne 0 ]; then
+    echo "FAIL  ${repo}@${branch}：推送失败（rc=${push_rc}，未更新镜像）" >&2
+    return 1
+  fi
+  echo "PUSH  ${repo}@${branch} → ${head_local}"
 }
 
 rc=0
 for entry in "${repos[@]}"; do
-  push_repo $entry || rc=1
+  push_repo "${entry%% *}" "${entry#* }" || rc=1
 done
 exit $rc

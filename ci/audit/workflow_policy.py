@@ -48,7 +48,6 @@ from workflow_common import (
     has_key,
     jobs_of,
     live_needle,
-    step_block,
     top_block,
     trigger_block,
 )
@@ -62,7 +61,6 @@ from workflow_catalog import (
 )
 
 USES = re.compile(r"^\s*-?\s*uses:\s*(\S+)")
-STEP_USES = re.compile(r"^\s*-\s*uses:\s*(\S+)")
 USES_ANY = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)")
 STEP_HEAD = re.compile(r"^\s*- ")
 UPLOAD = "actions/upload-artifact"
@@ -189,12 +187,13 @@ def step_problems(rel, jobs):
     bad = []
     for name, block in jobs:
         for i, line in enumerate(block):
-            m = STEP_USES.match(line)
+            m = USES_ANY.match(line)
             if not m:
                 continue
             ref = m.group(1)
+            sb = _step_at(block, i)
             if ref.startswith("dtolnay/rust-toolchain") and not has_key(
-                step_block(block, i), "toolchain", TOOLCHAIN
+                sb, "toolchain", TOOLCHAIN
             ):
                 bad.append(f"{rel} job {name} 工具链未显式钉 {TOOLCHAIN}（with.toolchain 缺失或漂移）")
             if "rust-cache" in ref and ref != CACHE_ACTION:
@@ -204,7 +203,6 @@ def step_problems(rel, jobs):
                 )
             if ref != CACHE_ACTION:
                 continue
-            sb = step_block(block, i)
             if not has_key(sb, "workspaces"):
                 bad.append(f"{rel} job {name} rust-cache 缺 workspaces（扫仓库根=空转）")
             if name in CACHE_ALL_JOBS and not has_key(sb, "all-crates", "true"):

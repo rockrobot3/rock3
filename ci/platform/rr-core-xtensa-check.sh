@@ -46,15 +46,25 @@ fail=0
 # ② 机制核 tripwire：不得假设全局分配器（裁定 3——内存策略是平台四类供给之一，机制核
 #    不得自设 #[global_allocator]）；不得 extern crate std（no_std 面失真、对拍不成立）。
 tripwire=0
-while IFS= read -r hit; do
-  printf 'FAIL  机制核 tripwire 命中: %s\n' "$hit"
-  tripwire=1
-done < <(grep -RnE 'global_allocator|extern crate std' rr-mech/src rr-core/src rr-hal-api/src --include='*.rs')
-if [ "$tripwire" -eq 0 ]; then
-  echo "PASS  机制核 tripwire：无全局分配器假设、无 std 逃逸（裁定 3/5 静态面）"
-else
+tw_out="$(mktemp)" || { echo "ERROR: mktemp 失败，无法捕获 tripwire 扫描输出。" >&2; exit 1; }
+tw_rc=0
+grep -RnE 'global_allocator|extern crate std' rr-mech/src rr-core/src rr-hal-api/src \
+  --include='*.rs' > "$tw_out" 2>/dev/null || tw_rc=$?
+if [ "$tw_rc" -gt 1 ]; then
+  echo "FAIL  机制核 tripwire 扫描器执行失败（grep rc=${tw_rc}，扫面不可用）——门禁失效，不放行" >&2
   fail=1
+else
+  while IFS= read -r hit; do
+    printf 'FAIL  机制核 tripwire 命中: %s\n' "$hit"
+    tripwire=1
+  done < "$tw_out"
+  if [ "$tripwire" -eq 0 ]; then
+    echo "PASS  机制核 tripwire：无全局分配器假设、无 std 逃逸（裁定 3/5 静态面）"
+  else
+    fail=1
+  fi
 fi
+rm -f "$tw_out"
 
 # ③ 裸机面对拍：xtensa-esp32-none-elf 编译 = 无 OS 启动形态点验；rr-ipc golden 头
 #    const 断言随依赖链在该目标编译期重求值 = xtensa 编译期 golden 对拍（0.0.7 第④路机制）。

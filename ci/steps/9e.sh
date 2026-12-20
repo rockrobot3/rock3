@@ -4,7 +4,7 @@
 # 由 check.sh 在启动段 source；函数读写入口的全局 fail。
 
 rr3_step_9e() {
-  local self
+  local self grc=0
   self="$(basename "${BASH_SOURCE[0]}")"
   travel_hits="$(mktemp)" || { echo "ERROR: mktemp 失败。" >&2; exit 1; }
   # 扫描面 = 仓内跟踪文件（git grep）：未跟踪的本地草稿/历史档案不属仓面。
@@ -17,8 +17,11 @@ rr3_step_9e() {
   git grep -n -I --recurse-submodules \
        -e 'angle_limit_deg' -e 'AXIS_CENTER_DEG' -e 'PAN_LIMIT_DEG' -e 'TILT_LIMIT_DEG' \
        -- . ':(exclude)docs' ':(exclude)rock3-docs' ':(exclude)target' ':(exclude).embuild' \
-       ":(exclude)ci/steps/${self}" > "$travel_hits" 2>/dev/null || true
-  if [ -s "$travel_hits" ]; then
+       ":(exclude)ci/steps/${self}" > "$travel_hits" 2>/dev/null || grc=$?
+  if [ "$grc" -gt 1 ]; then
+    printf 'FAIL  ⑨-e git grep 执行失败（rc=%s，扫描面不可用）——门禁失效，不放行\n' "$grc"
+    fail=1
+  elif [ -s "$travel_hits" ]; then
     cat "$travel_hits"
     printf 'FAIL  ⑨-e 行程字面零命中被击穿（见上行号）——行程唯一真值点 = rock3-hardware/machines/axis/esp32-mini-*.toml 的 center/lo/hi，出现即读者回流：撤字面量改引注入/生成表\n'
     fail=1
@@ -27,3 +30,15 @@ rr3_step_9e() {
   fi
   rm -f "$travel_hits"
 }
+
+if [ "${BASH_SOURCE[0]}" = "$0" ] && [ "${1:-}" = "--self-test" ]; then
+  td="$(mktemp -d)" || exit 1
+  if ( cd "$td" && fail=0 && rr3_step_9e >/dev/null 2>&1; [ "$fail" -eq 1 ] ); then
+    echo "PASS  ⑨-e 自检：git grep 不可用（非 git 目录）fail-closed 判红"
+    rm -rf "$td"
+    exit 0
+  fi
+  echo "FAIL  ⑨-e 自检：git grep 不可用被当零命中放行"
+  rm -rf "$td"
+  exit 1
+fi

@@ -131,15 +131,17 @@ rr3_leaf_spdx_scan() {
 }
 
 # shell 变量展开后紧跟非 ASCII 的扫描（bash 3.2 把 $var 后紧跟的多字节字符并入
-# 变量名，展开即 unbound）。逐文件走 awk，保持与旧骨架同一判据、同一取前 5 条。
+# 变量名，展开即 unbound）。判据单点复用伞仓 ⑬ 的 hyg_var_scan_file（同行多变量 /
+# 单引号 / 行内注释口径同一），只换枚举面为叶仓追踪面、取前 5 条。
 rr3_leaf_var_scan() {
+  local scanner="$RR3_LEAF_LIB_DIR/../steps/13.sh"
+  if [ ! -f "$scanner" ]; then
+    printf '（⑬ 判据单点缺失：%s，展开截断门无法执行）\n' "$scanner"
+    return 1
+  fi
+  . "$scanner"
   git -C "$root" -c core.quotepath=false ls-files '*.sh' | while IFS= read -r f; do
-    LC_ALL=C awk -v F="$f" '
-      { line=$0; sub(/^[ \t]+/,"",line); if (line ~ /^#/) next }
-      match($0, /\$[A-Za-z_][A-Za-z0-9_]*/) {
-        nxt = substr($0, RSTART+RLENGTH, 1);
-        if (nxt != "" && nxt !~ /^[ -~]$/) print F ": " $0;
-      }' "$root/$f" 2>/dev/null
+    ( cd "$root" && hyg_var_scan_file "$f" )
   done | head -5
 }
 
@@ -214,7 +216,7 @@ rr3_leaf_module() {
 
 # 自检（S22-4）：grep 出错不得当 PASS；/home/<user>/ 合成夹具必须命中。
 rr3_leaf_selftest() {
-  local td ok=0 plain repo clean
+  local td ok=0 plain repo clean vs
   td="$(mktemp -d)" || return 1
   plain="$td/plain"; repo="$td/repo"; clean="$td/clean"
   mkdir -p "$plain" "$repo" "$clean"
@@ -238,6 +240,16 @@ rr3_leaf_selftest() {
     echo "PASS  leaf_common 自检：干净仓不误报"
   else
     echo "FAIL  leaf_common 自检：干净仓误报"
+    ok=1
+  fi
+  vs="$td/vscan"
+  mkdir -p "$vs"
+  git -C "$vs" init -q && printf 'echo "$ok" "$v中"\n' > "$vs/a.sh" \
+    && git -C "$vs" add -A >/dev/null 2>&1
+  if ( root="$vs"; out="$(rr3_leaf_var_scan)"; [ -n "$out" ] ); then
+    echo "PASS  leaf_common 自检：同行多变量展开截断被扫出"
+  else
+    echo "FAIL  leaf_common 自检：同行多变量展开截断漏判"
     ok=1
   fi
   rm -rf "$td"

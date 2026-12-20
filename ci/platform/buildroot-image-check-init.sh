@@ -50,25 +50,26 @@ rr3_br_s99() {
 }
 
 rr3_br_s99_syntax() { # 语法门相位（批1032 拆相位）：<S99rrd 内容>——宿主 sh -n + 目标根 ash 复判
-  local s99=$1 tmp_s99
+  local s99=$1 tmp_s99 err
   tmp_s99=$(mktemp "${TMPDIR:-/tmp}/rr3-s99.XXXXXX")
+  err="${tmp_s99}.err"
   printf '%s\n' "$s99" >"$tmp_s99"
-  if ! sh -n "$tmp_s99" 2>/tmp/rr3-s99-syntax.log; then
+  if ! sh -n "$tmp_s99" 2>"$err"; then
     echo "::error title=br-s99rrd::/etc/init.d/S99rrd 语法不过 sh -n（BusyBox ash 启动即拒）"
-    head -5 /tmp/rr3-s99-syntax.log
-    rm -f "$tmp_s99"
+    head -5 "$err"
+    rm -f "$tmp_s99" "$err"
     exit 1
   fi
   echo "PASS  S99rrd 过宿主 sh -n（POSIX 语法）"
   rr3_br_s99_ash "$tmp_s99"
-  rm -f "$tmp_s99"
+  rm -f "$tmp_s99" "$err"
 }
 
 # 目标解释器语法门（批364）：真正解释 S99rrd 的是板上 BusyBox ash，不是宿主 sh。
 # 判据 = 用镜像同源目标根的 busybox 在 qemu-aarch64 下 `ash -n`；qemu/busybox 缺位
 # 即红（不吃"跳过"当通过——那会把解释器差异留在真板首启）。
 rr3_br_s99_ash() {
-  local target bb label="${2:-S99rrd}"
+  local target bb label="${2:-S99rrd}" err
   target="$(cd "${d}/.." && pwd)/target"
   bb="${target}/bin/busybox"
   if ! command -v qemu-aarch64-static >/dev/null 2>&1; then
@@ -79,11 +80,17 @@ rr3_br_s99_ash() {
     echo "::error title=br-tool::目标根缺 ${bb}（无法用板上解释器判 ${label}）"
     exit 1
   fi
-  if ! qemu-aarch64-static -L "$target" "$bb" ash -n "$1" 2>/tmp/rr3-s99-ash.log; then
+  err="$(mktemp "${TMPDIR:-/tmp}/rr3-ash.XXXXXX")" || {
+    echo "::error title=br-tool::mktemp 失败（目标 busybox 语法门无法收口）"
+    exit 1
+  }
+  if ! qemu-aarch64-static -L "$target" "$bb" ash -n "$1" 2>"$err"; then
     echo "::error title=br-s99rrd::${label} 不过目标 BusyBox ash -n（板上 ash 启动即拒）"
-    head -5 /tmp/rr3-s99-ash.log
+    head -5 "$err"
+    rm -f "$err"
     exit 1
   fi
+  rm -f "$err"
   echo "PASS  ${label} 过目标 BusyBox ash -n（与板上同解释器）"
 }
 
@@ -109,29 +116,29 @@ rr3_br_supervise() {
   tmp_st="$tmp_dir/rrd-supervise-selftest.sh"
   printf '%s\n' "$sv" >"$tmp_sv"
   printf '%s\n' "$st" >"$tmp_st"
-  if ! sh -n "$tmp_sv" 2>/tmp/rr3-sv-syntax.log; then
+  if ! sh -n "$tmp_sv" 2>"$tmp_dir/sv-syntax.log"; then
     echo "::error title=br-supervise::rrd-supervise 语法不过 sh -n"
-    head -5 /tmp/rr3-sv-syntax.log
+    head -5 "$tmp_dir/sv-syntax.log"
     rm -rf "$tmp_dir"
     exit 1
   fi
-  if ! sh -n "$tmp_st" 2>/tmp/rr3-sv-st-syntax.log; then
+  if ! sh -n "$tmp_st" 2>"$tmp_dir/st-syntax.log"; then
     echo "::error title=br-supervise::rrd-supervise-selftest 语法不过 sh -n"
-    head -5 /tmp/rr3-sv-st-syntax.log
+    head -5 "$tmp_dir/st-syntax.log"
     rm -rf "$tmp_dir"
     exit 1
   fi
   rr3_br_s99_ash "$tmp_sv" rrd-supervise
   rr3_br_s99_ash "$tmp_st" selftest
-  if ! sh "$tmp_sv" --self-test >/tmp/rr3-sv-selftest.log 2>&1; then
+  if ! sh "$tmp_sv" --self-test >"$tmp_dir/selftest.log" 2>&1; then
     echo "::error title=br-supervise-selftest::rrd-supervise 宿主自检失败（重启/退出策略漂移）"
     # 逐行压注解：job 日志要鉴权，自检输出是唯一匿名可读的归因面（批475）。
     while IFS= read -r line; do
       [ -n "$line" ] && printf '::error title=br-supervise-selftest::%s\n' "${line:0:900}"
-    done < <(head -8 /tmp/rr3-sv-selftest.log)
+    done < <(head -8 "$tmp_dir/selftest.log")
     rm -rf "$tmp_dir"
     exit 1
   fi
-  sed -n 's/^PASS  /PASS  /p' /tmp/rr3-sv-selftest.log
+  sed -n 's/^PASS  /PASS  /p' "$tmp_dir/selftest.log"
   rm -rf "$tmp_dir"
 }

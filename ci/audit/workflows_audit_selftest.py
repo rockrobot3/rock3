@@ -5,8 +5,13 @@
 
 import pathlib
 
+import tempfile
+
 import windows_scope
+from workflow_catalog import TOOLCHAIN
+from workflow_docs import doc_table_problems
 from workflow_filter import filter_cases
+from workflow_policy import step_problems
 from workflow_rules import audit
 from workflows_audit_act import _action_cases, _id_cases
 from workflows_audit_cases import (
@@ -43,10 +48,59 @@ from workflows_audit_fixtures import (
 )
 
 
+def _named_step_cases():
+    """`- name:` 后另起 `uses:` 的步骤写法不得逃逸工具链钉版与缓存参数判据。"""
+    rel = pathlib.Path("x.yml")
+    bad_block = [
+        "    steps:",
+        "      - name: tc",
+        "        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+        "      - name: cache",
+        "        uses: ./.github/actions/rust-cache",
+    ]
+    bad = step_problems(rel, [("a", bad_block)])
+    good_block = [
+        "    steps:",
+        "      - name: tc",
+        "        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+        "        with:",
+        f'          toolchain: "{TOOLCHAIN}"',
+        "      - name: cache",
+        "        uses: ./.github/actions/rust-cache",
+        "        with:",
+        "          workspaces: rock3-base/runtime",
+    ]
+    return [
+        ("命名步内 uses 逃逸工具链钉版被抓", any("工具链未显式钉" in b for b in bad)),
+        ("命名步内 uses 逃逸缓存参数被抓", any("缺 workspaces" in b for b in bad)),
+        ("命名步内 uses 合规零误报", not step_problems(rel, [("a", good_block)])),
+    ]
+
+
+def _doc_dup_cases():
+    """文档作业表同一 workflow 重复登记必须点名（重复行会掩盖过期 job 列表）。"""
+    with tempfile.TemporaryDirectory() as td:
+        root = pathlib.Path(td)
+        wf = root / ".github" / "workflows"
+        wf.mkdir(parents=True)
+        (wf / "gate.yml").write_text(
+            "name: g\non:\n  push:\n    branches: [main]\n"
+            "concurrency:\n  group: g\njobs:\n"
+            "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
+            "    steps:\n      - run: echo hi\n",
+            encoding="utf-8",
+        )
+        doc = root / "rock3-docs" / "docs-closed" / "process"
+        doc.mkdir(parents=True)
+        (doc / "ci-workflows.md").write_text(
+            "| `gate.yml` | a | y |\n| `gate.yml` | ghost | y |\n", encoding="utf-8"
+        )
+        bad = doc_table_problems(root, wf)
+    return [("文档作业表重复行被抓", any("重复登记" in b for b in bad))]
+
+
 def self_test():
     """建临时夹具跑 audit 并逐条打印断言结果（条数以输出为准）。"""
-    import tempfile
-
     with tempfile.TemporaryDirectory() as td:
         root = pathlib.Path(td)
         wf = root / ".github" / "workflows"
@@ -107,6 +161,8 @@ def self_test():
     cases += _s30_cases()
     cases += _s32_cases()
     cases += _s34_cases()
+    cases += _named_step_cases()
+    cases += _doc_dup_cases()
     for name, ok in cases:
         print(("PASS  " if ok else "FAIL  ") + name)
     return 0 if all(ok for _, ok in cases) else 1

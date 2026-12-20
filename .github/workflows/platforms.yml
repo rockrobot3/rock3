@@ -549,7 +549,7 @@ jobs:
           echo "c4fcfa32ddc3155608f003a230e6f3c184eff9641ec9cfa8eb54f1b515d403e7  $d/espflash.zip" \
             | sha256sum -c -
           unzip -o -q "$d/espflash.zip" -d "$d"
-          install -m 0755 "$d/espflash" /usr/local/bin/espflash
+          sudo install -m 0755 "$d/espflash" /usr/local/bin/espflash
           espflash --version
       # 两芯片共有的外设底座门：脚本名按芯片命名（esp32-/esp32s3- 前缀），直接拼名。
       - uses: ./.github/actions/guarded-run

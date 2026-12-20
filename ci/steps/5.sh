@@ -38,14 +38,21 @@ rr3_link_closed_skip() { # <链接目标>
 
 # 空文档 + 相对断链：每个追踪 md 的 `](目标)` 逐个按所在目录解析，排除外链与锚点。
 docs_links() {
-  local list="$1" bad="$2" f d l
+  local list="$1" bad="$2" f d l links lrc
   while IFS= read -r f; do
     [ -s "$f" ] || printf '空文档  %s\n' "$f" >> "$bad"
     d="$(dirname "$f")"
+    lrc=0
+    links="$(doc_link_targets "$f")" || lrc=$?
+    if [ "$lrc" -ne 0 ]; then
+      printf '链接扫描失败  %s\n' "$f" >> "$bad"
+      continue
+    fi
     while IFS= read -r l; do
+      [ -n "$l" ] || continue
       [ -e "$d/$l" ] || rr3_link_closed_skip "$l" \
         || printf '断链    %s -> %s\n' "$f" "$l" >> "$bad"
-    done < <(doc_link_targets "$f")
+    done <<< "$links"
   done < "$list"
 }
 
@@ -53,11 +60,18 @@ docs_links() {
 # 本索引住在 rock3-docs/ 下，链接里的 `../` 只可能出现在开头，故一次折叠即够。
 # 闭源叶 docs-closed/ 的内部 README 由闭源叶自身维护导航，不进公开根索引的覆盖面。
 docs_nav() {
-  local list="$1" bad="$2" nav f l
+  local list="$1" bad="$2" nav f l links lrc=0
   nav="$(mktemp)" || return 1
+  links="$(doc_link_targets rock3-docs/README.md)" || lrc=$?
+  if [ "$lrc" -ne 0 ]; then
+    printf 'FAIL  ⑤ 导航链接读取失败（rock3-docs/README.md 剥码失败，门禁失效，不放行）\n'
+    rm -f "$nav"
+    return 1
+  fi
   while IFS= read -r l; do
+    [ -n "$l" ] || continue
     printf '%s\n' "rock3-docs/$l" | sed 's#^rock3-docs/\./##; s#^rock3-docs/\.\./##' >> "$nav"
-  done < <(doc_link_targets rock3-docs/README.md)
+  done <<< "$links"
   if [ ! -s "$nav" ]; then
     printf 'FAIL  ⑤ 导航链接列表打空（rock3-docs/README.md 读不到链接属门禁失效，不放行）\n'
     rm -f "$nav"
@@ -119,7 +133,8 @@ check_docs() {
     printf 'FAIL  ⑤ 文档枚举器缺位（%s，门禁失效，不放行）\n' "$py"
     return 1
   fi
-  list="$(mktemp)" || return 1; bad="$(mktemp)" || return 1
+  list="$(mktemp)" || return 1
+  bad="$(mktemp)" || { rm -f "$list"; return 1; }
   # 批1111：枚举走 `workspace_files`（伞仓 + 已拆叶子 + 嵌套叶子）。原 `git ls-files`
   # 只看得见**伞仓索引**——结构迁移后工作区 229 份 md 里只有 3 份进扫面，空文档/断链/
   # 导航三条判据对叶仓文档实际全空转（2026-12-16 实测：扫面 3 份、真实 229 份）。

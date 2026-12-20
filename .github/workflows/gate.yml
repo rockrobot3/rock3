@@ -362,9 +362,12 @@ jobs:
       - name: 发布面齐套巡检自检（全齐/缺层/缺架构/缺引导/证明面不足/非 semver 六例）
         timeout-minutes: 3
         run: |
-          if ! out="$(timeout 120 bash ci/lib/release-verify.sh --self-test 2>&1)"; then
-            rc=$?
-            [ "$rc" = 124 ] && printf '%s\n' "TIMEOUT  release-verify 自检 120s 未出结果（判据挂死），按红收口" >&2
+          rc=0
+          out="$(timeout 120 bash ci/lib/release-verify.sh --self-test 2>&1)" || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            if [ "$rc" = 124 ]; then
+              printf '%s\n' "TIMEOUT  release-verify 自检 120s 未出结果（判据挂死），按红收口" >&2
+            fi
             printf '%s\n' "$out" | tail -5
             echo "::error title=release-verify-selftest::自检非 0（rc=${rc}）——判据漂移或挂死，见上行"
             exit 1

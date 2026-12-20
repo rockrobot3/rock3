@@ -127,7 +127,7 @@ rr3_bc_positive() {
 # 必须拒（拒绝 boot 点名）且 rrd 以非 0 退出——fail-closed 的出厂轨实证。
 # 写坏只落在 shadow root 副本，镜像字节不动。
 rr3_bc_negative() {
-  local root sock log rc=0
+  local root sock log rc=0 i
   root=$(mktemp -d "${TMPDIR:-/tmp}/rr3-boot-neg.XXXXXX")
   sock="$root/run/x.sock"
   log="$root/console.log"
@@ -144,8 +144,20 @@ rr3_bc_negative() {
     return 1
   }
   rr3_bc_run "$root" "$sock" "$log"
-  kill -0 "${BC_PID:-0}" 2>/dev/null && rr3_bc_kill
-  wait "${BC_PID:-0}" 2>/dev/null || rc=$?
+  if kill -0 "${BC_PID:-0}" 2>/dev/null; then
+    for i in $(seq 1 20); do
+      kill -0 "$BC_PID" 2>/dev/null || break
+      sleep 0.1
+    done
+  fi
+  if kill -0 "${BC_PID:-0}" 2>/dev/null; then
+    echo "::warning title=br-boot::负例进程在拒绝启动后 2s 未自行退出，强杀（不冒充 fail-closed 退出码）"
+    rr3_bc_kill
+    rc=0
+  else
+    wait "${BC_PID:-0}" 2>/dev/null || rc=$?
+    BC_PID=""
+  fi
   if grep -q '拒绝启动' "$log" "$root/$(rr3_bc_sink "$sock")" 2>/dev/null \
     && [ "${rc:-1}" -ne 0 ]; then
     echo "PASS  负例：坏接线档装载门拒起（拒绝启动点名，退出码非 0）"
