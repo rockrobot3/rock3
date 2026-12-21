@@ -83,6 +83,29 @@ try:
     for row in index.get("axis", []):
         if row.get("machine") and row["machine"] not in machines:
             bad.append(f"axis/{row.get('name')}: machine={row['machine']!r} 未在 [[machine]] 登记")
+    for row in index.get("interconnect", []):
+        if row.get("machine") and row["machine"] not in machines:
+            bad.append(f"interconnect/{row.get('name')}: machine={row['machine']!r} 未在 [[machine]] 登记")
+        path = row.get("file")
+        if not path or not (root / path).is_file():
+            continue
+        try:
+            data = tomllib.loads((root / path).read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            bad.append(f"interconnect/{row.get('name')}: {path} 解析失败: {exc}")
+            continue
+        if data.get("name") != row.get("name"):
+            bad.append(f"interconnect/{row.get('name')}: 文件 name={data.get('name')!r} 与索引名不一致")
+        if data.get("machine") != row.get("machine"):
+            bad.append(
+                f"interconnect/{row.get('name')}: 文件 machine={data.get('machine')!r} "
+                f"与索引 {row.get('machine')!r} 不一致"
+            )
+        for end in ("a", "b"):
+            if data.get(end) not in boards:
+                bad.append(f"interconnect/{row.get('name')}: {end}={data.get(end)!r} 未在 [[board]] 登记")
+        if not data.get("conductor"):
+            bad.append(f"interconnect/{row.get('name')}: 缺 [[conductor]] 线组")
 
     # 部署链反向核（批1185）：上面全是"引用方指得着吗"（正向）——板引 soc、机引板、
     # 线束引机。反向那半边此前无人判：一张芯片表登记了却没有任何板用它，等于"这颗
