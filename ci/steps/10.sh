@@ -210,7 +210,7 @@ gd_cov_verdict() {
 
 # 基线双行判据（fail-closed）：行 1 = 红账上限，行 2 = 分母下限（I-19 判据字面）。
 gd_baseline() {
-  local gd_base gd_b1 gd_b2
+  local gd_base gd_b1 gd_b2 gd_bad=0
   gd_base="ci/baseline/gate-d-baseline.txt"
   if [ ! -r "$gd_base" ]; then
     printf 'FAIL  ⑩ 基线文件不可读: %s（裁定配套(c) fail-closed——低水位基线缺位即红，不放行）\n' "$gd_base"
@@ -218,36 +218,35 @@ gd_baseline() {
   else
     gd_b1="$(grep -vE '^[[:space:]]*(#|$)' "$gd_base" | sed -n '1p' | tr -d '[:space:]')"
     gd_b2="$(grep -vE '^[[:space:]]*(#|$)' "$gd_base" | sed -n '2p' | tr -d '[:space:]')"
-    case "$gd_b1$gd_b2" in
-      ''|*[!0-9]*)
-        printf 'FAIL  ⑩ 基线文件形状坏: %s（前两非注释行须各为纯整数，实得行1="%s" 行2="%s"）——fail-closed，不放行\n' \
-          "$gd_base" "${gd_b1:-<空>}" "${gd_b2:-<空>}"
+    case "$gd_b1" in ''|*[!0-9]*) gd_bad=1 ;; esac
+    case "$gd_b2" in ''|*[!0-9]*) gd_bad=1 ;; esac
+    if [ "$gd_bad" -ne 0 ]; then
+      printf 'FAIL  ⑩ 基线文件形状坏: %s（前两非注释行须各为纯整数，实得行1="%s" 行2="%s"）——fail-closed，不放行\n' \
+        "$gd_base" "${gd_b1:-<空>}" "${gd_b2:-<空>}"
+      gate_d_fail=1
+    else
+      if [ "$gd_red_n" -gt "$gd_b1" ]; then
+        printf 'FAIL  ⑩ 红账回涨: %s > 上限 %s（"红条数单调不增"被破——回涨必有一笔未登记的新红，先归因再动基线）\n' \
+          "$gd_red_n" "$gd_b1"
         gate_d_fail=1
-        ;;
-      *)
-        if [ "$gd_red_n" -gt "$gd_b1" ]; then
-          printf 'FAIL  ⑩ 红账回涨: %s > 上限 %s（"红条数单调不增"被破——回涨必有一笔未登记的新红，先归因再动基线）\n' \
-            "$gd_red_n" "$gd_b1"
-          gate_d_fail=1
-        elif [ "$gd_red_n" -lt "$gd_b1" ]; then
-          printf 'PASS  ⑩ 红账 %s ≤ 上限 %s（**红账下降 %s 笔：须同批下调 %s 行 1；转绿终点 = 差集空，届时本门转红、基线退役**）\n' \
-            "$gd_red_n" "$gd_b1" "$((gd_b1 - gd_red_n))" "$gd_base"
-        else
-          printf 'PASS  ⑩ 红账 %s = 上限 %s（基线钉数门·当前上限 0：建即红如实在账，红项随批N4 件九扩端点逐批转绿）\n' \
-            "$gd_red_n" "$gd_b1"
-        fi
-        if [ "$gd_den_n" -lt "$gd_b2" ]; then
-          printf 'FAIL  ⑩ 分母缩水: %s < 下限 %s（I-19 判据字面——红项数不许靠缩分母减少；缩分母 = 集合定义改动，走契约级评审并同批动基线）\n' \
-            "$gd_den_n" "$gd_b2"
-          gate_d_fail=1
-        elif [ "$gd_den_n" -gt "$gd_b2" ]; then
-          printf 'PASS  ⑩ 分母 %s ≥ 下限 %s（**分母扩面 %s 笔：须同批上调 %s 行 2**）\n' \
-            "$gd_den_n" "$gd_b2" "$((gd_den_n - gd_b2))" "$gd_base"
-        else
-          printf 'PASS  ⑩ 分母 %s = 下限 %s（字段级分母无缩水）\n' "$gd_den_n" "$gd_b2"
-        fi
-        ;;
-    esac
+      elif [ "$gd_red_n" -lt "$gd_b1" ]; then
+        printf 'PASS  ⑩ 红账 %s ≤ 上限 %s（**红账下降 %s 笔：须同批下调 %s 行 1；转绿终点 = 差集空，届时本门转红、基线退役**）\n' \
+          "$gd_red_n" "$gd_b1" "$((gd_b1 - gd_red_n))" "$gd_base"
+      else
+        printf 'PASS  ⑩ 红账 %s = 上限 %s（基线钉数门·当前上限 0：建即红如实在账，红项随批N4 件九扩端点逐批转绿）\n' \
+          "$gd_red_n" "$gd_b1"
+      fi
+      if [ "$gd_den_n" -lt "$gd_b2" ]; then
+        printf 'FAIL  ⑩ 分母缩水: %s < 下限 %s（I-19 判据字面——红项数不许靠缩分母减少；缩分母 = 集合定义改动，走契约级评审并同批动基线）\n' \
+          "$gd_den_n" "$gd_b2"
+        gate_d_fail=1
+      elif [ "$gd_den_n" -gt "$gd_b2" ]; then
+        printf 'PASS  ⑩ 分母 %s ≥ 下限 %s（**分母扩面 %s 笔：须同批上调 %s 行 2**）\n' \
+          "$gd_den_n" "$gd_b2" "$((gd_den_n - gd_b2))" "$gd_base"
+      else
+        printf 'PASS  ⑩ 分母 %s = 下限 %s（字段级分母无缩水）\n' "$gd_den_n" "$gd_b2"
+      fi
+    fi
   fi
 }
 

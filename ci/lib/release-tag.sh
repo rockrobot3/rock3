@@ -32,6 +32,10 @@ rr3_release_tag() {
     tag="$dispatch_tag"
   elif [[ "$ref" == refs/tags/* ]]; then
     tag="$ref_name"
+    if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+      printf '::error title=version::tag %s 形状非法（仅 vX.Y.Z 或 vX.Y.Z-rcN）\n' "$tag" >&2
+      return 1
+    fi
     base="${tag%-rc*}"
     subject="$(git log -1 --format=%s)"
     if [ "$base" != "v$ver" ]; then
@@ -85,6 +89,7 @@ rr3_release_selftest() {
     rr3_release_case ok  '正式 tag 指向 release 提交' push refs/tags/v0.0.8 v0.0.8 '' || ok=1
     rr3_release_case bad 'tag 与 VERSION 不同源'       push refs/tags/v0.0.9 v0.0.9 '' || ok=1
     rr3_release_case ok  'rc tag 仍指向 release 提交'  push refs/tags/v0.0.8-rc1 v0.0.8-rc1 '' || ok=1
+    rr3_release_case bad 'rc 后缀非数字拒'             push 'refs/tags/v0.0.8-rc$(id)' 'v0.0.8-rc$(id)' '' || ok=1
     rr3_release_case ok  '手输标签原样给'              workflow_dispatch refs/heads/dev/hubs-01 dev/hubs-01 1.2.3 || ok=1
     rr3_release_case ok  '分支推送给 edge'            push refs/heads/dev/hubs-01 dev/hubs-01 '' || ok=1
     git -c user.name=selftest -c user.email=selftest@invalid commit -q --allow-empty -m 'chore: 随手提交' || exit 1

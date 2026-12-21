@@ -370,8 +370,8 @@ if command -v losetup >/dev/null 2>&1 && losetup -f >/dev/null 2>&1; then
   [ -b "$lo_a" ] && [ -b "$lo_b" ] || fail "loop 块设备未建立"
   expect_fail "不是普通文件" "$BIN" install --manifest "$manifest" \
     --sig "$sig" --pub "$pub" --image "$image" --target "$lo_b" --confirm
-  printf 'label rockrobot3\n    append root=LABEL=rr_a rootwait rw\n' > "$up/extlinux.conf"
-  if ! "$BIN" upgrade --manifest "$manifest" --sig "$sig" --pub "$pub" \
+  printf 'label rockrobot3\n    append root=LABEL=rr_a rootwait rw\n' > "$up/extlinux.conf"  # 块设备真值住 /dev：本支临时补受控前缀（仅此调用）
+  if ! RR3_OTA_TRUST_SLOT_DEV="$work:/dev" "$BIN" upgrade --manifest "$manifest" --sig "$sig" --pub "$pub" \
        --platform rk3566 --board radxa-zero3 --slot rr_b --slot-dev "$lo_b" \
        --cmdline "$up/cmdline" --bootconf "$up/extlinux.conf" \
        --env "$up/fw_env.config" --limit 3 --altcmd "run altboot" --test-allow-regular-slot --test-allow-cmdline --confirm \

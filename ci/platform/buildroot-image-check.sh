@@ -166,7 +166,7 @@ rr3_br_install() {
     /usr/lib/rockrobot3/hardware/machines/distro.toml; do
     rr3_br_need rr_a.ext4 "$p" "装配缺安装位"
   done
-  for p in /usr/bin/rr3-ctl /usr/bin/rr3-ota-ctl /usr/bin/rrd-supervise /usr/bin/rrd-supervise-selftest; do
+  for p in /usr/bin/rr3-ctl /usr/bin/rr3-ota-ctl /usr/bin/rrd-supervise /usr/bin/rrd-supervise-selftest.sh; do
     rr3_br_need rr_a.ext4 "$p" "装配缺运维入口/守护壳/自检册"
     rr3_br_exec rr_a.ext4 "$p"
   done

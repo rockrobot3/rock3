@@ -120,8 +120,10 @@ jobs:
       # 证明面在 tag 窗口验证（runbook B 的 imagetools 检查），日常三线只验语法。
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: 构建并推送单架构镜像（含 provenance/SBOM）
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          tag="${{ steps.meta.outputs.tag }}"
+          tag="${TAG}"
           docker buildx build --platform "${{ matrix.platform }}" \
             --provenance=mode=max --sbom=true \
             --label "org.opencontainers.image.title=rockrobot3" \
@@ -136,16 +138,20 @@ jobs:
       # rock3-tools/deploy/image-smoke.sh（与本地同一份，改判据不必靠打标签等 CI），
       # 两段各自独立退出：容器起不来 / 装机树缺件 / 二进制不可执行归因不混。
       - name: 镜像冒烟（同架构真跑：可执行面 + 装机树 + rrd 用法输出）
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          tag="${{ steps.meta.outputs.tag }}"
+          tag="${TAG}"
           bash rock3-tools/deploy/image-smoke.sh file "${IMAGE}:${tag}-${{ matrix.arch }}"
 
       # 运行冒烟（比 --help 强一档）：镜像内按装机面真起 rrd，六模块全 spawn、零拒绝。
       # 判据与 distro-smoke ⑧ 同源，差别只在载体是发布镜像；容器无硬件面 →
       # 显式 sim 探测档 + mock 云，装配单整树复制做影子根（不搬单文件）。
       - name: 镜像运行冒烟（sim 探测档：六模块真起 + 零拒绝）
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          tag="${{ steps.meta.outputs.tag }}"
+          tag="${TAG}"
           bash rock3-tools/deploy/image-smoke.sh run "${IMAGE}:${tag}-${{ matrix.arch }}"
 
   # riscv64 腿（进迭时空）：与 amd64/arm64 产物同源同布局，差异只有工具链——
@@ -207,9 +213,10 @@ jobs:
       - name: 构建 riscv64 镜像（含两段冒烟）并推送（带 provenance/SBOM）
         env:
           RR3_VER: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -o pipefail
-          ref="${IMAGE}:${{ steps.meta.outputs.tag }}-riscv64"
+          ref="${IMAGE}:${TAG}-riscv64"
           if ! bash rock3-tools/deploy/build-riscv-image.sh --push "$ref" 2>&1 | tee /tmp/riscv-publish.log; then
             errs=$(grep -iE "error(\[|:)|failed|FAIL|undefined reference|manifest unknown" /tmp/riscv-publish.log | tail -5 | tr '\n' ' ')
             echo "::error title=riscv-publish::${errs:0:900}"
@@ -259,13 +266,16 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: 合并多架构清单
         id: merge
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VER: ${{ steps.meta.outputs.version }}
         run: |
-          tag="${{ steps.meta.outputs.tag }}"
+          tag="${TAG}"
           docker buildx imagetools create -t "${IMAGE}:${tag}" \
             "${IMAGE}:${tag}-amd64" "${IMAGE}:${tag}-arm64" "${IMAGE}:${tag}-riscv64"
           # latest 只指向正式 semver tag（vX.Y.Z）且必须与 VERSION 同源：
           # edge/rc/手输数字标签一律不更新，避免把开发面或预发布当稳定版。
-          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "${tag#v}" = "${{ steps.meta.outputs.version }}" ]; then
+          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "${tag#v}" = "${VER}" ]; then
             docker buildx imagetools create -t "${IMAGE}:latest" \
               "${IMAGE}:${tag}-amd64" "${IMAGE}:${tag}-arm64" "${IMAGE}:${tag}-riscv64"
           fi
@@ -345,7 +355,18 @@ jobs:
       # release-tag.sh，五个出制品出口（build/build-riscv64/merge/firmware/distro-bundle）
       # 全覆盖。
       - name: 版本门（tag 与 VERSION 同源且指向 release 提交）
-        run: bash ci/lib/release-tag.sh "${{ github.event_name }}" "${{ github.ref }}"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG}" ] && ! [[ "${INPUT_TAG}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error title=tag-input::非法 tag 输入（仅允许字母数字与 . _ -）"
+            exit 1
+          fi
+          bash ci/lib/release-tag.sh "${EVENT_NAME}" "${REF}" "${REF_NAME}" "${INPUT_TAG}" >/dev/null
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: "1.100.1"
@@ -450,7 +471,7 @@ jobs:
       - name: 不可变标签检查 + 推送固件到 ghcr
         run: |
           set -euo pipefail
-          ref="ghcr.io/${{ github.repository_owner }}/rockrobot3-firmware:${{ github.ref_name }}"
+          ref="ghcr.io/${{ github.repository_owner }}/rockrobot3-firmware:${GITHUB_REF_NAME}"
           if out=$(oras manifest fetch "$ref" 2>&1); then
             echo "::error title=fw-immutable::已存在：$ref（拒绝覆盖）"
             exit 1
@@ -567,7 +588,7 @@ jobs:
       - name: 不可变标签检查 + 推送 distro bundle 到 ghcr
         run: |
           set -euo pipefail
-          ref="ghcr.io/${{ github.repository_owner }}/rockrobot3-distro:${{ github.ref_name }}"
+          ref="ghcr.io/${{ github.repository_owner }}/rockrobot3-distro:${GITHUB_REF_NAME}"
           if out=$(oras manifest fetch "$ref" 2>&1); then
             echo "::error title=distro-immutable::已存在：$ref（拒绝覆盖）"
             exit 1
@@ -630,5 +651,5 @@ jobs:
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2
       - name: 发布面齐套（本流水线：镜像三架构 + 固件 + distro）
         run: |
-          bash ci/lib/release-verify.sh --tag "${{ github.ref_name }}" \
+          bash ci/lib/release-verify.sh --tag "${GITHUB_REF_NAME}" \
             --repo "${{ github.repository }}" --classes image,firmware,distro

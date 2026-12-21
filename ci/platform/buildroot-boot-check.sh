@@ -106,8 +106,8 @@ rr3_bc_positive() {
   local sink
   sink="$(rr3_bc_sink "$sock")"
   local order accept
-  order="$(grep -oE 'boot 序（[0-9]+ 项）: .+' "$log" "$root/$sink" 2>/dev/null | head -1)"
-  accept="$(grep -c '进入 accept' "$log" "$root/$sink" 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')"
+  order="$(grep -oE 'boot 序（[0-9]+ 项）: .+' "$log" "$sink" 2>/dev/null | head -1)"
+  accept="$(grep -c '进入 accept' "$log" "$sink" 2>/dev/null | awk -F: '{s+=$2} END{print s+0}')"
   if [ -n "$order" ] && [ "${accept:-0}" -ge 1 ] \
     && kill -0 "${BC_PID:-0}" 2>/dev/null; then
     echo "PASS  正例：distro 档装载门真跑过（${order}，进入 accept，进程存活）"
@@ -116,7 +116,7 @@ rr3_bc_positive() {
     return 0
   fi
   local tail_line
-  tail_line="$(cat "$log" "$root/$sink" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
+  tail_line="$(cat "$log" "$sink" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
   echo "::error title=br-boot::正例未达（150s 内未见裁定序/进入 accept 或进程已退）末段: ${tail_line:-空}"
   rr3_bc_kill
   rm -rf "$root"
@@ -158,14 +158,14 @@ rr3_bc_negative() {
     wait "${BC_PID:-0}" 2>/dev/null || rc=$?
     BC_PID=""
   fi
-  if grep -q '拒绝启动' "$log" "$root/$(rr3_bc_sink "$sock")" 2>/dev/null \
+  if grep -q '拒绝启动' "$log" "$(rr3_bc_sink "$sock")" 2>/dev/null \
     && [ "${rc:-1}" -ne 0 ]; then
     echo "PASS  负例：坏接线档装载门拒起（拒绝启动点名，退出码非 0）"
     rm -rf "$root"
     return 0
   fi
   local tail_line
-  tail_line="$(cat "$log" "$root/$(rr3_bc_sink "$sock")" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
+  tail_line="$(cat "$log" "$(rr3_bc_sink "$sock")" 2>/dev/null | tail -8 | tr '\n' '|' | cut -c1-850)"
   echo "::error title=br-boot::负例未达（未见拒绝 boot 或退出码 0——fail-closed 断链）rc=${rc} 末段: ${tail_line:-空}"
   rm -rf "$root"
   return 1

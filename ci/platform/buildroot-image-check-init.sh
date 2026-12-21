@@ -96,19 +96,19 @@ rr3_br_s99_ash() {
 
 # 守护壳（批469）：与 S99rrd 同三道判据（在场/语法/目标解释器），外加宿主自检
 # ——壳的重启—退出策略是行为面，字符串断言看不见"失败后不重启/正常退出仍重启"。
-# 拆册后（批921）自检住 rrd-supervise-selftest：按原 basename 抽两文件进同一
+# 拆册后（批921）自检住 rrd-supervise-selftest.sh：按原 basename 抽两文件进同一
 # 临时目录再跑——壳 source "$(dirname "$0")/rrd-supervise-selftest.sh" 的路径
 # 判据在生产与断言两端同形；自检册缺席即红（板上 --self-test 能力断链）。
 rr3_br_supervise() {
   local sv st tmp_dir tmp_sv tmp_st
   sv=$("${host}/sbin/debugfs" -R "cat /usr/bin/rrd-supervise" "${d}/rr_a.ext4" 2>/dev/null || true)
-  st=$("${host}/sbin/debugfs" -R "cat /usr/bin/rrd-supervise-selftest" "${d}/rr_a.ext4" 2>/dev/null || true)
+  st=$("${host}/sbin/debugfs" -R "cat /usr/bin/rrd-supervise-selftest.sh" "${d}/rr_a.ext4" 2>/dev/null || true)
   if [ -z "$sv" ]; then
     echo "::error title=br-supervise::rootfs 缺 /usr/bin/rrd-supervise（崩溃后 rrd 不回来）"
     exit 1
   fi
   if [ -z "$st" ]; then
-    echo "::error title=br-supervise::rootfs 缺 /usr/bin/rrd-supervise-selftest（自检册断链）"
+    echo "::error title=br-supervise::rootfs 缺 /usr/bin/rrd-supervise-selftest.sh（自检册断链）"
     exit 1
   fi
   tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/rr3-sv.XXXXXX")
