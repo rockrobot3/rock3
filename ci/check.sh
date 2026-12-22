@@ -337,6 +337,7 @@ run_audit "⑬e RK3566 镜像契约（S44-1）" bash ci/platform/rk-image-check.
 run_audit "⑬e2 RK3566 镜像结构断言自检（S44-1）" python3 ci/platform/rk-image-assert.py --self-test
 run_audit "⑬f Pi4B 镜像契约（S45-1）" bash ci/platform/pi-image-check.sh
 run_audit "⑬g K1/K3 镜像契约（S46-1）" bash ci/platform/spacemit-image-check.sh
+run_audit "⑬h 面板能力清单（S36-1）" bash -c 'python3 ci/platform/panel-catalog-check.py --self-test && python3 ci/platform/panel-catalog-check.py'
 
 # ⑭ 装载门体量基线门（裁-13／基-38；批N8 件六"执法位下轮再论"兑现）：三项块
 # 计数各不得超过 ci/baseline/gate-size-baseline.txt 钉数（只降不升）。锚函数缺失

@@ -27,6 +27,7 @@ bad += rr3_required(root, (
     "capability/slots.toml",
     "capability/face-expressions.toml",
     "capability/panel-coverage.toml",
+    "capability/panel-catalog.toml",
     "capability/chain-contract.toml",
     "deploy/image-manifest.toml",
     "deploy/legacy-flash-map.toml",
