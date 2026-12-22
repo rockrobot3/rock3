@@ -77,6 +77,8 @@ jobs:
         run: bash ci/platform/rk-image-check.sh
       - name: Pi4B 镜像契约门（S45-1）
         run: bash ci/platform/pi-image-check.sh
+      - name: K1/K3 镜像契约门（S46-1）
+        run: bash ci/platform/spacemit-image-check.sh
 
   # 装机器正例（2026-11-27 批217）：distro-smoke 在容器里直跑 rrd（容器无 systemd），
   # platforms 的装机器只验"干净机拒绝"；install-bundle 的**成功换树**与**坏包回滚**
