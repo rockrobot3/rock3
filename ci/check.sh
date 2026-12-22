@@ -331,6 +331,7 @@ rr3_step_12
 step "⑬ 仓面卫生门（追踪文件本机路径 / 构建目录）"
 rr3_step_13
 run_audit "⑬b 烧录工具链锁（S42-3）" bash ci/platform/flash-toolchain.sh check
+run_audit "⑬c 旧烧录脚本映射（S42-5）" bash ci/platform/flash-legacy-check.sh
 
 # ⑭ 装载门体量基线门（裁-13／基-38；批N8 件六"执法位下轮再论"兑现）：三项块
 # 计数各不得超过 ci/baseline/gate-size-baseline.txt 钉数（只降不升）。锚函数缺失
