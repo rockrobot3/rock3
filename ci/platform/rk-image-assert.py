@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""RK3566 实构建镜像结构断言（S44-1）：以 rk3566-image.toml 为唯一真源核对
+GPT 分区集合/偏移、裸区 loader 字节一致与板级 dtb 在场，替代 workflow 内联硬编码。
+
+用法：
+  python3 ci/platform/rk-image-assert.py --dir /tmp/br-out/images
+  python3 ci/platform/rk-image-assert.py --self-test
+退出码：0 = 全过；1 = 任一断言失败。
+"""
+
+import argparse
+import hashlib
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CONTRACT = ROOT / "rock3-contracts" / "deploy" / "rk3566-image.toml"
+UNIT = {"K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
+
+
+def die(title, msg):
+    print(f"::error title=rk-assert-{title}::{msg}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def load_contract(path):
+    return tomllib.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+
+
+def parse_size(text):
+    m = re.fullmatch(r"(\d+)([KMG]?)", str(text).strip())
+    if not m:
+        die("size", f"非法尺寸: {text}")
+    return int(m.group(1)) * UNIT.get(m.group(2), 1)
+
+
+def gpt_map(image):
+    out = subprocess.run(
+        ["sfdisk", "-d", str(image)], capture_output=True, text=True
+    )
+    if out.returncode != 0:
+        die("gpt", f"sfdisk 读不出分区表: {out.stderr.strip()}")
+    rows = {}
+    for line in out.stdout.splitlines():
+        m = re.search(r'start=\s*(\d+).*name="([^"]+)"', line)
+        if m:
+            rows[m.group(2)] = int(m.group(1))
+    if not rows:
+        die("gpt", "镜像未含带名 GPT 分区")
+    return rows
+
+
+def check_files(d, doc, image):
+    if not image.is_file() or image.stat().st_size == 0:
+        die("image", f"整盘镜像缺失或为空: {image}")
+    for art in doc.get("artifact", []):
+        p = d / art["name"]
+        if not p.is_file() or p.stat().st_size == 0:
+            die("artifact", f"制品缺失或为空: {p}")
+
+
+def check_gpt(doc, image):
+    known = {p["name"] for p in doc.get("partition", [])}
+    rows = gpt_map(image)
+    extra = sorted(set(rows) - known)
+    if extra:
+        die("part", f"GPT 出现契约外分区: {extra}")
+    for p in doc.get("partition", []):
+        name = p["name"]
+        if p.get("kind") == "raw":
+            if name not in rows:
+                die("part", f"GPT 缺裸区分区 {name}")
+        elif name not in rows:
+            die("part", f"GPT 缺分区 {name}")
+        off = p.get("offset")
+        if off and rows[name] * 512 != parse_size(off):
+            die("offset", f"{name} 偏移漂移: {rows[name] * 512} != {parse_size(off)}")
+    print(f"PASS  GPT {len(rows)} 分区与契约名称/偏移一致")
+
+
+def check_raw(d, doc, image):
+    data = None
+    for p in doc.get("partition", []):
+        if p.get("kind") != "raw" or not p.get("offset"):
+            continue
+        off = parse_size(p["offset"])
+        src = (d / p["image"]).read_bytes()
+        with open(image, "rb") as f:
+            f.seek(off)
+            got = f.read(len(src))
+        if got != src:
+            die("raw", f"{p['name']} 裸区内容与 {p['image']} 不一致（offset={off}）")
+        data = len(src) if data is None else data + len(src)
+        print(f"PASS  {p['name']}@{p['offset']} 与 {p['image']} 逐字节一致")
+    if data is None:
+        die("raw", "契约未声明任何裸区 loader 分区")
+
+
+def check_dtb(d, doc):
+    names = doc.get("dtb", [])
+    if not names:
+        die("dtb", "契约未声明板级 dtb")
+    for n in names:
+        p = d / n
+        if not p.is_file() or p.stat().st_size == 0:
+            die("dtb", f"板级 dtb 缺失或为空: {n}")
+    print(f"PASS  dtb {len(names)} 件在场")
+
+
+def assert_dir(d, contract, image_name=None):
+    doc = load_contract(contract)
+    d = pathlib.Path(d)
+    name = image_name or doc.get("merged_image")
+    image = d / name
+    check_files(d, doc, image)
+    check_gpt(doc, image)
+    check_raw(d, doc, image)
+    check_dtb(d, doc)
+    sha = hashlib.sha256(image.read_bytes()).hexdigest()
+    print(f"PASS  RK3566 镜像结构断言: {name} sha256={sha}")
+    return True
+
+
+def write_gpt(image, parts):
+    script = "label: gpt\nfirst-lba: 34\n" + "".join(
+        f'start={s}, size={n}, name="{name}"\n' for name, s, n in parts
+    )
+    out = subprocess.run(
+        ["sfdisk", str(image)], input=script, capture_output=True, text=True
+    )
+    if out.returncode != 0:
+        die("fixture", f"夹具 GPT 生成失败: {out.stderr.strip()}")
+
+
+def make_fixture(tmp, doc):
+    for art in doc.get("artifact", []):
+        (tmp / art["name"]).write_bytes(b"X" * 4096)
+    (tmp / "idbloader.img").write_bytes(b"IDB" * 1024)
+    (tmp / "u-boot.itb").write_bytes(b"ITB" * 2048)
+    for p in doc.get("partition", []):
+        (tmp / p["image"]).write_bytes(b"P" * 512)
+    for n in doc.get("dtb", []):
+        (tmp / n).write_bytes(b"D" * 128)
+    image = tmp / doc["merged_image"]
+    image.write_bytes(b"\0" * (24 << 20))
+    layout = [
+        ("uboot-idbloader", 64, 64),
+        ("uboot-itb", 12288, 32),
+        ("boot", 32768, 4096),
+        ("rr_a", 36864, 1024),
+        ("rr_b", 37888, 1024),
+        ("rr_factory", 38912, 1024),
+        ("rr_staging", 39936, 1024),
+        ("data", 40960, 1024),
+    ]
+    write_gpt(image, layout)
+    with open(image, "r+b") as f:
+        for p in doc.get("partition", []):
+            if p.get("kind") == "raw":
+                f.seek(parse_size(p["offset"]))
+                f.write((tmp / p["image"]).read_bytes())
+    return image
+
+
+def expect_fail(label, fn):
+    try:
+        fn()
+    except SystemExit:
+        print(f"PASS  自检负例拒绝: {label}")
+        return
+    die("self-test", f"自检负例未拒绝: {label}")
+
+
+def self_test():
+    doc = load_contract(CONTRACT)
+    with tempfile.TemporaryDirectory(prefix="rr3-rk-assert-") as td:
+        tmp = pathlib.Path(td)
+        image = make_fixture(tmp, doc)
+        assert_dir(tmp, CONTRACT)
+        with open(image, "r+b") as f:
+            f.seek(parse_size("6M") + 8)
+            f.write(b"Z")
+        expect_fail("loader 裸区字节漂移", lambda: assert_dir(tmp, CONTRACT))
+        (tmp / doc["dtb"][0]).unlink()
+        expect_fail("dtb 缺失", lambda: assert_dir(tmp, CONTRACT))
+        print("PASS  rk-image-assert 自检（正例 + 2 负例）")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="RK3566 实构建镜像结构断言")
+    ap.add_argument("--dir", default="/tmp/br-out/images")
+    ap.add_argument("--image")
+    ap.add_argument("--self-test", action="store_true")
+    args = ap.parse_args()
+    if args.self_test:
+        self_test()
+        return
+    assert_dir(args.dir, CONTRACT, args.image)
+
+
+if __name__ == "__main__":
+    main()

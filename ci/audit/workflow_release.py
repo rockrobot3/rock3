@@ -263,6 +263,8 @@ BUILDROOT_STEPS = {
     "scope": ("buildroot-scope.sh --self-test", "buildroot-scope.sh --base"),
     "image": (
         "bash ci/platform/buildroot-image-check.sh",
+        # 实构建镜像结构断言（S44-1）：契约单一真源核对 GPT/偏移/loader/dtb。
+        "ci/platform/rk-image-assert.py",
         # 交叉构建生产端（批948）：镜像内嵌的 aarch64 运行件由它产出，此前只靠
         # buildroot-image-check 的内容断言传递保护——显式入册使两端自足。
         "cross-artifacts.sh",

@@ -75,6 +75,8 @@ jobs:
         run: python3 rock3-tools/deploy/image-manifest-gen.py --self-test
       - name: RK3566 镜像契约门（S44-1）
         run: bash ci/platform/rk-image-check.sh
+      - name: RK3566 镜像结构断言自检（S44-1）
+        run: python3 ci/platform/rk-image-assert.py --self-test
       - name: Pi4B 镜像契约门（S45-1）
         run: bash ci/platform/pi-image-check.sh
       - name: K1/K3 镜像契约门（S46-1）

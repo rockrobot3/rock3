@@ -34,7 +34,7 @@ SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 # 否则"改了镜像输入却判非镜像面"是结构性假绿。
 RR3_SCOPE_LEAVES=" rock3-base rock3-modules rock3-profiles rock3-contracts rock3-hardware rock3-tools "
 rr3_scope_hit() {
-  printf '%s\n' "$1" | grep -qE '^(rock3-base/os/buildroot/|rock3-modules/|rock3-profiles/variants/distro\.toml$|rock3-contracts/|rock3-hardware/|rock3-tools/cli/rr3-pack/|ci/platform/buildroot-image-check\.sh$|ci/platform/buildroot-boot-check\.sh$|ci/platform/cross-artifacts\.sh$|ci/lib/release-tag\.sh$|rock3-tools/deploy/ota-bundle\.sh$|\.github/workflows/buildroot\.yml$)'
+  printf '%s\n' "$1" | grep -qE '^(rock3-base/os/buildroot/|rock3-modules/|rock3-profiles/variants/distro\.toml$|rock3-contracts/|rock3-hardware/|rock3-tools/cli/rr3-pack/|ci/platform/buildroot-image-check\.sh$|ci/platform/rk-image-assert\.py$|ci/platform/buildroot-boot-check\.sh$|ci/platform/cross-artifacts\.sh$|ci/lib/release-tag\.sh$|rock3-tools/deploy/ota-bundle\.sh$|\.github/workflows/buildroot\.yml$)'
 }
 
 # dtb 门输入面：dts 回移补丁（dtb-backport 只构建它；defconfig 变更不影响 dtb，

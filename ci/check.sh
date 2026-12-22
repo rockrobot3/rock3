@@ -334,6 +334,7 @@ run_audit "⑬b 烧录工具链锁（S42-3）" bash ci/platform/flash-toolchain.
 run_audit "⑬c 旧烧录脚本映射（S42-5）" bash ci/platform/flash-legacy-check.sh
 run_audit "⑬d 清单生成/签名自检（S42-5）" python3 rock3-tools/deploy/image-manifest-gen.py --self-test
 run_audit "⑬e RK3566 镜像契约（S44-1）" bash ci/platform/rk-image-check.sh
+run_audit "⑬e2 RK3566 镜像结构断言自检（S44-1）" python3 ci/platform/rk-image-assert.py --self-test
 run_audit "⑬f Pi4B 镜像契约（S45-1）" bash ci/platform/pi-image-check.sh
 run_audit "⑬g K1/K3 镜像契约（S46-1）" bash ci/platform/spacemit-image-check.sh
 

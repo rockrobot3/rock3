@@ -43,6 +43,16 @@ for part in parts:
         bad.append(f"genimage 缺偏移: {name}={off}")
 if doc.get("merged_image") and doc["merged_image"] not in gt:
     bad.append(f"genimage 缺整盘镜像: {doc['merged_image']}")
+dtbs = doc.get("dtb", [])
+if not dtbs:
+    bad.append("契约缺 dtb 声明")
+patches = root / "rock3-base/os/buildroot/board/radxa-zero3/patches"
+ptxt = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in patches.glob("*.patch"))
+for b in dtbs:
+    if not b.endswith(".dtb"):
+        bad.append(f"dtb 名称非法: {b}")
+    elif b[:-4] + ".dts" not in ptxt:
+        bad.append(f"板级 patch 未注册 dts: {b}")
 for art in doc.get("artifact", []):
     if not art.get("name") or not art.get("kind"):
         bad.append(f"artifact 字段不全: {art}")
