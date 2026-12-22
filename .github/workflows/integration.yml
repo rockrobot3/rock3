@@ -57,6 +57,23 @@ jobs:
       - name: deb 装机冒烟（rust:bookworm 容器，aarch64 宿主）
         run: bash ci/platform/distro-smoke-run.sh
 
+  # 烧录工具链与统一清单自检（S42-3/5）：host 侧构建 rr3-flash + flasher 镜像，
+  # 容器内 doctor/三工具可执行性，清单生成/签名自检与旧脚本映射门一次跑齐。
+  flash-toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: false
+      - uses: ./.github/actions/submodules
+      - name: flasher 镜像构建与容器内 doctor（S42-3）
+        run: bash ci/platform/flash-toolchain.sh build
+      - name: 旧脚本映射门（S42-5）
+        run: bash ci/platform/flash-legacy-check.sh
+      - name: 统一清单生成/签名自检（S42-5）
+        run: python3 rock3-tools/deploy/image-manifest-gen.py --self-test
+
   # 装机器正例（2026-11-27 批217）：distro-smoke 在容器里直跑 rrd（容器无 systemd），
   # platforms 的装机器只验"干净机拒绝"；install-bundle 的**成功换树**与**坏包回滚**
   # 两条路径此前没有任何流水线执行过。hosted runner 是带 systemd 的 VM，本作业装

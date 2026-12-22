@@ -121,6 +121,8 @@ INTEGRATION_STEPS = {
     "buildroot-assembly": ["buildroot-assembly-smoke.sh"],
     "sim-assemble": ["sim-assemble.sh"],
     "sim-chain": ["sim-chain.sh"],
+    # 烧录工具链/清单自检（S42-3/5）：容器镜像 doctor + 旧脚本映射 + 清单签名自检。
+    "flash-toolchain": ["flash-toolchain.sh", "flash-legacy-check.sh", "image-manifest-gen.py"],
     # 点验矩阵出数（批947）：job 名在 REQUIRED_JOBS，但验证步此前无步级钉——
     # 步被换成 echo 时 job 依旧绿，五列矩阵的出数回执静默消失。
     "matrix": ["matrix.sh"],
