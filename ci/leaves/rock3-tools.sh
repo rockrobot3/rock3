@@ -24,6 +24,9 @@ bad += rr3_required(root, (
     "README.md",
     "cli/rr3-ctl/Cargo.toml",
     "cli/rr3-flash/Cargo.toml",
+    "deploy/flasher/Dockerfile",
+    "deploy/flasher/flasher-tools.toml",
+    "deploy/flasher/99-rockrobot3.rules",
     "sim/rr3-sim/Cargo.toml",
     "harness/rr3-sentinel-harness/Cargo.toml",
 ))
