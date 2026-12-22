@@ -618,7 +618,7 @@ jobs:
             aarch64-unknown-linux-musl 'ARM aarch64'
           sha256sum "$asset" > distro-sha256.txt
           cat distro-sha256.txt
-      - name: 生成并签名统一镜像清单（RK3566 distro bundle）
+      - name: 生成并签名统一镜像清单（RK3566 + host-distro distro bundle）
         env:
           KEY_HEX: ${{ secrets.RR3_OTA_SIGNING_KEY }}
           VERSION: ${{ steps.meta.outputs.version }}
@@ -633,10 +633,12 @@ jobs:
             --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
           FLASH_BIN="$RUNNER_TEMP/rr3-flash-target/release/rr3-flash"
           asset="rockrobot3-distro-${VERSION}-aarch64.tar.gz"
-          python3 rock3-tools/deploy/image-manifest-gen.py --target rk3566 \
-            --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-            --artifact "bundle:distro-bundle:${asset}" --feature distro --verify-bin "$FLASH_BIN"
-          sha256sum "$asset" image-manifest-rk3566.toml > distro-sha256.txt
+          for tgt in rk3566 host-distro; do
+            python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
+              --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
+              --artifact "bundle:distro-bundle:${asset}" --feature distro --verify-bin "$FLASH_BIN"
+          done
+          sha256sum "$asset" image-manifest-rk3566.toml image-manifest-host-distro.toml > distro-sha256.txt
           cat distro-sha256.txt
       - name: 上传 release 资产（distro bundle + 统一清单 + sha256）
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
@@ -645,6 +647,7 @@ jobs:
           files: |
             rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz
             image-manifest-rk3566.toml
+            image-manifest-host-distro.toml
             distro-sha256.txt
           fail_on_unmatched_files: true
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -668,7 +671,8 @@ jobs:
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.distro-bundle.v1.tar+gzip \
-            "$asset:application/gzip" image-manifest-rk3566.toml:application/toml distro-sha256.txt:text/plain
+            "$asset:application/gzip" image-manifest-rk3566.toml:application/toml \
+            image-manifest-host-distro.toml:application/toml distro-sha256.txt:text/plain
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（$asset + distro-sha256.txt）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
