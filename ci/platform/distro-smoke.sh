@@ -47,7 +47,10 @@ if [ "$pull_try" -ge 3 ]; then
   esac
   exit 1
 fi
-docker run --rm -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
+docker run --rm \
+  -e CARGO_NET_RETRY="${CARGO_NET_RETRY:-10}" \
+  -e CARGO_HTTP_TIMEOUT="${CARGO_HTTP_TIMEOUT:-120}" \
+  -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   # 产物统一落 /tmp：容器以 root 跑，不往挂载的仓里写 target/（避免本地残根属主文件）
   export CARGO_TARGET_DIR=/tmp/rr3-target
   REL=$CARGO_TARGET_DIR/release
