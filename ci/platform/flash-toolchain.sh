@@ -116,6 +116,9 @@ build_img() {
 doctor_img() {
   local out
   out="$(docker run --rm "$IMAGE" doctor --json)"
+  docker run --rm --entrypoint esptool "$IMAGE" version >/dev/null
+  docker run --rm --entrypoint lsblk "$IMAGE" --version >/dev/null
+  docker run --rm --entrypoint rkdeveloptool "$IMAGE" --version >/dev/null
   printf '%s\n' "$out" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
