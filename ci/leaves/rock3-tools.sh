@@ -23,6 +23,7 @@ bad = rr3_parse_tree(root)
 bad += rr3_required(root, (
     "README.md",
     "cli/rr3-ctl/Cargo.toml",
+    "cli/rr3-flash/Cargo.toml",
     "sim/rr3-sim/Cargo.toml",
     "harness/rr3-sentinel-harness/Cargo.toml",
 ))

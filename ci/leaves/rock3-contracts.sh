@@ -28,6 +28,7 @@ bad += rr3_required(root, (
     "capability/face-expressions.toml",
     "capability/panel-coverage.toml",
     "capability/chain-contract.toml",
+    "deploy/image-manifest.toml",
     "messaging/topics.toml",
     "wire/envelope.schema.json",
     "wire/dialog-turn-record.schema.json",

@@ -23,3 +23,4 @@ rock3-tools/probes/rr3-audio-rec | 走 UDS 总线录音，非 Unix 无承载
 rock3-tools/services/rr3-bridge | UDS/termios 桥，Windows 无实现
 rock3-tools/harness/rr3-sentinel-harness | 直接用 rr_ipc::transport::uart（raw termios），Windows 无实现
 rock3-tools/sim/rr3-sim | UDS 总线演练器，非 Unix 无承载
+rock3-tools/cli/rr3-flash | S42-1 依赖 runtime workspace 的 rr-ota 路径工程；Windows 中性子集扩面待远端腿取证
