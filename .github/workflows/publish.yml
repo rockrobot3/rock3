@@ -447,7 +447,37 @@ jobs:
             --bootloader rr3-bootloader-esp32s3-dev.bin --partitions rr3-partitions.csv
           sha256sum rr3-esp32-safe-merged.bin rr3-esp32s3-full-merged.bin \
             | tee -a firmware-sha256.txt
-      - name: 上传 release 资产（双芯片 + 同版 bootloader + 分区表 + 烧录说明）
+      - name: 生成并签名统一镜像清单（ESP32 classic / S3）
+        env:
+          KEY_HEX: ${{ secrets.RR3_OTA_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY_HEX" ] || { echo "::error title=manifest-key::Secret RR3_OTA_SIGNING_KEY 未配置（发布清单必须签名，无回退）"; exit 1; }
+          trap 'rm -f "$RUNNER_TEMP/rr3-manifest.key"' EXIT
+          umask 077
+          printf '%s\n' "$KEY_HEX" > "$RUNNER_TEMP/rr3-manifest.key"
+          chmod 0600 "$RUNNER_TEMP/rr3-manifest.key"
+          CARGO_TARGET_DIR="$RUNNER_TEMP/rr3-flash-target" cargo build --locked --release \
+            --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
+          FLASH_BIN="$RUNNER_TEMP/rr3-flash-target/release/rr3-flash"
+          VER="${GITHUB_REF_NAME#v}"
+          python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-classic \
+            --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
+            --partition-table rr3-partitions.csv \
+            --artifact "merged:merged:rr3-esp32-safe-merged.bin:0" \
+            --artifact "elf:flash-bin:rr3-periph-base-esp32-safe-dev.elf:0x10000" \
+            --artifact "bootloader:bootloader:rr3-bootloader-esp32-dev.bin:0x1000" \
+            --feature dialog --verify-bin "$FLASH_BIN"
+          python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-s3 \
+            --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
+            --partition-table rr3-partitions.csv \
+            --artifact "merged:merged:rr3-esp32s3-full-merged.bin:0" \
+            --artifact "elf:flash-bin:rr3-periph-base-esp32s3-full-dev.elf:0x10000" \
+            --artifact "bootloader:bootloader:rr3-bootloader-esp32s3-dev.bin:0" \
+            --feature dialog --verify-bin "$FLASH_BIN"
+          sha256sum image-manifest-esp32-classic.toml image-manifest-esp32-s3.toml \
+            | tee -a firmware-sha256.txt
+      - name: 上传 release 资产（双芯片 + 同版 bootloader + 分区表 + 统一清单 + 烧录说明）
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -459,6 +489,8 @@ jobs:
             rr3-bootloader-esp32-dev.bin
             rr3-bootloader-esp32s3-dev.bin
             rr3-partitions.csv
+            image-manifest-esp32-classic.toml
+            image-manifest-esp32-s3.toml
             FLASHING.md
             firmware-sha256.txt
           fail_on_unmatched_files: true
@@ -489,6 +521,8 @@ jobs:
             rr3-bootloader-esp32-dev.bin:application/octet-stream \
             rr3-bootloader-esp32s3-dev.bin:application/octet-stream \
             rr3-partitions.csv:text/csv \
+            image-manifest-esp32-classic.toml:application/toml \
+            image-manifest-esp32-s3.toml:application/toml \
             FLASHING.md:text/markdown \
             firmware-sha256.txt:text/plain
           oras manifest fetch "$ref" >/dev/null
