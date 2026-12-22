@@ -73,6 +73,8 @@ jobs:
         run: bash ci/platform/flash-legacy-check.sh
       - name: 统一清单生成/签名自检（S42-5）
         run: python3 rock3-tools/deploy/image-manifest-gen.py --self-test
+      - name: RK3566 镜像契约门（S44-1）
+        run: bash ci/platform/rk-image-check.sh
 
   # 装机器正例（2026-11-27 批217）：distro-smoke 在容器里直跑 rrd（容器无 systemd），
   # platforms 的装机器只验"干净机拒绝"；install-bundle 的**成功换树**与**坏包回滚**
