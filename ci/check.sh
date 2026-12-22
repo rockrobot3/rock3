@@ -334,6 +334,7 @@ run_audit "⑬b 烧录工具链锁（S42-3）" bash ci/platform/flash-toolchain.
 run_audit "⑬c 旧烧录脚本映射（S42-5）" bash ci/platform/flash-legacy-check.sh
 run_audit "⑬d 清单生成/签名自检（S42-5）" python3 rock3-tools/deploy/image-manifest-gen.py --self-test
 run_audit "⑬e RK3566 镜像契约（S44-1）" bash ci/platform/rk-image-check.sh
+run_audit "⑬f Pi4B 镜像契约（S45-1）" bash ci/platform/pi-image-check.sh
 
 # ⑭ 装载门体量基线门（裁-13／基-38；批N8 件六"执法位下轮再论"兑现）：三项块
 # 计数各不得超过 ci/baseline/gate-size-baseline.txt 钉数（只降不升）。锚函数缺失
