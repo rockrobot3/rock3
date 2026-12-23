@@ -179,6 +179,17 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("modelProtoText 与 modelTestText 缺字段占位", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.modelProtoText({ api_format: "openai", mode: "cloud" }), "openai / cloud");
+  assert.equal(ctx.modelProtoText({}), "— / —");
+  assert.match(ctx.modelTestText("m", { ok: true, mock: true }), /mock 档探测通过/);
+  assert.equal(ctx.modelTestText("m", { ok: true, latency_ms: 42, status: 200 }), "「m」连通：42ms（HTTP 200）");
+  assert.equal(ctx.modelTestText("m", { ok: true }), "「m」连通：—（HTTP —）");
+  assert.equal(ctx.modelTestText("m", { ok: false }), "「m」不通：未给原因");
+  assert.equal(ctx.modelTestText("m", { ok: false, error: "超时" }), "「m」不通：超时");
+});
+
 test("catalogSummary 缺字段不渲染 undefined", () => {
   const { ctx } = loadApp();
   const a = ctx.catalogSummary({
