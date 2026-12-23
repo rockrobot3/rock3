@@ -270,7 +270,7 @@ jobs:
           echo "PASS  OTA bundle 正例与三条负例"
 
   # 故障注入矩阵（S41）：云端/网络/噪声/低电/坏配置/存储/并发/断电/OTA 回滚/
-  # 执行器超时/时钟晚拍/SNTP 十二行各跑一条真实用例；本地与 CI 共用 fault-matrix.sh。
+  # 执行器超时/时钟晚拍/SNTP/长稳 十三行各跑一条真实用例；本地与 CI 共用 fault-matrix.sh。
   fault-matrix:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -285,7 +285,7 @@ jobs:
       - uses: ./.github/actions/rust-cache
         with:
           workspaces: rock3-base/runtime
-      - name: 故障注入矩阵（十二行）
+      - name: 故障注入矩阵（十三行）
         run: |
           set -o pipefail
           if ! bash ci/platform/fault-matrix.sh 2>&1 | tee /tmp/fault-matrix.log; then
