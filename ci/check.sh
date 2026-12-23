@@ -326,8 +326,7 @@ rr3_step_12
 # ⑬ 仓面卫生门（规则 7-b 的机制化）：追踪面不得含本机开发绝对路径，不得追踪
 # 构建目录。白名单策略（.gitignore 默认忽略所有）防的是"无意收进产物"，本门防
 # 的是"产物/本机路径已被收进"——两者一前一后，缺一就有漏面。
-# 自身与文档中作为反例引用的路径不参与（实现文件按 BASH_SOURCE 推导路径后排除，
-# 搬文件不失锚；规约正文与回执存档必须能引用被禁模式来描述规则）。
+# 自身与文档中反例引用路径不参与（实现文件按 BASH_SOURCE 排除，搬文件不失锚；规约正文与回执须能引用被禁模式）。
 step "⑬ 仓面卫生门（追踪文件本机路径 / 构建目录）"
 rr3_step_13
 run_audit "⑬b 烧录工具链锁（S42-3）" bash ci/platform/flash-toolchain.sh check
@@ -339,6 +338,7 @@ run_audit "⑬f Pi4B 镜像契约（S45-1）" bash ci/platform/pi-image-check.sh
 run_audit "⑬g K1/K3 镜像契约（S46-1）" bash ci/platform/spacemit-image-check.sh
 run_audit "⑬h 面板能力清单（S36-1/P-03 v2）" bash -c 'python3 ci/platform/panel-catalog-check.py --self-test && python3 ci/platform/panel-catalog-check.py'
 run_audit "⑬i 面板前端确定性构建（S36/P-02）" bash ci/platform/panel-frontend-test.sh
+run_audit "⑬j 门 d v2 面板覆盖 2.0（S36/P-03）" bash -c 'python3 ci/platform/panel-gate-d2.py --self-test && python3 ci/platform/panel-gate-d2.py'
 
 # ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt
 # 钉数（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许
