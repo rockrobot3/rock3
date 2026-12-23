@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch/packing 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -53,6 +53,19 @@ def factory_cases(v):
         ("错误码非法", make(v, lambda d: item(d, "error_code", "bad code"))),
         ("跳过项缺授权", make(v, lambda d: item(d, "verdict", "skip"))),
         ("备注为空", make(v, lambda d: d["items"][1].__setitem__("note", ""))),
+    ]
+
+
+def packing_cases(v):
+    def item(doc, key, value):
+        doc["items"][0][key] = value
+
+    return [
+        ("清单为空", make(v, lambda d: d.__setitem__("items", []))),
+        ("数量为 0", make(v, lambda d: d.__setitem__("count", 0))),
+        ("未知渠道", make(v, lambda d: item(d, "channel", "canary"))),
+        ("MAC 小写", make(v, lambda d: item(d, "wifi_mac", "aa:bb:cc:dd:ee:01"))),
+        ("夹带字段", make(v, lambda d: d["items"][0].__setitem__("label_qr", "x"))),
     ]
 
 
@@ -243,6 +256,7 @@ def main():
         ("backup", backup_cases),
         ("yield", yield_cases),
         ("batch", batch_cases),
+        ("packing", packing_cases),
     ]
     ok = True
     docs, schemas = {}, {}
