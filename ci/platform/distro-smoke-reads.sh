@@ -12,7 +12,7 @@
 # 退出码 0 = 全部读面与自愈面成立；任一条不成立即 `ctl_fail`（注解 + FAIL 行 + 退出）。
 # 打印面：逐读口 `timing read_<名>_ms=`、自愈 `timing supervise_restart_ms=`，
 # 供宿主侧的 notice 汇总（job 日志匿名 403，数字必须进注解面）。
-  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 一条拒路；每个读口带时延上限，批1176）=="
+  echo "== ⑨-b rr3-ctl 子命令现场（七个读口 + 诊断包 + 一条拒路；每个读口带时延上限，批1176）=="
   # 为什么在这里：rr3-ctl 是现场排障的唯一入口（日志/接线/契约都靠它读），但 CI 里
   # 只有 status 有过一次现场——其余子命令的命令行解析、帧往返与渲染器坏了，要到板上
   # 才发现。rrd 与套接字在本段仍然活着（trap 退出时才 kill），所以就地真跑。
@@ -160,6 +160,24 @@
   grep -q "ctl.reboot 被拒" /tmp/rrd-smoke.log \
     || ctl_fail "⑨-b: reboot 被拒但 rrd 日志无留痕（尝试事件不可回溯）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
   echo "  PASS reboot 缺省拒（点名双重门 + 日志留痕）"
+  # 诊断包导出（S41-2c）：在真 deb 装机面 + 真套接字上走一遍全链——六路 ctl 读口 +
+  # per-unit 日志聚合 + 脱敏 + 原子落盘 + manifest sha256；文件缺件/未脱敏/目录覆盖
+  # 都要能当场抓住。容器里只验结构与退出码，脱敏正反例由 rr3-ctl 单测钉死。
+  rm -rf /tmp/rr3-diag-bundle
+  ctl_run diag diag --out /tmp/rr3-diag-bundle \
+    || ctl_fail "⑨-b: diag 导出失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
+  printf %s "$CTL_OUT" | grep -q "诊断包已导出" \
+    || ctl_fail "⑨-b: diag 未报导出成功：$(printf %s "$CTL_OUT" | head -2)"
+  for f in manifest.json status.json health.json counters.json contracts.json wiring.json logs.json unit_logs.json; do
+    [ -f "/tmp/rr3-diag-bundle/$f" ] || ctl_fail "⑨-b: diag 缺 ${f}"
+  done
+  grep -q '"schema_version": 1' /tmp/rr3-diag-bundle/manifest.json \
+    || ctl_fail "⑨-b: diag manifest 缺 schema_version=1"
+  grep -q '"sha256"' /tmp/rr3-diag-bundle/manifest.json \
+    || ctl_fail "⑨-b: diag manifest 缺 sha256"
+  grep -q '"lines"' /tmp/rr3-diag-bundle/logs.json \
+    || ctl_fail "⑨-b: diag logs.json 缺 lines"
+  echo "  PASS diag 诊断包导出（8 件 + manifest）"
 
   # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
   # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
