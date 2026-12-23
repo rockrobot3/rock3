@@ -266,6 +266,23 @@ test("自检进行中重复点击不重复提交", async () => {
   assert.equal(posts, 1, "进行中重复点击不得重复提交");
 });
 
+test("诊断包聚合与脱敏", () => {
+  const { ctx } = loadApp();
+  const b = ctx.diagBundle({
+    status: { s: "ok" },
+    data: { c: 1 },
+    wiring: { w: [] },
+    logs: { lines: ["token=abc123"] },
+    audit: { lines: ["sk-abcdef123456"] },
+    hist: { entries: [] },
+  });
+  assert.equal(b.status.s, "ok");
+  assert.equal(b.counters.c, 1);
+  assert.ok(b.logs[0].includes("***"));
+  assert.ok(!JSON.stringify(b).includes("abcdef123456"));
+  assert.ok(!JSON.stringify(b).includes("abc123"));
+});
+
 test("日志读口路径：unit/tail 拼查询串", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.logPath("", "200"), "/api/logs?tail=200");
