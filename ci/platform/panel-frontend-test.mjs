@@ -238,6 +238,34 @@ test("自检轮询超时：操作账久不终态须报错不空转", async () =>
   assert.match(cache.get("selftest-out").textContent, /自检超时/);
 });
 
+test("自检进行中重复点击不重复提交", async () => {
+  let posts = 0;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { ctx } = loadApp(async (path) => {
+    if (path === "/api/action/host.act.selftest") {
+      posts += 1;
+      await gate;
+      return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-2", state: "running" }) };
+    }
+    if (path === "/api/operations") {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          operations: [{ operation_id: "op-2", state: "done", result: { legs: [], verdict: "pass" } }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  });
+  const first = ctx.selftest();
+  const second = ctx.selftest();
+  release();
+  await Promise.all([first, second]);
+  assert.equal(posts, 1, "进行中重复点击不得重复提交");
+});
+
 test("withBusy 并发计数与按钮恢复", async () => {
   const { ctx, cache } = loadApp();
   const btn = mkEl("b");
