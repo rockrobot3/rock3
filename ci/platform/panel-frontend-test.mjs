@@ -179,6 +179,14 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("msText 缺心跳字段不渲染 undefinedms", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.msText(120), "120ms");
+  assert.equal(ctx.msText(0), "0ms");
+  assert.equal(ctx.msText(undefined), "—");
+  assert.equal(ctx.msText(NaN), "—");
+});
+
 test("rebootReplyText 核对 reboot 布尔", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.rebootReplyText({ result: { reboot: true } }), "系统重启已发起（回执 reboot=true）");
