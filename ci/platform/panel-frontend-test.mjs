@@ -179,6 +179,16 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("relayReplyText 回读一致与不符", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.relayReplyText(true, { result: { on: true } }), "已吸合（回读 on=true）");
+  assert.equal(ctx.relayReplyText(false, { result: { on: false } }), "已断开（回读 on=false）");
+  assert.match(
+    ctx.relayReplyText(false, { result: { on: true } }),
+    /回读不符：请求 断开，实际 on=true/,
+  );
+});
+
 test("setRetry 渲染重试按钮并重跑动作", async () => {
   const { ctx, cache } = loadApp();
   const el = cache.get("demo-msg") || ctx.document.getElementById("demo-msg");
