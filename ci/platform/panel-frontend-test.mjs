@@ -146,6 +146,26 @@ test("brainOpsBody 槽写含 CAS 期望值", () => {
   assert.equal("expected" in s, false);
 });
 
+test("modelSaveBody 与 modelVerifyText 对齐闭环", () => {
+  const { ctx } = loadApp();
+  const b = ctx.modelSaveBody({
+    name: "m1", base_url: "u", model_id: "id", active: true,
+    key_ref: "k1", expected_active: "m1",
+  });
+  assert.equal(b.op, "upsert");
+  assert.equal(b.api_key_ref, "k1");
+  assert.equal(b.expected_active, "m1");
+  assert.equal(b.confirm, true);
+  const b2 = ctx.modelSaveBody({
+    name: "m2", base_url: "u", model_id: "id", active: false,
+    key_ref: "", expected_active: "",
+  });
+  assert.equal("api_key_ref" in b2, false);
+  assert.equal("expected_active" in b2, false);
+  assert.match(ctx.modelVerifyText({ verify: { ok: true, active: "m1" } }), /回读=一致\(active=m1\)/);
+  assert.equal(ctx.modelVerifyText({}), "");
+});
+
 test("setRetry 渲染重试按钮并重跑动作", async () => {
   const { ctx, cache } = loadApp();
   const el = cache.get("demo-msg") || ctx.document.getElementById("demo-msg");
