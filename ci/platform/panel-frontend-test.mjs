@@ -135,6 +135,17 @@ test("cfgReplyText 域写回执含旧新值与回读核验", () => {
   assert.match(flat, /old=1 new=2 saved=2 回读=未核验/);
 });
 
+test("brainOpsBody 槽写含 CAS 期望值", () => {
+  const { ctx } = loadApp();
+  const b = ctx.brainOpsBody("asr", "timeout_s", "5", "3");
+  assert.equal(b.value, 5);
+  assert.equal(b.expected, 3);
+  assert.equal(b.confirm, true);
+  const s = ctx.brainOpsBody("asr", "asr_model", "m2", "");
+  assert.equal(s.value, "m2");
+  assert.equal("expected" in s, false);
+});
+
 test("setRetry 渲染重试按钮并重跑动作", async () => {
   const { ctx, cache } = loadApp();
   const el = cache.get("demo-msg") || ctx.document.getElementById("demo-msg");
