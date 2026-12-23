@@ -548,6 +548,19 @@ test("审计读面 lines 非数组按空表不崩", async () => {
   assert.match(cache.get("audit-msg").textContent, /最近 0 条/);
 });
 
+test("健康表缺字段与非数组模块不崩", async () => {
+  const { ctx, cache } = loadApp();
+  const json = (v) => JSON.stringify(v);
+  assert.equal(json(ctx.healthModules({ modules: "oops" })), "[]");
+  assert.equal(json(ctx.healthModules(null)), "[]");
+  assert.equal(json(ctx.healthRowCells({ name: "rr3-act" })), '["rr3-act","—","—","—","—"]');
+  assert.equal(json(ctx.healthRowCells(null)), '["—","—","—","—","—"]');
+  ctx.renderHealth({ modules: [{ name: "rr3-act" }] }, null);
+  assert.equal(cache.get("health-msg").textContent, "");
+  ctx.renderHealth({ modules: "oops" }, { up: true }, "（降级）");
+  assert.equal(cache.get("health-msg").textContent, "总线上暂无在册模块（降级）");
+});
+
 test("withBusy 并发计数与按钮恢复", async () => {
   const { ctx, cache } = loadApp();
   const btn = mkEl("b");
