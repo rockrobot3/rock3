@@ -207,6 +207,9 @@ def yield_cases(v):
         ("Pareto 项缺计数", make(v, lambda d: d["pareto"].__setitem__(0, ["AUDIO_LOOP"]))),
         ("schema 版本不符", make(v, lambda d: d.__setitem__("schema", "rock3.yield.v0"))),
         ("夹带密钥明文", make(v, lambda d: d.__setitem__("token", "secret"))),
+        ("校准版本计数为零", make(v, lambda d: d["calibration"]["versions"].__setitem__("1.0.0", 0))),
+        ("校准偏差跨度为负", make(v, lambda d: d["calibration"]["deviation"]["mic_rms"].__setitem__("span", -1))),
+        ("校准块夹带字段", make(v, lambda d: d["calibration"].__setitem__("secret", "x"))),
     ]
 
 
