@@ -185,6 +185,8 @@ def stats_cases(v):
         ("缺工位跨度", make(v, lambda d: d.pop("by_station_span_s"))),
         ("工位跨度为负", make(v, lambda d: d["by_station_span_s"].__setitem__("ft-01", -1))),
         ("夹带额外字段", make(v, lambda d: d.__setitem__("token", "secret"))),
+        ("产能缺工位数", make(v, lambda d: d["capacity"].pop("stations_needed"))),
+        ("产能工位数为零", make(v, lambda d: d["capacity"].__setitem__("stations_needed", 0))),
     ]
 
 
