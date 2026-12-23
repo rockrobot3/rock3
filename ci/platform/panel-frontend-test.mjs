@@ -187,6 +187,35 @@ test("BusCall 写口应答信封：脑参数写回执取 result", async () => {
   assert.match(cache.get("brain-set-msg").textContent, /asr\.asr_model："m1" → "m2"/);
 });
 
+test("自检长动作：202 operation_id → 轮询 /api/operations 终态渲染", async () => {
+  let posted = null;
+  const { ctx, cache } = loadApp(async (path, opt) => {
+    if (path === "/api/action/host.act.selftest") {
+      posted = JSON.parse(opt.body);
+      return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-1", state: "running" }) };
+    }
+    if (path === "/api/operations") {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          operations: [{
+            operation_id: "op-1", state: "done", done: 11, total: 11,
+            result: { legs: [{ leg: "speaker", pass: "pass" }], verdict: "pass", recorded_unix: 1700000000 },
+          }],
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ available: false, entries: [], count: 0 }) };
+  });
+  await ctx.selftest();
+  assert.equal(posted.async, true, "自检须走异步操作账");
+  assert.equal(posted.confirm, true);
+  const out = cache.get("selftest-out").textContent;
+  assert.match(out, /判定：pass/);
+  assert.match(out, /\[通过\] speaker/);
+});
+
 test("withBusy 并发计数与按钮恢复", async () => {
   const { ctx, cache } = loadApp();
   const btn = mkEl("b");
