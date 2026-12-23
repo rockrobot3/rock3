@@ -275,9 +275,13 @@ test("诊断包聚合与脱敏", () => {
     logs: { lines: ["token=abc123"] },
     audit: { lines: ["sk-abcdef123456"] },
     hist: { entries: [] },
+    operations: { operations: [] },
+    cfg: { cfg: "ok" },
   });
   assert.equal(b.status.s, "ok");
   assert.equal(b.counters.c, 1);
+  assert.deepEqual(b.operations.operations, []);
+  assert.equal(b.cfg.cfg, "ok");
   assert.ok(b.logs[0].includes("***"));
   assert.ok(!JSON.stringify(b).includes("abcdef123456"));
   assert.ok(!JSON.stringify(b).includes("abc123"));
