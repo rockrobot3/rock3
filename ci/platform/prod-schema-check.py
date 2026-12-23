@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch/packing/label/aging 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch/packing/label/aging/aging-report 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -252,6 +252,15 @@ def aging_cases(v):
     ]
 
 
+def aging_report_cases(v):
+    return [
+        ("缺 total", make(v, lambda d: d.pop("total"))),
+        ("通过率超万分比", make(v, lambda d: d.__setitem__("pass_bp", 10001))),
+        ("失败样本数为负", make(v, lambda d: d.__setitem__("sample_fail", -1))),
+        ("SKU 分布夹带零计数", make(v, lambda d: d["by_sku"].__setitem__("pi4b-solo", 0))),
+    ]
+
+
 def sku_check(provision_schema, factory_schema, aging_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -293,6 +302,7 @@ def main():
         ("packing", packing_cases),
         ("label", label_cases),
         ("aging", aging_cases),
+        ("aging-report", aging_report_cases),
     ]
     ok = True
     docs, schemas = {}, {}
