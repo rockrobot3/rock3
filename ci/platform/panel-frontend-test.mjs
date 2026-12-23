@@ -179,6 +179,21 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("catalogSummary 缺字段不渲染 undefined", () => {
+  const { ctx } = loadApp();
+  const a = ctx.catalogSummary({
+    carrier: "rrd",
+    count: 2,
+    schema_version: 1,
+    entries: [{ id: "a" }, { id: "b" }],
+  });
+  assert.equal(a.entries.length, 2);
+  assert.equal(a.text, "载体 rrd 共 2 项能力（schema v1）。");
+  const b = ctx.catalogSummary({ entries: [{ id: "a" }] });
+  assert.match(b.text, /载体 — 共 1 项能力（schema v—）/);
+  assert.equal(ctx.catalogSummary(undefined).entries.length, 0);
+});
+
 test("beepReplyText 与 faceReplyText 缺字段不渲染 undefined", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.beepReplyText({ played_ms: 80 }), "播放 80ms");
