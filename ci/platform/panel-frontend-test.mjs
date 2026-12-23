@@ -520,6 +520,34 @@ test("日志读口路径：unit/tail 拼查询串", () => {
   assert.equal(ctx.logPath("a b", undefined), "/api/logs?tail=200&unit=a%20b");
 });
 
+test("审计读面缺字段/畸形行不崩不冒称", async () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.auditTsText("bad"), "—");
+  assert.equal(ctx.auditField(undefined), "—");
+  assert.equal(ctx.auditDetailText({ k: 1 }), '{"k":1}');
+  assert.equal(ctx.auditDetailText(null), "");
+  const cells = ctx.auditRowCells({ ts: "x", method: { a: 1 }, uid: 0, detail: { token: "t" } });
+  assert.equal(cells[0], "—", "非法时间戳不渲染 Invalid Date");
+  assert.equal(cells[2], "0/—");
+  assert.equal(cells[3], "—", "缺 ok 布尔不冒称拒绝");
+  assert.match(cells[4], /\{"token"/);
+  assert.equal(ctx.auditParse("null").detail, "null", "JSON null 行按非法行兜底");
+  assert.equal(ctx.auditParse("[1]").detail, "[1]", "数组行按非法行兜底");
+  assert.equal(ctx.auditSummary({ available: false }, 0), "暂无审计记录（尚未发生写操作或拒绝）");
+  assert.equal(ctx.auditSummary({ available: true }, 3), "最近 3 条（最多 200）");
+});
+
+test("审计读面 lines 非数组按空表不崩", async () => {
+  const { ctx, cache } = loadApp(async (path) => {
+    if (path === "/api/audit") {
+      return { ok: true, status: 200, json: async () => ({ available: true, lines: "oops" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  });
+  await ctx.auditLoad();
+  assert.match(cache.get("audit-msg").textContent, /最近 0 条/);
+});
+
 test("withBusy 并发计数与按钮恢复", async () => {
   const { ctx, cache } = loadApp();
   const btn = mkEl("b");
