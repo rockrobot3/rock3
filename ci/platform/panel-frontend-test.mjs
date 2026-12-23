@@ -266,6 +266,13 @@ test("自检进行中重复点击不重复提交", async () => {
   assert.equal(posts, 1, "进行中重复点击不得重复提交");
 });
 
+test("日志读口路径：unit/tail 拼查询串", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.logPath("", "200"), "/api/logs?tail=200");
+  assert.equal(ctx.logPath("rr3-brain", "500"), "/api/logs?tail=500&unit=rr3-brain");
+  assert.equal(ctx.logPath("a b", undefined), "/api/logs?tail=200&unit=a%20b");
+});
+
 test("withBusy 并发计数与按钮恢复", async () => {
   const { ctx, cache } = loadApp();
   const btn = mkEl("b");
