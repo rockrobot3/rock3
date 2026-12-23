@@ -216,6 +216,20 @@ test("brainSaveText 与 turnCells/turnsSummary 缺字段占位", () => {
   assert.equal(ctx.turnsSummary({ capacity: 64, total: 3 }, 3), "共 3 / 64 轮（累计 3）。");
 });
 
+test("versionRows 与 diagLines 缺字段占位与脱敏", () => {
+  const { ctx } = loadApp();
+  const rows = [...ctx.versionRows({}, {})].map((r) => [...r]);
+  assert.deepEqual(rows, [["模块", "—"], ["版本", "—"], ["端点数", "—"], ["存活", "—"]]);
+  const full = [...ctx.versionRows({ module: "rr3-interact", version: "0.0.8", routes: 46 }, { ok: true })];
+  assert.equal(full[0][1], "rr3-interact");
+  assert.equal(full[2][1], "46");
+  assert.equal(full[3][1], "是");
+  assert.equal([...ctx.versionRows({}, { ok: false })][3][1], "否");
+  assert.deepEqual([...ctx.diagLines({ lines: ["token=abc sk-1234567890"] })], ["token=*** sk-***"]);
+  assert.deepEqual([...ctx.diagLines(null)], []);
+  assert.deepEqual([...ctx.diagLines({})], []);
+});
+
 test("selftestRenderText 与 selftestHistText/Summary 缺字段占位", () => {
   const { ctx } = loadApp();
   const lines = [...ctx.selftestRenderText({})];
