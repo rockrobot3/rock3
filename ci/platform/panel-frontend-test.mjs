@@ -124,6 +124,17 @@ test("cfgParseValue 值型推断", () => {
   assert.equal(ctx.cfgParseValue("abc"), "abc");
 });
 
+test("cfgReplyText 域写回执含旧新值与回读核验", () => {
+  const { ctx } = loadApp();
+  const s = ctx.cfgReplyText("domain", "rail5v", "armed", {
+    result: { old: false, new: true, saved: true, applies: "boot" },
+    verify: { ok: true, actual: true },
+  });
+  assert.match(s, /old=false new=true saved=true 回读=一致\(true\)/);
+  const flat = ctx.cfgReplyText("domain", "rail5v", "armed", { old: 1, new: 2, saved: 2 });
+  assert.match(flat, /old=1 new=2 saved=2 回读=未核验/);
+});
+
 test("setRetry 渲染重试按钮并重跑动作", async () => {
   const { ctx, cache } = loadApp();
   const el = cache.get("demo-msg") || ctx.document.getElementById("demo-msg");
