@@ -166,6 +166,19 @@ test("modelSaveBody 与 modelVerifyText 对齐闭环", () => {
   assert.equal(ctx.modelVerifyText({}), "");
 });
 
+test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
+  const { ctx } = loadApp();
+  const b = ctx.keySaveBody("k1", "sk-x", "true");
+  assert.equal(b.expected, true);
+  assert.equal(b.confirm, true);
+  const d = ctx.keySaveBody("k1", "", "false");
+  assert.equal(d.expected, false);
+  const n = ctx.keySaveBody("k1", "sk-x", "");
+  assert.equal("expected" in n, false);
+  assert.match(ctx.keyReplyText("k1", "sk-x", { verify: { ok: true, present: true } }), /回读=一致\(present=true\)/);
+  assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
+});
+
 test("setRetry 渲染重试按钮并重跑动作", async () => {
   const { ctx, cache } = loadApp();
   const el = cache.get("demo-msg") || ctx.document.getElementById("demo-msg");
