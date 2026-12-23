@@ -179,6 +179,14 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("beepReplyText 与 faceReplyText 缺字段不渲染 undefined", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.beepReplyText({ played_ms: 80 }), "播放 80ms");
+  assert.match(ctx.beepReplyText({}), /回执异常：缺 played_ms/);
+  assert.equal(ctx.faceReplyText("happy", { previous: "idle" }), "happy（前一态：idle）");
+  assert.equal(ctx.faceReplyText("happy", {}), "happy（前一态：—）");
+});
+
 test("wifiConnText 与 rssiText 对齐读数", () => {
   const { ctx } = loadApp();
   const ok = ctx.wifiConnText({ ssid: "rk", connected: true });
