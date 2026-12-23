@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// 面板前端纯函数/交互单测（S36-6）：在 node:vm 沙箱以最小 DOM 桩加载
+// www/app.js，钉住错误码文案、脱敏、配置值推断、重试入口与 busy 语义。
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const APP = path.join(
+  ROOT,
+  "rock3-modules",
+  "rr3-interact",
+  "src",
+  "adapters",
+  "panel",
+  "www",
+  "app.js",
+);
+
+function mkEl(id) {
+  return {
+    id,
+    textContent: "",
+    className: "",
+    hidden: false,
+    style: {},
+    value: "",
+    checked: false,
+    disabled: false,
+    children: [],
+    appendChild(c) {
+      this.children.push(c);
+      return c;
+    },
+    focus() {},
+    querySelector() {
+      return mkEl("");
+    },
+    querySelectorAll() {
+      return [];
+    },
+    tBodies: [
+      {
+        insertRow() {
+          return {
+            insertCell() {
+              return { textContent: "" };
+            },
+          };
+        },
+      },
+    ],
+    classList: { contains: () => false, add() {}, remove() {} },
+  };
+}
+
+function loadApp() {
+  const cache = new Map();
+  const document = {
+    getElementById(id) {
+      if (!cache.has(id)) cache.set(id, mkEl(id));
+      return cache.get(id);
+    },
+    createElement() {
+      return mkEl("");
+    },
+    addEventListener() {},
+    querySelectorAll() {
+      return [];
+    },
+  };
+  const ctx = vm.createContext({
+    document,
+    console,
+    AbortController,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }),
+  });
+  vm.runInContext(fs.readFileSync(APP, "utf8"), ctx, { filename: "app.js" });
+  return { ctx, document, cache };
+}
+
+test("apiErrText 错误码文案分流", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.apiErrText(401, {}), "会话已失效，请重新登录");
+  assert.equal(ctx.apiErrText(403, { error: "跨站" }), "被安全门拒绝：跨站");
+  assert.match(ctx.apiErrText(409, { error: "版本旧" }), /^CAS 冲突，请刷新后重试：版本旧$/);
+  assert.equal(ctx.apiErrText(429, {}), "操作过于频繁，请稍后重试");
+  assert.equal(ctx.apiErrText(502, { error: "下游" }), "服务端异常（HTTP 502）：下游");
+  assert.equal(ctx.apiErrText(404, { error: "无此项" }), "无此项");
+  assert.equal(ctx.apiErrText(404, {}), "HTTP 404");
+});
+
+test("redactLine 遮蔽密钥样式串", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.redactLine("key sk-abcdef123456 end"), "key sk-*** end");
+  assert.equal(ctx.redactLine("token=abc123 next"), "token=*** next");
+  assert.equal(ctx.redactLine("password: hunter2"), "password: ***");
+  assert.equal(ctx.redactLine("api_key = zzz"), "api_key = ***");
+});
+
+test("cfgParseValue 值型推断", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.cfgParseValue("true"), true);
+  assert.equal(ctx.cfgParseValue("false"), false);
+  assert.equal(ctx.cfgParseValue("42"), 42);
+  assert.equal(ctx.cfgParseValue("1.5"), "1.5");
+  assert.equal(ctx.cfgParseValue("abc"), "abc");
+});
+
+test("setRetry 渲染重试按钮并重跑动作", async () => {
+  const { ctx, cache } = loadApp();
+  const el = cache.get("demo-msg") || ctx.document.getElementById("demo-msg");
+  let runs = 0;
+  ctx.setRetry("demo-msg", "拉取失败：超时", async () => {
+    runs += 1;
+  });
+  assert.equal(el.textContent, "拉取失败：超时 ");
+  assert.equal(el.className, "msg bad");
+  const btn = el.children.at(-1);
+  assert.equal(btn.textContent, "重试");
+  await btn.onclick();
+  assert.equal(runs, 1);
+  assert.equal(btn.disabled, false);
+  assert.equal(btn.textContent, "重试");
+  assert.equal(cache.get("busybar").hidden, true);
+});
+
+test("withBusy 并发计数与按钮恢复", async () => {
+  const { ctx, cache } = loadApp();
+  const btn = mkEl("b");
+  btn.textContent = "保存";
+  let release;
+  const pending = new Promise((r) => {
+    release = r;
+  });
+  const first = ctx.withBusy(btn, () => pending);
+  assert.equal(btn.disabled, true);
+  assert.equal(btn.textContent, "处理中…");
+  assert.equal(cache.get("busybar").textContent, "请求处理中（1）…");
+  const second = ctx.withBusy(null, async () => "ok");
+  assert.equal(cache.get("busybar").textContent, "请求处理中（2）…");
+  assert.equal(await second, "ok");
+  release();
+  await first;
+  assert.equal(btn.disabled, false);
+  assert.equal(btn.textContent, "保存");
+  assert.equal(cache.get("busybar").hidden, true);
+});
