@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -193,6 +193,17 @@ def yield_cases(v):
     ]
 
 
+def batch_cases(v):
+    return [
+        ("缺 items", make(v, lambda d: d.pop("items"))),
+        ("items 为空", make(v, lambda d: d.__setitem__("items", []))),
+        ("非法状态", make(v, lambda d: d["items"][0].__setitem__("status", "done"))),
+        ("SN 小写", make(v, lambda d: d["items"][0].__setitem__("sn", "rk3a0001"))),
+        ("attempts 负数", make(v, lambda d: d["items"][0].__setitem__("attempts", -1))),
+        ("夹带密钥明文", make(v, lambda d: d["items"][0].__setitem__("token", "secret"))),
+    ]
+
+
 def sku_check(provision_schema, factory_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -229,6 +240,7 @@ def main():
         ("stats", stats_cases),
         ("backup", backup_cases),
         ("yield", yield_cases),
+        ("batch", batch_cases),
     ]
     ok = True
     docs, schemas = {}, {}
