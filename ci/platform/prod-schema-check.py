@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -171,6 +171,17 @@ def stats_cases(v):
     ]
 
 
+def backup_cases(v):
+    return [
+        ("缺 line_count", make(v, lambda d: d.pop("line_count"))),
+        ("计数为零", make(v, lambda d: d.__setitem__("line_count", 0))),
+        ("行数组为空", make(v, lambda d: d.__setitem__("lines", []))),
+        ("行含空串", make(v, lambda d: d["lines"].__setitem__(0, ""))),
+        ("schema 版本不符", make(v, lambda d: d.__setitem__("schema", "rock3.backup.v0"))),
+        ("夹带密钥明文", make(v, lambda d: d.__setitem__("token", "secret"))),
+    ]
+
+
 def sku_check(provision_schema, factory_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -204,6 +215,7 @@ def main():
     gv, gdoc = load("upgrade")
     av, adoc = load("audit")
     tv, tdoc = load("stats")
+    bv, bdoc = load("backup")
     ok = verify("provisioning", pv, pdoc, provision_cases(pdoc))
     ok = verify("factory-tests", fv, fdoc, factory_cases(fdoc)) and ok
     ok = verify("fleet", lv, ldoc, fleet_cases(ldoc)) and ok
@@ -214,6 +226,7 @@ def main():
     ok = verify("upgrade", gv, gdoc, upgrade_cases(gdoc)) and ok
     ok = verify("audit", av, adoc, audit_cases(adoc)) and ok
     ok = verify("stats", tv, tdoc, stats_cases(tdoc)) and ok
+    ok = verify("backup", bv, bdoc, backup_cases(bdoc)) and ok
     if not fleet_unique(ldoc["entries"]):
         print("FAIL fleet 示例存在重复 SN")
         ok = False
