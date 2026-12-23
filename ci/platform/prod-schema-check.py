@@ -6,6 +6,7 @@ import copy
 import json
 import pathlib
 import sys
+import tomllib
 
 from jsonschema import Draft202012Validator
 
@@ -66,11 +67,34 @@ def verify(label, validator, valid, cases):
     return True
 
 
+def sku_check(provision_schema, factory_schema):
+    matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
+    rows = matrix.get("sku", [])
+    ids = [r.get("id") for r in rows]
+    if len(ids) != len(set(ids)):
+        print("FAIL sku-matrix 存在重复 id")
+        return False
+    want = set(provision_schema["properties"]["sku"]["enum"])
+    if set(ids) != want or set(ids) != set(factory_schema["properties"]["sku"]["enum"]):
+        print(f"FAIL sku-matrix 与 schema 枚举不一致: {sorted(ids)}")
+        return False
+    for r in rows:
+        if not r.get("factory_profile") or not r.get("test_limits_profile"):
+            print(f"FAIL sku {r.get('id')} 缺默认档/测试限值档")
+            return False
+        if r.get("factory_channel") != "factory" or r.get("default_channel") not in ("stable", "beta"):
+            print(f"FAIL sku {r.get('id')} 渠道约束不符")
+            return False
+    print(f"PASS sku-matrix（{len(rows)} SKU 与双契约枚举同源）")
+    return True
+
+
 def main():
     pv, pdoc = load("provisioning")
     fv, fdoc = load("factory-tests")
     ok = verify("provisioning", pv, pdoc, provision_cases(pdoc))
     ok = verify("factory-tests", fv, fdoc, factory_cases(fdoc)) and ok
+    ok = sku_check(pv.schema, fv.schema) and ok
     return 0 if ok else 1
 
 
