@@ -179,6 +179,16 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("sseStateNote 降级帧点名错误源", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.sseStateNote({ health: { modules: [] } }), "");
+  assert.match(
+    ctx.sseStateNote({ health: null, errors: ["rr3.ctl.health: down", "rr3.ctl.cfg: down"] }),
+    /SSE 状态不可得：rr3\.ctl\.health: down；rr3\.ctl\.cfg: down/,
+  );
+  assert.match(ctx.sseStateNote({ health: null }), /SSE 状态不可得）/);
+});
+
 test("stateNote 聚合状态不可得时点名原因与退回路径", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.stateNote({ available: true }), "");
