@@ -179,6 +179,19 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("wifiConnText 与 rssiText 对齐读数", () => {
+  const { ctx } = loadApp();
+  const ok = ctx.wifiConnText({ ssid: "rk", connected: true });
+  assert.equal(ok.ok, true);
+  assert.match(ok.text, /ssid=rk，链路读数 connected=true/);
+  const bad = ctx.wifiConnText({ ssid: "rk", connected: false });
+  assert.equal(bad.ok, false);
+  assert.match(bad.text, /connected=false/);
+  assert.equal(ctx.wifiConnText(undefined).ok, false);
+  assert.equal(ctx.rssiText(-60), "-60 dBm");
+  assert.equal(ctx.rssiText(undefined), "—");
+});
+
 test("sseStateNote 降级帧点名错误源", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.sseStateNote({ health: { modules: [] } }), "");
