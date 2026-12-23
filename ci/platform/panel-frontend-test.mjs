@@ -37,6 +37,11 @@ function mkEl(id) {
       this.children.push(c);
       return c;
     },
+    insertCell() {
+      const c = mkEl("");
+      this.children.push(c);
+      return c;
+    },
     focus() {},
     querySelector() {
       return mkEl("");
@@ -59,7 +64,7 @@ function mkEl(id) {
   };
 }
 
-function loadApp() {
+function loadApp(fetchImpl) {
   const cache = new Map();
   const document = {
     getElementById(id) {
@@ -82,7 +87,9 @@ function loadApp() {
     clearTimeout: () => {},
     setInterval: () => 0,
     clearInterval: () => {},
-    fetch: async () => ({ ok: false, status: 401, json: async () => ({}) }),
+    fetch:
+      fetchImpl ||
+      (async () => ({ ok: false, status: 401, json: async () => ({}) })),
   });
   vm.runInContext(fs.readFileSync(APP, "utf8"), ctx, { filename: "app.js" });
   return { ctx, document, cache };
@@ -132,6 +139,52 @@ test("setRetry 渲染重试按钮并重跑动作", async () => {
   assert.equal(btn.disabled, false);
   assert.equal(btn.textContent, "重试");
   assert.equal(cache.get("busybar").hidden, true);
+});
+
+test("BusCall 应答信封：脑面读口取 result 内字段", async () => {
+  const { ctx, cache } = loadApp(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      result: {
+        ops: { asr: { asr_model: "m1" } },
+        models: [{ name: "a", base_url: "u", model_id: "i", api_format: "openai", mode: "x", active: true }],
+        active: "a",
+        turns: [],
+        capacity: 64,
+        total: 0,
+      },
+    }),
+  }));
+  await ctx.brainOpsLoad();
+  assert.match(cache.get("brain-ops-msg").textContent, /已读取 1 槽/);
+  await ctx.modelRowsLoad();
+  assert.match(cache.get("model-rows-msg").textContent, /模型行 1 条；当前生效：a/);
+  await ctx.turnsLoad();
+  assert.match(cache.get("brain-turns-msg").textContent, /共 0 \/ 64 轮（累计 0）/);
+});
+
+test("BusCall 写口应答信封：脑参数写回执取 result", async () => {
+  let sent = null;
+  const { ctx, cache } = loadApp(async (path, opt) => {
+    sent = { path, body: JSON.parse(opt.body) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ok: true,
+        result: { group: "asr", slot: "asr_model", old: "m1", new: "m2", persisted: false },
+      }),
+    };
+  });
+  ctx.document.getElementById("brain-set-group").value = "asr";
+  ctx.document.getElementById("brain-set-slot").value = "asr_model";
+  ctx.document.getElementById("brain-set-value").value = "m2";
+  await ctx.brainOpsSave();
+  assert.equal(sent.path, "/api/write/host.mod.brain_ops_set");
+  assert.equal(sent.body.confirm, true);
+  assert.match(cache.get("brain-set-msg").textContent, /asr\.asr_model："m1" → "m2"/);
 });
 
 test("withBusy 并发计数与按钮恢复", async () => {
