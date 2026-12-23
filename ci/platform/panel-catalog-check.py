@@ -189,11 +189,38 @@ def row_errors(e, i, seen_ids, seen_paths):
     return errs
 
 
+def ref_errors(entries):
+    errs = []
+    gets = {
+        (e.get("carrier"), e.get("path"))
+        for e in entries
+        if isinstance(e, dict) and e.get("method") == "GET"
+    }
+    audits = {}
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict):
+            continue
+        v = e.get("verify", "")
+        if v and (e.get("carrier"), v) not in gets:
+            errs.append(
+                f"条目 #{i} verify 指向不存在的同载体 GET 路径: {e.get('id')} -> {v}"
+            )
+        a = e.get("audit", "")
+        if not a:
+            continue
+        if a in audits:
+            errs.append(f"条目 #{i} audit 事件名重复: {a}（#{audits[a]} 已用）")
+        else:
+            audits[a] = i
+    return errs
+
+
 def catalog_maps(entries):
     errs = []
     seen_ids, seen_paths = set(), set()
     for i, e in enumerate(entries):
         errs += row_errors(e, i, seen_ids, seen_paths)
+    errs += ref_errors(entries)
     maps = {"host": {}, "board": {}}
     for e in entries:
         if isinstance(e, dict) and e.get("carrier") in maps and e.get("method") in METHODS:
@@ -246,7 +273,9 @@ def self_test():
     host = (
         'pub const RR3_PANEL_ROUTES: &[(&str, &str, &[&str], &str)] = &[\n'
         '    ("GET", "/", &[], ""),\n'
+        '    ("GET", "/api/x", &[], ""),\n'
         '    ("POST", "/api/x", &["ops/a"], "live"),\n'
+        '    ("POST", "/api/y", &["ops/a"], "live"),\n'
         "];\n"
     )
     board = (
@@ -257,7 +286,9 @@ def self_test():
     good = (
         "schema_version = 2\nentries = [\n"
         '{ id = "host.sys.index", group = "sys", label = "首页", carrier = "host", method = "GET", path = "/", kind = "static", applies = "", covers = ["panel"], schema = "panel.index.v1", widget = "console", danger = "low", confirm = "none", verify = "", audit = "" },\n'
+        '{ id = "host.mod.xr", group = "mod", label = "读口", carrier = "host", method = "GET", path = "/api/x", kind = "read", applies = "", covers = ["ops"], schema = "panel.xr.v1", widget = "table", danger = "low", confirm = "none", verify = "", audit = "" },\n'
         '{ id = "host.mod.x", group = "mod", label = "写口", carrier = "host", method = "POST", path = "/api/x", kind = "write", applies = "live", covers = ["ops"], schema = "panel.x.v1", widget = "form", danger = "medium", confirm = "required", verify = "/api/x", audit = "panel.x" },\n'
+        '{ id = "host.mod.y", group = "mod", label = "写口2", carrier = "host", method = "POST", path = "/api/y", kind = "write", applies = "live", covers = ["ops"], schema = "panel.y.v1", widget = "form", danger = "medium", confirm = "required", verify = "/api/x", audit = "panel.y" },\n'
         '{ id = "board.sys.index", group = "board", label = "板首页", carrier = "board", method = "GET", path = "/", kind = "static", applies = "", covers = ["panel"], schema = "board.index.v1", widget = "console", danger = "low", confirm = "none", verify = "", audit = "" },\n'
         "]\n"
     )
@@ -277,6 +308,8 @@ def self_test():
         ("写口缺 confirm", good.replace('confirm = "required"', 'confirm = "none"')),
         ("写口缺 verify", good.replace('verify = "/api/x"', 'verify = ""')),
         ("写口缺 audit", good.replace('audit = "panel.x"', 'audit = ""')),
+        ("verify 悬空", good.replace('verify = "/api/x"', 'verify = "/api/z"')),
+        ("audit 重复", good.replace('audit = "panel.y"', 'audit = "panel.x"')),
         ("schema 非法", good.replace('schema = "panel.x.v1"', 'schema = "Panel X"')),
     ]
     for label, text in cases:
