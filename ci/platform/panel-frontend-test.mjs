@@ -64,7 +64,7 @@ function mkEl(id) {
   };
 }
 
-function loadApp(fetchImpl) {
+function loadApp(fetchImpl, overrides = {}) {
   const cache = new Map();
   const document = {
     getElementById(id) {
@@ -90,6 +90,7 @@ function loadApp(fetchImpl) {
     fetch:
       fetchImpl ||
       (async () => ({ ok: false, status: 401, json: async () => ({}) })),
+    ...overrides,
   });
   vm.runInContext(fs.readFileSync(APP, "utf8"), ctx, { filename: "app.js" });
   return { ctx, document, cache };
@@ -214,6 +215,27 @@ test("自检长动作：202 operation_id → 轮询 /api/operations 终态渲染
   const out = cache.get("selftest-out").textContent;
   assert.match(out, /判定：pass/);
   assert.match(out, /\[通过\] speaker/);
+});
+
+test("自检轮询超时：操作账久不终态须报错不空转", async () => {
+  const { ctx, cache } = loadApp(
+    async (path) => {
+      if (path === "/api/action/host.act.selftest") {
+        return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-9", state: "running" }) };
+      }
+      if (path === "/api/operations") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ operations: [{ operation_id: "op-9", state: "running", done: 1, total: 11 }] }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    },
+    { setTimeout: (cb) => setImmediate(cb) }
+  );
+  await ctx.selftest();
+  assert.match(cache.get("selftest-out").textContent, /自检超时/);
 });
 
 test("withBusy 并发计数与按钮恢复", async () => {
