@@ -338,10 +338,10 @@ run_audit "⑬e2 RK3566 镜像结构断言自检（S44-1）" python3 ci/platform
 run_audit "⑬f Pi4B 镜像契约（S45-1）" bash ci/platform/pi-image-check.sh
 run_audit "⑬g K1/K3 镜像契约（S46-1）" bash ci/platform/spacemit-image-check.sh
 run_audit "⑬h 面板能力清单（S36-1/P-03 v2）" bash -c 'python3 ci/platform/panel-catalog-check.py --self-test && python3 ci/platform/panel-catalog-check.py'
+run_audit "⑬i 面板前端确定性构建（S36/P-02）" bash -c 'python3 ci/platform/panel-frontend-build.py --self-test && python3 ci/platform/panel-frontend-build.py'
 
-# ⑭ 装载门体量基线门（裁-13／基-38；批N8 件六"执法位下轮再论"兑现）：三项块
-# 计数各不得超过 ci/baseline/gate-size-baseline.txt 钉数（只降不升）。锚函数缺失
-# = 基线失锚，红（B7 实证：旧名已改、无读者基线的注记烂掉无人知——失锚不许
+# ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt
+# 钉数（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许
 # 静默跳过）。计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，
 # 形状坏照 ⑩ 纪律 fail-closed。
 step "⑭ 装载门体量基线（块行数 / 读表样板 / 同形函数）"
