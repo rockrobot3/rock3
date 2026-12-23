@@ -179,6 +179,16 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("stateNote 聚合状态不可得时点名原因与退回路径", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.stateNote({ available: true }), "");
+  assert.match(
+    ctx.stateNote({ available: false, reason: "rrd 未连接" }),
+    /聚合状态不可得：rrd 未连接，已退回 \/api\/status/,
+  );
+  assert.match(ctx.stateNote({ available: false }), /聚合状态不可得，已退回 \/api\/status/);
+});
+
 test("msText 缺心跳字段不渲染 undefinedms", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.msText(120), "120ms");
