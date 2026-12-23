@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -182,6 +182,17 @@ def backup_cases(v):
     ]
 
 
+def yield_cases(v):
+    return [
+        ("缺 total", make(v, lambda d: d.pop("total"))),
+        ("total 为零", make(v, lambda d: d.__setitem__("total", 0))),
+        ("FPY 超万分比", make(v, lambda d: d.__setitem__("fpy_bp", 10001))),
+        ("Pareto 项缺计数", make(v, lambda d: d["pareto"].__setitem__(0, ["AUDIO_LOOP"]))),
+        ("schema 版本不符", make(v, lambda d: d.__setitem__("schema", "rock3.yield.v0"))),
+        ("夹带密钥明文", make(v, lambda d: d.__setitem__("token", "secret"))),
+    ]
+
+
 def sku_check(provision_schema, factory_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -205,32 +216,30 @@ def sku_check(provision_schema, factory_schema):
 
 
 def main():
-    pv, pdoc = load("provisioning")
-    fv, fdoc = load("factory-tests")
-    lv, ldoc = load("fleet")
-    uv, udoc = load("unit-record")
-    sv, sdoc = load("station")
-    cv, cdoc = load("cohort")
-    rv, rdoc = load("rma")
-    gv, gdoc = load("upgrade")
-    av, adoc = load("audit")
-    tv, tdoc = load("stats")
-    bv, bdoc = load("backup")
-    ok = verify("provisioning", pv, pdoc, provision_cases(pdoc))
-    ok = verify("factory-tests", fv, fdoc, factory_cases(fdoc)) and ok
-    ok = verify("fleet", lv, ldoc, fleet_cases(ldoc)) and ok
-    ok = verify("unit-record", uv, udoc, unit_cases(udoc)) and ok
-    ok = verify("station", sv, sdoc, station_cases(sdoc)) and ok
-    ok = verify("cohort", cv, cdoc, cohort_cases(cdoc)) and ok
-    ok = verify("rma", rv, rdoc, rma_cases(rdoc)) and ok
-    ok = verify("upgrade", gv, gdoc, upgrade_cases(gdoc)) and ok
-    ok = verify("audit", av, adoc, audit_cases(adoc)) and ok
-    ok = verify("stats", tv, tdoc, stats_cases(tdoc)) and ok
-    ok = verify("backup", bv, bdoc, backup_cases(bdoc)) and ok
-    if not fleet_unique(ldoc["entries"]):
+    table = [
+        ("provisioning", provision_cases),
+        ("factory-tests", factory_cases),
+        ("fleet", fleet_cases),
+        ("unit-record", unit_cases),
+        ("station", station_cases),
+        ("cohort", cohort_cases),
+        ("rma", rma_cases),
+        ("upgrade", upgrade_cases),
+        ("audit", audit_cases),
+        ("stats", stats_cases),
+        ("backup", backup_cases),
+        ("yield", yield_cases),
+    ]
+    ok = True
+    docs, schemas = {}, {}
+    for name, cases in table:
+        schema, doc = load(name)
+        docs[name], schemas[name] = doc, schema
+        ok = verify(name, schema, doc, cases(doc)) and ok
+    if not fleet_unique(docs["fleet"]["entries"]):
         print("FAIL fleet 示例存在重复 SN")
         ok = False
-    ok = sku_check(pv.schema, fv.schema) and ok
+    ok = sku_check(schemas["provisioning"].schema, schemas["factory-tests"].schema) and ok
     return 0 if ok else 1
 
 
