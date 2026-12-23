@@ -164,6 +164,7 @@
   # per-unit 日志聚合 + 脱敏 + 原子落盘 + manifest sha256；文件缺件/未脱敏/目录覆盖
   # 都要能当场抓住。容器里只验结构与退出码，脱敏正反例由 rr3-ctl 单测钉死。
   rm -rf /tmp/rr3-diag-bundle
+  printf 'probe token=supersecret123 sk-abcdef123456\n' > "$SOCK.log/rr3-diagtest.log"
   ctl_run diag diag --out /tmp/rr3-diag-bundle \
     || ctl_fail "⑨-b: diag 导出失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
   printf %s "$CTL_OUT" | grep -q "诊断包已导出" \
@@ -177,7 +178,13 @@
     || ctl_fail "⑨-b: diag manifest 缺 sha256"
   grep -q '"lines"' /tmp/rr3-diag-bundle/logs.json \
     || ctl_fail "⑨-b: diag logs.json 缺 lines"
-  echo "  PASS diag 诊断包导出（8 件 + manifest）"
+  grep -q 'token=\*\*\*' /tmp/rr3-diag-bundle/unit_logs.json \
+    || ctl_fail "⑨-b: diag unit_logs 未脱敏 token"
+  if grep -qE 'supersecret123|sk-abcdef123456' /tmp/rr3-diag-bundle/unit_logs.json; then
+    ctl_fail "⑨-b: diag unit_logs 泄漏原始密钥"
+  fi
+  rm -f "$SOCK.log/rr3-diagtest.log"
+  echo "  PASS diag 诊断包导出（8 件 + manifest + 脱敏）"
 
   # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
   # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
