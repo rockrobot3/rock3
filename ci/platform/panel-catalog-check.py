@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""面板能力清单门（S36-1）：以 capability/panel-catalog.toml 为单一真源，校验条目
-形状/枚举/唯一性，并与 host RR3_PANEL_ROUTES、板侧 RR3_BOARD_ROUTES 逐条等集合、
-applies 逐字一致；自带正例 + 6 负例自检。
+"""面板能力清单门（S36-1 / P-03 schema v2）：以 capability/panel-catalog.toml 为
+单一真源，校验条目形状/枚举/唯一性/v2 能力字段与写/动作闭环声明，并与 host
+RR3_PANEL_ROUTES、板侧 RR3_BOARD_ROUTES 逐条等集合、applies 逐字一致；自带正例
++ 14 负例自检。
 
 用法：
   python3 ci/platform/panel-catalog-check.py
@@ -31,12 +32,32 @@ BOARD_SRC = (
     ROOT / "rock3-tools" / "firmware" / "esp32-periph-base" / "src" / "httpd.rs"
 )
 
-KEYS = {"id", "group", "label", "carrier", "method", "path", "kind", "applies"}
+KEYS = {
+    "id",
+    "group",
+    "label",
+    "carrier",
+    "method",
+    "path",
+    "kind",
+    "applies",
+    "covers",
+    "schema",
+    "widget",
+    "danger",
+    "confirm",
+    "verify",
+    "audit",
+}
 GROUPS = {"sys", "auth", "cfg", "mod", "act", "board"}
 CARRIERS = {"host", "board"}
 KINDS = {"static", "auth", "read", "write", "action"}
 METHODS = {"GET", "POST"}
 APPLIES = {"", "live", "reboot", "reflash"}
+WIDGETS = {"status", "table", "form", "action", "log", "console", "catalog"}
+DANGERS = {"low", "medium", "high"}
+CONFIRMS = {"none", "required"}
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
 
 def die(msg):
@@ -70,6 +91,17 @@ def board_routes(text):
     return pat.findall(section(text, "RR3_BOARD_ROUTES"))
 
 
+def cover_errors(e, i):
+    covers = e["covers"]
+    if not isinstance(covers, list) or not covers:
+        return [f"条目 #{i} covers 必须是非空字符串数组"]
+    if not all(isinstance(c, str) and NAME_RE.match(c) for c in covers):
+        return [f"条目 #{i} covers 含非法能力名: {covers!r}"]
+    if len(set(covers)) != len(covers):
+        return [f"条目 #{i} covers 重复: {covers!r}"]
+    return []
+
+
 def enum_errors(e, i):
     errs = []
     if not e["id"] or not e["label"] or not e["path"].startswith("/"):
@@ -80,10 +112,56 @@ def enum_errors(e, i):
         ("kind", KINDS),
         ("method", METHODS),
         ("applies", APPLIES),
+        ("widget", WIDGETS),
+        ("danger", DANGERS),
+        ("confirm", CONFIRMS),
     )
     for key, allowed in checks:
         if e[key] not in allowed:
             errs.append(f"条目 #{i} {key} 非法: {e[key]}")
+    if not NAME_RE.match(e["schema"]):
+        errs.append(f"条目 #{i} schema 非法: {e['schema']!r}")
+    if e["verify"] and not e["verify"].startswith("/"):
+        errs.append(f"条目 #{i} verify 须为空或面板路径: {e['verify']!r}")
+    if e["audit"] and not NAME_RE.match(e["audit"]):
+        errs.append(f"条目 #{i} audit 非法: {e['audit']!r}")
+    return errs
+
+
+def confirm_errors(e, i, write):
+    if write and e["confirm"] != "required":
+        return [f"条目 #{i} 写/动作未声明 confirm=required: {e['id']}"]
+    if not write and e["confirm"] != "none":
+        return [f"条目 #{i} 非写/动作不得要求确认: {e['id']}"]
+    return []
+
+
+def verify_errors(e, i, write):
+    if write and not e["verify"]:
+        return [f"条目 #{i} 写/动作缺 verify 回读路径: {e['id']}"]
+    if not write and e["verify"]:
+        return [f"条目 #{i} 非写/动作不得声明 verify: {e['id']}"]
+    return []
+
+
+def audit_errors(e, i, need):
+    if need and not e["audit"]:
+        return [f"条目 #{i} 写/动作/登录缺 audit 审计事件: {e['id']}"]
+    if not need and e["audit"]:
+        return [f"条目 #{i} 非写/动作不得声明 audit: {e['id']}"]
+    return []
+
+
+def closed_errors(e, i):
+    write = e["kind"] in {"write", "action"}
+    need_audit = write or (e["kind"] == "auth" and e["method"] == "POST")
+    errs = (
+        confirm_errors(e, i, write)
+        + verify_errors(e, i, write)
+        + audit_errors(e, i, need_audit)
+    )
+    if e["danger"] == "high" and not write:
+        errs.append(f"条目 #{i} 非写/动作不得标 high 危险级: {e['id']}")
     return errs
 
 
@@ -94,9 +172,13 @@ def row_errors(e, i, seen_ids, seen_paths):
         miss = sorted(KEYS - set(e))
         extra = sorted(set(e) - KEYS)
         return [f"条目 #{i} 键集漂移（缺={miss} 多={extra}）"]
-    if not all(isinstance(v, str) for v in e.values()):
+    str_keys = KEYS - {"covers"}
+    if not all(isinstance(e[k], str) for k in str_keys):
         return [f"条目 #{i} 存在非字符串字段"]
-    errs = enum_errors(e, i)
+    errs = cover_errors(e, i)
+    if errs:
+        return errs
+    errs = enum_errors(e, i) + closed_errors(e, i)
     if e["id"] in seen_ids:
         errs.append(f"id 重复: {e['id']}")
     seen_ids.add(e["id"])
@@ -147,8 +229,8 @@ def check_texts(cat_text, host_text, board_text):
         doc = tomllib.loads(cat_text)
     except Exception as exc:  # noqa: BLE001 —— 解析失败即判红
         return [f"清单 TOML 解析失败: {exc}"]
-    if doc.get("schema_version") != 1:
-        return [f"schema_version 必须为 1，收到 {doc.get('schema_version')!r}"]
+    if doc.get("schema_version") != 2:
+        return [f"schema_version 必须为 2，收到 {doc.get('schema_version')!r}"]
     entries = doc.get("entries")
     if not isinstance(entries, list) or not entries:
         return ["entries 必须是非空数组"]
@@ -173,21 +255,29 @@ def self_test():
         "];\n"
     )
     good = (
-        "schema_version = 1\nentries = [\n"
-        '{ id = "host.sys.index", group = "sys", label = "首页", carrier = "host", method = "GET", path = "/", kind = "static", applies = "" },\n'
-        '{ id = "host.mod.x", group = "mod", label = "写口", carrier = "host", method = "POST", path = "/api/x", kind = "write", applies = "live" },\n'
-        '{ id = "board.sys.index", group = "board", label = "板首页", carrier = "board", method = "GET", path = "/", kind = "static", applies = "" },\n'
+        "schema_version = 2\nentries = [\n"
+        '{ id = "host.sys.index", group = "sys", label = "首页", carrier = "host", method = "GET", path = "/", kind = "static", applies = "", covers = ["panel"], schema = "panel.index.v1", widget = "console", danger = "low", confirm = "none", verify = "", audit = "" },\n'
+        '{ id = "host.mod.x", group = "mod", label = "写口", carrier = "host", method = "POST", path = "/api/x", kind = "write", applies = "live", covers = ["ops"], schema = "panel.x.v1", widget = "form", danger = "medium", confirm = "required", verify = "/api/x", audit = "panel.x" },\n'
+        '{ id = "board.sys.index", group = "board", label = "板首页", carrier = "board", method = "GET", path = "/", kind = "static", applies = "", covers = ["panel"], schema = "board.index.v1", widget = "console", danger = "low", confirm = "none", verify = "", audit = "" },\n'
         "]\n"
     )
     if check_texts(good, host, board):
         die(f"自检正例被拒: {check_texts(good, host, board)}")
     cases = [
         ("缺路由条目", good.replace('{ id = "host.mod.x"', '{ id = "host.mod.y"').replace('"/api/x"', '"/api/y"')),
-        ("多余条目", good.replace("]\n", '{ id = "host.mod.z", group = "mod", label = "多", carrier = "host", method = "GET", path = "/api/z", kind = "read", applies = "" },\n]\n')),
+        ("多余条目", good.replace("]\n", '{ id = "host.mod.z", group = "mod", label = "多", carrier = "host", method = "GET", path = "/api/z", kind = "read", applies = "", covers = ["ops"], schema = "panel.z.v1", widget = "table", danger = "low", confirm = "none", verify = "", audit = "" },\n]\n')),
         ("applies 漂移", good.replace('applies = "live"', 'applies = "reboot"')),
         ("id 重复", good.replace('id = "board.sys.index"', 'id = "host.sys.index"')),
         ("carrier 非法", good.replace('carrier = "board"', 'carrier = "moon"')),
         ("未知键", good.replace('kind = "static"', 'kind = "static", x = "1"', 1)),
+        ("缺 covers", good.replace(' covers = ["panel"],', "", 1)),
+        ("covers 为空", good.replace('covers = ["panel"]', "covers = []", 1)),
+        ("widget 非法", good.replace('widget = "form"', 'widget = "moon"')),
+        ("danger 非法", good.replace('danger = "medium"', 'danger = "fatal"')),
+        ("写口缺 confirm", good.replace('confirm = "required"', 'confirm = "none"')),
+        ("写口缺 verify", good.replace('verify = "/api/x"', 'verify = ""')),
+        ("写口缺 audit", good.replace('audit = "panel.x"', 'audit = ""')),
+        ("schema 非法", good.replace('schema = "panel.x.v1"', 'schema = "Panel X"')),
     ]
     for label, text in cases:
         if not check_texts(text, host, board):
@@ -215,7 +305,7 @@ def main():
     host_n = sum(1 for e in doc["entries"] if e["carrier"] == "host")
     board_n = sum(1 for e in doc["entries"] if e["carrier"] == "board")
     print(
-        f"PASS  面板能力清单：host {host_n} 条 + board {board_n} 条与路由申报逐条一致"
+        f"PASS  面板能力清单 schema v2：host {host_n} 条 + board {board_n} 条与路由申报逐条一致"
     )
 
 
