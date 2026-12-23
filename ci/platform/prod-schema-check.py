@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1 产线契约校验：provisioning 与 factory-tests 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -85,6 +85,20 @@ def fleet_unique(entries):
     return len(sns) == len(set(sns))
 
 
+def unit_cases(v):
+    def ev(doc, key, value):
+        doc["events"][0][key] = value
+
+    return [
+        ("缺 sn", make(v, lambda d: d.pop("sn"))),
+        ("未知状态", make(v, lambda d: d.__setitem__("status", "lost"))),
+        ("事件为空", make(v, lambda d: d.__setitem__("events", []))),
+        ("未知事件类型", make(v, lambda d: ev(d, "kind", "burned"))),
+        ("清单摘要非法", make(v, lambda d: d.__setitem__("manifest_digest", "md5:abc"))),
+        ("夹带密钥明文", make(v, lambda d: d.__setitem__("private_key", "BEGIN PRIVATE KEY"))),
+    ]
+
+
 def sku_check(provision_schema, factory_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -111,9 +125,11 @@ def main():
     pv, pdoc = load("provisioning")
     fv, fdoc = load("factory-tests")
     lv, ldoc = load("fleet")
+    uv, udoc = load("unit-record")
     ok = verify("provisioning", pv, pdoc, provision_cases(pdoc))
     ok = verify("factory-tests", fv, fdoc, factory_cases(fdoc)) and ok
     ok = verify("fleet", lv, ldoc, fleet_cases(ldoc)) and ok
+    ok = verify("unit-record", uv, udoc, unit_cases(udoc)) and ok
     if not fleet_unique(ldoc["entries"]):
         print("FAIL fleet 示例存在重复 SN")
         ok = False
