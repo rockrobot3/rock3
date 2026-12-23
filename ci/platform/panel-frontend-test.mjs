@@ -216,6 +216,26 @@ test("brainSaveText 与 turnCells/turnsSummary 缺字段占位", () => {
   assert.equal(ctx.turnsSummary({ capacity: 64, total: 3 }, 3), "共 3 / 64 轮（累计 3）。");
 });
 
+test("selftestRenderText 与 selftestHistText/Summary 缺字段占位", () => {
+  const { ctx } = loadApp();
+  const lines = [...ctx.selftestRenderText({})];
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0], "判定：— · 时间：—");
+  const full = [...ctx.selftestRenderText({
+    verdict: "pass",
+    legs: [{ leg: "gpio", pass: "pass" }, { leg: "spi", pass: "n-a", reason: "无器件" }, {}],
+  })];
+  assert.equal(full[0], "判定：pass · 时间：—");
+  assert.deepEqual(full.slice(1), ["[通过] gpio", "[不适用] spi：无器件", "[—] —"]);
+  assert.equal(ctx.selftestLegText({ leg: "x", pass: "fail", reason: "短路" }), "[失败] x：短路");
+  assert.equal(
+    ctx.selftestHistText({ legs: [{ pass: "fail" }, { pass: "n-a" }, { pass: "pass" }] }),
+    "—  判定：—  腿 3（失败 1 / 不适用 1）"
+  );
+  assert.equal(ctx.selftestHistSummary({ entries: [{}, {}] }), "共 2 条（有界保留最近 20 次）");
+  assert.equal(ctx.selftestHistSummary({ count: 5, entries: [] }), "共 5 条（有界保留最近 20 次）");
+});
+
 test("modelProtoText 与 modelTestText 缺字段占位", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.modelProtoText({ api_format: "openai", mode: "cloud" }), "openai / cloud");
