@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# 故障注入矩阵（S41）：把六类现场故障钉成可重复的测试行，CI 与本地同一入口。
+# 每行一条真实单测/集成用例；任一行失败即整体失败并点名，禁止静默跳过。
+#
+# 用法：fault-matrix.sh（在伞仓根或任意子目录执行；需 cargo）
+# 退出码：0 全部通过；1 任一行失败（输出该行测试尾部）。
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "ERROR: 不在 git 仓库内" >&2
+  exit 1
+}
+cd "$root"
+
+log="$(mktemp "${TMPDIR:-/tmp}/rr3-fault-matrix.XXXXXX")"
+trap 'rm -f "$log"' EXIT
+
+run_row() {
+  local name="$1" manifest="$2" pkg="$3" filter="$4"
+  local -a cmd=(cargo test --locked -q --manifest-path "$manifest")
+  [ -n "$pkg" ] && cmd+=(-p "$pkg")
+  cmd+=(-- "$filter")
+  if "${cmd[@]}" >"$log" 2>&1; then
+    echo "PASS  fault[$name] ($filter)"
+  else
+    echo "FAIL  fault[$name] ($filter)"
+    tail -20 "$log"
+    exit 1
+  fi
+}
+
+# 云端 429/401/超时：ASR 请求限流、鉴权失败与首调超时重试三条路径
+run_row cloud-fault rock3-modules/rr3-brain/Cargo.toml rr3-brain "fault::asr_"
+# 低电保护：电量低阈值与告警体形状
+run_row low-battery rock3-modules/rr3-power/Cargo.toml rr3-power low_body_exactly
+# 存储写失败：凭据落盘失败时既有存储保持不动
+run_row storage-fail rock3-modules/rr3-connect/Cargo.toml rr3-connect store_fail_untouched
+# 并发冲突：分区文件并发写入的互斥/拒路
+run_row concurrency rock3-base/runtime/Cargo.toml rr-ota concurrent_part_file
+# 升级回滚：OTA 回滚路径与错误命名
+run_row ota-rollback rock3-base/ota/rr3-ota-ctl/Cargo.toml rr3-ota-ctl rollback_ok_env_file
+# 时钟跳变/调度晚拍：补拍计数且不补跳
+run_row clock-jump rock3-base/runtime/Cargo.toml rr-autonomy late_tick_catch_up
+
+echo "PASS  fault matrix 六行全部通过"
