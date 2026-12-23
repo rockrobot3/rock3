@@ -179,6 +179,22 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("brainSaveText 与 turnCells/turnsSummary 缺字段占位", () => {
+  const { ctx } = loadApp();
+  const txt = ctx.brainSaveText({ group: "g", slot: "s" }, {
+    result: { group: "g", slot: "s", old: 1, new: 2, persisted: true },
+    verify: { ok: true, actual: 2 },
+  });
+  assert.equal(txt, "已写入 g.s：1 → 2（live 内存生效，persisted=true——重启回 config.toml 真值） 回读=一致(2)");
+  assert.match(ctx.brainSaveText({ group: "g", slot: "s" }, {}), /g\.s：— → —（.*persisted=—/);
+  const ok = [...ctx.turnCells({ ok: true, trace: "t1" })];
+  assert.deepEqual(ok, ["t1", "ok", "—", "—", "—", "—/—", "—"]);
+  const bad = [...ctx.turnCells({ ok: false, trace: "t2", ms: 5 })];
+  assert.deepEqual(bad, ["t2", "—:—", "5ms", "—", "—", "—", "—"]);
+  assert.equal(ctx.turnsSummary({}, 0), "共 0 / — 轮（累计 —）。");
+  assert.equal(ctx.turnsSummary({ capacity: 64, total: 3 }, 3), "共 3 / 64 轮（累计 3）。");
+});
+
 test("modelProtoText 与 modelTestText 缺字段占位", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.modelProtoText({ api_format: "openai", mode: "cloud" }), "openai / cloud");
