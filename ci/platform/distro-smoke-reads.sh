@@ -169,7 +169,7 @@
     || ctl_fail "⑨-b: diag 导出失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
   printf %s "$CTL_OUT" | grep -q "诊断包已导出" \
     || ctl_fail "⑨-b: diag 未报导出成功：$(printf %s "$CTL_OUT" | head -2)"
-  for f in manifest.json status.json health.json counters.json contracts.json wiring.json logs.json unit_logs.json; do
+  for f in manifest.json status.json health.json counters.json contracts.json wiring.json logs.json unit_logs.json selftest.json; do
     [ -f "/tmp/rr3-diag-bundle/$f" ] || ctl_fail "⑨-b: diag 缺 ${f}"
   done
   grep -q '"schema_version": 1' /tmp/rr3-diag-bundle/manifest.json \
@@ -184,7 +184,7 @@
     ctl_fail "⑨-b: diag unit_logs 泄漏原始密钥"
   fi
   rm -f "$SOCK.log/rr3-diagtest.log"
-  echo "  PASS diag 诊断包导出（8 件 + manifest + 脱敏）"
+  echo "  PASS diag 诊断包导出（9 件含 manifest + 脱敏）"
 
   # 读面时延汇总（批1176/1177）：**所有**读面（ctl_hit 七条 + 判据账两条 + counters +
   # ota 拒路）的最大值单独一行，发版回执可直接引用；值落到注解面（job 日志匿名 403）。
