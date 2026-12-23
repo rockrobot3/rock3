@@ -117,8 +117,8 @@
   # 打错命令名时还必须列出可用项——只说"未知命令"等于让人去翻文档。
   printf %s "$CTL_OUT" | grep -q "可用：" \
     || ctl_fail "⑨-b: 未知命令未列出可用项：$(printf %s "$CTL_OUT" | head -2)"
-  ctl_reject logs_noarg "只认 --unit <name> 或 --file" logs --unit
-  ctl_reject logs_shape "只认 --unit <name> 或 --file" logs rr3-act
+  ctl_reject logs_noarg "只认 --unit <name>、--file 或 --audit" logs --unit
+  ctl_reject logs_shape "只认 --unit <name>、--file 或 --audit" logs rr3-act
   ctl_reject cmd_extra "不接受参数" status --verbose
   # wiring/contracts 的判据账必须读得出来且无失败：装配快照与契约面在发行版档上自相
   # 矛盾时，运维读到的快照就不可信。三态（pass/fail/not-applicable）分开核——只有
@@ -160,6 +160,17 @@
   grep -q "ctl.reboot 被拒" /tmp/rrd-smoke.log \
     || ctl_fail "⑨-b: reboot 被拒但 rrd 日志无留痕（尝试事件不可回溯）：$(tail -3 /tmp/rrd-smoke.log | tr "\n" " ")"
   echo "  PASS reboot 缺省拒（点名双重门 + 日志留痕）"
+  # 审计尾 CLI（S37）：上一步 reboot 被拒已落 audit.jsonl；这里在真装机面读回并核对
+  # 方法名与失败标记，证明审计写→读闭环而非只有落盘文件。
+  ctl_run audit logs --audit \
+    || ctl_fail "⑨-b: logs --audit 读取失败（rc=${CTL_RC}）：$(printf %s "$CTL_OUT" | head -3)"
+  printf %s "$CTL_OUT" | grep -q "最近 200 条审计" \
+    || ctl_fail "⑨-b: logs --audit 未标审计尾来源：$(printf %s "$CTL_OUT" | head -2)"
+  printf %s "$CTL_OUT" | grep -q '"method":"rr3.ctl.reboot"' \
+    || ctl_fail "⑨-b: 审计尾缺 reboot 拒绝记录：$(printf %s "$CTL_OUT" | head -3)"
+  printf %s "$CTL_OUT" | grep -q '"ok":false' \
+    || ctl_fail "⑨-b: 审计尾 reboot 拒绝未标 ok=false"
+  echo "  PASS logs --audit 审计尾闭环"
   # 诊断包导出（S41-2c）：在真 deb 装机面 + 真套接字上走一遍全链——六路 ctl 读口 +
   # per-unit 日志聚合 + 脱敏 + 原子落盘 + manifest sha256；文件缺件/未脱敏/目录覆盖
   # 都要能当场抓住。容器里只验结构与退出码，脱敏正反例由 rr3-ctl 单测钉死。
