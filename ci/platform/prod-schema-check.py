@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -124,6 +124,17 @@ def cohort_cases(v):
     ]
 
 
+def rma_cases(v):
+    return [
+        ("缺 rma_id", make(v, lambda d: d.pop("rma_id"))),
+        ("未知状态", make(v, lambda d: d.__setitem__("status", "lost"))),
+        ("未知原因", make(v, lambda d: d.__setitem__("reason", "cosmetic"))),
+        ("历史为空", make(v, lambda d: d.__setitem__("history", []))),
+        ("换板 SN 非法", make(v, lambda d: d["swap"].__setitem__("new_sn", "bad sn"))),
+        ("夹带密钥明文", make(v, lambda d: d.__setitem__("private_key", "BEGIN PRIVATE KEY"))),
+    ]
+
+
 def sku_check(provision_schema, factory_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -153,12 +164,14 @@ def main():
     uv, udoc = load("unit-record")
     sv, sdoc = load("station")
     cv, cdoc = load("cohort")
+    rv, rdoc = load("rma")
     ok = verify("provisioning", pv, pdoc, provision_cases(pdoc))
     ok = verify("factory-tests", fv, fdoc, factory_cases(fdoc)) and ok
     ok = verify("fleet", lv, ldoc, fleet_cases(ldoc)) and ok
     ok = verify("unit-record", uv, udoc, unit_cases(udoc)) and ok
     ok = verify("station", sv, sdoc, station_cases(sdoc)) and ok
     ok = verify("cohort", cv, cdoc, cohort_cases(cdoc)) and ok
+    ok = verify("rma", rv, rdoc, rma_cases(rdoc)) and ok
     if not fleet_unique(ldoc["entries"]):
         print("FAIL fleet 示例存在重复 SN")
         ok = False
