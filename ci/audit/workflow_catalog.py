@@ -267,7 +267,11 @@ JOB_STEPS = {
 # 顶层只许 contents: read；job 级写权限必须逐项在本表登记且理由非空，未登记即红。
 WRITE_JOBS = {
     ("publish.yml", "build"): {"packages": "推送运行镜像到 ghcr"},
-    ("publish.yml", "build-riscv64"): {"packages": "推送 riscv64 运行镜像到 ghcr"},
+    ("publish.yml", "build-riscv64"): {
+        "contents": "写 Release 资产（riscv64 distro bundle 与 K1/K3 清单）",
+        "packages": "推送 riscv64 运行镜像与 distro bundle 到 ghcr",
+        "id-token": "keyless 签名 riscv64 distro OCI",
+    },
     ("publish.yml", "merge"): {
         "packages": "推送三架构合并清单到 ghcr",
         "id-token": "keyless 签名换取 OIDC token",

@@ -20,7 +20,7 @@ from workflow_filter import (
     skip_doc_problems,
 )
 from workflow_policy import dispatch_problems, esp_image_problems, step_problems
-from workflow_release import distro_problems
+from workflow_release import distro_problems, riscv_problems
 from workflow_rules import chip_problems
 from workflows_audit_fixtures import _chip_leg
 
@@ -256,6 +256,16 @@ def _live_line_cases():
     derr = distro_problems(blk, pathlib.Path("publish.yml"))
     cases.append(("注释掉的发布步骤不算在场",
                   any("pack-bundle.sh" in b for b in derr)))
+    rblk = ["    steps:", "      - run: bash rock3-tools/deploy/build-riscv-image.sh --push"]
+    cases.append(("riscv 发布清单未接线被抓",
+                  any("K1/K3 发布清单未接线" in b
+                      for b in riscv_problems(rblk, pathlib.Path("publish.yml")))))
+    rok = rblk + [
+        "      - run: bash rock3-tools/deploy/pack-bundle.sh riscv64gc-unknown-linux-gnu a.tar.gz",
+        "      - run: echo image-manifest-k1.toml image-manifest-k3.toml",
+    ]
+    cases.append(("riscv 清单接线齐全零误报",
+                  not riscv_problems(rok, pathlib.Path("publish.yml"))))
     return cases
 
 

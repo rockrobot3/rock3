@@ -114,6 +114,9 @@ def riscv_problems(block, rel):
         block, "build-riscv-image.sh --push"
     ):
         bad.append(f"{rel} build-riscv64 未推送（需 docker push 或 build-riscv-image.sh --push）")
+    for needle in ("pack-bundle.sh", "image-manifest-k1.toml", "image-manifest-k3.toml"):
+        if not live_needle(block, needle):
+            bad.append(f"{rel} build-riscv64 缺 {needle}（K1/K3 发布清单未接线）")
     return bad
 
 
