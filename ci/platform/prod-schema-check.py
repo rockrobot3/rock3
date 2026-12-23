@@ -67,6 +67,24 @@ def verify(label, validator, valid, cases):
     return True
 
 
+def fleet_cases(v):
+    def entry(doc, idx, key, value):
+        doc["entries"][idx][key] = value
+
+    return [
+        ("清单为空", make(v, lambda d: d.__setitem__("entries", []))),
+        ("未知状态", make(v, lambda d: entry(d, 0, "status", "lost"))),
+        ("未知渠道", make(v, lambda d: entry(d, 0, "channel", "canary"))),
+        ("固件版本非法", make(v, lambda d: entry(d, 0, "firmware_version", "v1"))),
+        ("夹带密钥明文", make(v, lambda d: entry(d, 0, "secret", "x"))),
+    ]
+
+
+def fleet_unique(entries):
+    sns = [e.get("sn") for e in entries]
+    return len(sns) == len(set(sns))
+
+
 def sku_check(provision_schema, factory_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
@@ -92,8 +110,13 @@ def sku_check(provision_schema, factory_schema):
 def main():
     pv, pdoc = load("provisioning")
     fv, fdoc = load("factory-tests")
+    lv, ldoc = load("fleet")
     ok = verify("provisioning", pv, pdoc, provision_cases(pdoc))
     ok = verify("factory-tests", fv, fdoc, factory_cases(fdoc)) and ok
+    ok = verify("fleet", lv, ldoc, fleet_cases(ldoc)) and ok
+    if not fleet_unique(ldoc["entries"]):
+        print("FAIL fleet 示例存在重复 SN")
+        ok = False
     ok = sku_check(pv.schema, fv.schema) and ok
     return 0 if ok else 1
 
