@@ -339,7 +339,7 @@ run_audit "⑬g K1/K3 镜像契约（S46-1）" bash ci/platform/spacemit-image-c
 run_audit "⑬h 面板能力清单（S36-1/P-03 v2）" bash -c 'python3 ci/platform/panel-catalog-check.py --self-test && python3 ci/platform/panel-catalog-check.py'
 run_audit "⑬i 面板前端确定性构建（S36/P-02）" bash ci/platform/panel-frontend-test.sh
 run_audit "⑬j 门 d v2 面板覆盖 2.0（S36/P-03）" bash -c 'python3 ci/platform/panel-gate-d2.py --self-test && python3 ci/platform/panel-gate-d2.py'
-
+run_audit "⑬k 产线供给契约（S47-1）" python3 ci/platform/prod-schema-check.py
 # ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt
 # 钉数（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许
 # 静默跳过）。计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，
