@@ -51,6 +51,8 @@ def factory_cases(v):
         ("人工项缺操作员", make(v, lambda d: d["items"][1].pop("operator"))),
         ("自动项缺名称", make(v, lambda d: d["items"][0].pop("name"))),
         ("错误码非法", make(v, lambda d: item(d, "error_code", "bad code"))),
+        ("跳过项缺授权", make(v, lambda d: item(d, "verdict", "skip"))),
+        ("备注为空", make(v, lambda d: d["items"][1].__setitem__("note", ""))),
     ]
 
 
