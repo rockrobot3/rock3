@@ -52,5 +52,7 @@ run_row ota-rollback rock3-base/ota/rr3-ota-ctl/Cargo.toml rr3-ota-ctl rollback_
 run_row servo-timeout rock3-modules/rr3-act/Cargo.toml rr3-act servo_due_stop_shape
 # 时钟跳变/调度晚拍：补拍计数且不补跳
 run_row clock-jump rock3-base/runtime/Cargo.toml rr-autonomy late_tick_catch_up
+# SNTP 失同步：健康面如实透出 unsynced 不伪装 synced
+run_row sntp rock3-base/runtime/Cargo.toml rr-autonomy health_json_sntp_unsynced
 
-echo "PASS  fault matrix 十一行全部通过"
+echo "PASS  fault matrix 十二行全部通过"
