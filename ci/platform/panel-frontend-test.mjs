@@ -179,6 +179,14 @@ test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
 
+test("auditVerdict 缺 ok 布尔不冒称拒绝", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.auditVerdict({ ok: true }), "ok");
+  assert.equal(ctx.auditVerdict({ ok: false, code: 403 }), "拒(403)");
+  assert.equal(ctx.auditVerdict({ ok: false }), "拒(?)");
+  assert.equal(ctx.auditVerdict({ detail: "raw" }), "—");
+});
+
 test("relayReplyText 回读一致与不符", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.relayReplyText(true, { result: { on: true } }), "已吸合（回读 on=true）");
