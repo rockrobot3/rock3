@@ -110,6 +110,8 @@ jobs:
             manifest: rock3-base/ota/rr3-ota-ctl/Cargo.toml
           - name: pack
             manifest: rock3-tools/cli/rr3-pack/Cargo.toml
+          - name: prod
+            manifest: rock3-tools/cli/rr3-prod/Cargo.toml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
