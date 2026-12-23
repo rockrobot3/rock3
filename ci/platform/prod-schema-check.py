@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch/packing/label 的 schema 合法性 + 正负例。"""
+"""S47-1/S48 产线契约校验：provisioning/factory-tests/fleet/unit-record/station/cohort/rma/upgrade/audit/stats/backup/yield/batch/packing/label/aging 的 schema 合法性 + 正负例。"""
 
 import copy
 import json
@@ -238,7 +238,21 @@ def label_cases(v):
     ]
 
 
-def sku_check(provision_schema, factory_schema):
+def aging_cases(v):
+    def sample(doc, key, value):
+        doc["samples"][0][key] = value
+
+    return [
+        ("缺 samples", make(v, lambda d: d.pop("samples"))),
+        ("samples 为空", make(v, lambda d: d.__setitem__("samples", []))),
+        ("未知 SKU", make(v, lambda d: d.__setitem__("sku", "unknown-sku"))),
+        ("跳过样本缺授权", make(v, lambda d: sample(d, "verdict", "skip"))),
+        ("样本指标名非法", make(v, lambda d: d["samples"][0]["metrics"][0].__setitem__("name", "Bad Name"))),
+        ("夹带密钥明文", make(v, lambda d: d.__setitem__("private_key", "BEGIN PRIVATE KEY"))),
+    ]
+
+
+def sku_check(provision_schema, factory_schema, aging_schema):
     matrix = tomllib.loads((PROD / "sku-matrix.toml").read_text(encoding="utf-8"))
     rows = matrix.get("sku", [])
     ids = [r.get("id") for r in rows]
@@ -246,7 +260,8 @@ def sku_check(provision_schema, factory_schema):
         print("FAIL sku-matrix 存在重复 id")
         return False
     want = set(provision_schema["properties"]["sku"]["enum"])
-    if set(ids) != want or set(ids) != set(factory_schema["properties"]["sku"]["enum"]):
+    aging = set(aging_schema["properties"]["sku"]["enum"])
+    if set(ids) != want or set(ids) != set(factory_schema["properties"]["sku"]["enum"]) or set(ids) != aging:
         print(f"FAIL sku-matrix 与 schema 枚举不一致: {sorted(ids)}")
         return False
     for r in rows:
@@ -256,7 +271,7 @@ def sku_check(provision_schema, factory_schema):
         if r.get("factory_channel") != "factory" or r.get("default_channel") not in ("stable", "beta"):
             print(f"FAIL sku {r.get('id')} 渠道约束不符")
             return False
-    print(f"PASS sku-matrix（{len(rows)} SKU 与双契约枚举同源）")
+    print(f"PASS sku-matrix（{len(rows)} SKU 与三契约枚举同源）")
     return True
 
 
@@ -277,6 +292,7 @@ def main():
         ("batch", batch_cases),
         ("packing", packing_cases),
         ("label", label_cases),
+        ("aging", aging_cases),
     ]
     ok = True
     docs, schemas = {}, {}
@@ -287,7 +303,7 @@ def main():
     if not fleet_unique(docs["fleet"]["entries"]):
         print("FAIL fleet 示例存在重复 SN")
         ok = False
-    ok = sku_check(schemas["provisioning"].schema, schemas["factory-tests"].schema) and ok
+    ok = sku_check(schemas["provisioning"].schema, schemas["factory-tests"].schema, schemas["aging"].schema) and ok
     return 0 if ok else 1
 
 
