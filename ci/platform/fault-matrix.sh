@@ -55,6 +55,6 @@ run_row clock-jump rock3-base/runtime/Cargo.toml rr-autonomy late_tick_catch_up
 # SNTP 失同步：健康面如实透出 unsynced 不伪装 synced
 run_row sntp rock3-base/runtime/Cargo.toml rr-autonomy sntp_unsynced_health
 # 长稳冒烟：面板状态读 50 轮连续成功，无状态退化
-run_row soak rock3-modules/rr3-interact/Cargo.toml rr3-interact soak_status_cycles
+run_row soak rock3-modules/rr3-interact/Cargo.toml rr3-interact soak_
 
 echo "PASS  fault matrix 十三行全部通过"
