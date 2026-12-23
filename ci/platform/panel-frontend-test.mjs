@@ -135,6 +135,27 @@ test("cfgReplyText 域写回执含旧新值与回读核验", () => {
   assert.match(flat, /old=1 new=2 saved=2 回读=未核验/);
 });
 
+test("cfgReplyText 与 cfgSummary/cfgCell 缺字段占位", () => {
+  const { ctx } = loadApp();
+  assert.equal(
+    ctx.cfgReplyText("domain", "rail5v", "armed", {}),
+    "已写入：domain rail5v armed → old=— new=— saved=— 回读=未核验"
+  );
+  assert.match(
+    ctx.cfgReplyText("domain", "rail5v", "armed", { result: {}, verify: { ok: false } }),
+    /回读=不符\(实际 —\)/
+  );
+  assert.equal(ctx.cfgCell(undefined), "—");
+  assert.equal(ctx.cfgCell(null), "—");
+  assert.equal(ctx.cfgCell(false), "false");
+  assert.equal(ctx.cfgSyncText(undefined), "—");
+  assert.equal(ctx.cfgSyncText(true), "同步");
+  const sm = ctx.cfgSummary({ entries: [1, 2] });
+  assert.equal(sm.text, "profile=— 条目=2 漂移=—");
+  assert.equal(sm.drift, "—");
+  assert.equal(ctx.cfgSummary({ profile: "r3", count: 5, drift: 0 }).text, "profile=r3 条目=5 漂移=0");
+});
+
 test("brainOpsBody 槽写含 CAS 期望值", () => {
   const { ctx } = loadApp();
   const b = ctx.brainOpsBody("asr", "timeout_s", "5", "3");
