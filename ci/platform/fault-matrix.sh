@@ -33,7 +33,7 @@ run_row() {
 # 云端 429/401/超时：ASR 请求限流、鉴权失败与首调超时重试三条路径
 run_row cloud-fault rock3-modules/rr3-brain/Cargo.toml rr3-brain "fault::asr_"
 # 网络故障：超时/传输失败可重试判据与错误分类
-run_row network rock3-base/runtime/Cargo.toml rr-cloud-proto timeout_and_network_retryable
+run_row network rock3-base/runtime/Cargo.toml rr-cloud-proto timeout_net_retry
 # 噪声干扰：VAD 自适应噪声分位环窗口与有界形状
 run_row noise rock3-base/runtime/Cargo.toml rr-audio-mech percentiles_ramp
 # 低电保护：电量低阈值与告警体形状
