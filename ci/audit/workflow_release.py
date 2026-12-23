@@ -199,6 +199,9 @@ def distro_problems(block, rel):
         bad.append(f"{rel} distro-bundle 缺 oras push（ghcr 制品未发布）")
     if not live_needle(block, "distro-sha256.txt"):
         bad.append(f"{rel} distro-bundle 缺 sha256 清单（release 资产不完整）")
+    for tgt in ("rk3566", "pi4b", "host-distro"):
+        if not live_needle(block, f"image-manifest-{tgt}.toml"):
+            bad.append(f"{rel} distro-bundle 缺 image-manifest-{tgt}.toml（统一清单未接线）")
     if not re.search(r"^\s+packages:\s*write\s*$", joined, re.M):
         bad.append(f"{rel} distro-bundle 缺 packages: write（无法推 ghcr）")
     if not re.search(r"^\s+contents:\s*write\s*$", joined, re.M):
