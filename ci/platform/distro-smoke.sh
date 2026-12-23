@@ -47,9 +47,17 @@ if [ "$pull_try" -ge 3 ]; then
   esac
   exit 1
 fi
+# 本地已有 cargo 缓存时挂入并离线构建：crates.io 抖动不再让 Docker 场景假挂（CI 无缓存则走网络）
+CARGO_MOUNT=()
+if [ -d "$HOME/.cargo/registry" ]; then
+  CARGO_MOUNT=(-v "$HOME/.cargo/registry:/usr/local/cargo/registry" -e CARGO_NET_OFFLINE=true)
+  [ -f "$HOME/.cargo/config.toml" ] && \
+    CARGO_MOUNT+=(-v "$HOME/.cargo/config.toml:/usr/local/cargo/config.toml:ro")
+fi
 docker run --rm \
   -e CARGO_NET_RETRY="${CARGO_NET_RETRY:-10}" \
   -e CARGO_HTTP_TIMEOUT="${CARGO_HTTP_TIMEOUT:-120}" \
+  "${CARGO_MOUNT[@]}" \
   -v "$(pwd)":/work -w /work "$IMAGE" bash -euo pipefail -c '
   # 产物统一落 /tmp：容器以 root 跑，不往挂载的仓里写 target/（避免本地残根属主文件）
   export CARGO_TARGET_DIR=/tmp/rr3-target
