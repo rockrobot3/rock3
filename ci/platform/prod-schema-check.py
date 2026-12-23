@@ -182,6 +182,8 @@ def stats_cases(v):
         ("跨度倒挂", make(v, lambda d: d.__setitem__("span_s", -1))),
         ("汇总为空", make(v, lambda d: d.__setitem__("by_action", {}))),
         ("汇总值非整数", make(v, lambda d: d["by_sku"].__setitem__("pi4b-solo", "2"))),
+        ("缺工位跨度", make(v, lambda d: d.pop("by_station_span_s"))),
+        ("工位跨度为负", make(v, lambda d: d["by_station_span_s"].__setitem__("ft-01", -1))),
         ("夹带额外字段", make(v, lambda d: d.__setitem__("token", "secret"))),
     ]
 
