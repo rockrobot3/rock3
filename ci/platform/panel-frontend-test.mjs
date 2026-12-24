@@ -223,6 +223,28 @@ test("五模块 ops 读面按统一 {ops:{…}} 信封消费", async () => {
   assert.match(cache.get("module-ops-msg").textContent, /connect 已读取 2 槽/);
 });
 
+test("接线图读面缺字段与非数组不崩", () => {
+  const { ctx } = loadApp();
+  const json = (v) => JSON.stringify(v);
+  assert.equal(json(ctx.wiringList(null, "checks")), "[]");
+  assert.equal(json(ctx.wiringList({ pins: "oops" }, "pins")), "[]");
+  assert.equal(ctx.wiringHeadingText({}, 0), "形态：— · 全交叉判果 0 条（三态，判据真值在 rrd）");
+  assert.equal(
+    json(ctx.wiringCheckCells({ item: "x", pass: "not-applicable" })),
+    '["x","不适用",null]'
+  );
+  assert.equal(json(ctx.wiringCheckCells(null)), '[null,"—",null]');
+  assert.equal(
+    json(ctx.wiringWireCells({ connector: "J1", hdr_pin: [1, 2], signal: "S", keyed: true })),
+    '["J1","1/2","S",null,"",null,"有键",null,null]'
+  );
+  assert.equal(
+    json(ctx.wiringAxisCells({ pin: "s1" })),
+    '["s1",null,null,null,null,null,null,null,null,null,null,"—"]'
+  );
+  assert.equal(json(ctx.wiringRows([null, { a: 1 }], ["a", "b"])), "[[null,null],[1,null]]");
+});
+
 test("catalogSummary 缺字段不渲染 undefined", () => {
   const { ctx } = loadApp();
   const a = ctx.catalogSummary({
