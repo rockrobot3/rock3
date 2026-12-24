@@ -172,6 +172,31 @@ test("modelProtoText 与 modelTestText 缺字段占位", () => {
   assert.equal(ctx.modelTestText("m", { ok: false, error: "超时" }), "「m」不通：超时");
 });
 
+test("模型页密钥清单与保存回执缺字段兜底", () => {
+  const { ctx } = loadApp();
+  const json = (v) => JSON.stringify(v);
+  assert.equal(json(ctx.modelKeyList(undefined)), "[]");
+  assert.equal(json(ctx.modelKeyList({ keys: "oops" })), "[]");
+  assert.equal(json(ctx.modelKeyCells({ ref: "k1" })), '["k1","已设置"]');
+  assert.equal(json(ctx.modelKeyCells(null)), '["—","已设置"]');
+  assert.equal(ctx.modelKeySummary(2), "清单已刷新（共 2 条，值不回显）。");
+  assert.equal(
+    json(ctx.modelRowCells({ name: "m1" })),
+    '["m1","—","—","— / —","（无） · 缺密钥","—"]'
+  );
+  assert.equal(
+    ctx.modelSaveText({ result: {} }),
+    "已保存「—」（persisted=—，applies=—；当前生效：无）"
+  );
+  assert.equal(
+    ctx.modelSaveText({
+      result: { name: "m2", persisted: true, applies: "live", active: "m2" },
+      verify: { ok: true, active: "m2" },
+    }),
+    "已保存「m2」（persisted=true，applies=live；当前生效：m2） 回读=一致(active=m2)"
+  );
+});
+
 test("catalogSummary 缺字段不渲染 undefined", () => {
   const { ctx } = loadApp();
   const a = ctx.catalogSummary({
