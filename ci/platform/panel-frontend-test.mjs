@@ -159,6 +159,14 @@ test("selftestRenderText 与 selftestHistText/Summary 缺字段占位", () => {
   );
   assert.equal(ctx.selftestHistSummary({ entries: [{}, {}] }), "共 2 条（有界保留最近 20 次）");
   assert.equal(ctx.selftestHistSummary({ count: 5, entries: [] }), "共 5 条（有界保留最近 20 次）");
+  assert.equal(ctx.selftestRenderText({ legs: "oops", recorded_unix: "bad" })[0], "判定：— · 时间：—");
+  assert.equal(JSON.stringify(ctx.selftestLegs({ legs: "oops" })), "[]");
+  assert.equal(JSON.stringify(ctx.selftestOps({ operations: "oops" })), "[]");
+  assert.equal(
+    ctx.selftestHistText({ legs: "oops", recorded_unix: "bad" }),
+    "—  判定：—  腿 0（失败 0 / 不适用 0）"
+  );
+  assert.equal(ctx.selftestHistSummary({ entries: "oops" }), "共 0 条（有界保留最近 20 次）");
 });
 
 test("modelProtoText 与 modelTestText 缺字段占位", () => {
@@ -325,6 +333,7 @@ test("relayReplyText 回读一致与不符", () => {
     ctx.relayReplyText(false, { result: { on: true } }),
     /回读不符：请求 断开，实际 on=true/,
   );
+  assert.equal(ctx.relayReplyText(true, {}), "回读不符：请求 吸合，实际 on=—");
 });
 
 test("setRetry 渲染重试按钮并重跑动作", async () => {
