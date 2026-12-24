@@ -197,6 +197,24 @@ test("模型页密钥清单与保存回执缺字段兜底", () => {
   );
 });
 
+test("五模块 ops 读面按统一 {ops:{…}} 信封消费", async () => {
+  const { ctx, cache } = loadApp(async (path) => {
+    if (path === "/api/connect/ops") {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          result: { ops: { bt: { up: true }, wifi: { min_pass_len: 8 } } },
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) };
+  });
+  await ctx.moduleOpsLoad("connect");
+  assert.match(cache.get("module-ops-msg").textContent, /connect 已读取 2 槽/);
+});
+
 test("catalogSummary 缺字段不渲染 undefined", () => {
   const { ctx } = loadApp();
   const a = ctx.catalogSummary({
