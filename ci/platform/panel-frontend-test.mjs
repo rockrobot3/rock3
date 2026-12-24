@@ -24,6 +24,13 @@ test("redactLine 遮蔽密钥样式串", () => {
   assert.equal(ctx.redactLine("token=abc123 next"), "token=*** next");
   assert.equal(ctx.redactLine("password: hunter2"), "password: ***");
   assert.equal(ctx.redactLine("api_key = zzz"), "api_key = ***");
+  assert.equal(
+    ctx.redactLine('{"token":"abc","ok":true}'),
+    '{"token":***,"ok":true}',
+  );
+  assert.equal(ctx.redactLine('"secret":"v1"'), '"secret":***');
+  assert.equal(ctx.redactLine("token=a&password=b"), "token=***&password=***");
+  assert.equal(ctx.redactLine('{"token":"***"}'), '{"token":***}');
 });
 
 test("cfgParseValue 值型推断", () => {
