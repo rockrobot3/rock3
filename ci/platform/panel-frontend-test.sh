@@ -10,4 +10,4 @@ if ! command -v node >/dev/null 2>&1; then
   printf 'SKIP  面板前端 node --test（本机无 node；CI gate 运行器需 node）\n'
   exit 0
 fi
-node --test ci/platform/panel-frontend-test.mjs
+node --test ci/platform/panel-frontend-test.mjs ci/platform/panel-frontend-test-ui.mjs

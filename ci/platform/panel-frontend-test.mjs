@@ -1,100 +1,11 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// 面板前端纯函数/交互单测（S36-6）：在 node:vm 沙箱以最小 DOM 桩加载
-// www/app.js，钉住错误码文案、脱敏、配置值推断、重试入口与 busy 语义。
+// 面板前端纯函数单测（S36-6）：错误码文案、脱敏、配置/槽/模型/回执缺字段占位
+// 与 BusCall 信封断言；交互与读面兜底用例见 panel-frontend-test-ui.mjs。
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const APP = path.join(
-  ROOT,
-  "rock3-modules",
-  "rr3-interact",
-  "src",
-  "adapters",
-  "panel",
-  "www",
-  "app.js",
-);
-
-function mkEl(id) {
-  return {
-    id,
-    textContent: "",
-    className: "",
-    hidden: false,
-    style: {},
-    value: "",
-    checked: false,
-    disabled: false,
-    children: [],
-    appendChild(c) {
-      this.children.push(c);
-      return c;
-    },
-    insertCell() {
-      const c = mkEl("");
-      this.children.push(c);
-      return c;
-    },
-    focus() {},
-    querySelector() {
-      return mkEl("");
-    },
-    querySelectorAll() {
-      return [];
-    },
-    tBodies: [
-      {
-        insertRow() {
-          return {
-            insertCell() {
-              return { textContent: "" };
-            },
-          };
-        },
-      },
-    ],
-    classList: { contains: () => false, add() {}, remove() {} },
-  };
-}
-
-function loadApp(fetchImpl, overrides = {}) {
-  const cache = new Map();
-  const document = {
-    getElementById(id) {
-      if (!cache.has(id)) cache.set(id, mkEl(id));
-      return cache.get(id);
-    },
-    createElement() {
-      return mkEl("");
-    },
-    addEventListener() {},
-    querySelectorAll() {
-      return [];
-    },
-  };
-  const ctx = vm.createContext({
-    document,
-    console,
-    AbortController,
-    setTimeout: () => 0,
-    clearTimeout: () => {},
-    setInterval: () => 0,
-    clearInterval: () => {},
-    fetch:
-      fetchImpl ||
-      (async () => ({ ok: false, status: 401, json: async () => ({}) })),
-    ...overrides,
-  });
-  vm.runInContext(fs.readFileSync(APP, "utf8"), ctx, { filename: "app.js" });
-  return { ctx, document, cache };
-}
+import { loadApp } from "./panel-frontend-harness.mjs";
 
 test("apiErrText 错误码文案分流", () => {
   const { ctx } = loadApp();
@@ -297,6 +208,29 @@ test("wifiConnText 与 rssiText 对齐读数", () => {
   assert.equal(ctx.rssiText(undefined), "—");
 });
 
+test("WiFi 扫描表与清除回执缺字段不渲染 undefined", () => {
+  const { ctx } = loadApp();
+  assert.equal(JSON.stringify(ctx.wifiScanItems(undefined)), "[]");
+  assert.equal(JSON.stringify(ctx.wifiScanItems({ result: { items: "oops" } })), "[]");
+  assert.equal(
+    JSON.stringify(ctx.wifiScanCells({ ssid: "rk" })),
+    '["rk","—","—"]',
+    "缺 rssi/auth 占位 —，不冒称开放"
+  );
+  assert.equal(
+    JSON.stringify(ctx.wifiScanCells({ ssid: "x", rssi: -50, auth: false })),
+    '["x","-50 dBm","开放"]'
+  );
+  assert.equal(ctx.wifiScanSummary({ result: { items: [] } }, 0), "0 个网络（backend=—）");
+  assert.equal(ctx.wifiScanSummary({ result: { backend: "nmcli" } }, 3), "3 个网络（backend=nmcli）");
+  const f = ctx.wifiForgetText({ result: { ok: true, mode: "ap" } });
+  assert.equal(f.ok, true);
+  assert.equal(f.text, "已清除凭据，mode=ap");
+  const g = ctx.wifiForgetText({});
+  assert.equal(g.ok, false, "缺 mode 不得按成功展示");
+  assert.equal(g.text, "已清除凭据，mode=—");
+});
+
 test("sseStateNote 降级帧点名错误源", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.sseStateNote({ health: { modules: [] } }), "");
@@ -412,173 +346,4 @@ test("BusCall 写口应答信封：脑参数写回执取 result", async () => {
   assert.equal(sent.path, "/api/write/host.mod.brain_ops_set");
   assert.equal(sent.body.confirm, true);
   assert.match(cache.get("brain-set-msg").textContent, /asr\.asr_model："m1" → "m2"/);
-});
-
-test("自检长动作：202 operation_id → 轮询 /api/operations 终态渲染", async () => {
-  let posted = null;
-  const { ctx, cache } = loadApp(async (path, opt) => {
-    if (path === "/api/action/host.act.selftest") {
-      posted = JSON.parse(opt.body);
-      return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-1", state: "running" }) };
-    }
-    if (path === "/api/operations") {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          operations: [{
-            operation_id: "op-1", state: "done", done: 11, total: 11,
-            result: { legs: [{ leg: "speaker", pass: "pass" }], verdict: "pass", recorded_unix: 1700000000 },
-          }],
-        }),
-      };
-    }
-    return { ok: true, status: 200, json: async () => ({ available: false, entries: [], count: 0 }) };
-  });
-  await ctx.selftest();
-  assert.equal(posted.async, true, "自检须走异步操作账");
-  assert.equal(posted.confirm, true);
-  const out = cache.get("selftest-out").textContent;
-  assert.match(out, /判定：pass/);
-  assert.match(out, /\[通过\] speaker/);
-});
-
-test("自检轮询超时：操作账久不终态须报错不空转", async () => {
-  const { ctx, cache } = loadApp(
-    async (path) => {
-      if (path === "/api/action/host.act.selftest") {
-        return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-9", state: "running" }) };
-      }
-      if (path === "/api/operations") {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({ operations: [{ operation_id: "op-9", state: "running", done: 1, total: 11 }] }),
-        };
-      }
-      return { ok: true, status: 200, json: async () => ({}) };
-    },
-    { setTimeout: (cb) => setImmediate(cb) }
-  );
-  await ctx.selftest();
-  assert.match(cache.get("selftest-out").textContent, /自检超时/);
-});
-
-test("自检进行中重复点击不重复提交", async () => {
-  let posts = 0;
-  let release;
-  const gate = new Promise((r) => { release = r; });
-  const { ctx } = loadApp(async (path) => {
-    if (path === "/api/action/host.act.selftest") {
-      posts += 1;
-      await gate;
-      return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-2", state: "running" }) };
-    }
-    if (path === "/api/operations") {
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          operations: [{ operation_id: "op-2", state: "done", result: { legs: [], verdict: "pass" } }],
-        }),
-      };
-    }
-    return { ok: true, status: 200, json: async () => ({}) };
-  });
-  const first = ctx.selftest();
-  const second = ctx.selftest();
-  release();
-  await Promise.all([first, second]);
-  assert.equal(posts, 1, "进行中重复点击不得重复提交");
-});
-
-test("诊断包聚合与脱敏", () => {
-  const { ctx } = loadApp();
-  const b = ctx.diagBundle({
-    status: { s: "ok" },
-    data: { c: 1 },
-    wiring: { w: [] },
-    logs: { lines: ["token=abc123"] },
-    audit: { lines: ["sk-abcdef123456"] },
-    hist: { entries: [] },
-    operations: { operations: [] },
-    cfg: { cfg: "ok" },
-  });
-  assert.equal(b.status.s, "ok");
-  assert.equal(b.counters.c, 1);
-  assert.deepEqual(b.operations.operations, []);
-  assert.equal(b.cfg.cfg, "ok");
-  assert.ok(b.logs[0].includes("***"));
-  assert.ok(!JSON.stringify(b).includes("abcdef123456"));
-  assert.ok(!JSON.stringify(b).includes("abc123"));
-});
-
-test("日志读口路径：unit/tail 拼查询串", () => {
-  const { ctx } = loadApp();
-  assert.equal(ctx.logPath("", "200"), "/api/logs?tail=200");
-  assert.equal(ctx.logPath("rr3-brain", "500"), "/api/logs?tail=500&unit=rr3-brain");
-  assert.equal(ctx.logPath("a b", undefined), "/api/logs?tail=200&unit=a%20b");
-});
-
-test("审计读面缺字段/畸形行不崩不冒称", async () => {
-  const { ctx } = loadApp();
-  assert.equal(ctx.auditTsText("bad"), "—");
-  assert.equal(ctx.auditField(undefined), "—");
-  assert.equal(ctx.auditDetailText({ k: 1 }), '{"k":1}');
-  assert.equal(ctx.auditDetailText(null), "");
-  const cells = ctx.auditRowCells({ ts: "x", method: { a: 1 }, uid: 0, detail: { token: "t" } });
-  assert.equal(cells[0], "—", "非法时间戳不渲染 Invalid Date");
-  assert.equal(cells[2], "0/—");
-  assert.equal(cells[3], "—", "缺 ok 布尔不冒称拒绝");
-  assert.match(cells[4], /\{"token"/);
-  assert.equal(ctx.auditParse("null").detail, "null", "JSON null 行按非法行兜底");
-  assert.equal(ctx.auditParse("[1]").detail, "[1]", "数组行按非法行兜底");
-  assert.equal(ctx.auditSummary({ available: false }, 0), "暂无审计记录（尚未发生写操作或拒绝）");
-  assert.equal(ctx.auditSummary({ available: true }, 3), "最近 3 条（最多 200）");
-});
-
-test("审计读面 lines 非数组按空表不崩", async () => {
-  const { ctx, cache } = loadApp(async (path) => {
-    if (path === "/api/audit") {
-      return { ok: true, status: 200, json: async () => ({ available: true, lines: "oops" }) };
-    }
-    return { ok: true, status: 200, json: async () => ({}) };
-  });
-  await ctx.auditLoad();
-  assert.match(cache.get("audit-msg").textContent, /最近 0 条/);
-});
-
-test("健康表缺字段与非数组模块不崩", async () => {
-  const { ctx, cache } = loadApp();
-  const json = (v) => JSON.stringify(v);
-  assert.equal(json(ctx.healthModules({ modules: "oops" })), "[]");
-  assert.equal(json(ctx.healthModules(null)), "[]");
-  assert.equal(json(ctx.healthRowCells({ name: "rr3-act" })), '["rr3-act","—","—","—","—"]');
-  assert.equal(json(ctx.healthRowCells(null)), '["—","—","—","—","—"]');
-  ctx.renderHealth({ modules: [{ name: "rr3-act" }] }, null);
-  assert.equal(cache.get("health-msg").textContent, "");
-  ctx.renderHealth({ modules: "oops" }, { up: true }, "（降级）");
-  assert.equal(cache.get("health-msg").textContent, "总线上暂无在册模块（降级）");
-});
-
-test("withBusy 并发计数与按钮恢复", async () => {
-  const { ctx, cache } = loadApp();
-  const btn = mkEl("b");
-  btn.textContent = "保存";
-  let release;
-  const pending = new Promise((r) => {
-    release = r;
-  });
-  const first = ctx.withBusy(btn, () => pending);
-  assert.equal(btn.disabled, true);
-  assert.equal(btn.textContent, "处理中…");
-  assert.equal(cache.get("busybar").textContent, "请求处理中（1）…");
-  const second = ctx.withBusy(null, async () => "ok");
-  assert.equal(cache.get("busybar").textContent, "请求处理中（2）…");
-  assert.equal(await second, "ok");
-  release();
-  await first;
-  assert.equal(btn.disabled, false);
-  assert.equal(btn.textContent, "保存");
-  assert.equal(cache.get("busybar").hidden, true);
 });
