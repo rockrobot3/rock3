@@ -97,8 +97,8 @@
   if ctl_run logs_both logs --file --unit rr3-act; then
     ctl_fail "⑨-b: logs --file 与 --unit 同给竟被接受"
   fi
-  printf %s "$CTL_OUT" | grep -q "二选一" \
-    || ctl_fail "⑨-b: logs 同给两源未点名二选一：$(printf %s "$CTL_OUT" | head -2)"
+  printf %s "$CTL_OUT" | grep -q "三选一" \
+    || ctl_fail "⑨-b: logs 同给两源未点名三选一：$(printf %s "$CTL_OUT" | head -2)"
   echo "  PASS logs 名门两拒路"
   # 形制与命令名拒路（批1196）：名门只挡"模块名写错"，另外三类手误各有各的现场——
   # 命令名打错、给只读子命令多塞参数、`logs` 把模块名当位置参敲。三者都必须非零退出
