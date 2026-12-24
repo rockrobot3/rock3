@@ -214,6 +214,20 @@ test("模型页密钥清单与保存回执缺字段兜底", () => {
   );
 });
 
+test("模块 ops 读面非对象按空表与值占位", () => {
+  const { ctx } = loadApp();
+  const json = (v) => JSON.stringify(v);
+  assert.equal(json(ctx.opsGroups(undefined)), "{}");
+  assert.equal(json(ctx.opsGroups({ result: { ops: "oops" } })), "{}");
+  assert.equal(json(ctx.opsGroups({ result: { ops: [1] } })), "{}");
+  assert.equal(json(ctx.opsSlots(null)), "{}");
+  assert.equal(json(ctx.opsSlots("oops")), "{}");
+  assert.equal(ctx.opsText(null), "—");
+  assert.equal(ctx.opsText([1, 2]), "1 / 2");
+  assert.equal(ctx.opsText({ a: 1 }), '{"a":1}');
+  assert.equal(ctx.opsText("x"), "x");
+});
+
 test("五模块 ops 读面按统一 {ops:{…}} 信封消费", async () => {
   const { ctx, cache } = loadApp(async (path) => {
     if (path === "/api/connect/ops") {
@@ -267,6 +281,12 @@ test("catalogSummary 缺字段不渲染 undefined", () => {
   const b = ctx.catalogSummary({ entries: [{ id: "a" }] });
   assert.match(b.text, /载体 — 共 1 项能力（schema v—）/);
   assert.equal(ctx.catalogSummary(undefined).entries.length, 0);
+  assert.equal(ctx.catalogSummary({ entries: "oops" }).entries.length, 0);
+  assert.equal(
+    JSON.stringify(ctx.catalogCells({ id: "a", danger: "high" })),
+    '["a","—","—","—","—","—","—","—","high","—","—","—"]'
+  );
+  assert.equal(JSON.stringify(ctx.catalogCells(null)), '["—","—","—","—","—","—","—","—","—","—","—","—"]');
 });
 
 test("beepReplyText 与 faceReplyText 缺字段不渲染 undefined", () => {
