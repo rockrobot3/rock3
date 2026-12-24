@@ -383,6 +383,19 @@ test("auditVerdict 缺 ok 布尔不冒称拒绝", () => {
   assert.equal(ctx.auditVerdict({ detail: "raw" }), "—");
 });
 
+test("auditSummary 不可得点名原因", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.auditSummary({ available: true }, 3), "最近 3 条（最多 200）");
+  assert.equal(
+    ctx.auditSummary({ available: false, reason: "审计文件不存在" }, 0),
+    "审计尾不可得：审计文件不存在",
+  );
+  assert.equal(
+    ctx.auditSummary({ available: false }, 0),
+    "暂无审计记录（尚未发生写操作或拒绝）",
+  );
+});
+
 test("relayReplyText 回读一致与不符", () => {
   const { ctx } = loadApp();
   assert.equal(ctx.relayReplyText(true, { result: { on: true } }), "已吸合（回读 on=true）");
