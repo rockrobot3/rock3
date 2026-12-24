@@ -141,6 +141,15 @@ test("versionRows 与 diagLines 缺字段占位与脱敏", () => {
   assert.deepEqual([...ctx.diagLines({})], []);
 });
 
+test("系统页计数非对象按空表", () => {
+  const { ctx } = loadApp();
+  const json = (v) => JSON.stringify(v);
+  assert.equal(json(ctx.sysCounters({ counters: "oops" })), "{}");
+  assert.equal(json(ctx.sysCounters({ counters: [1, 2] })), "{}");
+  assert.equal(json(ctx.sysCounters(null)), "{}");
+  assert.equal(json(ctx.sysCounters({ counters: { a: 1, b: "x" } })), '{"a":1,"b":"x"}');
+});
+
 test("selftestRenderText 与 selftestHistText/Summary 缺字段占位", () => {
   const { ctx } = loadApp();
   const lines = [...ctx.selftestRenderText({})];
