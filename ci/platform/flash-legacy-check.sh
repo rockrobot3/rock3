@@ -1,10 +1,48 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# 旧烧录脚本映射门（S42-5）：映射契约/脚本在位/能力非空/legacy 标头/语法。
+# 旧烧录脚本映射门（S42-5）：映射契约/脚本在位/能力非空/legacy 标头/语法，
+# 以及 S49 对表后的状态收口与发布清单标记词形一致性。
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="${RR3_LEGACY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 MAP="$ROOT/rock3-contracts/deploy/legacy-flash-map.toml"
+
+selftest() {
+  local tmp rc=0
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/rr3-legacy-check.XXXXXX")
+  trap 'rm -rf "${tmp:-}"' EXIT
+  mkdir -p "$tmp/rock3-contracts/deploy" "$tmp/rock3-tools/deploy" \
+    "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot" "$tmp/.github/workflows"
+  cp "$MAP" "$tmp/rock3-contracts/deploy/"
+  cp "$ROOT/rock3-tools/deploy/README.md" "$tmp/rock3-tools/deploy/"
+  cp "$ROOT/rock3-tools/deploy/"{flash-esp32,flash-artifact,image-esp32,boot-verify,fw-set}.sh \
+    "$tmp/rock3-tools/deploy/"
+  cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot/report.rs" \
+    "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot/"
+  cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot.rs" \
+    "$tmp/rock3-tools/firmware/esp32-periph-base/src/"
+  cp "$ROOT/.github/workflows/publish.yml" "$tmp/.github/workflows/"
+  RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1 \
+    || { echo "FAIL  自检正例被拒" >&2; return 1; }
+  sed -i '/--boot-marker "\[periph\] surface=esp-rs-std"/d' "$tmp/.github/workflows/publish.yml"
+  if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
+    echo "FAIL  自检负例（发布清单缺横幅标记）竞判通过" >&2; return 1
+  fi
+  cp "$MAP" "$tmp/rock3-contracts/deploy/legacy-flash-map.toml"
+  cp "$ROOT/.github/workflows/publish.yml" "$tmp/.github/workflows/"
+  sed -i 's/^status = "legacy-retained"/status = "wrapper-pending"/' \
+    "$tmp/rock3-contracts/deploy/legacy-flash-map.toml"
+  if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
+    echo "FAIL  自检负例（映射残留 wrapper-pending）竞判通过" >&2; return 1
+  fi
+  echo "PASS  旧烧录映射自检：正例 + 两条负例（标记缺失 / 状态未收口）成立"
+  return "$rc"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  selftest
+  exit $?
+fi
 
 python3 - "$ROOT" "$MAP" <<'PY'
 import pathlib, sys, tomllib
@@ -26,6 +64,13 @@ for row in rows:
     for k in ("path", "replacement", "status", "capabilities"):
         if not row.get(k):
             bad.append(f"{name} 缺 {k}")
+    st = row.get("status", "")
+    if st not in ("mapped", "legacy-retained"):
+        bad.append(f"{name} status 未收口: {st}（S49 对表后只允许 mapped/legacy-retained）")
+    if st == "legacy-retained":
+        for k in ("reason", "retire_when"):
+            if not row.get(k):
+                bad.append(f"{name} legacy-retained 缺 {k}")
     p = root / str(row.get("path", ""))
     if not p.is_file():
         bad.append(f"{name} 脚本不存在: {p}")
@@ -49,7 +94,40 @@ if bad:
     for b in bad:
         print(f"FAIL  {b}", file=sys.stderr)
     sys.exit(1)
-print(f"PASS  旧烧录映射：{len(rows)} 脚本 / {sum(len(r.get('capabilities', [])) for r in rows)} 能力逐项有主")
+print(f"PASS  旧烧录映射：{len(rows)} 脚本 / {sum(len(r.get('capabilities', [])) for r in rows)} 能力逐项有主（状态已收口）")
+
+# ESP 发布清单标记必须与固件源码词形、boot-verify 判据一致（防止通用默认值漏配）。
+fw = root / "rock3-tools/firmware/esp32-periph-base/src"
+pub = root / ".github/workflows/publish.yml"
+words = ["[periph] surface=esp-rs-std", "[periph] chip=esp32 ", "[periph] chip=esp32s3 ",
+         "启动失败", "显式停机"]
+srcs = [fw / "boot/report.rs", fw / "boot.rs"]
+src_text = "\n".join(s.read_text(encoding="utf-8") for s in srcs if s.is_file())
+miss = [w for w in words if w not in src_text]
+if miss:
+    print(f"FAIL  固件源码缺标记词形: {miss}", file=sys.stderr)
+    sys.exit(1)
+if not pub.is_file():
+    print("FAIL  publish.yml 缺位", file=sys.stderr)
+    sys.exit(1)
+pub_text = pub.read_text(encoding="utf-8")
+segs = pub_text.split("image-manifest-gen.py --target ")
+for target, chip in (("esp32-classic", "esp32"), ("esp32-s3", "esp32s3")):
+    seg = next((s for s in segs[1:] if s.startswith(target)), "")
+    if not seg:
+        print(f"FAIL  publish.yml 缺 {target} 清单生成段", file=sys.stderr)
+        sys.exit(1)
+    want = [
+        '--boot-marker "[periph] surface=esp-rs-std"',
+        f'--boot-marker "[periph] chip={chip} "',
+        '--negative-marker "启动失败"',
+        '--negative-marker "显式停机"',
+    ]
+    lack = [w for w in want if w not in seg]
+    if lack:
+        print(f"FAIL  {target} 发布清单标记未对齐固件词形: {lack}", file=sys.stderr)
+        sys.exit(1)
+print("PASS  ESP 发布清单标记与固件词形/boot-verify 判据一致（classic/S3）")
 PY
 
 while IFS= read -r s; do

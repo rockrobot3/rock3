@@ -329,7 +329,7 @@ rr3_step_12
 step "⑬ 仓面卫生门（追踪文件本机路径 / 构建目录）"
 rr3_step_13
 run_audit "⑬b 烧录工具链锁（S42-3）" bash ci/platform/flash-toolchain.sh check
-run_audit "⑬c 旧烧录脚本映射（S42-5）" bash ci/platform/flash-legacy-check.sh
+run_audit "⑬c 旧烧录脚本映射（S42-5）" bash -c 'bash ci/platform/flash-legacy-check.sh --self-test && bash ci/platform/flash-legacy-check.sh'
 run_audit "⑬d 清单生成/签名自检（S42-5）" python3 rock3-tools/deploy/image-manifest-gen.py --self-test
 run_audit "⑬e RK3566 镜像契约（S44-1）" bash ci/platform/rk-image-check.sh
 run_audit "⑬e2 RK3566 镜像结构断言自检（S44-1）" python3 ci/platform/rk-image-assert.py --self-test
