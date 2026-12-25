@@ -237,3 +237,50 @@ test("withBusy 并发计数与按钮恢复", async () => {
   assert.equal(btn.textContent, "保存");
   assert.equal(cache.get("busybar").hidden, true);
 });
+
+test("SSE 构造失败降级状态轮询并恢复升回", async () => {
+  const calls = [];
+  const timers = [];
+  let throwSse = true;
+  class FakeES {
+    constructor(url) {
+      this.url = url;
+      this.handlers = {};
+      this.closed = false;
+      FakeES.last = this;
+      if (throwSse) throw new Error("sse blocked");
+    }
+    addEventListener(k, fn) { this.handlers[k] = fn; }
+    close() { this.closed = true; }
+  }
+  const { ctx, cache } = loadApp(async (path) => {
+    calls.push(path);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ health: { modules: [] }, link: null }),
+    };
+  }, {
+    EventSource: FakeES,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {},
+  });
+  ctx.startEvents();
+  await new Promise((r) => setImmediate(r));
+  assert.ok(calls.includes("/api/state"), "构造失败须降级轮询 /api/state");
+  assert.ok(timers.some((t) => t.ms === 5000), "轮询定时器须按 5s 启动");
+  assert.match(cache.get("health-msg").textContent, /暂无在册模块/, "轮询须刷新状态");
+  throwSse = false;
+  ctx.startEvents();
+  assert.ok(FakeES.last && FakeES.last.url === "/api/events", "须重建 SSE");
+  FakeES.last.onopen();
+  const before = calls.length;
+  const pollFn = timers.find((t) => t.ms === 5000).fn;
+  pollFn();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(calls.length, before, "SSE 恢复后轮询须停（升回）");
+  FakeES.last.onerror();
+  FakeES.last.onerror();
+  await new Promise((r) => setImmediate(r));
+  assert.ok(calls.filter((p) => p === "/api/state").length >= 2, "连续失败超阈值须再降级");
+});
