@@ -134,6 +134,9 @@ docker run --rm \
   echo "== ③-c 工厂镜像供给分区注入（N-16②）=="
   bash ci/platform/prov-image-smoke.sh /tmp/rr3-target/release/rr3-flash
 
+  echo "== ③-d Pi4B 工厂整盘镜像构建（P-13 / S45）=="
+  bash ci/platform/pi-image-smoke.sh /tmp/rr3-target/release/rr3-flash
+
   echo "== ④ rr3-pack 出 deb 并安装 =="
   ARCH=$(dpkg --print-architecture)
   VER="${RR3_DEB_VERSION:-$(cat VERSION)}"
