@@ -284,3 +284,45 @@ test("SSE 构造失败降级状态轮询并恢复升回", async () => {
   await new Promise((r) => setImmediate(r));
   assert.ok(calls.filter((p) => p === "/api/state").length >= 2, "连续失败超阈值须再降级");
 });
+
+test("askConfirm 并发替换旧槽 superseded 且均 settle", async () => {
+  const { ctx } = loadApp();
+  const p1 = ctx.askConfirm("第一个", { word: "" });
+  const p2 = ctx.askConfirm("第二个", { word: "" });
+  let r1 = "pending";
+  let r2 = "pending";
+  const t1 = p1.then(() => { r1 = "ok"; }, (e) => { r1 = e.message; });
+  const t2 = p2.then(() => { r2 = "ok"; }, (e) => { r2 = e.message; });
+  await t1;
+  assert.equal(r1, "superseded", "旧槽须以 superseded reject");
+  assert.equal(r2, "pending", "新槽仍等待确认");
+  ctx.confirmDone(false);
+  await t2;
+  assert.equal(r2, "ok", "新槽须 settle（false 取消）");
+});
+
+test("并发确认替换后 busyCount 归零", async () => {
+  const calls = [];
+  const { ctx, cache } = loadApp(async (path) => {
+    calls.push(path);
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  });
+  const b1 = mkEl("b1");
+  b1.textContent = "A";
+  const b2 = mkEl("b2");
+  b2.textContent = "B";
+  const w1 = ctx.withBusy(b1, () =>
+    ctx.confirmWrite("/api/write/host.cfg.domain", { name: "a" }, "A?"));
+  const w2 = ctx.withBusy(b2, () =>
+    ctx.confirmWrite("/api/write/host.cfg.domain", { name: "b" }, "B?"));
+  await new Promise((r) => setImmediate(r));
+  ctx.confirmDone(true);
+  await Promise.all([w1, w2]);
+  assert.equal(b1.disabled, false, "旧动作按钮须恢复");
+  assert.equal(b2.disabled, false, "新动作按钮须恢复");
+  assert.equal(cache.get("busybar").hidden, true, "busyCount 归零");
+  assert.ok(calls.includes("/api/confirm"), "新槽确认后须走两步确认");
+});
