@@ -25,20 +25,9 @@ BOARD_SRC = (
 )
 BOARD_DIR = BOARD_SRC.parent
 
-# 板载页对齐（S36-5）未开工前，板侧 7 条路由只在后端/测试在册、板页未渲染；
-# 豁免逐条写理由与到期日（until 过期即红），S36-5 落地后必须删表（过期豁免会判红）。
-RENDER_ALLOW = {
-    k: {"reason": "S36-5 板载面板对齐未开工：板页当前仅渲染 state/wifi/reboot", "until": "2027-06-30"}
-    for k in (
-        "board.sys.health",
-        "board.sys.bindings",
-        "board.act.oled",
-        "board.act.play",
-        "board.cfg.cloud",
-        "board.act.say",
-        "board.act.dialog",
-    )
-}
+# 板载页对齐（S36-5）已落地：板侧 11 条路由全渲染，无渲染/测试豁免。
+# 新增豁免必须写 reason 与 until 日期，过期或已恢复覆盖即红。
+RENDER_ALLOW = {}
 TEST_ALLOW = {}
 
 
@@ -76,12 +65,19 @@ def board_page_text(text):
     return text[start:end]
 
 
+def board_page_src():
+    for p in sorted(BOARD_DIR.rglob("*.rs")):
+        text = p.read_text(encoding="utf-8")
+        if "const RR3_BOARD_INDEX_HTML" in text:
+            return text
+    die("板侧源码缺 RR3_BOARD_INDEX_HTML 常量")
+
+
 def load_faces():
     js = "\n".join(
         p.read_text(encoding="utf-8") for p in sorted((WWW / "src").glob("*.js"))
     )
     html = (WWW / "index.html").read_text(encoding="utf-8")
-    board_src = BOARD_SRC.read_text(encoding="utf-8")
     host_src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(HOST_TESTS.rglob("*.rs")))
     board_srcs = "\n".join(p.read_text(encoding="utf-8") for p in sorted(BOARD_DIR.rglob("*.rs")))
     return {
@@ -89,7 +85,7 @@ def load_faces():
         "host_test": strip_code(host_src, True)
         + "\n"
         + strip_code((PANEL / "server.rs").read_text(encoding="utf-8"), True),
-        "board_render": strip_code(board_page_text(board_src)),
+        "board_render": strip_code(board_page_text(board_page_src())),
         "board_test": strip_code(board_srcs, True),
     }
 
