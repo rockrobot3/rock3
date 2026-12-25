@@ -84,6 +84,7 @@ docker run --rm \
   cargo build -q --locked --release --manifest-path rock3-tools/cli/rr3-ctl/Cargo.toml
   cargo build -q --locked --release --manifest-path rock3-base/ota/rr3-ota-ctl/Cargo.toml
   cargo build -q --locked --release --manifest-path rock3-tools/cli/rr3-pack/Cargo.toml
+  cargo build -q --locked --release --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
 
   echo "== ② 打包器单测（D8 判据：打包脚本单测）=="
   cargo test -q --locked --manifest-path rock3-tools/cli/rr3-pack/Cargo.toml
@@ -129,6 +130,9 @@ docker run --rm \
   # 计数字进 timing 面（job 日志匿名 403）：注解可回读"这四例真的跑了"，
   # 而不是只看作业绿——绿也可能来自用例被误删。
   echo "timing pack_reject_cases=4"
+
+  echo "== ③-c 工厂镜像供给分区注入（N-16②）=="
+  bash ci/platform/prov-image-smoke.sh /tmp/rr3-target/release/rr3-flash
 
   echo "== ④ rr3-pack 出 deb 并安装 =="
   ARCH=$(dpkg --print-architecture)
