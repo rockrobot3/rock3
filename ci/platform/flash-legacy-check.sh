@@ -15,7 +15,7 @@ selftest() {
     "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot" "$tmp/.github/workflows"
   cp "$MAP" "$tmp/rock3-contracts/deploy/"
   cp "$ROOT/rock3-tools/deploy/README.md" "$tmp/rock3-tools/deploy/"
-  cp "$ROOT/rock3-tools/deploy/"{flash-esp32,flash-artifact,image-esp32,boot-verify,fw-set}.sh \
+  cp "$ROOT/rock3-tools/deploy/"{flash-esp32,flash-artifact,image-esp32,boot-verify,fw-set,image-pi4b}.sh \
     "$tmp/rock3-tools/deploy/"
   cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot/report.rs" \
     "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot/"
@@ -28,14 +28,19 @@ selftest() {
   if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
     echo "FAIL  自检负例（发布清单缺横幅标记）竞判通过" >&2; return 1
   fi
-  cp "$MAP" "$tmp/rock3-contracts/deploy/legacy-flash-map.toml"
   cp "$ROOT/.github/workflows/publish.yml" "$tmp/.github/workflows/"
+  sed -i '/--boot-marker "Linux version"/d' "$tmp/rock3-tools/deploy/image-pi4b.sh"
+  if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
+    echo "FAIL  自检负例（Pi 工厂镜像缺 Linux 标记）竞判通过" >&2; return 1
+  fi
+  cp "$ROOT/rock3-tools/deploy/image-pi4b.sh" "$tmp/rock3-tools/deploy/"
+  cp "$MAP" "$tmp/rock3-contracts/deploy/legacy-flash-map.toml"
   sed -i 's/^status = "legacy-retained"/status = "wrapper-pending"/' \
     "$tmp/rock3-contracts/deploy/legacy-flash-map.toml"
   if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
     echo "FAIL  自检负例（映射残留 wrapper-pending）竞判通过" >&2; return 1
   fi
-  echo "PASS  旧烧录映射自检：正例 + 两条负例（标记缺失 / 状态未收口）成立"
+  echo "PASS  旧烧录映射自检：正例 + 三条负例（ESP 标记缺失 / Pi 标记缺失 / 状态未收口）成立"
   return "$rc"
 }
 
@@ -128,6 +133,24 @@ for target, chip in (("esp32-classic", "esp32"), ("esp32-s3", "esp32s3")):
         print(f"FAIL  {target} 发布清单标记未对齐固件词形: {lack}", file=sys.stderr)
         sys.exit(1)
 print("PASS  ESP 发布清单标记与固件词形/boot-verify 判据一致（classic/S3）")
+lines = pub_text.splitlines()
+for i, line in enumerate(lines):
+    if "python3 rock3-tools/deploy/image-manifest-gen.py" not in line:
+        continue
+    blk = [line]
+    j = i
+    while blk[-1].rstrip().endswith("\\") and j + 1 < len(lines):
+        j += 1
+        blk.append(lines[j])
+    joined = "\n".join(blk)
+    if "distro-bundle" in joined and '--boot-marker "Linux version"' not in joined:
+        print("FAIL  distro 发布清单缺显式 Linux 启动标记", file=sys.stderr)
+        sys.exit(1)
+pi_sh = root / "rock3-tools/deploy/image-pi4b.sh"
+if '--boot-marker "Linux version"' not in pi_sh.read_text(encoding="utf-8"):
+    print("FAIL  Pi 工厂镜像生成缺显式 Linux 启动标记", file=sys.stderr)
+    sys.exit(1)
+print("PASS  distro/Pi 发布清单显式 Linux 启动标记在位")
 PY
 
 while IFS= read -r s; do

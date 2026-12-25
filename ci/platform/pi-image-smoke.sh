@@ -63,6 +63,11 @@ if doc.get("target") != "pi4b" or doc.get("provision_schema") != "1":
     raise SystemExit("FAIL 清单 target/provision_schema 不符")
 if not doc.get("signing", {}).get("signature"):
     raise SystemExit("FAIL 清单缺签名")
+ver = doc.get("verify", {})
+if ver.get("boot_markers") != ["Linux version"]:
+    raise SystemExit(f"FAIL 清单 boot_markers 不符: {ver.get('boot_markers')}")
+if "Kernel panic" not in ver.get("negative_markers", []):
+    raise SystemExit("FAIL 清单 negative_markers 缺 Kernel panic")
 art = doc["artifacts"][0]
 sha = hashlib.sha256(pathlib.Path(sys.argv[2]).read_bytes()).hexdigest()
 if art.get("name") != "rockrobot3-pi4b.img.xz" or art.get("sha256") != sha:

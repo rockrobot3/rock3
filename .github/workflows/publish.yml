@@ -255,7 +255,8 @@ jobs:
           for tgt in k1 k3; do
             python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
               --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-              --artifact "bundle:distro-bundle:${asset}" --feature distro --verify-bin "$FLASH_BIN"
+              --artifact "bundle:distro-bundle:${asset}" --feature distro \
+              --boot-marker "Linux version" --negative-marker "Kernel panic" --verify-bin "$FLASH_BIN"
           done
           sha256sum "$asset" image-manifest-k1.toml image-manifest-k3.toml > riscv-distro-sha256.txt
           cat riscv-distro-sha256.txt
@@ -736,7 +737,8 @@ jobs:
           for tgt in rk3566 pi4b host-distro; do
             python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
               --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-              --artifact "bundle:distro-bundle:${asset}" --feature distro --verify-bin "$FLASH_BIN"
+              --artifact "bundle:distro-bundle:${asset}" --feature distro \
+              --boot-marker "Linux version" --negative-marker "Kernel panic" --verify-bin "$FLASH_BIN"
           done
           sha256sum "$asset" image-manifest-rk3566.toml image-manifest-pi4b.toml \
             image-manifest-host-distro.toml > distro-sha256.txt
