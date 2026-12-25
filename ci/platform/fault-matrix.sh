@@ -21,13 +21,20 @@ run_row() {
   local -a cmd=(cargo test --locked -q --manifest-path "$manifest")
   [ -n "$pkg" ] && cmd+=(-p "$pkg")
   cmd+=(-- "$filter")
-  if "${cmd[@]}" >"$log" 2>&1; then
-    echo "PASS  fault[$name] ($filter)"
-  else
+  if ! "${cmd[@]}" >"$log" 2>&1; then
     echo "FAIL  fault[$name] ($filter)"
     tail -20 "$log"
     exit 1
   fi
+  local passed
+  passed="$(sed -n 's/^test result: ok\. \([0-9][0-9]*\) passed.*/\1/p' "$log" |
+    awk '{ s += $1 } END { print s + 0 }')"
+  if [ "$passed" -eq 0 ]; then
+    echo "FAIL  fault[$name] ($filter) 命中 0 用例（filter 失配或用例被改名/删除）"
+    tail -20 "$log"
+    exit 1
+  fi
+  echo "PASS  fault[$name] ($filter) 命中 $passed 例"
 }
 
 # 云端 429/401/超时：ASR 请求限流、鉴权失败与首调超时重试三条路径
