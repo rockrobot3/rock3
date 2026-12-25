@@ -1,0 +1,10 @@
+{
+  "name": "rr3-panel-e2e",
+  "private": true,
+  "version": "0.0.1",
+  "description": "rr3 面板浏览器 e2e（Playwright/Chromium 钉版）",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

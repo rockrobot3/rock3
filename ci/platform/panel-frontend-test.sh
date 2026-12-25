@@ -22,3 +22,4 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 node --test ci/platform/panel-frontend-test.mjs ci/platform/panel-frontend-test-ui.mjs
+bash ci/platform/panel-e2e.sh

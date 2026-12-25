@@ -68,6 +68,10 @@ jobs:
           done
           echo "::error title=rustup target::x86_64-pc-windows-msvc 连续 3 次安装失败（网络/镜像）"
           exit 1
+      - name: 安装面板浏览器 e2e 依赖（P-07）
+        run: |
+          npm ci --prefix ci/platform/panel-e2e --no-audit --no-fund
+          cd ci/platform/panel-e2e && npx playwright install --with-deps chromium
       - name: 规约门禁检查（check.sh 全步，含 ⑫ 质量度量）
         run: |
           # 失败归因走 ci/lib/log-digest.sh 单点（信号提取/噪音过滤/单行注解/
