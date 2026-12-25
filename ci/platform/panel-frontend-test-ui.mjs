@@ -9,7 +9,12 @@ import { loadApp, mkEl } from "./panel-frontend-harness.mjs";
 
 test("自检长动作：202 operation_id → 轮询 /api/operations 终态渲染", async () => {
   let posted = null;
+  let grant = null;
   const { ctx, cache } = loadApp(async (path, opt) => {
+    if (path === "/api/confirm") {
+      grant = JSON.parse(opt.body);
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-1" }) };
+    }
     if (path === "/api/action/host.act.selftest") {
       posted = JSON.parse(opt.body);
       return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-1", state: "running" }) };
@@ -28,9 +33,13 @@ test("自检长动作：202 operation_id → 轮询 /api/operations 终态渲染
     }
     return { ok: true, status: 200, json: async () => ({ available: false, entries: [], count: 0 }) };
   });
+  ctx.askConfirm = async () => true;
   await ctx.selftest();
   assert.equal(posted.async, true, "自检须走异步操作账");
-  assert.equal(posted.confirm, true);
+  assert.equal(posted.confirm_token, "tok-1", "写体携一次性确认令牌");
+  assert.equal("confirm" in posted, false, "禁止裸 confirm 字段");
+  assert.equal(grant.path, "/api/action/host.act.selftest");
+  assert.deepEqual(grant.params, { async: true });
   const out = cache.get("selftest-out").textContent;
   assert.match(out, /判定：pass/);
   assert.match(out, /\[通过\] speaker/);
@@ -39,6 +48,9 @@ test("自检长动作：202 operation_id → 轮询 /api/operations 终态渲染
 test("自检轮询超时：操作账久不终态须报错不空转", async () => {
   const { ctx, cache } = loadApp(
     async (path) => {
+      if (path === "/api/confirm") {
+        return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-9" }) };
+      }
       if (path === "/api/action/host.act.selftest") {
         return { ok: true, status: 202, json: async () => ({ ok: true, operation_id: "op-9", state: "running" }) };
       }
@@ -53,6 +65,7 @@ test("自检轮询超时：操作账久不终态须报错不空转", async () =>
     },
     { setTimeout: (cb) => setImmediate(cb) }
   );
+  ctx.askConfirm = async () => true;
   await ctx.selftest();
   assert.match(cache.get("selftest-out").textContent, /自检超时/);
 });
@@ -62,6 +75,9 @@ test("自检进行中重复点击不重复提交", async () => {
   let release;
   const gate = new Promise((r) => { release = r; });
   const { ctx } = loadApp(async (path) => {
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-2" }) };
+    }
     if (path === "/api/action/host.act.selftest") {
       posts += 1;
       await gate;
@@ -78,6 +94,7 @@ test("自检进行中重复点击不重复提交", async () => {
     }
     return { ok: true, status: 200, json: async () => ({}) };
   });
+  ctx.askConfirm = async () => true;
   const first = ctx.selftest();
   const second = ctx.selftest();
   release();
@@ -152,6 +169,51 @@ test("健康表缺字段与非数组模块不崩", async () => {
   assert.equal(cache.get("health-msg").textContent, "");
   ctx.renderHealth({ modules: "oops" }, { up: true }, "（降级）");
   assert.equal(cache.get("health-msg").textContent, "总线上暂无在册模块（降级）");
+});
+
+test("confirmWrite 高危动作须输入确认词并两步领令牌", async () => {
+  const seen = [];
+  const { ctx, cache } = loadApp(async (path, opt) => {
+    if (path === "/api/catalog") {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          entries: [{
+            id: "host.act.reboot", group: "act", label: "重启", carrier: "host",
+            method: "POST", path: "/api/action/host.act.reboot", kind: "action",
+            schema: "panel.act.reboot.v1", widget: "action", danger: "high",
+            confirm: "required", cas: "none", verify: "/api/status", audit: "panel.act.reboot",
+            covers: ["reboot"],
+          }],
+        }),
+      };
+    }
+    seen.push(path);
+    if (path === "/api/action/host.act.reboot") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { ack: true } }) };
+    }
+    if (path === "/api/confirm") {
+      const b = JSON.parse(opt.body);
+      assert.equal(b.path, "/api/action/host.act.reboot");
+      assert.deepEqual(b.params, {});
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-r" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  });
+  await ctx.catalogLoad();
+  const p = ctx.confirmWrite("/api/action/host.act.reboot", {});
+  assert.equal(cache.get("confirm").style.display, "flex");
+  assert.equal(cache.get("confirm-word").hidden, false, "高危须显确认词输入");
+  cache.get("confirm-word").value = "错";
+  ctx.confirmDone(true);
+  assert.equal(cache.get("confirm").style.display, "flex", "确认词不符不得放行");
+  assert.match(cache.get("confirm-err").textContent, /请输入确认词「确认」/);
+  cache.get("confirm-word").value = "确认";
+  ctx.confirmDone(true);
+  const v = await p;
+  assert.equal(v.ok, true);
+  assert.deepEqual(seen.filter((p) => p !== "/api/auth/status"), ["/api/confirm", "/api/action/host.act.reboot"]);
 });
 
 test("withBusy 并发计数与按钮恢复", async () => {

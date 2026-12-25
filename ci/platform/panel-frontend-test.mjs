@@ -12,6 +12,8 @@ test("apiErrText 错误码文案分流", () => {
   assert.equal(ctx.apiErrText(401, {}), "会话已失效，请重新登录");
   assert.equal(ctx.apiErrText(403, { error: "跨站" }), "被安全门拒绝：跨站");
   assert.match(ctx.apiErrText(409, { error: "版本旧" }), /^CAS 冲突，请刷新后重试：版本旧$/);
+  assert.equal(ctx.apiErrText(428, { error: "缺令牌" }), "须先完成确认（缺令牌）");
+  assert.equal(ctx.apiErrText(428, {}), "须先完成确认（缺确认令牌或期望旧值）");
   assert.equal(ctx.apiErrText(429, {}), "操作过于频繁，请稍后重试");
   assert.equal(ctx.apiErrText(502, { error: "下游" }), "服务端异常（HTTP 502）：下游");
   assert.equal(ctx.apiErrText(404, { error: "无此项" }), "无此项");
@@ -76,13 +78,15 @@ test("cfgReplyText 与 cfgSummary/cfgCell 缺字段占位", () => {
 
 test("brainOpsBody 槽写含 CAS 期望值", () => {
   const { ctx } = loadApp();
-  const b = ctx.brainOpsBody("asr", "timeout_s", "5", "3");
+  const b = ctx.brainOpsBody("asr", "timeout_s", "5", 3);
   assert.equal(b.value, 5);
   assert.equal(b.expected, 3);
-  assert.equal(b.confirm, true);
-  const s = ctx.brainOpsBody("asr", "asr_model", "m2", "");
+  assert.equal("confirm" in b, false, "确认由两步令牌承载");
+  const s = ctx.brainOpsBody("asr", "asr_model", "m2", "m1");
   assert.equal(s.value, "m2");
-  assert.equal("expected" in s, false);
+  assert.equal(s.expected, "m1");
+  const none = ctx.brainOpsBody("asr", "asr_model", "m2", undefined);
+  assert.equal("expected" in none, false);
 });
 
 test("modelSaveBody 与 modelVerifyText 对齐闭环", () => {
@@ -94,26 +98,26 @@ test("modelSaveBody 与 modelVerifyText 对齐闭环", () => {
   assert.equal(b.op, "upsert");
   assert.equal(b.api_key_ref, "k1");
   assert.equal(b.expected_active, "m1");
-  assert.equal(b.confirm, true);
+  assert.equal("confirm" in b, false);
   const b2 = ctx.modelSaveBody({
     name: "m2", base_url: "u", model_id: "id", active: false,
     key_ref: "", expected_active: "",
   });
   assert.equal("api_key_ref" in b2, false);
-  assert.equal("expected_active" in b2, false);
+  assert.equal(b2.expected_active, null, "空 active 用 null 表达期望无 active");
   assert.match(ctx.modelVerifyText({ verify: { ok: true, active: "m1" } }), /回读=一致\(active=m1\)/);
   assert.equal(ctx.modelVerifyText({}), "");
 });
 
 test("keySaveBody 与 keyReplyText 对齐密钥闭环", () => {
   const { ctx } = loadApp();
-  const b = ctx.keySaveBody("k1", "sk-x", "true");
+  const b = ctx.keySaveBody("k1", "sk-x", true);
   assert.equal(b.expected, true);
-  assert.equal(b.confirm, true);
-  const d = ctx.keySaveBody("k1", "", "false");
+  assert.equal("confirm" in b, false);
+  const d = ctx.keySaveBody("k1", "", false);
   assert.equal(d.expected, false);
-  const n = ctx.keySaveBody("k1", "sk-x", "");
-  assert.equal("expected" in n, false);
+  const n = ctx.keySaveBody("k1", "sk-x", undefined);
+  assert.equal(n.expected, false, "expected 恒在（N-03 必填）");
   assert.match(ctx.keyReplyText("k1", "sk-x", { verify: { ok: true, present: true } }), /回读=一致\(present=true\)/);
   assert.match(ctx.keyReplyText("k1", "", { verify: { ok: true, present: false } }), /已删除。 回读=一致\(present=false\)/);
 });
@@ -291,9 +295,9 @@ test("catalogSummary 缺字段不渲染 undefined", () => {
   assert.equal(ctx.catalogSummary({ entries: "oops" }).entries.length, 0);
   assert.equal(
     JSON.stringify(ctx.catalogCells({ id: "a", danger: "high" })),
-    '["a","—","—","—","—","—","—","—","high","—","—","—"]'
+    '["a","—","—","—","—","—","—","—","high","—","—","—","—"]'
   );
-  assert.equal(JSON.stringify(ctx.catalogCells(null)), '["—","—","—","—","—","—","—","—","—","—","—","—"]');
+  assert.equal(JSON.stringify(ctx.catalogCells(null)), '["—","—","—","—","—","—","—","—","—","—","—","—","—"]');
 });
 
 test("beepReplyText 与 faceReplyText 缺字段不渲染 undefined", () => {
@@ -452,6 +456,12 @@ test("BusCall 应答信封：脑面读口取 result 内字段", async () => {
 test("BusCall 写口应答信封：脑参数写回执取 result", async () => {
   let sent = null;
   const { ctx, cache } = loadApp(async (path, opt) => {
+    if (path === "/api/brain/ops") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { ops: { asr: { asr_model: "m1", timeout_s: 30 } } } }) };
+    }
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-b" }) };
+    }
     sent = { path, body: JSON.parse(opt.body) };
     return {
       ok: true,
@@ -462,11 +472,15 @@ test("BusCall 写口应答信封：脑参数写回执取 result", async () => {
       }),
     };
   });
+  ctx.askConfirm = async () => true;
+  await ctx.brainOpsLoad();
   ctx.document.getElementById("brain-set-group").value = "asr";
   ctx.document.getElementById("brain-set-slot").value = "asr_model";
   ctx.document.getElementById("brain-set-value").value = "m2";
   await ctx.brainOpsSave();
   assert.equal(sent.path, "/api/write/host.mod.brain_ops_set");
-  assert.equal(sent.body.confirm, true);
+  assert.equal(sent.body.expected, "m1", "expected 从读面缓存自动填充");
+  assert.equal(sent.body.confirm_token, "tok-b");
+  assert.equal("confirm" in sent.body, false);
   assert.match(cache.get("brain-set-msg").textContent, /asr\.asr_model："m1" → "m2"/);
 });
