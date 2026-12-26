@@ -13,6 +13,7 @@ from workflow_boundary import (
     concurrency_problems,
     download_problems,
     injection_problems,
+    login_registry_bads,
     pr_trigger_problems,
     privilege_problems,
 )
@@ -125,6 +126,26 @@ def _cred_cases():
     ]
 
 
+def _registry_cases():
+    """镜像仓库登录面（S49-245）：缺 registry 落 docker.io，须显式 ghcr.io。"""
+    bad = (
+        "jobs:\n  a:\n    steps:\n"
+        f"      - uses: docker/login-action@{GOOD_SHA}\n"
+        "        with:\n          username: x\n          password: y\n"
+    )
+    ok = bad.replace(
+        "          username: x\n",
+        "          registry: ghcr.io\n          username: x\n",
+    )
+    return [
+        ("仓库：docker/login-action 缺 registry 被抓",
+         any("registry: ghcr.io" in b for b in login_registry_bads(bad, REL))),
+        ("仓库：docker/login-action 钉 ghcr.io 零误报",
+         not login_registry_bads(ok, REL)),
+    ]
+
+
 def boundary_cases():
     """S24 自检用例总装。"""
-    return _privilege_cases() + _pr_trigger_cases() + _supply_cases() + _cred_cases()
+    return (_privilege_cases() + _pr_trigger_cases() + _supply_cases()
+            + _cred_cases() + _registry_cases())

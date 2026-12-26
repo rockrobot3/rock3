@@ -30,9 +30,7 @@
 S24 拆边界面（越权/注入/取消/下载校验/外部面重试 → `workflow_boundary.py`）。
 行数门（400 管理档只降不升）要求规则核保持小文件。
 """
-
 import re
-
 from workflow_boundary import (
     apt_retry_problems,
     checkout_cred_bads,
@@ -40,6 +38,7 @@ from workflow_boundary import (
     curl_retry_problems,
     download_problems,
     injection_problems,
+    login_registry_bads,
     mask_problems,
     pr_trigger_problems,
     privilege_problems,
@@ -361,7 +360,7 @@ def policy_problems(text, rel):
         + pr_trigger_problems(text, rel)
         + write_perm_problems(text, rel)
         + mask_problems(text, rel)
-        + flow_problems(text, rel)
+        + flow_problems(text, rel) + login_registry_bads(text, rel)
     )
     for i, line in enumerate(text.splitlines(), 1):
         if re.match(r"^\s*submodules:\s*recursive\s*$", line):

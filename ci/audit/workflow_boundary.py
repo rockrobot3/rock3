@@ -287,6 +287,38 @@ def write_perm_problems(text, rel):
     return bad
 
 
+def _uses_step(block, i):
+    """定位第 i 行 `uses:` 所属步骤块（`- name:` 在上的步骤也须收全）。"""
+    if block[i].lstrip().startswith("- "):
+        return step_block(block, i)
+    ind = len(block[i]) - len(block[i].lstrip())
+    j = i
+    while j > 0:
+        prev = block[j - 1]
+        pind = len(prev) - len(prev.lstrip())
+        if prev.lstrip().startswith("- ") and pind < ind:
+            return step_block(block, j - 1)
+        j -= 1
+    return step_block(block, i)
+
+
+def login_registry_bads(text, rel):
+    """镜像仓库登录只许 ghcr.io（S49-245）：docker/login-action 缺 registry 时
+    缺省落 docker.io；正式制品统一托管 ghcr.io，缺写或他库一律判红。"""
+    bad = []
+    for job, block in jobs_of(text):
+        for i, line in enumerate(block):
+            if not re.match(r"^\s*(?:-\s+)?uses:\s*docker/login-action@", line):
+                continue
+            sb = _uses_step(block, i)
+            if not has_key(sb, "registry", "ghcr.io"):
+                bad.append(
+                    f"{rel} job {job} docker/login-action 未显式钉 registry: ghcr.io"
+                    "（缺省落 docker.io；正式制品统一托管 ghcr.io）"
+                )
+    return bad
+
+
 def mask_problems(text, rel):
     """失败显形（S30-4）：continue-on-error 非 false 即红，唯一例外是登记缓存步。"""
     name = str(rel).replace("\\", "/")
