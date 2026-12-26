@@ -13,4 +13,14 @@ rr3_step_9d() {
     printf 'FAIL  ⑨-d 生成物漂移（topics_gen.rs / axis_gen.rs / envelope_gen.py / generated.rs / contract_gen.rs 之一与真值点不一致；在仓根跑 cd rock3-tools/cli/rr3-codegen && cargo run 重生成并审阅）\n'
     fail=1
   fi
+  # ESP 共享核 host 侧契约/形制门（S49-233 / P-10）：契约消费面不依赖 xtensa 工具链；
+  # esp32/esp32s3 专用门 preflight 之前同跑，本地缺工具链整门 SKIP 时此判据仍生效。
+  if ! python3 ci/audit/esp_contract.py --self-test; then
+    printf 'FAIL  ⑨-d ESP 共享核形制门自检失败（判据反证链断裂）\n'
+    fail=1
+  fi
+  if ! python3 ci/audit/esp_contract.py --root .; then
+    printf 'FAIL  ⑨-d ESP 共享核契约形制回退（见上点名；查 rock3-tools/firmware/esp32-periph-base 共享核接线与契约常量单源）\n'
+    fail=1
+  fi
 }

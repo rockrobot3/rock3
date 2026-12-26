@@ -41,6 +41,12 @@ part_marker=/tmp/rr3-part-marker-esp32s3
 # 前置（工具链/目标/IDF/esp-clang/镜像/venv/芯片档 MCU）走公共实现：两条 esp 门
 # 共用一份，2026-11-27 批123 起不再各写复制体。
 . "$root/ci/lib/esp-env.sh"
+# 共享核 host 侧契约/形制门（S49-233 / P-10）：不依赖 xtensa 工具链，必须在
+# preflight（缺工具链本地 SKIP）之前执行——共享核接线回退即红，不随 SKIP 隐身。
+if ! python3 "$root/ci/audit/esp_contract.py" --root "$root"; then
+  echo "FAIL  esp32s3-periph-base 共享核契约形制门未过（见上）" >&2
+  exit 1
+fi
 rr3_esp_preflight xtensa-esp32s3-espidf "esp32s3-periph-base 门" esp32s3
 
 # 机制自检（批1207，机制在 ci/lib/esp-env.sh）：先反证失败传播链还在——喂一个必然
