@@ -137,11 +137,14 @@ def _registry_cases():
         "          username: x\n",
         "          registry: ghcr.io\n          username: x\n",
     )
+    foreign = ok.replace("registry: ghcr.io", "registry: docker.io")
     return [
         ("仓库：docker/login-action 缺 registry 被抓",
          any("registry: ghcr.io" in b for b in login_registry_bads(bad, REL))),
         ("仓库：docker/login-action 钉 ghcr.io 零误报",
          not login_registry_bads(ok, REL)),
+        ("仓库：registry 指向他库被抓",
+         any("只许 ghcr.io" in b for b in login_registry_bads(foreign, REL))),
     ]
 
 

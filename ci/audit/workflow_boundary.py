@@ -303,8 +303,9 @@ def _uses_step(block, i):
 
 
 def login_registry_bads(text, rel):
-    """镜像仓库登录只许 ghcr.io（S49-245）：docker/login-action 缺 registry 时
-    缺省落 docker.io；正式制品统一托管 ghcr.io，缺写或他库一律判红。"""
+    """镜像仓库面只许 ghcr.io（S49-245/248）：docker/login-action 缺 registry 时
+    缺省落 docker.io；任何 live `registry:` 声明指向他库亦红——正式制品统一
+    托管 ghcr.io，缺写或他库一律判红。"""
     bad = []
     for job, block in jobs_of(text):
         for i, line in enumerate(block):
@@ -316,6 +317,15 @@ def login_registry_bads(text, rel):
                     f"{rel} job {job} docker/login-action 未显式钉 registry: ghcr.io"
                     "（缺省落 docker.io；正式制品统一托管 ghcr.io）"
                 )
+    for i, line in enumerate(text.splitlines(), 1):
+        m = re.match(r"^\s*registry:\s*(\S+)\s*$", line)
+        if not m or line.lstrip().startswith("#"):
+            continue
+        if m.group(1).strip('"').strip("'") != "ghcr.io":
+            bad.append(
+                f"{rel}:{i} registry 只许 ghcr.io（正式制品统一托管 ghcr.io），"
+                f"收到 {m.group(1)}"
+            )
     return bad
 
 
