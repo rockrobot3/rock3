@@ -98,6 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
           # before..head 差集需要基点提交在本仓对象库里（浅克隆只有 head）。
           fetch-depth: 0
@@ -154,6 +155,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
 
       - uses: ./.github/actions/submodules
@@ -255,6 +257,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       # 全量镜像时长观测（2026-12-10，P2-2）：起始墙钟进 job env，末步以公开注解
@@ -677,6 +680,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8

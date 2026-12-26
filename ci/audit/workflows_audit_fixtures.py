@@ -28,6 +28,7 @@ def _write_good(wf):
         "concurrency:\n  group: g\njobs:\n"
         "  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n"
         "    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n"
+        "        with:\n          persist-credentials: false\n"
         "      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1\n"
         '        with:\n          toolchain: "1.100.1"\n'
         "      - uses: ./.github/actions/rust-cache\n"

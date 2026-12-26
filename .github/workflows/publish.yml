@@ -55,6 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -167,6 +168,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -333,6 +335,7 @@ jobs:
       # 合并腿从未在 main 面被执行过）。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       - name: 计算发布标签（版本唯一真源 = 仓根 VERSION；tag 须指向 release 提交）
@@ -440,6 +443,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       # 版本门（2026-11-27 批142 补齐）：本 job 与 build 腿并行且只判 refs/tags/v，
@@ -672,6 +676,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       - name: 版本门 + 发布标签（tag 与 VERSION 同源且指向 release 提交）
@@ -818,6 +823,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4

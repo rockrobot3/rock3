@@ -11,7 +11,7 @@ curl/apt 外部面重试收在本篇。判据同为文本扫描，与 workflow �
 import re
 
 from workflow_catalog import FAIL_OPEN_CACHE, WRITE_JOBS
-from workflow_common import jobs_of, top_block, trigger_block
+from workflow_common import has_key, jobs_of, step_block, top_block, trigger_block
 
 # 外部下载面（批1192）：`curl` 作为命令词出现（排除 `curl` 前缀的其它标识符）。
 CURL_CALL = re.compile(r"(?<![\w/.-])curl(?:\s|$)")
@@ -301,4 +301,22 @@ def mask_problems(text, rel):
             f"{rel}:{no} continue-on-error 掩盖失败（{m.group(1).strip() or '空值'}）"
             "——红必须显形；fail-open 缓存步须登记 FAIL_OPEN_CACHE"
         )
+    return bad
+
+
+def checkout_cred_bads(text, rel):
+    """checkout 凭据不落盘（S49-232）：actions/checkout 缺省把 GITHUB_TOKEN 写进
+    `.git/config`，后续构建脚本/第三方步骤可读（写权限 job 尤甚）。全部 checkout
+    步必须显式 `persist-credentials: false`（本仓无 git push/私有远端需求）。"""
+    bad = []
+    for job, block in jobs_of(text):
+        for i, line in enumerate(block):
+            if not re.match(r"^\s*(?:-\s+)?uses:\s*actions/checkout@", line):
+                continue
+            sb = step_block(block, i)
+            if not has_key(sb, "persist-credentials", "false"):
+                bad.append(
+                    f"{rel} job {job} checkout 未设 persist-credentials: false"
+                    "（token 落 .git/config，构建脚本可读）"
+                )
     return bad

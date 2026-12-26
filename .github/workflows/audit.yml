@@ -45,6 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           submodules: false
       - uses: ./.github/actions/submodules
       # 基线门（与 check.sh ⑨ 同脚本同基线）：漏注释的 unsafe 在周程再红一次，
@@ -65,6 +66,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # 逐拍读数 + 统计行进注解：全量构建变慢/变快在公开面可回读，不必翻日志。
       - name: 流水线时长观测（沿用日志面不可读的替代通道）
         env:

@@ -38,6 +38,8 @@ BASE = (
     "    timeout-minutes: 10\n"
     "    steps:\n"
     f"      - uses: actions/checkout@{SHA}\n"
+    "        with:\n"
+    "          persist-credentials: false\n"
     "      - name: 按无生产者键清单出清缓存\n"
     "        run: python3 ci/audit/cache_prune.py --repo x --list ci/baseline/cache-prune.txt\n"
 )

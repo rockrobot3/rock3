@@ -35,6 +35,7 @@ import re
 
 from workflow_boundary import (
     apt_retry_problems,
+    checkout_cred_bads,
     concurrency_problems,
     curl_retry_problems,
     download_problems,
@@ -352,6 +353,7 @@ def policy_problems(text, rel):
     extra = (
         curl_retry_problems(text, rel)
         + apt_retry_problems(text, rel)
+        + checkout_cred_bads(text, rel)
         + download_problems(text, rel)
         + injection_problems(text, rel)
         + privilege_problems(text, rel)

@@ -9,6 +9,7 @@
 import pathlib
 
 from workflow_boundary import (
+    checkout_cred_bads,
     concurrency_problems,
     download_problems,
     injection_problems,
@@ -105,6 +106,25 @@ def _supply_cases():
     ]
 
 
+def _cred_cases():
+    """checkout 凭据不落盘（S49-232）：缺省 token 写 .git/config，必须显式关。"""
+    bad = (
+        "jobs:\n  a:\n    steps:\n"
+        f"      - uses: actions/checkout@{GOOD_SHA}\n"
+        "        with:\n          submodules: false\n"
+    )
+    ok = bad.replace(
+        "          submodules: false\n",
+        "          submodules: false\n          persist-credentials: false\n",
+    )
+    return [
+        ("凭据：checkout 缺 persist-credentials: false 被抓",
+         any("persist-credentials" in b for b in checkout_cred_bads(bad, REL))),
+        ("凭据：checkout 显式关凭据落盘零误报",
+         not checkout_cred_bads(ok, REL)),
+    ]
+
+
 def boundary_cases():
     """S24 自检用例总装。"""
-    return _privilege_cases() + _pr_trigger_cases() + _supply_cases()
+    return _privilege_cases() + _pr_trigger_cases() + _supply_cases() + _cred_cases()
