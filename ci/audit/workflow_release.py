@@ -144,8 +144,10 @@ def firmware_problems(block, rel):
         bad.append(f"{rel} firmware 缺 packages: write（无法推 ghcr）")
     if not live_needle(block, "xtensa-esp32s3-espidf"):
         bad.append(f"{rel} firmware 未构建 S3 目标（双芯片覆盖缺失）")
-    if not live_needle(block, "MCU=esp32s3") or not live_needle(block, "--features esp32s3"):
-        bad.append(f"{rel} firmware S3 档缺 MCU/feature（芯片档漂移）")
+    if not live_needle(block, "MCU=esp32s3") or not live_needle(block, "rr3_fw_features"):
+        bad.append(f"{rel} firmware S3 档缺 MCU/计划 feature 推导（芯片档漂移）")
+    if not live_needle(block, "esp-plan.sh"):
+        bad.append(f"{rel} firmware 未消费 fw_plan（构建计划单点被绕开）")
     # 判据单点与生产端（批948）：fw-set.sh 装配发布集并带三道判据（ELF 齐 /
     # 分区表含 spool / bootloader magic e9）；image-esp32.sh 是整片烧录镜像的
     # 生产端（与逐推验证面同源）。换 echo 时资产名单仍在而判据静默消失。
@@ -159,7 +161,8 @@ def firmware_problems(block, rel):
         "rr3-periph-base-esp32s3-full-dev.elf",
         "rr3-bootloader-esp32-dev.bin",
         "rr3-bootloader-esp32s3-dev.bin",
-        "rr3-partitions.csv",
+        "rr3-partitions-classic.csv",
+        "rr3-partitions-s3.csv",
         "FLASHING.md",
         "firmware-sha256.txt",
     ):

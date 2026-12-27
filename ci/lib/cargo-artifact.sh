@@ -20,7 +20,7 @@ rr3_cargo_artifact() {
 }
 
 # 分区表条目核验（W7-b1a 共享单点）：返回 0 = 指定 triple 的构建树里存在
-# **与仓源 partitions.csv 内容一致**的 out/partitions.csv，且同一 out 树里的
+# **与仓源分区表内容一致**的 out/partitions_<chip>.csv，且同一 out 树里的
 # partition-table.bin 含 label。2026-11-23 根因：缓存命中的构建不会重生成
 # partition-table.bin，旧的 mtime 时间锚把正确表判红；改为内容对拍，既排除
 # 旧绿表冒充，也不惩罚缓存复用。无 CSV 入参时回退旧 marker 语义。
@@ -38,7 +38,7 @@ rr3_partition_has() {
       if [ -n "$table" ] && grep -qa -- "$2" "$table"; then
         return 0
       fi
-    done < <(find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/partitions.csv' 2>/dev/null)
+    done < <(find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/partitions_*.csv' 2>/dev/null)
   fi
   if [ -n "${3:-}" ]; then
     while IFS= read -r f; do
@@ -50,12 +50,12 @@ rr3_partition_has() {
   # 失败归因（只在红时打印）：本轮表里到底有哪些 label、CSV 有没有进 out/、
   # sdkconfig 的分区档位是什么——三者足以区分"配置没生效 / 文件没搬入 / 表没重建"。
   echo "DIAG 分区表核验未命中 triple=$1 label=$2 marker=${3:-} csv=${4:-}" >&2
-  find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/partitions.csv' -print >&2
+  find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/partitions_*.csv' -print >&2
   if [ -n "${3:-}" ]; then
     find "$td/$1/debug/build" -name partition-table.bin -newer "$3" 2>/dev/null \
       | while IFS= read -r f; do
           printf 'DIAG table=%s labels=' "$f" >&2
-          grep -aoE 'nvs|phy_init|factory|spool' "$f" 2>/dev/null | sort -u | tr '\n' ',' >&2
+          grep -aoE 'nvs|phy_init|factory|ota_0|ota_1|spool' "$f" 2>/dev/null | sort -u | tr '\n' ',' >&2
           printf '\n' >&2
         done
     cfg="$(find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/sdkconfig' -newer "$3" -print 2>/dev/null | head -1)"

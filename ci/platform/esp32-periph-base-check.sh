@@ -28,6 +28,9 @@ cd "$root/rock3-tools/firmware/esp32-periph-base" || { echo "ERROR: 无法进入
 . "$root/ci/lib/cargo-artifact.sh"
 . "$root/ci/lib/cargo-net.sh"
 . "$root/ci/lib/skip.sh"
+. "$root/ci/lib/esp-plan.sh"
+# N-33：feature 集与分区表由装配单经 rr3-codegen 生成（fw_plan.env），本门只消费。
+rr3_fw_vars esp32
 
 # W7-b1a 分区表核验时间锚：先于本门任何构建创建。缓存恢复的旧 partition-table.bin
 # （早于锚点）不参与判定，避免"拿上一轮的绿表冒充本轮"。
@@ -53,7 +56,7 @@ rr3_esp_selftest classic || fail=1
 # 特性档 autonomy,tts + all-targets 跑 -D warnings；其余档由既有五档 build/test
 # 编译面覆盖。门体在 ci/lib/esp-env.sh 的 rr3_esp_clippy。
 if ! rr3_esp_step clippy rr3_esp_clippy esp32-periph-base /tmp/rr3-esp32-periph-clippy.log \
-     --features autonomy,tts; then
+     --no-default-features --features "${plan_feat},cloud"; then
   fail=1
 fi
 
@@ -63,7 +66,7 @@ elf="$(rr3_cargo_artifact xtensa-esp32-espidf debug esp32-periph-base)" || {
   echo "FAIL  无法解析 cargo target_directory（metadata 不可用）" >&2
   exit 1
 }
-if rr3_esp_step debug rr3_esp_cargo; then
+if rr3_esp_step debug rr3_esp_cargo --no-default-features --features "${plan_feat}"; then
   if [ -f "$elf" ]; then
     echo "PASS  甲面 esp32-periph-base xtensa-esp32-espidf 构建（批B 判据之①构建面）: $elf"
   else
@@ -77,15 +80,15 @@ fi
 
 # ⑦b W4-1 I2S TX 验收档编译面（spk-tone feature；默认固件零行为变化）
 rr3_esp_step spk-tone rr3_esp_build "classic spk-tone 档构建（W4-1 I2S TX 验收面）" \
-  "classic spk-tone 档构建失败" --features spk-tone || fail=1
+  "classic spk-tone 档构建失败" --no-default-features --features "${plan_feat},spk-tone" || fail=1
 
 # ⑦c W3-2a 自治档编译面（autonomy feature：SNTP 对时；默认固件零行为变化）
 rr3_esp_step autonomy rr3_esp_build "classic autonomy 档构建（W3-2a SNTP）" \
-  "classic autonomy 档构建失败" --features autonomy || fail=1
+  "classic autonomy 档构建失败" --no-default-features --features "${plan_feat},autonomy" || fail=1
 
 # ⑦e ADR-0030 全链档 no-http 编译面（网络照常起，HTTP 配置面关闭；W7 探针）
 nohttp_elf=""
-if rr3_esp_step no-http rr3_esp_cargo --features autonomy,tts,no-http; then
+if rr3_esp_step no-http rr3_esp_cargo --no-default-features --features "${plan_feat},cloud,no-http"; then
   nohttp_elf="$(rr3_cargo_artifact xtensa-esp32-espidf debug esp32-periph-base)" \
     || { echo "FAIL  no-http 档无法解析 target_directory" >&2; fail=1; }
   if [ -n "${nohttp_elf:-}" ] && [ -f "$nohttp_elf" ]; then
@@ -102,23 +105,24 @@ fi
 
 # ⑦d W4-2 播放面编译（tts feature；与 autonomy 组合＝W6 全链固件形态；
 #     与 spk-tone 互斥，故单独一条腿）
-rr3_esp_step autonomy+tts rr3_esp_build "classic autonomy+tts 档构建（W4-2 播放面）" \
-  "classic autonomy+tts 档构建失败" --features autonomy,tts || fail=1
+rr3_esp_step autonomy+tts rr3_esp_build "classic 云全链档构建（W4-2 播放面）" \
+  "classic 云全链档构建失败" --no-default-features --features "${plan_feat},tts" || fail=1
 
-# ⑦g W7-b1a 分区表落地核验（ADR-0031）：spool 分区必须出现在构建产物的
-#     partition-table.bin 里。CONFIG_PARTITION_TABLE_CUSTOM 未生效时编译照绿，
-#     但板上没有 spool——配置漂移必须点名，不能靠烧录后才发现。
-if rr3_partition_has xtensa-esp32-espidf spool "$part_marker" \
-     "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv"; then
-  echo "PASS  classic 分区表含 spool 条目（W7-b1a 存储承载）"
+# ⑦g 分区表落地核验（N-33）：classic safe 4MB 分区表含 factory、不含 spool；
+#     factory 必须出现在构建产物 partition-table.bin 里（配置漂移必须点名）。
+if grep -Eq '^[[:space:]]*spool' "$plan_part"; then
+  echo "FAIL  classic 分区表含 spool（classic safe 无云承载，应由 fw_plan 生成无 spool 表）" >&2
+  fail=1
 else
-  echo "FAIL  classic 分区表未含 spool（查 sdkconfig.defaults CUSTOM/FILENAME 与 partitions.csv）" >&2
+  echo "PASS  classic 分区表无 spool（N-33 低资源布局）"
+fi
+if rr3_partition_has xtensa-esp32-espidf factory "$part_marker" "$plan_part"; then
+  echo "PASS  classic 分区表含 factory 条目（构建产物对拍）"
+else
+  echo "FAIL  classic 分区表未含 factory（查 sdkconfig.defaults CUSTOM/FILENAME 与 ${plan_part}）" >&2
   fail=1
 fi
-# 判据自检（批1206）：正例已由上一条给出，这里补两条反例——不存在 label / CSV 不符
-# 都必须判非零。没有反例时，"配置真对"与"判据恒真"在绿里分不开。
-if rr3_part_selftest xtensa-esp32-espidf "$part_marker" \
-     "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv"; then
+if rr3_part_selftest xtensa-esp32-espidf "$part_marker" "$plan_part"; then
   echo "PASS  classic 分区门自检（不存在 label / CSV 不符均判非零）"
 else
   fail=1
@@ -131,7 +135,7 @@ esp_test_log=/tmp/rr3-esp32-periph-test.log
 if ! rr3_esp_step test-spk rr3_esp_test_build \
   "甲面单测编译（--no-run）：板侧纯逻辑层单测在编（httpd/cred + atoms 机制核）" \
   "esp32-periph-base 单测编译失败（cargo +esp test --no-run）" \
-  "$esp_test_log" --features spk-tone,autonomy; then
+  "$esp_test_log" --no-default-features --features "${plan_feat},spk-tone,autonomy"; then
   fail=1
 fi
 
@@ -141,11 +145,12 @@ esp_tts_test_log=/tmp/rr3-esp32-periph-tts-test.log
 rr3_esp_step test-tts rr3_esp_test_build \
   "甲面 tts 档单测编译（--no-run）：cloud/playout 测试码在编" \
   "esp32-periph-base tts 单测编译失败" \
-  "$esp_tts_test_log" --features autonomy,tts || fail=1
+  "$esp_tts_test_log" --no-default-features --features "${plan_feat},tts" || fail=1
 
 # ⑨ release 构建面（生产烧录档）：dev 档 opt-level=2 只代表开发构建，
 # release 的 codegen 差异必须独立出产物证据（与 S3 门 ⑨ 同口径）。
-rr3_esp_step release rr3_esp_release xtensa-esp32-espidf classic || fail=1
+rr3_esp_step release rr3_esp_release xtensa-esp32-espidf classic \
+  --no-default-features --features "${plan_feat}" || fail=1
 rel_elf="$RR3_ESP_REL_ELF"
 rel_boot="$RR3_ESP_REL_BOOT"
 
@@ -154,7 +159,7 @@ rel_boot="$RR3_ESP_REL_BOOT"
 if [ -f "$rel_elf" ]; then
   merged=/tmp/rr3-build/esp32-classic-safe-merged.bin
   img_args=(--elf "$rel_elf" --chip esp32 --flash-size 4mb --out "$merged"
-            --partitions "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv")
+            --partitions "$plan_part")
   [ -n "${rel_boot:-}" ] && img_args+=(--bootloader "$rel_boot")
   rr3_esp_image classic "$merged" /tmp/rr3-esp32-merge.log \
     "$root/rock3-tools/deploy/image-esp32.sh" ${img_args[@]+"${img_args[@]}"} || fail=1

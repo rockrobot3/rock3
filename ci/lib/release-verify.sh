@@ -207,7 +207,7 @@ check_firmware() {
 		rr3-esp32s3-full-merged.bin \
 		rr3-bootloader-esp32-dev.bin \
 		rr3-bootloader-esp32s3-dev.bin \
-		rr3-partitions.csv FLASHING.md firmware-sha256.txt
+		rr3-partitions-classic.csv rr3-partitions-s3.csv FLASHING.md firmware-sha256.txt
 	check_atype 固件 "$d" "$ATYPE_FIRMWARE"
 	verify_sig 固件 "${OWNER}/rockrobot3-firmware" "$(ref_digest "$ref")"
 }

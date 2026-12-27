@@ -33,6 +33,9 @@ cd "$root/rock3-tools/firmware/esp32-periph-base" || { echo "ERROR: 无法进入
 . "$root/ci/lib/cargo-artifact.sh"
 . "$root/ci/lib/cargo-net.sh"
 . "$root/ci/lib/skip.sh"
+. "$root/ci/lib/esp-plan.sh"
+# N-33：feature 集与分区表由装配单经 rr3-codegen 生成（fw_plan.env），本门只消费。
+rr3_fw_vars esp32s3
 
 # W7-b1a 分区表核验时间锚：先于本门任何构建创建（语义同 classic 门）。
 part_marker=/tmp/rr3-part-marker-esp32s3
@@ -58,7 +61,7 @@ rr3_esp_selftest s3 || fail=1
 # 以固件最全特性档（esp32s3,autonomy,tts）+ all-targets 跑同一门。
 if ! rr3_esp_step clippy rr3_esp_clippy esp32s3-periph-base /tmp/rr3-esp32s3-periph-clippy.log \
      --target xtensa-esp32s3-espidf \
-     --no-default-features --features esp32s3,autonomy,tts; then
+     --no-default-features --features "${plan_feat}"; then
   fail=1
 fi
 
@@ -90,25 +93,22 @@ rr3_esp_step autonomy rr3_esp_build "S3 autonomy 档构建（W3-2a SNTP）" \
   "S3 autonomy 档构建失败" --target xtensa-esp32s3-espidf \
   --no-default-features --features esp32s3,autonomy || fail=1
 
-# ⑦d W4-2 播放面编译（tts feature；与 autonomy 组合＝W6 全链固件形态；
-#     与 spk-tone 互斥，故单独一条腿）
-rr3_esp_step autonomy+tts rr3_esp_build "S3 autonomy+tts 档构建（W4-2 播放面）" \
-  "S3 autonomy+tts 档构建失败" --target xtensa-esp32s3-espidf \
-  --no-default-features --features esp32s3,autonomy,tts || fail=1
+# ⑦d 计划全链档构建（N-33：装配单 enabled_slots 推导 feature 集 + 独立分区表）
+rr3_esp_step plan rr3_esp_build "S3 计划全链档构建（fw_plan 推导）" \
+  "S3 计划全链档构建失败" --target xtensa-esp32s3-espidf \
+  --no-default-features --features "${plan_feat}" || fail=1
 
-# ⑦g W7-b1a 分区表落地核验（ADR-0031）：两芯片共用 partitions.csv，S3 腿同样
-#     必须看到 spool 条目（跨芯片快速部署是本项目核心口径，不按芯片漂移）。
-if rr3_partition_has xtensa-esp32s3-espidf spool "$part_marker" \
-     "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv"; then
-  echo "PASS  S3 分区表含 spool 条目（W7-b1a 存储承载）"
-else
-  echo "FAIL  S3 分区表未含 spool（查 sdkconfig.defaults CUSTOM/FILENAME 与 partitions.csv）" >&2
-  fail=1
-fi
-# 判据自检（批1206，机制在 ci/lib/cargo-artifact.sh）：正例在上一条，这里补反例——
-# 不存在 label / CSV 不符都必须判非零。两芯片同口径，不按腿漂移。
-if rr3_part_selftest xtensa-esp32s3-espidf "$part_marker" \
-     "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv"; then
+# ⑦g 分区表落地核验（N-33）：S3 16MB 表必须含 factory/ota_0/ota_1/spool，
+#     且与构建产物 partition-table.bin 对拍（配置漂移必须点名）。
+for lbl in factory ota_0 ota_1 spool; do
+  if rr3_partition_has xtensa-esp32s3-espidf "$lbl" "$part_marker" "$plan_part"; then
+    echo "PASS  S3 分区表含 ${lbl} 条目（构建产物对拍）"
+  else
+    echo "FAIL  S3 分区表未含 ${lbl}（查 sdkconfig.defaults.esp32s3 与 ${plan_part}）" >&2
+    fail=1
+  fi
+done
+if rr3_part_selftest xtensa-esp32s3-espidf "$part_marker" "$plan_part"; then
   echo "PASS  S3 分区门自检（不存在 label / CSV 不符均判非零）"
 else
   fail=1
@@ -120,7 +120,7 @@ if ! rr3_esp_step test-spk rr3_esp_test_build \
   "甲面单测编译（--no-run）：S3 目标纯逻辑层单测在编" \
   "esp32-periph-base S3 单测编译失败（cargo +esp test --no-run）" \
   "$s3_test_log" --target xtensa-esp32s3-espidf \
-  --no-default-features --features esp32s3,spk-tone,autonomy; then
+  --no-default-features --features "esp32s3,spk-tone,autonomy"; then
   fail=1
 fi
 
@@ -130,13 +130,13 @@ rr3_esp_step test-tts rr3_esp_test_build \
   "甲面 S3 tts 档单测编译（--no-run）：cloud/playout 测试码在编" \
   "esp32-periph-base S3 tts 单测编译失败" \
   "$s3_tts_test_log" --target xtensa-esp32s3-espidf \
-  --no-default-features --features esp32s3,autonomy,tts || fail=1
+  --no-default-features --features "${plan_feat},tts" || fail=1
 
 # ⑨ release 构建面（生产烧录档 = 发布 full 档）：dev 档 opt-level=2 只代表
 # 开发构建，release 的 codegen/LTO 差异必须独立出产物证据；feature 集与
-# publish firmware job 逐字同参（esp32s3,autonomy,tts），tag 时不再首次编译。
+# publish firmware job 同源（fw_plan.env），tag 时不再首次编译。
 rr3_esp_step release rr3_esp_release xtensa-esp32s3-espidf S3 \
-  --no-default-features --features esp32s3,autonomy,tts || fail=1
+  --no-default-features --features "${plan_feat}" || fail=1
 rel_elf="$RR3_ESP_REL_ELF"
 rel_boot="$RR3_ESP_REL_BOOT"
 
@@ -145,7 +145,7 @@ rel_boot="$RR3_ESP_REL_BOOT"
 if [ -f "$rel_elf" ]; then
   merged=/tmp/rr3-build/esp32s3-full-merged.bin
   img_args=(--elf "$rel_elf" --chip esp32s3 --flash-size 16mb --out "$merged"
-            --partitions "$root/rock3-tools/firmware/esp32-periph-base/partitions.csv")
+            --partitions "$plan_part")
   [ -n "${rel_boot:-}" ] && img_args+=(--bootloader "$rel_boot")
   rr3_esp_image S3 "$merged" /tmp/rr3-esp32s3-merge.log \
     "$root/rock3-tools/deploy/image-esp32.sh" ${img_args[@]+"${img_args[@]}"} || fail=1

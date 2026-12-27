@@ -33,7 +33,12 @@ POLICY_FILES = (
     "src/cloud/http/asr.rs",
     "src/cloud/http/stream.rs",
 )
-MECH_FILES = ("src/dialog/mech.rs", "src/dialog/turn.rs", "src/dialog/speak.rs")
+MECH_FILES = (
+    "src/dialog/mech.rs",
+    "src/dialog/turn.rs",
+    "src/dialog/speak.rs",
+    "src/dialog/local_plan.rs",
+)
 CONST_FILES = ("src/dialog/turn.rs", "src/autonomy.rs")
 OLD_PAT = re.compile(
     r"\b(?:HTTP_TIMEOUT_MS|ASR_RETRY_DELAY_MS|RETRY_DELAY_MS|MAX_REPLY|RR3_LLM_MAX_TOKENS)\b"

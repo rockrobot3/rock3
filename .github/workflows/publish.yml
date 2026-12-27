@@ -422,7 +422,7 @@ jobs:
   #
   # 资产不止 app ELF：ESP-IDF ELF **不内嵌** bootloader 与分区表。espflash 未显式
   # 给 --bootloader 时用其自带镜像（IDF 版本与 app 不保证一致），故这里从同一
-  # IDF 5.2.2 构建树取 bootloader.bin 一并发布；分区表以 partitions.csv 为真值，
+  # IDF 5.2.2 构建树取 bootloader.bin 一并发布；分区表以 fw_plan 生成的两份芯片表为真值，
   # 烧录时由 espflash 现场生成。烧录命令见随包的 FLASHING.md。
   firmware:
     # 发布 artifact 只认 tag 推送（2026-11-27 批144）：workflow_dispatch 在 tag ref 上
@@ -484,20 +484,23 @@ jobs:
           export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.org/simple}"
           export PIP_DEFAULT_TIMEOUT=60
           . "$GITHUB_WORKSPACE/ci/lib/cargo-artifact.sh"
+          . "$GITHUB_WORKSPACE/ci/lib/esp-plan.sh"
+          classic_feat="$(rr3_fw_features esp32)"
+          s3_feat="$(rr3_fw_features esp32s3)"
           cd "$GITHUB_WORKSPACE/rock3-tools/firmware/esp32-periph-base"
           fw_args=(
             --release
+            --no-default-features
             --config 'source.crates-io.replace-with="rsproxy-sparse"'
             --config 'source.rsproxy-sparse.registry="sparse+https://rsproxy.cn/index/"'
           )
-          if ! cargo +esp build "${fw_args[@]}" > /tmp/fw-classic.log 2>&1; then
+          if ! cargo +esp build "${fw_args[@]}" --features "${classic_feat}" > /tmp/fw-classic.log 2>&1; then
             errs=$(grep -E "error(\[|:)|panicked at" /tmp/fw-classic.log | head -5 | tr '\n' ' ')
             echo "::error title=fw-build::classic safe release 构建失败：${errs:0:800}"
             exit 1
           fi
           if ! MCU=esp32s3 cargo +esp build "${fw_args[@]}" \
-               --target xtensa-esp32s3-espidf \
-               --no-default-features --features esp32s3,autonomy,tts \
+               --target xtensa-esp32s3-espidf --features "${s3_feat}" \
                > /tmp/fw-s3.log 2>&1; then
             errs=$(grep -E "error(\[|:)|panicked at" /tmp/fw-s3.log | head -5 | tr '\n' ' ')
             echo "::error title=fw-build-s3::S3 full release 构建失败：${errs:0:800}"
@@ -515,7 +518,7 @@ jobs:
           boot_s3="$(rr3_idf_bootloader "$s3")" || {
             echo "::error title=fw-boot-s3::S3 bootloader.bin 不在产出树"; exit 1; }
           cd "$GITHUB_WORKSPACE"
-          # 发布集装配与三道判据（ELF 齐 / 分区表含 spool / bootloader magic e9）
+          # 发布集装配与三道判据（ELF 齐 / 分区表按芯片校验 / bootloader magic e9）
           # 在 rock3-tools/deploy/fw-set.sh（2026-11-27 批135 从本步收出，名称与 sha
           # 清单是发布合同的一部分）。
           bash rock3-tools/deploy/fw-set.sh --from "$classic" "$s3" "$boot_classic" "$boot_s3"
@@ -538,10 +541,10 @@ jobs:
           set -euo pipefail
           bash rock3-tools/deploy/image-esp32.sh --elf rr3-periph-base-esp32-safe-dev.elf \
             --chip esp32 --flash-size 4mb --out rr3-esp32-safe-merged.bin \
-            --bootloader rr3-bootloader-esp32-dev.bin --partitions rr3-partitions.csv
+            --bootloader rr3-bootloader-esp32-dev.bin --partitions rr3-partitions-classic.csv
           bash rock3-tools/deploy/image-esp32.sh --elf rr3-periph-base-esp32s3-full-dev.elf \
             --chip esp32s3 --flash-size 16mb --out rr3-esp32s3-full-merged.bin \
-            --bootloader rr3-bootloader-esp32s3-dev.bin --partitions rr3-partitions.csv
+            --bootloader rr3-bootloader-esp32s3-dev.bin --partitions rr3-partitions-s3.csv
           sha256sum rr3-esp32-safe-merged.bin rr3-esp32s3-full-merged.bin \
             | tee -a firmware-sha256.txt
       - name: 生成并签名统一镜像清单（ESP32 classic / S3）
@@ -563,14 +566,14 @@ jobs:
           # READY 行因命令面独占 UART2 拓扑不可达，不列入硬标记（见 boot-verify.sh）。
           python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-classic \
             --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-            --partition-table rr3-partitions.csv \
+            --partition-table rr3-partitions-classic.csv \
             --artifact "merged:merged:rr3-esp32-safe-merged.bin:0" \
             --artifact "elf:flash-bin:rr3-periph-base-esp32-safe-dev.elf:0x10000" \
             --artifact "bootloader:bootloader:rr3-bootloader-esp32-dev.bin:0x1000" \
             --feature dialog --verify-bin "$FLASH_BIN"
           python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-s3 \
             --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-            --partition-table rr3-partitions.csv \
+            --partition-table rr3-partitions-s3.csv \
             --artifact "merged:merged:rr3-esp32s3-full-merged.bin:0" \
             --artifact "elf:flash-bin:rr3-periph-base-esp32s3-full-dev.elf:0x10000" \
             --artifact "bootloader:bootloader:rr3-bootloader-esp32s3-dev.bin:0" \
@@ -588,7 +591,8 @@ jobs:
             rr3-esp32s3-full-merged.bin
             rr3-bootloader-esp32-dev.bin
             rr3-bootloader-esp32s3-dev.bin
-            rr3-partitions.csv
+            rr3-partitions-classic.csv
+            rr3-partitions-s3.csv
             image-manifest-esp32-classic.toml
             image-manifest-esp32-s3.toml
             FLASHING.md
@@ -620,13 +624,14 @@ jobs:
             rr3-esp32s3-full-merged.bin:application/octet-stream \
             rr3-bootloader-esp32-dev.bin:application/octet-stream \
             rr3-bootloader-esp32s3-dev.bin:application/octet-stream \
-            rr3-partitions.csv:text/csv \
+            rr3-partitions-classic.csv:text/csv \
+            rr3-partitions-s3.csv:text/csv \
             image-manifest-esp32-classic.toml:application/toml \
             image-manifest-esp32-s3.toml:application/toml \
             FLASHING.md:text/markdown \
             firmware-sha256.txt:text/plain
           oras manifest fetch "$ref" >/dev/null
-          echo "PASS  已推送 $ref（双 ELF + 双整片镜像 + 双 bootloader + 分区表 + 烧录说明 + sha256）"
+          echo "PASS  已推送 $ref（双 ELF + 双整片镜像 + 双 bootloader + 双芯片分区表 + 烧录说明 + sha256）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
         with:
           cosign-release: "v2.6.5"

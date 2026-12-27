@@ -81,7 +81,8 @@ def firmware(mut):
         "rr3-esp32s3-full-merged.bin",
         "rr3-bootloader-esp32-dev.bin",
         "rr3-bootloader-esp32s3-dev.bin",
-        "rr3-partitions.csv",
+        "rr3-partitions-classic.csv",
+        "rr3-partitions-s3.csv",
         "FLASHING.md",
         "firmware-sha256.txt",
     ]

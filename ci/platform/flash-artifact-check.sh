@@ -3,10 +3,10 @@
 # 上板入口的输入校验判据（批1184）：`rock3-tools/deploy/flash-artifact.sh` 的 ①。
 #
 # 为什么需要它：flash-artifact.sh 是**发布件上板的唯一入口**（固件一律来自流水线
-# 制品，不本地构建），它把分区表钉到工程真值并核验 spool 条目——espflash 从当前
+# 制品，不本地构建），它按芯片把分区表钉到工程真值并核验标签（classic 无 spool / S3 含 OTA 双槽与 spool）——espflash 从当前
 # 目录猜 partitions.csv，在下载目录直接跑会把内置默认表烧上去，spool 分区缺位即
 # 语音段静默降级。但这条入口此前在流水线里**一次都没执行过**：五条 fail-closed
-# 校验（ELF magic / 分区表 spool / bootloader 首字节 e9 / chip 枚举 / espflash 4.x）
+# 校验（ELF magic / 分区表标签 / bootloader 首字节 e9 / chip 枚举 / espflash 4.x）
 # 全靠产线拆包时才发现写坏。
 #
 # 判据用**真产物**（不是桩）：本腿刚构建的 release ELF 与同树真 bootloader。两条
