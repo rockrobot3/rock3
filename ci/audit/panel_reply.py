@@ -24,6 +24,7 @@ PREFIX = "rock3-modules/rr3-interact/src/adapters/panel/"
 EXEMPT = PREFIX + "exec.rs"
 BASELINE = "ci/baseline/panel-reply-baseline.txt"
 CALL = re.compile(r"Rr3PanelReply::(json|err)\s*\(")
+LITERAL = re.compile(r"\bRr3PanelReply\s*\{\s*(?:status|reason|body|headers)\s*:")
 
 
 def scan_text(rel, src):
@@ -34,6 +35,9 @@ def scan_text(rel, src):
         return {}
     body = production_part(strip_code(src))
     counts = collections.Counter(m.group(1) for m in CALL.finditer(body))
+    lit = len(LITERAL.findall(body))
+    if lit:
+        counts["literal"] += lit
     return {api: n for api, n in counts.items() if n}
 
 
@@ -81,6 +85,8 @@ def self_test():
         ("exec.rs 语义单点豁免", EXEMPT, "fn f() { Rr3PanelReply::err(500, \"x\", \"y\"); }", 0),
         ("cfg(test) 块放行", PREFIX + "exec/read.rs", "#[cfg(test)]\nmod tests { fn t() { Rr3PanelReply::json(200, \"OK\", v); } }", 0),
         ("注释放行", PREFIX + "exec/read.rs", "// Rr3PanelReply::json(200, \"OK\", v)\nfn f() {}\n", 0),
+        ("结构体字面量绕过必红", PREFIX + "exec/read.rs",
+         "fn f() { let _ = Rr3PanelReply { status: 200, reason: \"OK\", body: v, headers: vec![] }; }", 1),
         ("域外文件放行", "rock3-modules/rr3-interact/src/other.rs", "fn f() { Rr3PanelReply::json(200, \"OK\", v); }", 0),
     ]
     bad = []
