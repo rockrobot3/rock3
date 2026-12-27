@@ -140,6 +140,7 @@ def part_checks(r, doc, errs):
         ("rr3-ota-ctl rollback ok --env /etc/fw_env.config",
          "作业卡行 7 缺升级后解除回滚链（bootlimit 到点会被 altbootcmd 回滚）"),
         ("占位文本不可执行", "作业卡行 7 未警示 altcmd 占位不可执行"),
+        ("ext4 卷标", "作业卡行 7 未说明 --slot-dev 卷标归属门（防填错分区覆盖运行槽）"),
     ):
         need(errs, tok in bd, f"rk3566-zero3.md {why}（缺 {tok}）")
     return gt
@@ -223,6 +224,12 @@ def roll_checks(r, errs):
             need(errs, f'rr3_env_set("{tok}"' in btxt, f"bootenv.rs 缺回滚变量写口 {tok}")
         need(errs, "(0x20..=0x7e)" in btxt,
              "bootenv.rs 缺 altbootcmd 可打印 ASCII 上膛门（中文占位/控制符须拒）")
+    sl = r / "rock3-base/runtime/protocols/rr-ota/src/slot.rs"
+    need(errs, sl.is_file(), "rr-ota slot.rs 缺失（槽位写入面）")
+    if sl.is_file():
+        stxt = sl.read_text(encoding="utf-8")
+        need(errs, "rr3_label_chk" in stxt and "0xEF53" in stxt,
+             "slot.rs 缺块设备 ext4 卷标归属门（--slot-dev 填错分区会覆盖另一槽）")
     cli = r / "rock3-base/ota/rr3-ota-ctl/src/bootconf_cmd.rs"
     need(errs, cli.is_file(), "rr3-ota-ctl bootconf_cmd.rs 缺失")
     if cli.is_file():
@@ -258,6 +265,7 @@ FIXTURE = [
     "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
     "rock3-base/os/distro/boards/rk3566-zero3.md",
     "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
+    "rock3-base/runtime/protocols/rr-ota/src/slot.rs",
     "rock3-base/ota/rr3-ota-ctl/src/bootconf_cmd.rs",
 ]
 
@@ -314,6 +322,10 @@ def self_test():
              "(0x20..=0x7e)", "(0x20..=0x7f)", "可打印 ASCII"),
             ("boot.vfat 丢卷标 boot", "rock3-base/os/buildroot/board/radxa-zero3/genimage.cfg",
              'label = "boot"', 'label = "BOOT"', "卷标 boot"),
+            ("slot.rs 丢卷标归属门", "rock3-base/runtime/protocols/rr-ota/src/slot.rs",
+             "0xEF53", "0xEF54", "卷标归属门"),
+            ("作业卡漏 slot-dev 卷标门", "rock3-base/os/distro/boards/rk3566-zero3.md",
+             "ext4 卷标", "分区号", "ext4 卷标"),
             ("defconfig 丢 i2c-tools", "rock3-base/os/buildroot/configs/rock3_zero3_defconfig",
              "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
             ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
