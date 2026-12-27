@@ -124,6 +124,8 @@ def part_checks(r, doc, errs):
     need(errs, "rkdeveloptool rd" in ft, "flash-maskrom.md 缺 rkdeveloptool rd 复位命令")
     need(errs, "rkdeveloptool rd 3" in ft,
          "flash-maskrom.md 缺 maskrom 复位子码（rkdeveloptool rd 3；无子码 rd 只回正常引导）")
+    need(errs, "bcdUSB" in ft,
+         "flash-maskrom.md 缺 maskrom/loader 判定口径（sysfs bcdUSB 奇偶，非 PID）")
     need(errs, "rkdeveloptool reset" not in ft, "flash-maskrom.md 仍写无效的 rkdeveloptool reset")
     need(errs, "rkdeveloptool gpt" not in ft, "flash-maskrom.md 仍含冗余 gpt 步（wl 0 已含 GPT）")
     pbt = (r / doc["post_build"]).read_text(encoding="utf-8")
@@ -310,6 +312,8 @@ def self_test():
              "rkdeveloptool rd", "rkdeveloptool reset", "reset"),
             ("烧录文档 maskrom 复位漏子码 3", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
              "rkdeveloptool rd 3", "rkdeveloptool rd", "rd 3"),
+            ("烧录文档模式判定回退 PID", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
+             "bcdUSB", "PID 表", "bcdUSB"),
             ("烧录文档回退冗余 gpt", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
              "rkdeveloptool wl 0", "rkdeveloptool gpt rock3-zero3.img\nrkdeveloptool wl 0",
              "gpt"),
