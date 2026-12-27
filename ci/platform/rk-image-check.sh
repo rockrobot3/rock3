@@ -66,6 +66,19 @@ def img_blocks(gt):
     return blocks
 
 
+def part_blocks(gt):
+    blocks, cur = {}, None
+    for line in gt.splitlines():
+        m = re.match(r"^\s*partition\s+(\S+)\s*\{", line)
+        if m:
+            cur, blocks[m.group(1)] = m.group(1), []
+        elif cur and re.match(r"^\s*\}", line):
+            cur = None
+        elif cur:
+            blocks[cur].append(line)
+    return blocks
+
+
 def doc_load(r, errs):
     cp = r / "rock3-contracts/deploy/rk3566-image.toml"
     if not cp.is_file():
@@ -91,15 +104,17 @@ def part_checks(r, doc, errs):
     parts = doc.get("partition", [])
     need(errs, bool(parts), "分区为空")
     need(errs, doc.get("gpt") is True, "契约 gpt 须为 true")
+    pb = part_blocks(gt)
     for part in parts:
         for k in ("name", "image", "kind"):
             need(errs, bool(part.get(k)), f"分区缺字段: {part}")
         name, img = part.get("name", ""), part.get("image", "")
-        need(errs, bool(re.search(rf"partition\s+{re.escape(name)}\b", gt)), f"genimage 缺分区: {name}")
-        need(errs, f'image = "{img}"' in gt, f"genimage 缺镜像: {img}")
+        blk = "\n".join(pb.get(name, []))
+        need(errs, name in pb, f"genimage 缺分区: {name}")
+        need(errs, f'image = "{img}"' in blk, f"genimage 分区 {name} 未指向镜像 {img}")
         off = part.get("offset")
         if off:
-            need(errs, f"offset = {off}" in gt, f"genimage 缺偏移: {name}={off}")
+            need(errs, f"offset = {off}" in blk, f"genimage 分区 {name} 缺偏移 {off}")
     merged = doc.get("merged_image")
     need(errs, bool(merged) and merged in gt, f"genimage 缺整盘镜像: {merged}")
     patches = gen.parent / "patches"
@@ -360,6 +375,9 @@ def self_test():
              "RR3_OTA_TRUST_SLOT_DEV=/dev"),
             ("作业卡丢 altcmd 占位警示", "rock3-base/os/distro/boards/rk3566-zero3.md",
              "占位文本不可执行", "占位", "占位文本不可执行"),
+            ("rr_b 分区指错镜像", "rock3-base/os/buildroot/board/radxa-zero3/genimage.cfg",
+             'partition rr_b {\n\t\timage = "rr_b.ext4"', 'partition rr_b {\n\t\timage = "rr_a.ext4"',
+             "分区 rr_b 未指向镜像 rr_b.ext4"),
         ]
         for c in cases:
             mut_case(tmp, *c)
