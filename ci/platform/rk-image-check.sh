@@ -150,6 +150,8 @@ def boot_checks(r, doc, gt, errs):
     boot = "\n".join(blocks.get("boot.vfat", []))
     dtbs = doc.get("dtb", [])
     need(errs, '"Image"' in boot, "genimage boot.vfat 未装入 Image")
+    need(errs, re.search(r'label\s*=\s*"boot"', boot) is not None,
+         "genimage boot.vfat 缺卷标 boot（与 fstab LABEL=boot 挂载联动）")
     for b in dtbs:
         need(errs, f'"{b}"' in boot,
              f"genimage boot.vfat 未装入 {b}（换变体 fdt 即板上 Missing FDT）")
@@ -310,6 +312,8 @@ def self_test():
              '"altbootcmd"', '"altboot"', "altbootcmd"),
             ("回滚链丢 altcmd ASCII 门", "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
              "(0x20..=0x7e)", "(0x20..=0x7f)", "可打印 ASCII"),
+            ("boot.vfat 丢卷标 boot", "rock3-base/os/buildroot/board/radxa-zero3/genimage.cfg",
+             'label = "boot"', 'label = "BOOT"', "卷标 boot"),
             ("defconfig 丢 i2c-tools", "rock3-base/os/buildroot/configs/rock3_zero3_defconfig",
              "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
             ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
