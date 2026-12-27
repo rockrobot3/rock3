@@ -318,3 +318,19 @@ EOF
   case_add "归档换包→解包仍用已校验副本"
 }
 
+# 安装根形制门（S49-451）：/./、/usr/lib/../、/.. 等拼写不得绕过"不得为 /"直接
+# 进入 cp -a/rm -rf；须在动树前 fail-closed 点名拒（旧实现只做字符串 != "/"）。
+root_guard_case() {
+  local bad out rc
+  for bad in "/./" "/usr/lib/../" "/.."; do
+    rc=0
+    out=$(as_root bash rock3-tools/deploy/install-bundle.sh --check-only \
+      "$WORK/bundle.tar.gz" "$bad" 2>&1) || rc=$?
+    if [ "$rc" -eq 0 ] || ! grep -q '安装根' <<<"$out"; then
+      printf '%s\n' "$out" >&2
+      die "安装根形制门：${bad} 未被拒（rc=${rc}）"
+    fi
+  done
+  case_add "安装根形制门→./ 与 .. 拼写拒"
+}
+
