@@ -491,3 +491,12 @@ test("BusCall 写口应答信封：脑参数写回执取 result", async () => {
   assert.equal("confirm" in sent.body, false);
   assert.match(cache.get("brain-set-msg").textContent, /asr\.asr_model："m1" → "m2"/);
 });
+
+test("SSE 重连退避：失败次数指数退避并封顶 30s", () => {
+  const { ctx } = loadApp(async () => ({ ok: false, status: 401, json: async () => ({}) }));
+  assert.equal(ctx.sseBackoffMs(1), 2000);
+  assert.equal(ctx.sseBackoffMs(2), 4000);
+  assert.equal(ctx.sseBackoffMs(3), 8000);
+  assert.equal(ctx.sseBackoffMs(5), 30000, "封顶 30s");
+  assert.equal(ctx.sseBackoffMs(99), 30000, "超大失败次数仍封顶");
+});
