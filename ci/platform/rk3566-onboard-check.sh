@@ -114,13 +114,26 @@ for tok in \
 done
 for f in \
   rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
-  rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise-selftest.sh; do
+  rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise-selftest.sh \
+  rock3-base/os/buildroot/board/radxa-zero3/rk3566-drill.sh \
+  rock3-base/os/buildroot/board/radxa-zero3/rk3566-drill-selftest.sh; do
   check_file "$f"
 done
+grep -qF 'rk3566-drill' "$pb" \
+  && ok "post-build 安装 rk3566-drill 到 /usr/bin（到板即跑 §0.11 行 5/8）" \
+  || bad "post-build 未安装 rk3566-drill"
+grep -q 'RR3_SUPERVISE_HEARTBEAT_AGE:-45' rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
+  && ok "假死判龄缺省 45s（2 次超龄+poll+重启 ≈57s ≤ 60s 判据）" \
+  || bad "假死判龄缺省漂移（须 45s 才满足 kill -STOP ≤60s 重启）"
 if sh rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test >/dev/null 2>&1; then
   ok "rrd-supervise 宿主自检 PASS（重启/判龄/日志/假死演练）"
 else
   bad "rrd-supervise 宿主自检未过"
+fi
+if sh rock3-base/os/buildroot/board/radxa-zero3/rk3566-drill.sh --self-test >/dev/null 2>&1; then
+  ok "rk3566-drill 自检 PASS（装载门正反例/日志留存/判据夹具）"
+else
+  bad "rk3566-drill 自检未过"
 fi
 
 echo "== 结果 =="
