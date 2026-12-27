@@ -80,6 +80,7 @@ rr3_run_leaf_gates
 . "$root/ci/steps/9ac.sh"
 . "$root/ci/steps/9ad.sh"
 . "$root/ci/steps/9ae.sh"
+. "$root/ci/steps/9af.sh"
 . "$root/ci/steps/9z.sh"
 . "$root/ci/steps/10.sh"
 . "$root/ci/steps/13.sh"
@@ -92,13 +93,10 @@ rr3_run_leaf_gates
 . "$root/ci/steps/15.sh"
 . "$root/ci/steps/19.sh"
 . "$root/ci/steps/20.sh"
-
 step "① workspace 编译"
 rr3_step_1
-
 step "①b workspace 全量测试（含未被点名的守护用例）"
 rr3_step_1b
-
 step "①c 代码风格门 rustfmt --check（rock3-base/runtime + 全部独立工程，CI lint 同源）"
 rr3_step_1c
 
@@ -285,6 +283,8 @@ step "⑨-ad 文件头规范门（SPDX 标识 + 用途说明）"
 rr3_step_9ad
 step "⑨-ae 机型对表门（hardware 机名 ↔ 装配单 ↔ stem）"
 rr3_step_9ae
+step "⑨-af 面板应答构造单点门（Rr3PanelReply::json/err 裸构造白名单只降不升）"
+rr3_step_9af
 # —— ⑩ 门 d 面板覆盖率对账·基线钉数门（当前上限 0）（基-19↔本步；interact I-19，批N4 件三；全案 §8
 #     门 d / conventions §2 拟步 ⑩）。判据（字段级分母 + covers 申报制分子）：
 #       分母 = 五路字段并集（全部自代码常量/契约表导出——单真值点，⑨-a/⑨-n 先例）：
