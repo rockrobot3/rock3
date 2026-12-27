@@ -142,6 +142,11 @@ def _check_repo(root):
         errs += _need(root, rel, "rr3-partitions-s3.csv")
     errs += _need(root, ".github/workflows/publish.yml", "esp-plan.sh")
     errs += _need(root, ".github/workflows/publish.yml", "rr3_fw_features")
+    errs += _need(root, f"{CRATE}/src/ota.rs", "esp_ota_set_boot_partition")
+    errs += _need(root, f"{CRATE}/src/ota.rs", "esp_ota_mark_app_valid_cancel_rollback")
+    errs += _need(root, f"{CRATE}/src/boot.rs", "rr3_ota_boot_confirm")
+    errs += _need(root, f"{CRATE}/src/commands.rs", "rr3_ota_exec")
+    errs += _need(root, "rock3-tools/cli/rr3-flash/src/main.rs", "ota-push")
     return errs
 
 

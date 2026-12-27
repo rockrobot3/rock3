@@ -38,7 +38,7 @@ rr3_partition_has() {
       if [ -n "$table" ] && grep -qa -- "$2" "$table"; then
         return 0
       fi
-    done < <(find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/partitions_*.csv' 2>/dev/null)
+    done < <(find "$td/$1/debug/build" -path '*esp-idf-sys*' -path '*/out/partitions_*.csv' 2>/dev/null)
   fi
   if [ -n "${3:-}" ]; then
     while IFS= read -r f; do
@@ -50,7 +50,7 @@ rr3_partition_has() {
   # 失败归因（只在红时打印）：本轮表里到底有哪些 label、CSV 有没有进 out/、
   # sdkconfig 的分区档位是什么——三者足以区分"配置没生效 / 文件没搬入 / 表没重建"。
   echo "DIAG 分区表核验未命中 triple=$1 label=$2 marker=${3:-} csv=${4:-}" >&2
-  find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/partitions_*.csv' -print >&2
+  find "$td/$1/debug/build" -path '*esp-idf-sys*' -path '*/out/partitions_*.csv' -print >&2
   if [ -n "${3:-}" ]; then
     find "$td/$1/debug/build" -name partition-table.bin -newer "$3" 2>/dev/null \
       | while IFS= read -r f; do
@@ -58,7 +58,7 @@ rr3_partition_has() {
           grep -aoE 'nvs|phy_init|factory|ota_0|ota_1|spool' "$f" 2>/dev/null | sort -u | tr '\n' ',' >&2
           printf '\n' >&2
         done
-    cfg="$(find "$td/$1/debug/build" -path '*esp-idf-sys-*/out/sdkconfig' -newer "$3" -print 2>/dev/null | head -1)"
+    cfg="$(find "$td/$1/debug/build" -path '*esp-idf-sys*' -path '*/out/sdkconfig' -newer "$3" -print 2>/dev/null | head -1)"
     if [ -n "$cfg" ]; then
       grep -E '^CONFIG_PARTITION_TABLE_(CUSTOM|CUSTOM_FILENAME|SINGLE_APP)' "$cfg" >&2 || true
     fi
