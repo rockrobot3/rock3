@@ -33,6 +33,13 @@ test("redactLine 遮蔽密钥样式串", () => {
   assert.equal(ctx.redactLine('"secret":"v1"'), '"secret":***');
   assert.equal(ctx.redactLine("token=a&password=b"), "token=***&password=***");
   assert.equal(ctx.redactLine('{"token":"***"}'), '{"token":***}');
+  assert.equal(
+    ctx.redactLine("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.sig"),
+    "Authorization: ***",
+  );
+  assert.equal(ctx.redactLine("Cookie: sid=abcdef123456"), "Cookie: ***");
+  assert.equal(ctx.redactLine("bearer tok123"), "Bearer ***");
+  assert.equal(ctx.redactLine("use Bearer eyJabc.def now"), "use Bearer *** now");
 });
 
 test("cfgParseValue 值型推断", () => {
