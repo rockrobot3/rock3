@@ -413,3 +413,48 @@ test("日志视图：底部跟随不抢滚动、暂停/隐藏停轮询、关键�
   assert.equal(logCalls, b2, "标签页隐藏时停止轮询");
   document.hidden = false;
 });
+
+test("SSE 驱动状态：正常停 2s 定时器，隐藏释放 SSE 槽位，连续断开 5s 轮询接管", async () => {
+  const timers = { intervals: new Map(), timeouts: new Map(), seq: 1 };
+  const sseInst = [];
+  class FakeES {
+    constructor(url) { this.url = url; this.closed = false; sseInst.push(this); }
+    addEventListener(k, fn) { this["on_" + k] = fn; }
+    close() { this.closed = true; }
+  }
+  const overrides = {
+    EventSource: FakeES,
+    setInterval: (fn, ms) => { const id = timers.seq++; timers.intervals.set(id, { fn, ms }); return id; },
+    clearInterval: (id) => { timers.intervals.delete(id); },
+    setTimeout: (fn, ms) => { const id = timers.seq++; timers.timeouts.set(id, { fn, ms }); return id; },
+    clearTimeout: (id) => { timers.timeouts.delete(id); },
+  };
+  const { ctx, document } = loadApp(async (path) => {
+    if (path === "/api/state") {
+      return { ok: true, status: 200, json: async () => ({ available: true, health: { modules: [] }, link: null }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  }, overrides);
+  document.getElementById("login").style.display = "none";
+  const base = timers.intervals.size;
+  ctx.statusTimerStart();
+  assert.equal(timers.intervals.size, base + 1, "SSE 未连时 2s 状态定时器兜底");
+  ctx.startEvents();
+  assert.equal(sseInst.length, 1, "建立 SSE");
+  sseInst[0].onopen();
+  assert.equal(timers.intervals.size, base, "SSE 打开后停 2s 状态定时器（无重复轮询）");
+  document.hidden = true;
+  ctx.onVisibilityChange();
+  assert.equal(sseInst[0].closed, true, "隐藏页关闭 SSE 释放服务端槽位");
+  assert.equal(timers.intervals.size, base, "隐藏页不跑状态定时器");
+  document.hidden = false;
+  ctx.onVisibilityChange();
+  assert.equal(sseInst.length, 2, "可见后重建 SSE");
+  sseInst[1].onerror();
+  assert.equal(timers.intervals.size, base + 1, "首断启 2s 状态定时器兜底");
+  assert.ok(timers.timeouts.size >= 1, "安排退避重连");
+  sseInst[1].onerror();
+  assert.equal(timers.intervals.size, base, "连续断开停 2s 定时器");
+  await new Promise((r) => setImmediate(r));
+  assert.ok([...timers.timeouts.values()].some((t) => t.ms === 5000), "5s 轮询接管");
+});
