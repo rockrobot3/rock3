@@ -334,3 +334,46 @@ root_guard_case() {
   case_add "安装根形制门→./ 与 .. 拼写拒"
 }
 
+# 锁位形制门（S49-477）：安装互斥锁位被 FIFO/符号链接占住时，旧实现 `: >>"$LOCK"`
+# 打开无读端 FIFO 当场挂死、`>>` 跟链锁到别的文件；`.owner` 写截断跟链写穿目标。
+# 判据：FIFO/符号链接锁位均 rc=1 且点名"锁位…非普通文件/符号链接"（不挂死）；
+# 符号链接目标字节原样；`.owner` 符号链接位被摘链重建为普通文件。
+lock_shape_case() {
+  local lock=/run/rockrobot3-install.lock victim="$WORK/lockvictim" out rc
+  as_root rm -f "$lock" "$lock.owner"
+  as_root mkfifo "$lock"
+  rc=0
+  out=$(as_root timeout 8 bash rock3-tools/deploy/install-bundle.sh \
+    --check-only "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  as_root rm -f "$lock"
+  if [ "$rc" -ne 1 ] || ! grep -q '锁位' <<<"$out"; then
+    printf '%s\n' "$out" >&2
+    die "锁位形制门：FIFO 锁位未被拒（rc=${rc}；挂死 rc=124 即旧实现）"
+  fi
+  printf 'keep\n' >"$victim"
+  as_root ln -s "$victim" "$lock"
+  rc=0
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh \
+    --check-only "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  as_root rm -f "$lock"
+  if [ "$rc" -ne 1 ] || ! grep -q '锁位' <<<"$out"; then
+    printf '%s\n' "$out" >&2
+    die "锁位形制门：符号链接锁位未被拒（rc=${rc}）"
+  fi
+  [ "$(cat "$victim")" = "keep" ] || die "锁位形制门：锁位符号链接目标被写穿"
+  printf 'keep2\n' >"$victim"
+  as_root ln -s "$victim" "$lock.owner"
+  rc=0
+  out=$(as_root bash rock3-tools/deploy/install-bundle.sh \
+    --check-only "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$out" >&2
+    die "锁位形制门：.owner 符号链接时正常预检被拒（rc=${rc}）"
+  fi
+  [ "$(cat "$victim")" = "keep2" ] || die "锁位形制门：.owner 符号链接目标被写穿"
+  as_root test -f "$lock.owner" && ! as_root test -L "$lock.owner" \
+    || die "锁位形制门：.owner 未摘链重建为普通文件"
+  as_root rm -f "$lock" "$lock.owner"
+  case_add "锁位形制门→FIFO/符号链接拒且 .owner 不写穿"
+}
+
