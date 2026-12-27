@@ -18,6 +18,11 @@
 上都不再出现 `fs::read`，是同一缺陷的绕过面。`use std::fs;` 本身放行
 （目录/元数据操作用得上），只点“把整读 API 直接拉进名字空间”的写法。
 
+板侧负例（N-35，批1821）：`rock3-tools/firmware/pi-periph-base/**/src/**` 生产面
+另禁裸 `File::open(`（读面直开，跟符号链接/遇 FIFO 阻塞）与 `fs::write(`（写面直写，
+写穿链接目标）——文件 IO 一律走 `rr_ipc::read` / `rr_ipc::attr` 形制门单点；
+白名单：无（测试面按同口径裁除）。
+
 用法：read_face.py [--self-test]
 """
 
@@ -41,6 +46,18 @@ IMPORT = re.compile(
 )
 PATTERNS = (CALL, IMPORT)
 TEST_ONLY = ("test_support.rs", "test_fixtures.rs")
+# 板侧固件负例（N-35）：裸 File::open / fs::write / fs::read_to_string 及其导入形态。
+PI_PREFIX = "rock3-tools/firmware/pi-periph-base/"
+PI_CALL = re.compile(
+    r"\bFile::open\s*\("
+    r"|\b(?:std::)?fs::write\s*\("
+    r"|\b(?:std::)?fs::read_to_string\s*\("
+)
+PI_IMPORT = re.compile(
+    r"\buse\s+(?:::)?(?:std::)?fs::(?:write|read_to_string)\b"
+    r"|\buse\s+(?:::)?(?:std::)?fs::\{[^}]*\b(?:write|read_to_string)\b"
+)
+PI_PATTERNS = (PI_CALL, PI_IMPORT)
 
 
 def in_scope(rel):
@@ -85,6 +102,17 @@ def scan_src(src):
     return sorted(lines)
 
 
+def scan_pi(src):
+    """板侧固件生产面裸文件 IO 行号列表（N-35：File::open / fs::write 直开直写）。"""
+    body = production_part(strip_code(src))
+    lines = {
+        body.count("\n", 0, m.start()) + 1
+        for pat in PI_PATTERNS
+        for m in pat.finditer(body)
+    }
+    return sorted(lines)
+
+
 def scoped_files(root):
     # P4：跨挂载点枚举；in_scope 里的 rock3-base/、rock3-tools/ 前缀在拆叶后仍需被看见。
     return [f for f in iter_files(root, ("*.rs",)) if in_scope(f) and not excluded(f)]
@@ -102,6 +130,8 @@ def scan_root(root):
             print(f"FAIL  ⑨-aa 读取失败 {rel}: {e}", file=sys.stderr)
             sys.exit(1)
         hits.extend((rel, line) for line in scan_src(src))
+        if rel.startswith(PI_PREFIX):
+            hits.extend((rel, line) for line in scan_pi(src))
     return len(files), hits
 
 
@@ -130,9 +160,18 @@ def self_test():
         ("组导入含 read 必红", "use std::fs::{read, write};\nfn h() {}\n", 1),
         ("组导入无关必放行", "use std::fs::{File, OpenOptions};\nfn i() {}\n", 0),
     ]
+    pi_cases = [
+        ("板侧 File::open 必红", 'fn f(p: &std::path::Path) { let _ = std::fs::File::open(p); }', 1),
+        ("板侧裸 File::open 必红", "fn f(p: &std::path::Path) { let _ = File::open(p); }", 1),
+        ("板侧 fs::write 必红", 'fn f(p: &std::path::Path) { let _ = std::fs::write(p, b"x"); }', 1),
+        ("板侧 fs::write 导入必红", "use std::fs::write;\nfn f() {}\n", 1),
+        ("板侧 rr_ipc 单点调用放行", 'fn f() { let _ = rr_ipc::attr::rr3_attr_write(p, b"1"); }', 0),
+        ("板侧 cfg(test) 放行", "#[cfg(test)]\nmod tests { fn t() { let _ = std::fs::write(\"x\", b\"y\"); } }", 0),
+    ]
     from gate_entry import run_scan_cases
 
-    return run_scan_cases(scan_src, cases, "⑨-aa")
+    rc = run_scan_cases(scan_src, cases, "⑨-aa")
+    return rc or run_scan_cases(scan_pi, pi_cases, "⑨-aa 板侧IO")
 
 
 def main():
