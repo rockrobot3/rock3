@@ -17,6 +17,8 @@ import re
 import sys
 import tomllib
 
+from panel_cas_owners import CAS_OWNERS, cas_owner_errors
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "rock3-contracts" / "capability" / "panel-catalog.toml"
 HOST_SRC = (
@@ -329,7 +331,13 @@ def self_test():
     for label, text in cases:
         if not check_texts(text, host, board):
             die(f"自检负例未拒绝: {label}")
-    print(f"PASS  panel-catalog 自检（正例 + {len(cases)} 负例）")
+    if not cas_owner_errors([{"id": "host.mod.x", "cas": "required"}], ROOT):
+        die("自检负例未拒绝: cas=required 无 owner 声明")
+    for eid in CAS_OWNERS:
+        errs = cas_owner_errors([{"id": eid, "cas": "required"}], ROOT)
+        if errs:
+            die(f"自检正例被拒: {eid}: {errs}")
+    print(f"PASS  panel-catalog 自检（正例 + {len(cases) + 1} 负例）")
 
 
 def main():
@@ -349,6 +357,11 @@ def main():
             print(f"::error title=panel-catalog::{e}", file=sys.stderr)
         raise SystemExit(1)
     doc = tomllib.loads(CATALOG.read_text(encoding="utf-8"))
+    owner_errs = cas_owner_errors(doc["entries"], ROOT)
+    if owner_errs:
+        for e in owner_errs:
+            print(f"::error title=panel-catalog::{e}", file=sys.stderr)
+        raise SystemExit(1)
     host_n = sum(1 for e in doc["entries"] if e["carrier"] == "host")
     board_n = sum(1 for e in doc["entries"] if e["carrier"] == "board")
     print(
