@@ -15,14 +15,19 @@
 # 发行与部署脚本共用它，避免"某处 cat VERSION、某处另写一套正则"两套口径：
 # VERSION 一旦带后缀（rc/日期），各脚本的拼名与 tag 判定就会各说一套。
 # 用法：v="$(rr3_version_value)" || return 1
-rr3_version_value() {
-  local ver
-  ver="$(tr -d '[:space:]' < VERSION)"
+rr3_version_check() {
+  local ver="${1:-}" what="${2:-版本号}"
   if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    printf 'ERROR: VERSION 不是 X.Y.Z：%s\n' "$ver" >&2
+    printf 'ERROR: %s 不是 X.Y.Z：%s\n' "$what" "${ver:-空}" >&2
     return 1
   fi
   printf '%s\n' "$ver"
+}
+
+rr3_version_value() {
+  local ver
+  ver="$(tr -d '[:space:]' < VERSION)"
+  rr3_version_check "$ver" VERSION
 }
 
 rr3_release_tag() {
@@ -94,6 +99,8 @@ rr3_release_selftest() {
     rr3_release_case ok  '分支推送给 edge'            push refs/heads/dev/hubs-01 dev/hubs-01 '' || ok=1
     git -c user.name=selftest -c user.email=selftest@invalid commit -q --allow-empty -m 'chore: 随手提交' || exit 1
     rr3_release_case bad 'tag 未指向 release 提交'    push refs/tags/v0.0.8 v0.0.8 '' || ok=1
+    [ "$(rr3_version_check 1.2.3)" = 1.2.3 ] || ok=1
+    rr3_version_check '1.2' 2>/dev/null && ok=1
     exit "$ok"
   )
   local rc=$?
