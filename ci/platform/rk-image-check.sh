@@ -33,6 +33,7 @@ BR2_PACKAGE_HOST_GENIMAGE=y
 BR2_PACKAGE_HOST_DOSFSTOOLS=y
 BR2_PACKAGE_HOST_MTOOLS=y
 BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_I2C_TOOLS=y
 """
 
 
@@ -281,6 +282,8 @@ def self_test():
              "append root=LABEL=rr_a", "append root=LABEL=rr_b", "root=LABEL=rr_a"),
             ("回滚链变量缺失", "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
              '"altbootcmd"', '"altboot"', "altbootcmd"),
+            ("defconfig 丢 i2c-tools", "rock3-base/os/buildroot/configs/rock3_zero3_defconfig",
+             "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
         ]
         for c in cases:
             mut_case(tmp, *c)

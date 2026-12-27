@@ -168,7 +168,7 @@ rr3_br_install() {
   done
   for p in /usr/bin/rr3-ctl /usr/bin/rr3-ota-ctl /usr/bin/rrd-supervise \
     /usr/bin/rrd-supervise-selftest.sh /usr/bin/rk3566-drill \
-    /usr/bin/rk3566-drill-selftest.sh; do
+    /usr/bin/rk3566-drill-selftest.sh /usr/sbin/i2cget /usr/sbin/i2cdetect; do
     rr3_br_need rr_a.ext4 "$p" "装配缺运维入口/守护壳/自检册"
     rr3_br_exec rr_a.ext4 "$p"
   done
