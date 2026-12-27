@@ -370,3 +370,46 @@ test("并发确认替换后 busyCount 归零", async () => {
   assert.equal(cache.get("busybar").hidden, true, "busyCount 归零");
   assert.ok(calls.includes("/api/confirm"), "新槽确认后须走两步确认");
 });
+
+test("日志视图：底部跟随不抢滚动、暂停/隐藏停轮询、关键字过滤", async () => {
+  let logCalls = 0;
+  const { ctx, document, cache } = loadApp(async (path) => {
+    if (path === "/api/data") {
+      return { ok: true, status: 200, json: async () => ({ counters: {} }) };
+    }
+    if (path.startsWith("/api/logs")) {
+      logCalls += 1;
+      return { ok: true, status: 200, json: async () => ({ lines: ["INFO a", "ERROR boom", "WARN c"] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  });
+  document.getElementById("tab-sys").classList = { contains: () => true };
+  const el = document.getElementById("logs");
+  el.scrollHeight = 1000;
+  el.clientHeight = 100;
+  el.scrollTop = 900;
+  await ctx.refreshSys();
+  assert.equal(el.scrollTop, 1000, "位于底部时自动跟随最新日志");
+  el.scrollTop = 100;
+  el.scrollHeight = 1200;
+  await ctx.refreshSys();
+  assert.equal(el.scrollTop, 100, "用户滚离底部后刷新不抢滚动");
+  document.getElementById("log-filter").value = "error";
+  ctx.logRender(true);
+  assert.equal(el.textContent, "ERROR boom", "关键字过滤不区分大小写");
+  document.getElementById("log-filter").value = "";
+  ctx.logRender(true);
+  ctx.logTogglePause();
+  assert.equal(document.getElementById("log-pause").textContent, "继续");
+  const before = logCalls;
+  await ctx.refreshSys();
+  assert.equal(logCalls, before, "暂停后不再拉取 /api/logs");
+  ctx.logTogglePause();
+  await ctx.refreshSys();
+  assert.ok(logCalls > before, "继续后恢复拉取");
+  document.hidden = true;
+  const b2 = logCalls;
+  await ctx.refreshSys();
+  assert.equal(logCalls, b2, "标签页隐藏时停止轮询");
+  document.hidden = false;
+});
