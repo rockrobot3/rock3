@@ -32,8 +32,8 @@ from workflows_audit_bads import (
     _image_platform_bads,
     _tag_anon_sched_bads,
     _unreg_bads,
-    _policy_cases,
 )
+from workflows_audit_policy import _policy_cases
 from workflows_audit_boundary import boundary_cases
 from workflows_audit_s29 import _s29_cases
 from workflows_audit_s30 import _s30_cases

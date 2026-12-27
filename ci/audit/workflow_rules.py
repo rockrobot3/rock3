@@ -41,6 +41,7 @@ from workflow_filter import (
     skip_doc_problems,
     matrix_problems,
 )
+from workflow_artifact import upload_problems
 from workflow_cover import cert_cover_problems
 from workflow_docs import doc_table_problems, doc_ver_problems
 from workflow_policy import (
@@ -51,7 +52,6 @@ from workflow_policy import (
     policy_problems,
     step_problems,
     trigger_problems,
-    upload_problems,
     uses_problems,
 )
 from workflow_release import (
