@@ -200,6 +200,18 @@ st_case() { # 名称 期望码 [第 4 参]
 	fi
 }
 
+st_pb() { # pack-bundle 产物路径形制门（S49-489）：落源码区须在出包前拒
+	local rc=0 out
+	out=$(bash "$repo/rock3-tools/deploy/pack-bundle.sh" aarch64-unknown-linux-musl \
+		"$repo/rock3-tools/deploy/rr3-forbidden.tar.gz" 2>&1) || rc=$?
+	if [ "$rc" -ne 1 ] || ! grep -qF '不得写入 rock3 源码区' <<<"$out" \
+		|| [ -e "$repo/rock3-tools/deploy/rr3-forbidden.tar.gz" ]; then
+		printf 'FAIL  self-test/pack-bundle 源码区产物路径未拒（rc=%s；%s）\n' "$rc" "${out:0:200}"
+		return 1
+	fi
+	printf 'PASS  self-test/pack-bundle 源码区产物路径拒\n'
+}
+
 self_test() {
 	local tmp
 	tmp="$(mktemp -d)"
@@ -235,6 +247,7 @@ self_test() {
 	rm -f "$tmp/rockrobot3-selftest5/BUNDLE_VERSION.bak"
 	st_pack "$tmp/rockrobot3-selftest5" "$st_bundle"
 	st_case 覆盖件在册放行 0
+	st_pb || st_fail=1
 	[ "$st_fail" -eq 0 ] || return 3
 	return 0
 }
