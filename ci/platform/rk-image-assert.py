@@ -83,22 +83,40 @@ def check_gpt(doc, image):
     print(f"PASS  GPT {len(rows)} 分区与契约名称/偏移一致")
 
 
+def raw_bounds(doc, sizes):
+    parts = [
+        (p["name"], parse_size(p["offset"]), p.get("kind"))
+        for p in doc.get("partition", [])
+        if p.get("offset")
+    ]
+    parts.sort(key=lambda x: x[1])
+    for i, (name, off, kind) in enumerate(parts):
+        if kind != "raw":
+            continue
+        end = off + sizes.get(name, 0)
+        if i + 1 < len(parts):
+            nxt, noff, _ = parts[i + 1]
+            if end > noff:
+                die("raw", f"{name} 裸区越界: {off}+{end - off} > {nxt}@{noff}（整盘写入会踩下一分区）")
+
+
 def check_raw(d, doc, image):
-    data = None
+    sizes = {}
     for p in doc.get("partition", []):
         if p.get("kind") != "raw" or not p.get("offset"):
             continue
         off = parse_size(p["offset"])
         src = (d / p["image"]).read_bytes()
+        sizes[p["name"]] = len(src)
         with open(image, "rb") as f:
             f.seek(off)
             got = f.read(len(src))
         if got != src:
             die("raw", f"{p['name']} 裸区内容与 {p['image']} 不一致（offset={off}）")
-        data = len(src) if data is None else data + len(src)
         print(f"PASS  {p['name']}@{p['offset']} 与 {p['image']} 逐字节一致")
-    if data is None:
+    if not sizes:
         die("raw", "契约未声明任何裸区 loader 分区")
+    raw_bounds(doc, sizes)
 
 
 def check_dtb(d, doc):
@@ -112,6 +130,14 @@ def check_dtb(d, doc):
     print(f"PASS  dtb {len(names)} 件在场")
 
 
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def assert_dir(d, contract, image_name=None):
     doc = load_contract(contract)
     d = pathlib.Path(d)
@@ -121,7 +147,7 @@ def assert_dir(d, contract, image_name=None):
     check_gpt(doc, image)
     check_raw(d, doc, image)
     check_dtb(d, doc)
-    sha = hashlib.sha256(image.read_bytes()).hexdigest()
+    sha = sha256_file(image)
     print(f"PASS  RK3566 镜像结构断言: {name} sha256={sha}")
     return True
 
@@ -188,7 +214,15 @@ def self_test():
         expect_fail("loader 裸区字节漂移", lambda: assert_dir(tmp, CONTRACT))
         (tmp / doc["dtb"][0]).unlink()
         expect_fail("dtb 缺失", lambda: assert_dir(tmp, CONTRACT))
-        print("PASS  rk-image-assert 自检（正例 + 2 负例）")
+        bad = {
+            "partition": [
+                {"name": "uboot-itb", "offset": "6M", "kind": "raw"},
+                {"name": "boot", "offset": "16M", "kind": "efi"},
+            ]
+        }
+        expect_fail("裸区越界踩下一分区", lambda: raw_bounds(bad, {"uboot-itb": 11 << 20}))
+        raw_bounds(doc, {"uboot-idbloader": 3072, "uboot-itb": 6144})
+        print("PASS  rk-image-assert 自检（正例 + 3 负例）")
 
 
 def main():
