@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # ⑱ 两轨启动参数对表步骤体（批498 接门）。
 #
-# 判据住 ci/audit/two_track.py：出厂轨 S99rrd（`post-build.sh` 的 heredoc）与
+# 判据住 ci/audit/two_track.py：出厂轨 S99rrd（独立文件 `S99rrd.sh`，S49-476 自 heredoc 拆出）与
 # 发行版轨 `rrd.service` 的三参数（`--socket`/`--contracts`/`--profile`）、
 # `RR3_REBOOT_OK=1`、`amixer -c Device sset PCM 100%` 必须同源；板级 drop-in
 # （`boards/*/etc/systemd/system/rrd.service.d/*.conf`）不得重定义启动面（批506）；

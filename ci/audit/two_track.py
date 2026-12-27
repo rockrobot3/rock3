@@ -9,7 +9,8 @@
 
 只解析两侧文本，不执行、不构建：
 - unit 侧取 `ExecStart=` 的三参数串（一行）；
-- 出厂侧取 S99rrd heredoc 里的 rrd 调用（跨行，先用续行符拼接）；
+- 出厂侧取 S99rrd 独立文件（S49-476 自 post-build.sh heredoc 拆出）里的 rrd 调用
+  （跨行，先用续行符拼接）；
 - 另判两处 `RR3_REBOOT_OK=1` 与 `amixer -c Device sset PCM 100%`；
 - 板级 drop-in（`boards/*/etc/systemd/system/rrd.service.d/*.conf`）**不得重定义
   启动面**（批506）：drop-in 改 `ExecStart` 时 unit 文本不变，两轨对表会照旧判绿，
@@ -26,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 UNIT = Path("rock3-base/os/distro/units/rrd.service")
-S99 = Path("rock3-base/os/buildroot/board/radxa-zero3/post-build.sh")
+S99 = Path("rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh")
 TRIO = re.compile(r"--socket\s+([^\s;]+)\s+--contracts\s+([^\s;]+)\s+--profile\s+([^\s;]+)")
 AMIXER = "amixer -c Device sset PCM 100%"
 REBOOT = "RR3_REBOOT_OK=1"
@@ -46,7 +47,7 @@ def params_of_service(text):
 
 
 def params_of_s99(text):
-    """post-build.sh 文本 → S99rrd 的三参数元组（找不到返回 None）。"""
+    """S99rrd 文本 → 三参数元组（找不到返回 None）。"""
     m = TRIO.search(_joined(text))
     return m.groups() if m else None
 

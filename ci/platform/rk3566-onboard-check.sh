@@ -103,6 +103,7 @@ grep -q 'rr3-ota-ctl' "$ext" \
 
 echo "== 出厂轨 S99rrd 装载门与观测接线（到板前静态）=="
 pb="rock3-base/os/buildroot/board/radxa-zero3/post-build.sh"
+s99="rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh"
 for tok in \
   '--contracts /usr/lib/rockrobot3/contracts' \
   '--profile /usr/lib/rockrobot3/profiles/variants/distro.toml' \
@@ -110,18 +111,27 @@ for tok in \
   'RR3_SUPERVISE_HEARTBEAT=/var/run/rrd.heartbeat' \
   'RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs' \
   'RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash'; do
-  grep -qF -- "$tok" "$pb" && ok "S99rrd 含 $tok" || bad "S99rrd 缺接线：$tok"
+  grep -qF -- "$tok" "$s99" && ok "S99rrd 含 $tok" || bad "S99rrd 缺接线：$tok"
 done
 for f in \
+  rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh \
   rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
   rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise-selftest.sh \
   rock3-base/os/buildroot/board/radxa-zero3/rk3566-drill.sh \
   rock3-base/os/buildroot/board/radxa-zero3/rk3566-drill-selftest.sh; do
   check_file "$f"
 done
+grep -qF 'S99rrd.sh' "$pb" \
+  && ok "post-build 安装 S99rrd.sh 到 /etc/init.d/S99rrd" \
+  || bad "post-build 未安装 S99rrd.sh"
 grep -qF 'rk3566-drill' "$pb" \
   && ok "post-build 安装 rk3566-drill 到 /usr/bin（到板即跑 §0.11 行 5/8）" \
   || bad "post-build 未安装 rk3566-drill"
+if sh "$s99" --self-test >/dev/null 2>&1; then
+  ok "S99rrd 宿主自检 PASS（pid 读口形制门：符号链接/非数字/超长/FIFO 拒）"
+else
+  bad "S99rrd 宿主自检未过"
+fi
 grep -q 'RR3_SUPERVISE_HEARTBEAT_AGE:-45' rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
   && ok "假死判龄缺省 45s（2 次超龄+poll+重启 ≈57s ≤ 60s 判据）" \
   || bad "假死判龄缺省漂移（须 45s 才满足 kill -STOP ≤60s 重启）"
