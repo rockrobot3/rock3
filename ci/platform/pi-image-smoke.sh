@@ -87,4 +87,17 @@ rc=$?
 set -e
 [ "$rc" -eq 3 ] || { echo "FAIL pi-image-smoke: digest 错应退出 3，实得 $rc" >&2; exit 1; }
 [ ! -e "$BAD" ] || { echo "FAIL pi-image-smoke: digest 错仍产生输出目录" >&2; exit 1; }
-echo "  PASS Pi4B 工厂整盘镜像（供给注入回读 + xz + 签名清单 + digest 错拒路）"
+# 负例：符号链接父目录绕行写进源码区须拒（S49-433）。
+ln -s "$ROOT/rock3-tools/deploy" "$DIR/sneak"
+set +e
+bash "$ROOT/rock3-tools/deploy/image-pi4b.sh" \
+  --base "$DIR/base.img" --base-digest "sha256:$DIGEST" \
+  --provision "$DIR/rr3-provision.toml" \
+  --out "$DIR/sneak/rr3-sneak-out.img.xz" \
+  --sign-key "$DIR/seed.hex" --rr3-flash "$BIN" >/dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -eq 3 ] || { echo "FAIL pi-image-smoke: 源码区绕行应退出 3，实得 $rc" >&2; exit 1; }
+[ ! -e "$ROOT/rock3-tools/deploy/rr3-sneak-out.img.xz" ] ||
+  { echo "FAIL pi-image-smoke: 源码区绕行仍写出产物" >&2; exit 1; }
+echo "  PASS Pi4B 工厂整盘镜像（供给注入回读 + xz + 签名清单 + digest 错拒路 + 源码区绕行拒）"
