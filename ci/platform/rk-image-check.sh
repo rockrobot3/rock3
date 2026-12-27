@@ -74,7 +74,8 @@ def doc_load(r, errs):
     doc = tomllib.loads(cp.read_text(encoding="utf-8"))
     need(errs, doc.get("schema_version") == 1 and doc.get("schema") == "rk3566-image",
          "契约 schema 非法")
-    for key in ("genimage", "post_image", "flash_doc", "defconfig", "kernel_fragment", "extlinux"):
+    for key in ("genimage", "post_build", "post_image", "flash_doc", "defconfig",
+                "kernel_fragment", "extlinux"):
         p = r / doc.get(key, "")
         need(errs, bool(doc.get(key)) and p.is_file(), f"契约文件缺失（{key}）: {p}")
     return doc
@@ -125,6 +126,12 @@ def part_checks(r, doc, errs):
          "flash-maskrom.md 缺 maskrom 复位子码（rkdeveloptool rd 3；无子码 rd 只回正常引导）")
     need(errs, "rkdeveloptool reset" not in ft, "flash-maskrom.md 仍写无效的 rkdeveloptool reset")
     need(errs, "rkdeveloptool gpt" not in ft, "flash-maskrom.md 仍含冗余 gpt 步（wl 0 已含 GPT）")
+    pbt = (r / doc["post_build"]).read_text(encoding="utf-8")
+    need(errs, re.search(r"LABEL=boot\s+/boot\s+vfat", pbt) is not None,
+         "post-build fstab 缺 boot 分区挂载（LABEL=boot /boot vfat；OTA 改不到 extlinux.conf）")
+    for tok in ("RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_SLOT_DEV=/dev",
+                "/data/rockrobot3/rrd-trust.env"):
+        need(errs, tok in pbt, f"S99rrd 缺 OTA 信任表注入 {tok}（ctl.ota 恒拒）")
     return gt
 
 
@@ -232,6 +239,7 @@ FIXTURE = [
     "rock3-base/os/buildroot/board/radxa-zero3/kernel.fragment",
     "rock3-base/os/buildroot/board/radxa-zero3/extlinux.conf",
     "rock3-base/os/buildroot/board/radxa-zero3/genimage.cfg",
+    "rock3-base/os/buildroot/board/radxa-zero3/post-build.sh",
     "rock3-base/os/buildroot/board/radxa-zero3/post-image.sh",
     "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
     "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
@@ -296,6 +304,11 @@ def self_test():
             ("烧录文档回退冗余 gpt", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
              "rkdeveloptool wl 0", "rkdeveloptool gpt rock3-zero3.img\nrkdeveloptool wl 0",
              "gpt"),
+            ("post-build 丢 boot 挂载", "rock3-base/os/buildroot/board/radxa-zero3/post-build.sh",
+             "LABEL=boot", "LABEL=root", "LABEL=boot"),
+            ("S99rrd 丢 OTA 信任表", "rock3-base/os/buildroot/board/radxa-zero3/post-build.sh",
+             "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_BOOTCONF=/boot",
+             "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux"),
         ]
         for c in cases:
             mut_case(tmp, *c)

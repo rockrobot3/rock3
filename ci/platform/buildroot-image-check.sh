@@ -196,14 +196,14 @@ rr3_br_fstab() {
   # 同批360 根因：内容型取数只收 stdout——debugfs 版本横幅走 stderr，并进内容后
   # 既污染人读诊断，也让按行判据（^devtmpfs…）面对横幅行。
   fstab=$("${host}/sbin/debugfs" -R "cat /etc/fstab" "${d}/rr_a.ext4" 2>/dev/null || true)
-  for k in sysfs "LABEL=rr_data" "LABEL=rr_staging"; do
+  for k in sysfs "LABEL=rr_data" "LABEL=rr_staging" "LABEL=boot"; do
     if ! printf '%s\n' "$fstab" | grep -q "$k"; then
       echo "::error title=br-fstab::rr_a.ext4 的 /etc/fstab 缺 '$k'"
       printf '%s\n' "$fstab"
       exit 1
     fi
   done
-  echo "PASS  rr_a.ext4 /etc/fstab 含 sysfs/rr_data/rr_staging"
+  echo "PASS  rr_a.ext4 /etc/fstab 含 sysfs/rr_data/rr_staging/boot"
   # /dev 不得再写 devtmpfs 行（批348）：内核已按 CONFIG_DEVTMPFS_MOUNT=y 自动挂载，
   # 重复挂载每次启动多一条 "already mounted" 错误行；该前件由 kernel.fragment 显式
   # 钉住、构建期 .config 断言复核（buildroot.yml）。
@@ -212,14 +212,15 @@ rr3_br_fstab() {
     exit 1
   fi
   echo "PASS  /etc/fstab 不重复挂载 /dev（内核 devtmpfs 自动挂载）"
-  # tmpfs 挂载点必须在根里先存在（批343）：mount -a 不建目录，缺 /var/run 时
-  # rrd 的 pid 文件与 UDS bind 全失败，镜像"能启动但守护起不来"。
-  for p in /var/run /var/log; do
+  # 挂载点必须在根里先存在（批343/S49-408）：mount -a 不建目录，缺 /var/run 时
+  # rrd 的 pid 文件与 UDS bind 全失败；缺 /boot 时 boot 分区挂不上、OTA 改不到
+  # 真引导件 extlinux.conf。
+  for p in /var/run /var/log /boot; do
     if ! "${host}/sbin/debugfs" -R "stat ${p}" "${d}/rr_a.ext4" 2>&1 | grep -q 'Inode:'; then
-      echo "::error title=br-mount::rr_a.ext4 缺 tmpfs 挂载点 ${p}（mount -a 会失败）"
+      echo "::error title=br-mount::rr_a.ext4 缺挂载点 ${p}（mount -a 会失败）"
       exit 1
     fi
-    echo "PASS  tmpfs 挂载点 ${p} 在场"
+    echo "PASS  挂载点 ${p} 在场"
   done
 }
 

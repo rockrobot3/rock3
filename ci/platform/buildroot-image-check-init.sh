@@ -36,7 +36,13 @@ rr3_br_s99() {
     "RR3_HEARTBEAT_FILE" "RR3_SUPERVISE_HEARTBEAT" "/var/run/rrd.heartbeat" \
     "RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs" \
     "RR3_SUPERVISE_SNAPSHOT_SRC=/var/run/rock3-ipc.sock.log" \
-    "RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash"; do
+    "RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash" \
+    "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux" \
+    "RR3_OTA_TRUST_ENV=/etc" \
+    "RR3_OTA_TRUST_CMDLINE=/proc" \
+    "RR3_OTA_TRUST_KEYS=/data/rockrobot3/keys" \
+    "RR3_OTA_TRUST_SLOT_DEV=/dev" \
+    "/data/rockrobot3/rrd-trust.env"; do
     if ! printf '%s\n' "$s99" | grep -q -- "$k"; then
       echo "::error title=br-s99rrd::S99rrd 缺 ${k}（崩溃后无人重启或自检判错对象）"
       exit 1
