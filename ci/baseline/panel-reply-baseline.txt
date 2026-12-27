@@ -1,15 +1,4 @@
 # 面板应答构造单点门存量基线（⑨-af，2026-12-27 建门，§0.15.13 设计审查 A4）。
 # 格式：次数 相对路径 API（json|err）；只降不升——新增裸构造必红，收紧须同批下调。
-# 目标：逐批把存量改走 exec.rs 语义构造器，基线降到 0 后本文件清空、门仍常开。
-2 rock3-modules/rr3-interact/src/adapters/panel/exec/confirm.rs err
-1 rock3-modules/rr3-interact/src/adapters/panel/exec/confirm.rs json
-1 rock3-modules/rr3-interact/src/adapters/panel/exec/loops.rs err
-7 rock3-modules/rr3-interact/src/adapters/panel/exec/loops.rs json
-4 rock3-modules/rr3-interact/src/adapters/panel/exec/loops/model.rs json
-1 rock3-modules/rr3-interact/src/adapters/panel/exec/loops/relay.rs json
-2 rock3-modules/rr3-interact/src/adapters/panel/exec/operations.rs json
-2 rock3-modules/rr3-interact/src/adapters/panel/exec/proto.rs err
-2 rock3-modules/rr3-interact/src/adapters/panel/exec/proto.rs json
-1 rock3-modules/rr3-interact/src/adapters/panel/exec/read.rs err
-2 rock3-modules/rr3-interact/src/adapters/panel/exec/read.rs json
-2 rock3-modules/rr3-interact/src/adapters/panel/exec/write.rs json
+# 2026-12-27 S49-374：27 处存量全部改走 exec.rs 语义构造器，基线清空；此后本文件
+# 只保留注释，任何裸构造出现即红（exec.rs 语义构造器单点豁免不变）。
