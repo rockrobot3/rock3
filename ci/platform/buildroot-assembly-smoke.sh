@@ -130,6 +130,42 @@ grep -v '^[[:space:]]*#' "$TARGET/etc/init.d/S99rrd" | grep -q -- '--manifest' &
 	ok "S99rrd 参数面不再传 --manifest（后门不进出厂轨）"
 [ -f "$TARGET/etc/fstab" ] && ok "fstab 落位" || bad "fstab 缺失"
 
+check_tools() { # <target 根>：守护壳与真板演练四件必须可执行落位
+	local t="$1" f
+	for f in /usr/bin/rrd-supervise /usr/bin/rrd-supervise-selftest.sh \
+		/usr/bin/rk3566-drill /usr/bin/rk3566-drill-selftest.sh; do
+		[ -x "$t$f" ] || return 1
+	done
+	return 0
+}
+
+echo "断言：守护壳与真板演练四件装机（S99rrd 起壳 + §0.11 到板即跑）"
+if check_tools "$TARGET"; then
+	ok "rrd-supervise / rk3566-drill 及自检册四件均落 /usr/bin 且可执行"
+else
+	for f in /usr/bin/rrd-supervise /usr/bin/rrd-supervise-selftest.sh \
+		/usr/bin/rk3566-drill /usr/bin/rk3566-drill-selftest.sh; do
+		[ -x "$TARGET$f" ] || bad "缺 /usr/bin 件：${f}（S99rrd 起壳或 §0.11 演练会缺件）"
+	done
+fi
+echo "断言：演练件安装行被删须被本门抓出（变异：post-build 去 rk3566-drill.sh 行）"
+mut="$work/mut-board"
+mut_t="$work/mut-target"
+cp -R "$(dirname "$POST_BUILD")" "$mut"
+cp -R "$BINARIES" "$work/mut-bin"
+sed -i '/rk3566-drill\.sh/d' "$mut/post-build.sh"
+mkdir -p "$mut_t/etc/init.d"
+if TARGET_DIR="$mut_t" BINARIES_DIR="$work/mut-bin" RR3_REPO_ROOT="$REPO_ROOT" \
+	bash "$mut/post-build.sh" >"$work/mut.log" 2>&1; then
+	if check_tools "$mut_t"; then
+		bad "变异删掉 rk3566-drill 安装行后 check_tools 仍判过（断言无效）"
+	else
+		ok "变异删行后 check_tools 判红（演练件缺位可被抓出）"
+	fi
+else
+	bad "变异装配本身失败（见 ${work}/mut.log）"
+fi
+
 echo "断言：坏模块 fail-closed（整镜像构建失败，点名到模块）"
 badwork="$work/bad"
 mkdir -p "$badwork/target/etc/init.d" "$badwork/binaries/rr3-modules/rr3-ghost"
