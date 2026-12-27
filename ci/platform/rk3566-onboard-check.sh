@@ -78,6 +78,51 @@ grep -q '待器件\|演练实例\|来源' rock3-hardware/soc/rk3566.toml \
   && ok "rk3566.toml 保留来源/待器件注记（不冒充已核对）" \
   || warned "rk3566.toml 无来源/待器件注记（真板对账前应有）"
 
+echo "== 出厂镜像契约与引导链（到板前静态，2026-12-27 前移）=="
+for f in \
+  rock3-contracts/deploy/rk3566-image.toml \
+  rock3-base/os/buildroot/board/radxa-zero3/post-image.sh \
+  rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md; do
+  check_file "$f"
+done
+if bash ci/platform/rk-image-check.sh >/dev/null; then
+  ok "rk-image-check 契约/genimage/post-image/烧录文档一致"
+else
+  bad "rk-image-check 未过（契约与镜像脚本漂移）"
+fi
+ext="rock3-base/os/buildroot/board/radxa-zero3/extlinux.conf"
+grep -Eq '^[[:space:]]*append .*root=LABEL=rr_a' "$ext" \
+  && ok "extlinux.conf 默认从 A 槽起（root=LABEL=rr_a）" \
+  || bad "extlinux.conf 缺 root=LABEL=rr_a"
+grep -Eq '^[[:space:]]*append .*console=ttyS2,1500000' "$ext" \
+  && ok "extlinux.conf 串口 console=ttyS2,1500000" \
+  || bad "extlinux.conf 缺 console=ttyS2,1500000"
+grep -q 'rr3-ota-ctl' "$ext" \
+  && ok "extlinux.conf 保留 A/B 切换口径注记（rr3-ota-ctl）" \
+  || warned "extlinux.conf 未提 rr3-ota-ctl 切换口径（真板核对前应有）"
+
+echo "== 出厂轨 S99rrd 装载门与观测接线（到板前静态）=="
+pb="rock3-base/os/buildroot/board/radxa-zero3/post-build.sh"
+for tok in \
+  '--contracts /usr/lib/rockrobot3/contracts' \
+  '--profile /usr/lib/rockrobot3/profiles/variants/distro.toml' \
+  'RR3_HEARTBEAT_FILE=/var/run/rrd.heartbeat' \
+  'RR3_SUPERVISE_HEARTBEAT=/var/run/rrd.heartbeat' \
+  'RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs' \
+  'RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash'; do
+  grep -qF -- "$tok" "$pb" && ok "S99rrd 含 $tok" || bad "S99rrd 缺接线：$tok"
+done
+for f in \
+  rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \
+  rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise-selftest.sh; do
+  check_file "$f"
+done
+if sh rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh --self-test >/dev/null 2>&1; then
+  ok "rrd-supervise 宿主自检 PASS（重启/判龄/日志/假死演练）"
+else
+  bad "rrd-supervise 宿主自检未过"
+fi
+
 echo "== 结果 =="
 if [ "$fail" -ne 0 ]; then
   echo "FAIL  RK3566 到货前静态点验未过（$warn 类警告）" >&2
