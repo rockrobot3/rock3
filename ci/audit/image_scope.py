@@ -27,6 +27,11 @@ SCOPE_RE = re.compile(r"grep -qE '([^']+)'")
 # 脚本（.sh/.py）与数据/清单路径都算——只认 `.sh` 会让 profiles/contracts/hardware
 # 这类非脚本输入改了不触发镜像而审计全绿。
 INPUT_RE = re.compile(r"((?:ci|rock3-[a-z-]+)/[A-Za-z0-9_./${}-]+)")
+# 被引用脚本里 source 的兄弟判据册（`. "$(dirname "$0")/x"`）：改了它同样改镜像
+# 判据，必须一并进触发面与 scope（S49-393：buildroot-image-check-init.sh 缺口）。
+SOURCE_RE = re.compile(
+    r'^\s*(?:\.|source)\s+"?\$\(dirname "\$0"\)/([A-Za-z0-9_.-]+)"?'
+)
 # 引用但有意不在触发面的脚本：必须带理由，否则路径漂移会静默放过。
 REF_EXEMPT = {
     "ci/lib/log-digest.sh": "只做失败归因、不改镜像字节也不参与判据（批458 收窄）",
@@ -126,6 +131,24 @@ def script_refs(text):
     return out
 
 
+def sourced_refs(root, refs):
+    """递归补入 ci/platform 脚本 source 的兄弟件（被 source 的判据册同样算消费面）。"""
+    out = set(refs)
+    queue = [p for p in refs if p.startswith("ci/platform/")]
+    while queue:
+        p = queue.pop()
+        try:
+            text = (root / p).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for m in SOURCE_RE.finditer(text):
+            q = "ci/platform/" + m.group(1)
+            if q not in out:
+                out.add(q)
+                queue.append(q)
+    return out
+
+
 def _covered(ref, want):
     """引用路径是否被 paths 覆盖：精确项、目录前缀项或叶仓 gitlink 别名。"""
     if ref in want:
@@ -179,7 +202,7 @@ def problems(root):
     if not have:
         bad.append(f"{SCRIPT} 解析不到 rr3_scope_hit 正则（镜像面判据前件缺失）")
     _two_way(want, have, bad)
-    refs = script_refs(yml)
+    refs = sourced_refs(root, script_refs(yml))
     bad.extend(_exempt_problems(refs))
     for p in sorted(refs - set(REF_EXEMPT)):
         if not _covered(p, want):

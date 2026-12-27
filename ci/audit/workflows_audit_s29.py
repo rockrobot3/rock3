@@ -198,3 +198,52 @@ def _doc_cases(root):
         ("S29 文档：ci-workflows 工具链漂移必红",
          any("ci-workflows.md:1 工具链复述 9.9.9" in b for b in drift)),
     ]
+
+
+def _scope_src_cases():
+    """镜像面被 source 的兄弟判据册：改了不触发 buildroot 必红（S49-393）。"""
+    import image_scope
+
+    with tempfile.TemporaryDirectory() as td:
+        root = pathlib.Path(td)
+        wf = root / ".github" / "workflows"
+        wf.mkdir(parents=True)
+        plat = root / "ci" / "platform"
+        plat.mkdir(parents=True)
+        src = '. "$(dirname "$0")/buildroot-image-check-init.sh"\n'
+        (plat / "buildroot-image-check.sh").write_text(src, encoding="utf-8")
+        (plat / "buildroot-image-check-init.sh").write_text(": \n", encoding="utf-8")
+        base = (
+            "name: br\non:\n  push:\n    paths:\n"
+            '      - ".github/workflows/buildroot.yml"\n'
+            '      - "ci/platform/buildroot-image-check.sh"\n'
+        )
+        scope = (
+            "rr3_scope_hit() {\n  printf '%s\\n' \"$1\" | grep -qE "
+            "'^(ci/platform/buildroot-image-check\\.sh$|"
+            "\\.github/workflows/buildroot\\.yml$)'\n}\n"
+        )
+        (plat / "buildroot-scope.sh").write_text(scope, encoding="utf-8")
+        body = (
+            base + "jobs:\n  image:\n    steps:\n      - run: |\n"
+            "          bash ci/platform/buildroot-image-check.sh\n"
+            "          bash ci/platform/buildroot-scope.sh\n"
+            "          bash ci/lib/log-digest.sh\n"
+            "          bash ci/lib/release-verify.sh\n"
+        )
+        (wf / "buildroot.yml").write_text(body, encoding="utf-8")
+        miss = image_scope.problems(root)
+        add = '      - "ci/platform/buildroot-image-check-init.sh"\n'
+        scope2 = scope.replace(
+            "ci/platform/buildroot-image-check\\.sh$",
+            "ci/platform/buildroot-image-check\\.sh$|"
+            "ci/platform/buildroot-image-check-init\\.sh$",
+        )
+        (wf / "buildroot.yml").write_text(body.replace(base, base + add), encoding="utf-8")
+        (plat / "buildroot-scope.sh").write_text(scope2, encoding="utf-8")
+        ok = image_scope.problems(root)
+    return [
+        ("S49 镜像面 source 兄弟判据册缺 paths 必红",
+         any("buildroot-image-check-init.sh" in b for b in miss)),
+        ("S49 镜像面 source 兄弟判据册入册零误报", not ok),
+    ]

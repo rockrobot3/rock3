@@ -35,7 +35,7 @@ from workflows_audit_bads import (
 )
 from workflows_audit_policy import _policy_cases
 from workflows_audit_boundary import boundary_cases
-from workflows_audit_s29 import _s29_cases
+from workflows_audit_s29 import _s29_cases, _scope_src_cases
 from workflows_audit_s30 import _s30_cases
 from workflows_audit_s32 import _s32_cases
 from workflows_audit_s34 import _s34_cases
@@ -173,6 +173,7 @@ def self_test():
     cases += windows_scope.selftest_cases()
     cases += filter_cases()
     cases += _s29_cases()
+    cases += _scope_src_cases()
     cases += _s30_cases()
     cases += _s32_cases()
     cases += _s34_cases()
