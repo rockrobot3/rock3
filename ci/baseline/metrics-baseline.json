@@ -1,8 +1,8 @@
 {
   "dup_max_pct": 3.0,
   "dup_lines_max": 0,
-  "cc_mean_max": 2.48,
-  "cc_max_fn": 8,
+  "cc_mean_max": 2.46,
+  "cc_max_fn": 7,
   "fn_over_max": 0,
   "fn_over60_max": 0,
   "fn_over50_max": 0,
