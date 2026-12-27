@@ -258,7 +258,7 @@ jobs:
             python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
               --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
               --artifact "bundle:distro-bundle:${asset}" --feature distro \
-              --boot-marker "Linux version" --negative-marker "Kernel panic" --verify-bin "$FLASH_BIN"
+              --verify-bin "$FLASH_BIN"
           done
           sha256sum "$asset" image-manifest-k1.toml image-manifest-k3.toml > riscv-distro-sha256.txt
           cat riscv-distro-sha256.txt
@@ -558,17 +558,15 @@ jobs:
             --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
           FLASH_BIN="$RUNNER_TEMP/rr3-flash-target/release/rr3-flash"
           VER="${GITHUB_REF_NAME#v}"
-          # 标记词形取自 periph-base 固件真值（boot/report.rs、boot.rs）：横幅 + 芯片点名 +
-          # 失败面；READY 行因命令面独占 UART2 拓扑不可达，不列入硬标记（见 boot-verify.sh）。
+          # 启动/失败面标记真值在 rock3-contracts/deploy/image-manifest.toml（[[target]]），
+          # rr3-codegen 生成 image-manifest-defaults_gen.toml 供清单缺省消费，这里不再手抄词形；
+          # READY 行因命令面独占 UART2 拓扑不可达，不列入硬标记（见 boot-verify.sh）。
           python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-classic \
             --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
             --partition-table rr3-partitions.csv \
             --artifact "merged:merged:rr3-esp32-safe-merged.bin:0" \
             --artifact "elf:flash-bin:rr3-periph-base-esp32-safe-dev.elf:0x10000" \
             --artifact "bootloader:bootloader:rr3-bootloader-esp32-dev.bin:0x1000" \
-            --boot-marker "[periph] surface=esp-rs-std" \
-            --boot-marker "[periph] chip=esp32 " \
-            --negative-marker "启动失败" --negative-marker "显式停机" \
             --feature dialog --verify-bin "$FLASH_BIN"
           python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-s3 \
             --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
@@ -576,9 +574,6 @@ jobs:
             --artifact "merged:merged:rr3-esp32s3-full-merged.bin:0" \
             --artifact "elf:flash-bin:rr3-periph-base-esp32s3-full-dev.elf:0x10000" \
             --artifact "bootloader:bootloader:rr3-bootloader-esp32s3-dev.bin:0" \
-            --boot-marker "[periph] surface=esp-rs-std" \
-            --boot-marker "[periph] chip=esp32s3 " \
-            --negative-marker "启动失败" --negative-marker "显式停机" \
             --feature dialog --verify-bin "$FLASH_BIN"
           sha256sum image-manifest-esp32-classic.toml image-manifest-esp32-s3.toml \
             | tee -a firmware-sha256.txt
@@ -743,7 +738,7 @@ jobs:
             python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
               --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
               --artifact "bundle:distro-bundle:${asset}" --feature distro \
-              --boot-marker "Linux version" --negative-marker "Kernel panic" --verify-bin "$FLASH_BIN"
+              --verify-bin "$FLASH_BIN"
           done
           sha256sum "$asset" image-manifest-rk3566.toml image-manifest-pi4b.toml \
             image-manifest-host-distro.toml > distro-sha256.txt

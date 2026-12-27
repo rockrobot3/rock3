@@ -14,21 +14,31 @@ selftest() {
   mkdir -p "$tmp/rock3-contracts/deploy" "$tmp/rock3-tools/deploy" \
     "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot" "$tmp/.github/workflows"
   cp "$MAP" "$tmp/rock3-contracts/deploy/"
+  cp "$ROOT/rock3-contracts/deploy/image-manifest.toml" "$tmp/rock3-contracts/deploy/"
   cp "$ROOT/rock3-tools/deploy/README.md" "$tmp/rock3-tools/deploy/"
+  cp "$ROOT/rock3-tools/deploy/image-manifest-defaults_gen.toml" "$tmp/rock3-tools/deploy/"
   cp "$ROOT/rock3-tools/deploy/"{flash-esp32,flash-artifact,image-esp32,boot-verify,fw-set,image-pi4b}.sh \
     "$tmp/rock3-tools/deploy/"
-  cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot/report.rs" \
+  cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot/"{report.rs,markers_gen.rs} \
     "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot/"
   cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot.rs" \
     "$tmp/rock3-tools/firmware/esp32-periph-base/src/"
   cp "$ROOT/.github/workflows/publish.yml" "$tmp/.github/workflows/"
   RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1 \
     || { echo "FAIL  自检正例被拒" >&2; return 1; }
-  sed -i '/--boot-marker "\[periph\] surface=esp-rs-std"/d' "$tmp/.github/workflows/publish.yml"
+  sed -i 's/"\[periph\] chip=esp32s3 "/"[periph] chip=esp32 "/' \
+    "$tmp/rock3-tools/deploy/image-manifest-defaults_gen.toml"
   if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
-    echo "FAIL  自检负例（发布清单缺横幅标记）竞判通过" >&2; return 1
+    echo "FAIL  自检负例（生成默认标记漂移）竞判通过" >&2; return 1
   fi
-  cp "$ROOT/.github/workflows/publish.yml" "$tmp/.github/workflows/"
+  cp "$ROOT/rock3-tools/deploy/image-manifest-defaults_gen.toml" "$tmp/rock3-tools/deploy/"
+  sed -i '/RR3_BOOT_SURFACE/d' \
+    "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot/markers_gen.rs"
+  if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
+    echo "FAIL  自检负例（固件生成常量缺标记词形）竞判通过" >&2; return 1
+  fi
+  cp "$ROOT/rock3-tools/firmware/esp32-periph-base/src/boot/markers_gen.rs" \
+    "$tmp/rock3-tools/firmware/esp32-periph-base/src/boot/"
   sed -i '/--boot-marker "Linux version"/d' "$tmp/rock3-tools/deploy/image-pi4b.sh"
   if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
     echo "FAIL  自检负例（Pi 工厂镜像缺 Linux 标记）竞判通过" >&2; return 1
@@ -40,7 +50,7 @@ selftest() {
   if RR3_LEGACY_ROOT="$tmp" bash "$0" >/dev/null 2>&1; then
     echo "FAIL  自检负例（映射残留 wrapper-pending）竞判通过" >&2; return 1
   fi
-  echo "PASS  旧烧录映射自检：正例 + 三条负例（ESP 标记缺失 / Pi 标记缺失 / 状态未收口）成立"
+  echo "PASS  旧烧录映射自检：正例 + 四条负例（默认标记漂移 / 固件常量缺词形 / Pi 标记缺失 / 状态未收口）成立"
   return "$rc"
 }
 
@@ -101,38 +111,51 @@ if bad:
     sys.exit(1)
 print(f"PASS  旧烧录映射：{len(rows)} 脚本 / {sum(len(r.get('capabilities', [])) for r in rows)} 能力逐项有主（状态已收口）")
 
-# ESP 发布清单标记必须与固件源码词形、boot-verify 判据一致（防止通用默认值漏配）。
-fw = root / "rock3-tools/firmware/esp32-periph-base/src"
-pub = root / ".github/workflows/publish.yml"
-words = ["[periph] surface=esp-rs-std", "[periph] chip=esp32 ", "[periph] chip=esp32s3 ",
-         "启动失败", "显式停机"]
-srcs = [fw / "boot/report.rs", fw / "boot.rs"]
-src_text = "\n".join(s.read_text(encoding="utf-8") for s in srcs if s.is_file())
-miss = [w for w in words if w not in src_text]
+# 启动标记单源（N-32）：契约 [[target]] → rr3-codegen 生成物（固件 markers_gen.rs +
+# 清单默认 defaults_gen.toml）→ publish.yml 走默认；boot-verify 判据词形与契约一致。
+contract_p = root / "rock3-contracts/deploy/image-manifest.toml"
+defs_p = root / "rock3-tools/deploy/image-manifest-defaults_gen.toml"
+fw_gen = root / "rock3-tools/firmware/esp32-periph-base/src/boot/markers_gen.rs"
+for p in (contract_p, defs_p, fw_gen):
+    if not p.is_file():
+        print(f"FAIL  启动标记真值/生成物缺位: {p}", file=sys.stderr)
+        sys.exit(1)
+contract = tomllib.loads(contract_p.read_text(encoding="utf-8"))
+defaults = tomllib.loads(defs_p.read_text(encoding="utf-8"))
+tg = {t["id"]: t for t in contract.get("target", [])}
+dt = defaults.get("target", {})
+words = []
+for tid in ("esp32-classic", "esp32-s3"):
+    if tid not in tg or tid not in dt:
+        print(f"FAIL  启动标记缺目标: {tid}", file=sys.stderr)
+        sys.exit(1)
+    cb, cn = tg[tid].get("boot_markers", []), tg[tid].get("negative_markers", [])
+    db, dn = dt[tid].get("boot_markers", []), dt[tid].get("negative_markers", [])
+    if cb != db or cn != dn:
+        print(f"FAIL  {tid} 生成默认标记与契约不一致（重跑 rr3-codegen）", file=sys.stderr)
+        sys.exit(1)
+    words.extend(cb)
+    words.extend(cn)
+uniq = list(dict.fromkeys(words))
+fw_text = fw_gen.read_text(encoding="utf-8")
+miss = [w for w in uniq if w not in fw_text]
 if miss:
-    print(f"FAIL  固件源码缺标记词形: {miss}", file=sys.stderr)
+    print(f"FAIL  固件生成常量缺标记词形: {miss}", file=sys.stderr)
     sys.exit(1)
+pub = root / ".github/workflows/publish.yml"
 if not pub.is_file():
     print("FAIL  publish.yml 缺位", file=sys.stderr)
     sys.exit(1)
 pub_text = pub.read_text(encoding="utf-8")
 segs = pub_text.split("image-manifest-gen.py --target ")
-for target, chip in (("esp32-classic", "esp32"), ("esp32-s3", "esp32s3")):
+for target in ("esp32-classic", "esp32-s3"):
     seg = next((s for s in segs[1:] if s.startswith(target)), "")
     if not seg:
         print(f"FAIL  publish.yml 缺 {target} 清单生成段", file=sys.stderr)
         sys.exit(1)
-    want = [
-        '--boot-marker "[periph] surface=esp-rs-std"',
-        f'--boot-marker "[periph] chip={chip} "',
-        '--negative-marker "启动失败"',
-        '--negative-marker "显式停机"',
-    ]
-    lack = [w for w in want if w not in seg]
-    if lack:
-        print(f"FAIL  {target} 发布清单标记未对齐固件词形: {lack}", file=sys.stderr)
+    if "--boot-marker" in seg or "--negative-marker" in seg:
+        print(f"FAIL  {target} 发布清单仍手抄标记（须走契约生成默认）", file=sys.stderr)
         sys.exit(1)
-print("PASS  ESP 发布清单标记与固件词形/boot-verify 判据一致（classic/S3）")
 lines = pub_text.splitlines()
 for i, line in enumerate(lines):
     if "python3 rock3-tools/deploy/image-manifest-gen.py" not in line:
@@ -143,14 +166,21 @@ for i, line in enumerate(lines):
         j += 1
         blk.append(lines[j])
     joined = "\n".join(blk)
-    if "distro-bundle" in joined and '--boot-marker "Linux version"' not in joined:
-        print("FAIL  distro 发布清单缺显式 Linux 启动标记", file=sys.stderr)
+    if "distro-bundle" in joined and ("--boot-marker" in joined or "--negative-marker" in joined):
+        print("FAIL  distro 发布清单仍手抄标记（须走契约生成默认）", file=sys.stderr)
         sys.exit(1)
+bv = root / "rock3-tools/deploy/boot-verify.sh"
+bv_text = bv.read_text(encoding="utf-8") if bv.is_file() else ""
+miss_bv = [w for w in uniq if w not in bv_text]
+if miss_bv:
+    print(f"FAIL  boot-verify 判据词形与契约不一致: {miss_bv}", file=sys.stderr)
+    sys.exit(1)
 pi_sh = root / "rock3-tools/deploy/image-pi4b.sh"
 if '--boot-marker "Linux version"' not in pi_sh.read_text(encoding="utf-8"):
     print("FAIL  Pi 工厂镜像生成缺显式 Linux 启动标记", file=sys.stderr)
     sys.exit(1)
-print("PASS  distro/Pi 发布清单显式 Linux 启动标记在位")
+print("PASS  启动标记单源：契约↔生成默认↔固件常量↔boot-verify 一致，发布清单走默认")
+print("PASS  Pi 工厂镜像显式 Linux 启动标记在位")
 PY
 
 while IFS= read -r s; do
