@@ -120,6 +120,9 @@ def part_checks(r, doc, errs):
             need(errs, f"inject {ph}" in pt, f"post-image 未注入占位符: {ph}")
     need(errs, "rr3-flash" in ft, "flash-maskrom.md 未指向 rr3-flash 入口")
     need(errs, "真板" in ft, "flash-maskrom.md 未标注真板待验")
+    need(errs, "rkdeveloptool rd" in ft, "flash-maskrom.md 缺 rkdeveloptool rd 复位命令")
+    need(errs, "rkdeveloptool reset" not in ft, "flash-maskrom.md 仍写无效的 rkdeveloptool reset")
+    need(errs, "rkdeveloptool gpt" not in ft, "flash-maskrom.md 仍含冗余 gpt 步（wl 0 已含 GPT）")
     return gt
 
 
@@ -284,6 +287,11 @@ def self_test():
              '"altbootcmd"', '"altboot"', "altbootcmd"),
             ("defconfig 丢 i2c-tools", "rock3-base/os/buildroot/configs/rock3_zero3_defconfig",
              "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
+            ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
+             "rkdeveloptool rd", "rkdeveloptool reset", "reset"),
+            ("烧录文档回退冗余 gpt", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
+             "rkdeveloptool wl 0", "rkdeveloptool gpt rock3-zero3.img\nrkdeveloptool wl 0",
+             "gpt"),
         ]
         for c in cases:
             mut_case(tmp, *c)
