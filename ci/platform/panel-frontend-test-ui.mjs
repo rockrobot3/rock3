@@ -197,12 +197,13 @@ test("confirmWrite 高危动作须输入确认词并两步领令牌", async () =
       const b = JSON.parse(opt.body);
       assert.equal(b.path, "/api/action/host.act.reboot");
       assert.deepEqual(b.params, {});
-      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-r" }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "tok-r", danger: "high" }) };
     }
     return { ok: true, status: 200, json: async () => ({ ok: true }) };
   });
   await ctx.catalogLoad();
   const p = ctx.confirmWrite("/api/action/host.act.reboot", {});
+  await new Promise((r) => setImmediate(r));
   assert.equal(cache.get("confirm").style.display, "flex");
   assert.equal(cache.get("confirm-word").hidden, false, "高危须显确认词输入");
   cache.get("confirm-word").value = "错";
@@ -214,6 +215,49 @@ test("confirmWrite 高危动作须输入确认词并两步领令牌", async () =
   const v = await p;
   assert.equal(v.ok, true);
   assert.deepEqual(seen.filter((p) => p !== "/api/auth/status"), ["/api/confirm", "/api/action/host.act.reboot"]);
+});
+
+test("confirmWrite 危险级以 /api/confirm 回执为准，缺回执按 high", async () => {
+  const { ctx, cache } = loadApp(async (path) => {
+    if (path === "/api/catalog") {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          entries: [{
+            id: "host.cfg.x", group: "cfg", label: "低危条目", carrier: "host",
+            method: "POST", path: "/api/write/host.cfg.x", kind: "write",
+            schema: "panel.cfg.x.v1", widget: "form", danger: "low",
+            confirm: "required", cas: "none", verify: "", audit: "panel.cfg.x",
+            covers: ["cfg"],
+          }],
+        }),
+      };
+    }
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t1", danger: "high" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  });
+  await ctx.catalogLoad();
+  const p = ctx.confirmWrite("/api/write/host.cfg.x", {});
+  await new Promise((r) => setImmediate(r));
+  assert.equal(cache.get("confirm-word").hidden, false, "清单标 low 但回执 high 须输确认词");
+  cache.get("confirm-word").value = "确认";
+  ctx.confirmDone(true);
+  await p;
+  const second = loadApp(async (path) => {
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t2" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  });
+  const p2 = second.ctx.confirmWrite("/api/write/host.cfg.y", {});
+  await new Promise((r) => setImmediate(r));
+  assert.equal(second.cache.get("confirm-word").hidden, false, "回执缺 danger 按 high 处理");
+  second.cache.get("confirm-word").value = "确认";
+  second.ctx.confirmDone(true);
+  await p2;
 });
 
 test("withBusy 并发计数与按钮恢复", async () => {
@@ -306,7 +350,7 @@ test("并发确认替换后 busyCount 归零", async () => {
   const { ctx, cache } = loadApp(async (path) => {
     calls.push(path);
     if (path === "/api/confirm") {
-      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t" }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t", danger: "low" }) };
     }
     return { ok: true, status: 200, json: async () => ({ ok: true }) };
   });
