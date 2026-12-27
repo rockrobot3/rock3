@@ -47,9 +47,18 @@ def gpt_map(image):
         die("gpt", f"sfdisk 读不出分区表: {out.stderr.strip()}")
     rows = {}
     for line in out.stdout.splitlines():
-        m = re.search(r'start=\s*(\d+).*name="([^"]+)"', line)
-        if m:
-            rows[m.group(2)] = int(m.group(1))
+        if "start=" not in line:
+            continue
+        m = re.search(r"start=\s*(\d+)", line)
+        if not m:
+            die("gpt", f"sfdisk 分区行缺 start=: {line.strip()}")
+        nm = re.search(r'name="([^"]*)"', line)
+        name = nm.group(1) if nm else ""
+        if not name:
+            die("part", f"GPT 出现无名分区（契约外，offset={int(m.group(1)) * 512}）")
+        if name in rows:
+            die("part", f"GPT 分区名重复: {name}")
+        rows[name] = int(m.group(1))
     if not rows:
         die("gpt", "镜像未含带名 GPT 分区")
     return rows
@@ -222,7 +231,15 @@ def self_test():
         }
         expect_fail("裸区越界踩下一分区", lambda: raw_bounds(bad, {"uboot-itb": 11 << 20}))
         raw_bounds(doc, {"uboot-idbloader": 3072, "uboot-itb": 6144})
-        print("PASS  rk-image-assert 自检（正例 + 3 负例）")
+        unnamed = tmp / "unnamed.img"
+        unnamed.write_bytes(b"\0" * (1 << 20))
+        write_gpt(unnamed, [("", 64, 64), ("boot", 256, 64)])
+        expect_fail("GPT 无名分区", lambda: check_gpt(doc, unnamed))
+        dup = tmp / "dup.img"
+        dup.write_bytes(b"\0" * (1 << 20))
+        write_gpt(dup, [("boot", 64, 64), ("boot", 256, 64)])
+        expect_fail("GPT 分区名重复", lambda: check_gpt(doc, dup))
+        print("PASS  rk-image-assert 自检（正例 + 5 负例）")
 
 
 def main():
