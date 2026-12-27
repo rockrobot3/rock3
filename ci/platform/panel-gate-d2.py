@@ -24,6 +24,7 @@ BOARD_SRC = (
     ROOT / "rock3-tools" / "firmware" / "esp32-periph-base" / "src" / "httpd.rs"
 )
 BOARD_DIR = BOARD_SRC.parent
+BOARD_HTML = BOARD_DIR.parent / "web" / "index.html"
 
 # 板载页对齐（S36-5）已落地：板侧 11 条路由全渲染，无渲染/测试豁免。
 # 新增豁免必须写 reason 与 until 日期，过期或已恢复覆盖即红。
@@ -55,22 +56,21 @@ def strip_html(s):
     return re.sub(r"<!--.*?-->", "", s, flags=re.S)
 
 
-def board_page_text(text):
-    start = text.find("const RR3_BOARD_INDEX_HTML")
-    if start < 0:
-        die("板侧源码缺 RR3_BOARD_INDEX_HTML 常量")
-    end = text.find('"#;', start)
-    if end < 0:
-        die("板侧 RR3_BOARD_INDEX_HTML 常量未闭合")
-    return text[start:end]
-
-
-def board_page_src():
+def board_page_text():
+    """板载页正文单一真值：web/index.html（P-08 批1829 收敛，page.rs 只许 include_str!）。"""
+    page = None
     for p in sorted(BOARD_DIR.rglob("*.rs")):
         text = p.read_text(encoding="utf-8")
         if "const RR3_BOARD_INDEX_HTML" in text:
-            return text
-    die("板侧源码缺 RR3_BOARD_INDEX_HTML 常量")
+            page = text
+            break
+    if page is None:
+        die("板侧源码缺 RR3_BOARD_INDEX_HTML 常量")
+    if 'include_str!("../../web/index.html")' not in page:
+        die("板侧 RR3_BOARD_INDEX_HTML 须 include_str! 共享 web/index.html（P-08）")
+    if not BOARD_HTML.is_file():
+        die("板侧页面源缺 web/index.html")
+    return BOARD_HTML.read_text(encoding="utf-8")
 
 
 def load_faces():
@@ -85,7 +85,7 @@ def load_faces():
         "host_test": strip_code(host_src, True)
         + "\n"
         + strip_code((PANEL / "server.rs").read_text(encoding="utf-8"), True),
-        "board_render": strip_code(board_page_text(board_page_src())),
+        "board_render": strip_code(board_page_text()),
         "board_test": strip_code(board_srcs, True),
     }
 
