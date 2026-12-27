@@ -10,8 +10,9 @@ SKIP；共享核接线若回退（断开 rr-cloud-proto / rr-dialog-mech、本�
 1. Cargo.toml 依赖 rr-cloud-proto 与 rr-dialog-mech（共享核在位）；
 2. cloud/http.rs、cloud/http/asr.rs、cloud/http/stream.rs 均调用 rr3_cloud_call
    （云策略/重试/取消/错误分类单点）；
-3. dialog.rs、dialog/speak.rs 消费 rr_dialog_mech 的 Rr3TurnEvent（机制核接入）；
-4. dialog.rs、autonomy.rs 引用 RR3_CONTRACT_*（契约常量单源，不抄字面量）；
+3. dialog/mech.rs、dialog/turn.rs、dialog/speak.rs 消费 rr_dialog_mech 的
+   Rr3TurnEvent（机制核接入）；
+4. dialog/turn.rs、autonomy.rs 引用 RR3_CONTRACT_*（契约常量单源，不抄字面量）；
 5. 旧重复符号/契约字面量名零命中（HTTP_TIMEOUT_MS / ASR_RETRY_DELAY_MS /
    RETRY_DELAY_MS / MAX_REPLY / RR3_LLM_MAX_TOKENS）。
 
@@ -32,8 +33,8 @@ POLICY_FILES = (
     "src/cloud/http/asr.rs",
     "src/cloud/http/stream.rs",
 )
-MECH_FILES = ("src/dialog.rs", "src/dialog/speak.rs")
-CONST_FILES = ("src/dialog.rs", "src/autonomy.rs")
+MECH_FILES = ("src/dialog/mech.rs", "src/dialog/turn.rs", "src/dialog/speak.rs")
+CONST_FILES = ("src/dialog/turn.rs", "src/autonomy.rs")
 OLD_PAT = re.compile(
     r"\b(?:HTTP_TIMEOUT_MS|ASR_RETRY_DELAY_MS|RETRY_DELAY_MS|MAX_REPLY|RR3_LLM_MAX_TOKENS)\b"
 )
@@ -77,9 +78,9 @@ def _fixture(base: pathlib.Path) -> pathlib.Path:
     for rel in POLICY_FILES:
         files[rel] = "rr3_cloud_call(1);\n"
     for rel in MECH_FILES:
-        files[rel] = "use rr_dialog_mech::Rr3TurnEvent;\n"
+        files[rel] = files.get(rel, "") + "use rr_dialog_mech::Rr3TurnEvent;\n"
     for rel in CONST_FILES:
-        files[rel] = "RR3_CONTRACT_HEARTBEAT_MS\n"
+        files[rel] = files.get(rel, "") + "RR3_CONTRACT_HEARTBEAT_MS\n"
     files["src/dialog.rs"] = "use rr_dialog_mech::Rr3TurnEvent;\nRR3_CONTRACT_HEARTBEAT_MS\n"
     for rel, body in files.items():
         path = crate / rel
