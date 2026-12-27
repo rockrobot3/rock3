@@ -142,3 +142,40 @@ rr3_br_supervise() {
   sed -n 's/^PASS  /PASS  /p' "$tmp_dir/selftest.log"
   rm -rf "$tmp_dir"
 }
+
+# 真板演练脚本（P19 B1 / S49-386）：rk3566-drill 与自检册必须真在镜像里且可执行、
+# 过宿主 sh -n 与目标 BusyBox ash -n、宿主自检可跑——缺任一件板上 §0.11 行 5/8 即断链。
+rr3_br_drill() {
+  local dr st tmp_dir tmp_dr tmp_st
+  dr=$("${host}/sbin/debugfs" -R "cat /usr/bin/rk3566-drill" "${d}/rr_a.ext4" 2>/dev/null || true)
+  st=$("${host}/sbin/debugfs" -R "cat /usr/bin/rk3566-drill-selftest.sh" "${d}/rr_a.ext4" 2>/dev/null || true)
+  if [ -z "$dr" ] || [ -z "$st" ]; then
+    echo "::error title=br-drill::rootfs 缺 /usr/bin/rk3566-drill 或自检册（板上演练断链）"
+    exit 1
+  fi
+  tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/rr3-drill.XXXXXX")
+  tmp_dr="$tmp_dir/rk3566-drill.sh"
+  tmp_st="$tmp_dir/rk3566-drill-selftest.sh"
+  printf '%s\n' "$dr" >"$tmp_dr"
+  printf '%s\n' "$st" >"$tmp_st"
+  for f in "$tmp_dr" "$tmp_st"; do
+    if ! sh -n "$f" 2>"$tmp_dir/syntax.log"; then
+      echo "::error title=br-drill::$(basename "$f") 语法不过 sh -n"
+      head -5 "$tmp_dir/syntax.log"
+      rm -rf "$tmp_dir"
+      exit 1
+    fi
+  done
+  rr3_br_s99_ash "$tmp_dr" rk3566-drill
+  rr3_br_s99_ash "$tmp_st" drill-selftest
+  if ! sh "$tmp_dr" --self-test >"$tmp_dir/selftest.log" 2>&1; then
+    echo "::error title=br-drill-selftest::rk3566-drill 宿主自检失败（装载门/判据夹具漂移）"
+    while IFS= read -r line; do
+      [ -n "$line" ] && printf '::error title=br-drill-selftest::%s\n' "${line:0:900}"
+    done < <(head -8 "$tmp_dir/selftest.log")
+    rm -rf "$tmp_dir"
+    exit 1
+  fi
+  sed -n 's/^PASS  /PASS  /p' "$tmp_dir/selftest.log"
+  rm -rf "$tmp_dir"
+}

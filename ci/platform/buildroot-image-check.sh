@@ -166,7 +166,9 @@ rr3_br_install() {
     /usr/lib/rockrobot3/hardware/machines/distro.toml; do
     rr3_br_need rr_a.ext4 "$p" "装配缺安装位"
   done
-  for p in /usr/bin/rr3-ctl /usr/bin/rr3-ota-ctl /usr/bin/rrd-supervise /usr/bin/rrd-supervise-selftest.sh; do
+  for p in /usr/bin/rr3-ctl /usr/bin/rr3-ota-ctl /usr/bin/rrd-supervise \
+    /usr/bin/rrd-supervise-selftest.sh /usr/bin/rk3566-drill \
+    /usr/bin/rk3566-drill-selftest.sh; do
     rr3_br_need rr_a.ext4 "$p" "装配缺运维入口/守护壳/自检册"
     rr3_br_exec rr_a.ext4 "$p"
   done
@@ -226,14 +228,13 @@ rr3_br_fstab() {
 . "$(dirname "$0")/buildroot-image-check-init.sh"
 
 # 引导面（批354）：boot.vfat 里的 extlinux.conf 是 U-Boot distro boot 的唯一入口，
-# 引导面（批354）：boot.vfat 里的 extlinux.conf 是 U-Boot distro boot 的唯一入口，
 # kernel/fdt 行必须指向分区内真实存在的文件、append 行必须保住串口控制台与 A 槽
 # 根标签——任一处漂移只在板上现形（Missing FDT / 无串口 / 挂错槽），而镜像断言
 # 此前只看 GPT 与 images 目录。取数用 Buildroot 选入的 host-mtools。
 # 批355 实测：vfat 的 files 列表会把带路径的源按 basename 摊到根，boot.vfat 里
 # 只有 /extlinux.conf 而没有 /extlinux/extlinux.conf——genimage.cfg 已改 file 段。
 rr3_br_extlinux() {
-  local conf opt rel line root
+  local conf opt rel line root dtb dtbs repo
   if [ ! -x "${host}/bin/mtype" ]; then
     echo "::error title=br-tool::host mtools 缺席（mtype 不可用，boot.vfat 无法回读）"
     exit 1
@@ -271,6 +272,19 @@ rr3_br_extlinux() {
     fi
   done
   echo "PASS  extlinux append 含 root=LABEL=rr_a 与 console=ttyS2"
+  repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  dtbs=$(python3 -c 'import sys, tomllib; print(" ".join(tomllib.load(open(sys.argv[1], "rb"))["dtb"]))' \
+    "$repo/rock3-contracts/deploy/rk3566-image.toml") || {
+    echo "::error title=br-extlinux::读不出契约 dtb 清单"
+    exit 1
+  }
+  for dtb in $dtbs; do
+    if ! MTOOLS_SKIP_CHECK=1 "${host}/bin/mtype" -i "${d}/boot.vfat" "::/${dtb}" >/dev/null 2>&1; then
+      echo "::error title=br-extlinux::boot.vfat 缺变体 dtb /${dtb}（3E 实板换 fdt 即 Missing FDT）"
+      exit 1
+    fi
+    echo "PASS  boot.vfat 含变体 dtb /${dtb}"
+  done
 }
 
 # FIT 与 TPL：u-boot.itb 缺 atf-bl31 = 能烧不能启；idbloader 体量下限抓缺 TPL。
@@ -314,6 +328,7 @@ rr3_br_slots
 rr3_br_fstab
 rr3_br_s99
 rr3_br_supervise
+rr3_br_drill
 rr3_br_extlinux
 rr3_br_getty
 rr3_br_fit
