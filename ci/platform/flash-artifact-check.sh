@@ -92,6 +92,10 @@ reject_case "负例 未知芯片" "--chip 只支持" \
   "$elf" --chip esp8266 --check-only
 reject_case "负例 ELF 缺位" "ELF 不存在" \
   "$WORK/nope.elf" --chip "$CHIP" --check-only
+reject_case "负例 --verify 缺 --port" "--verify 需 --port" \
+  "$elf" --chip "$CHIP" --verify
+reject_case "负例 --monitor 与 --verify 互斥" "互斥" \
+  "$elf" --chip "$CHIP" --port "$WORK/nope" --monitor --verify
 
-echo "PASS  上板入口输入校验：正例两分支（显式 bootloader / 内置）+ 负例四条（非 ELF / magic 坏 / 未知芯片 / 缺件）在真 release 件上成立（${CHIP}）"
-echo "::notice title=flash-artifact::上板入口六例成立（${CHIP}：显式与内置 bootloader 放行；非 ELF / magic 坏 / 未知芯片 / 缺件在触串口前被拒）"
+echo "PASS  上板入口输入校验：正例两分支（显式 bootloader / 内置）+ 负例六条（非 ELF / magic 坏 / 未知芯片 / 缺件 / --verify 缺端口 / monitor-verify 互斥）在真 release 件上成立（${CHIP}）"
+echo "::notice title=flash-artifact::上板入口八例成立（${CHIP}：显式与内置 bootloader 放行；非 ELF / magic 坏 / 未知芯片 / 缺件 / --verify 缺端口 / monitor-verify 互斥在触串口前被拒）"
