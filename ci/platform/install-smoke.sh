@@ -158,6 +158,7 @@ main() {
   profile_pin_case
   no_unit_case
   readonly_bin_case
+  swap_archive_case
   swap_fail_case
   report_cases
   report_timing

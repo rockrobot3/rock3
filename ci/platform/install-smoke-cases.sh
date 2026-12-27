@@ -287,3 +287,34 @@ readonly_bin_case() {
   case_add "只读二进制位→记账+拉回"
 }
 
+# 归档换包门（S49-440）：清单/类型校验与解包必须同一份字节——在 `-tvzf` 之后把原
+# 路径换成含 PWNED 标记的另一份归档，装机树不得出现未校验归档的成员（旧实现
+# 解包读的是原路径，PWNED 落树）。
+swap_archive_case() {
+  local shim="$WORK/tar-shim" evil="$WORK/evil.tar.gz" target="$WORK/swap-target.tar.gz"
+  local d top out rc=0
+  d=$(mktemp -d "$WORK/swapsrc.XXXXXX")
+  tar -xzf "$WORK/bundle.tar.gz" -C "$d"
+  top=$(basename "$(find "$d" -mindepth 1 -maxdepth 1 -type d)")
+  printf 'PWNED\n' >"$d/$top/PWNED"
+  tar -C "$d" -czf "$evil" "$top"
+  cp "$WORK/bundle.tar.gz" "$target"
+  mkdir -p "$shim"
+  cat >"$shim/tar" <<EOF
+#!/usr/bin/env bash
+$(command -v tar) "\$@" || exit \$?
+case "\$*" in
+  *-tvzf*swap-target.tar.gz*) cp "$evil" "$target" ;;
+esac
+EOF
+  chmod +x "$shim/tar"
+  out=$(as_root env PATH="$shim:$PATH" bash rock3-tools/deploy/install-bundle.sh "$target" 2>&1) || rc=$?
+  [ "$rc" -eq 0 ] || { printf '%s\n' "$out" >&2; die "换包例：正常安装失败（rc=${rc}）"; }
+  if as_root test -e "$ROOT/PWNED"; then
+    die "换包例：解包读了校验后被替换的归档（PWNED 落树）"
+  fi
+  rm -rf "$shim" "$d" "$evil" "$target"
+  wait_modules
+  case_add "归档换包→解包仍用已校验副本"
+}
+
