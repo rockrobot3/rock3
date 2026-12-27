@@ -219,6 +219,8 @@ def roll_checks(r, errs):
         btxt = benv.read_text(encoding="utf-8")
         for tok in ("bootcount", "bootlimit", "altbootcmd", "upgrade_available"):
             need(errs, f'rr3_env_set("{tok}"' in btxt, f"bootenv.rs 缺回滚变量写口 {tok}")
+        need(errs, "(0x20..=0x7e)" in btxt,
+             "bootenv.rs 缺 altbootcmd 可打印 ASCII 上膛门（中文占位/控制符须拒）")
     cli = r / "rock3-base/ota/rr3-ota-ctl/src/bootconf_cmd.rs"
     need(errs, cli.is_file(), "rr3-ota-ctl bootconf_cmd.rs 缺失")
     if cli.is_file():
@@ -306,6 +308,8 @@ def self_test():
              "append root=LABEL=rr_a", "append root=LABEL=rr_b", "root=LABEL=rr_a"),
             ("回滚链变量缺失", "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
              '"altbootcmd"', '"altboot"', "altbootcmd"),
+            ("回滚链丢 altcmd ASCII 门", "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
+             "(0x20..=0x7e)", "(0x20..=0x7f)", "可打印 ASCII"),
             ("defconfig 丢 i2c-tools", "rock3-base/os/buildroot/configs/rock3_zero3_defconfig",
              "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
             ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
