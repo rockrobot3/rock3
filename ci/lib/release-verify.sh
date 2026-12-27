@@ -52,6 +52,7 @@ DIGESTS=""
 # 镜像类判据（批1073 按职责拆出，守 ⑯ 400 管理档）：包名候选表与解析、打开镜像、
 # 三架构与证明面核对。依赖上面 manifest 件的解析助手与主件的 bad/ok/fetch 等。
 . "$(dirname "$0")/release-verify.image.sh"
+. "$(dirname "$0")/release-verify.firmware.sh"
 
 # 类别过滤：publish 与 buildroot 两条流水线各自只产一半，tag 窗口不能用"全齐"卡
 # 对方的产物（buildroot 是小时级，晚于 publish）。默认五类，操作者用全量口径。
@@ -195,23 +196,7 @@ check_atype() { # <标签> <json> <期望类型>
 	fi
 }
 
-# 固件与 distro：成员清单是发布合同的一部分（与 publish.yml 的资产集逐名对齐）。
-check_firmware() {
-	local ref="ghcr.io/${OWNER}/rockrobot3-firmware:${TAG}" d="$WORK/firmware.json"
-	fetch "$ref" "$d" || return 1
-	record_digest 固件 "$ref" "$(ref_digest "$ref")"
-	need_titles 固件 "$d" \
-		rr3-periph-base-esp32-safe-dev.elf \
-		rr3-periph-base-esp32s3-full-dev.elf \
-		rr3-esp32-safe-merged.bin \
-		rr3-esp32s3-full-merged.bin \
-		rr3-bootloader-esp32-dev.bin \
-		rr3-bootloader-esp32s3-dev.bin \
-		rr3-partitions-classic.csv rr3-partitions-s3.csv FLASHING.md firmware-sha256.txt
-	check_atype 固件 "$d" "$ATYPE_FIRMWARE"
-	verify_sig 固件 "${OWNER}/rockrobot3-firmware" "$(ref_digest "$ref")"
-}
-
+# distro：成员清单是发布合同的一部分（与 publish.yml 的资产集逐名对齐）。
 check_distro() {
 	local ref="ghcr.io/${OWNER}/rockrobot3-distro:${TAG}" d="$WORK/distro.json" ver="${TAG#v}"
 	fetch "$ref" "$d" || return 1

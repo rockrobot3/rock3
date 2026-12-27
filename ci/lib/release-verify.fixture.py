@@ -88,6 +88,11 @@ def firmware(mut):
     ]
     if mut == "fw-boot":
         titles = [t for t in titles if t != "rr3-bootloader-esp32-dev.bin"]
+    if mut == "fw-legacy":
+        titles = [t for t in titles if t not in ("rr3-partitions-classic.csv", "rr3-partitions-s3.csv")]
+        titles.insert(6, "rr3-partitions.csv")
+    if mut == "fw-no-part":
+        titles = [t for t in titles if not t.startswith("rr3-partitions")]
     return {"schemaVersion": 2, "artifactType": atype("firmware", mut),
             "layers": [layer(t) for t in titles]}
 

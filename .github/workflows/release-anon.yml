@@ -18,6 +18,7 @@ on:
       - "ci/lib/release-verify.sh"
       - "ci/lib/release-verify.image.sh"
       - "ci/lib/release-verify.manifest.sh"
+      - "ci/lib/release-verify.firmware.sh"
       - "ci/lib/release-verify.selftest.sh"
       - ".github/workflows/release-anon.yml"
   workflow_dispatch:

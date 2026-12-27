@@ -240,6 +240,8 @@ rr3_rv_self_test() {
 	rv_case distro缺层红 1 distro-sha "distro 缺层：distro-sha256.txt" || fail=1
 	rv_case 镜像缺架构红 1 index-riscv "缺架构：riscv64" || fail=1
 	rv_case 固件缺引导红 1 fw-boot "固件 缺层：rr3-bootloader-esp32-dev.bin" || fail=1
+	rv_case 固件历史单分区表口径过 0 fw-legacy "历史单分区口径" || fail=1
+	rv_case 固件缺双分区表红 1 fw-no-part "固件 缺层：rr3-partitions-classic.csv rr3-partitions-s3.csv" || fail=1
 	rv_case 证明面不足红 1 attest "证明面缺：https://spdx.dev/Document" || fail=1
 	# 制品类型（批1160）：成员齐但 artifactType 被换成默认 OCI（oras 缺 --artifact-type）
 	# 时，按类型选件的消费方装不上；四类各自钉一例，判据腐化即红。

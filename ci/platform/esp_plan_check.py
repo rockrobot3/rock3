@@ -137,7 +137,7 @@ def _check_repo(root):
     errs += _need(root, f"{CRATE}/.cargo/config.toml", 'partitions_*.csv')
     for rel in ("rock3-tools/deploy/flash-esp32.sh", "rock3-tools/deploy/image-esp32.sh"):
         errs += _need(root, rel, "ci/lib/esp-plan.sh")
-    for rel in ("rock3-tools/deploy/fw-set.sh", "ci/lib/release-verify.sh"):
+    for rel in ("rock3-tools/deploy/fw-set.sh", "ci/lib/release-verify.firmware.sh"):
         errs += _need(root, rel, "rr3-partitions-classic.csv")
         errs += _need(root, rel, "rr3-partitions-s3.csv")
     errs += _need(root, ".github/workflows/publish.yml", "esp-plan.sh")
