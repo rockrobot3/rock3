@@ -75,7 +75,7 @@ def doc_load(r, errs):
     need(errs, doc.get("schema_version") == 1 and doc.get("schema") == "rk3566-image",
          "契约 schema 非法")
     for key in ("genimage", "post_build", "post_image", "flash_doc", "defconfig",
-                "kernel_fragment", "extlinux"):
+                "kernel_fragment", "extlinux", "board_doc"):
         p = r / doc.get(key, "")
         need(errs, bool(doc.get(key)) and p.is_file(), f"契约文件缺失（{key}）: {p}")
     return doc
@@ -132,6 +132,14 @@ def part_checks(r, doc, errs):
     for tok in ("RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_SLOT_DEV=/dev",
                 "/data/rockrobot3/rrd-trust.env"):
         need(errs, tok in pbt, f"S99rrd 缺 OTA 信任表注入 {tok}（ctl.ota 恒拒）")
+    bd = (r / doc["board_doc"]).read_text(encoding="utf-8")
+    for tok, why in (
+        ("export RR3_OTA_TRUST_SLOT_DEV=/dev", "作业卡行 7 直调 CLI 缺信任前缀注入"),
+        ("rr3-ota-ctl rollback ok --env /etc/fw_env.config",
+         "作业卡行 7 缺升级后解除回滚链（bootlimit 到点会被 altbootcmd 回滚）"),
+        ("占位文本不可执行", "作业卡行 7 未警示 altcmd 占位不可执行"),
+    ):
+        need(errs, tok in bd, f"rk3566-zero3.md {why}（缺 {tok}）")
     return gt
 
 
@@ -242,6 +250,7 @@ FIXTURE = [
     "rock3-base/os/buildroot/board/radxa-zero3/post-build.sh",
     "rock3-base/os/buildroot/board/radxa-zero3/post-image.sh",
     "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
+    "rock3-base/os/distro/boards/rk3566-zero3.md",
     "rock3-base/runtime/protocols/rr-ota/src/bootenv.rs",
     "rock3-base/ota/rr3-ota-ctl/src/bootconf_cmd.rs",
 ]
@@ -309,6 +318,14 @@ def self_test():
             ("S99rrd 丢 OTA 信任表", "rock3-base/os/buildroot/board/radxa-zero3/post-build.sh",
              "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_BOOTCONF=/boot",
              "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux"),
+            ("作业卡漏回滚解除 rollback ok", "rock3-base/os/distro/boards/rk3566-zero3.md",
+             "rr3-ota-ctl rollback ok --env /etc/fw_env.config", "rr3-ota-ctl rollback ok",
+             "rollback ok --env /etc/fw_env.config"),
+            ("作业卡漏直调信任前缀", "rock3-base/os/distro/boards/rk3566-zero3.md",
+             "export RR3_OTA_TRUST_SLOT_DEV=/dev", "export RR3_OTA_TRUST_SLOT_DEV=",
+             "RR3_OTA_TRUST_SLOT_DEV=/dev"),
+            ("作业卡丢 altcmd 占位警示", "rock3-base/os/distro/boards/rk3566-zero3.md",
+             "占位文本不可执行", "占位", "占位文本不可执行"),
         ]
         for c in cases:
             mut_case(tmp, *c)
