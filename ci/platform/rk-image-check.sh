@@ -121,6 +121,8 @@ def part_checks(r, doc, errs):
     need(errs, "rr3-flash" in ft, "flash-maskrom.md 未指向 rr3-flash 入口")
     need(errs, "真板" in ft, "flash-maskrom.md 未标注真板待验")
     need(errs, "rkdeveloptool rd" in ft, "flash-maskrom.md 缺 rkdeveloptool rd 复位命令")
+    need(errs, "rkdeveloptool rd 3" in ft,
+         "flash-maskrom.md 缺 maskrom 复位子码（rkdeveloptool rd 3；无子码 rd 只回正常引导）")
     need(errs, "rkdeveloptool reset" not in ft, "flash-maskrom.md 仍写无效的 rkdeveloptool reset")
     need(errs, "rkdeveloptool gpt" not in ft, "flash-maskrom.md 仍含冗余 gpt 步（wl 0 已含 GPT）")
     return gt
@@ -252,7 +254,7 @@ def mut_case(tmp, label, rel, old, new, needle):
     if old not in orig:
         print(f"FAIL  自检夹具锚失配: {label}（找不到 {old!r}）", file=sys.stderr)
         sys.exit(1)
-    p.write_text(orig.replace(old, new, 1), encoding="utf-8")
+    p.write_text(orig.replace(old, new), encoding="utf-8")
     got = check(tmp)
     p.write_text(orig, encoding="utf-8")
     if not any(needle in e for e in got):
@@ -289,6 +291,8 @@ def self_test():
              "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
             ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
              "rkdeveloptool rd", "rkdeveloptool reset", "reset"),
+            ("烧录文档 maskrom 复位漏子码 3", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
+             "rkdeveloptool rd 3", "rkdeveloptool rd", "rd 3"),
             ("烧录文档回退冗余 gpt", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
              "rkdeveloptool wl 0", "rkdeveloptool gpt rock3-zero3.img\nrkdeveloptool wl 0",
              "gpt"),
