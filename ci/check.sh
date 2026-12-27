@@ -159,7 +159,7 @@ printf 'SKIP  ⑥-esp esp 条件工程 4 件本地不跑测试（同 ④-esp 口
 # 与缺件／档位面自洽），例数与范围的真值在脚本 --self-test 输出，本处不抄第二份；判据
 # 腐化即红。漂移的现场比对归板上线 runbook（boards §10 步④）与 build-onboard 报告段。
 step "⑥b 部署面配置漂移门·工具自检（verify-board-config --self-test）"
-run bash -c 'bash rock3-tools/deploy/verify-board-config.sh --self-test && bash rock3-tools/deploy/stage-image.sh --self-test && bash rock3-tools/deploy/build-onboard.sh --self-test && bash rock3-tools/deploy/flash-artifact.sh --self-test && bash rock3-tools/deploy/image-smoke.sh --self-test'
+run bash -c 'bash rock3-tools/deploy/verify-board-config.sh --self-test && bash rock3-tools/deploy/stage-image.sh --self-test && bash rock3-tools/deploy/build-onboard.sh --self-test && bash rock3-tools/deploy/flash-artifact.sh --self-test && bash rock3-tools/deploy/image-smoke.sh --self-test && bash rock3-tools/deploy/ota-bundle.sh --self-test'
 
 # ⑦ §13 静态断言（0.0.5 批E：零策略载荷 / F⊗F / 五件套 / 入口体量；全 fail-closed，
 #    逐条点名后整步 FAIL）。"每格一件·不留空格"的反向断言在 rr-registry 契约测试
