@@ -87,6 +87,20 @@ rc=$?
 set -e
 [ "$rc" -eq 3 ] || { echo "FAIL pi-image-smoke: digest 错应退出 3，实得 $rc" >&2; exit 1; }
 [ ! -e "$BAD" ] || { echo "FAIL pi-image-smoke: digest 错仍产生输出目录" >&2; exit 1; }
+# 负例：digest 形制非法（64 位但含非 hex）须按形制拒，不得落"digest 不符"归因。
+BAD2=$DIR/bad-shape
+set +e
+err=$(bash "$ROOT/rock3-tools/deploy/image-pi4b.sh" \
+  --base "$DIR/base.img" --base-digest "sha256:$(printf 'g%.0s' $(seq 1 64))" \
+  --provision "$DIR/rr3-provision.toml" \
+  --out "$BAD2/rockrobot3-pi4b.img.xz" \
+  --sign-key "$DIR/seed.hex" --rr3-flash "$BIN" 2>&1 >/dev/null)
+rc=$?
+set -e
+[ "$rc" -eq 3 ] || { echo "FAIL pi-image-smoke: digest 形制非法应退出 3，实得 $rc" >&2; exit 1; }
+grep -qF '形制须为 sha256:<64hex>' <<<"$err" ||
+  { echo "FAIL pi-image-smoke: digest 形制非法未点名形制（${err}）" >&2; exit 1; }
+[ ! -e "$BAD2" ] || { echo "FAIL pi-image-smoke: digest 形制非法仍产生输出目录" >&2; exit 1; }
 # 负例：符号链接父目录绕行写进源码区须拒（S49-433）。
 ln -s "$ROOT/rock3-tools/deploy" "$DIR/sneak"
 set +e
