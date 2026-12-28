@@ -15,7 +15,10 @@ SKIP；共享核接线若回退（断开 rr-cloud-proto / rr-dialog-mech / rr-di
 4. dialog/mech.rs 投影 rr_dialog_mech::Rr3TurnRecord、dialog/local_plan.rs 使用 Rr3ErrorCode；
 5. dialog/ports_llm.rs、autonomy.rs 引用 RR3_CONTRACT_*（契约常量单源，不抄字面量）；
 6. 旧重复符号/契约字面量名零命中（HTTP_TIMEOUT_MS / ASR_RETRY_DELAY_MS /
-   RETRY_DELAY_MS / MAX_REPLY / RR3_LLM_MAX_TOKENS）。
+   RETRY_DELAY_MS / MAX_REPLY / RR3_LLM_MAX_TOKENS）；
+7. L0 半双工与显式停播门（R1-d）：mic.rs 播放期 VAD 门控（tts_gate +
+   voice.batch）、playout/thread.rs 置/清 tts_gate、dialog/speak.rs 本地取消
+   标志与 50ms 收敛、httpd.rs 登记 `/api/board/stop` 显式停播口。
 
 用法：
     esp_contract.py [--root .]        # 仓模式：全过退出 0，否则点名退出 1
@@ -43,6 +46,12 @@ PORT_FILES = (
     ("src/dialog/ports.rs", ("rr_dialog_runner", "Rr3TurnPorts")),
 )
 CONST_FILES = ("src/dialog/ports_llm.rs", "src/autonomy.rs")
+L0_FILES = (
+    ("src/mic.rs", ("tts_gate", "voice.batch")),
+    ("src/playout/thread.rs", ("tts_gate",)),
+    ("src/dialog/speak.rs", ("rr3_stop_flag", "rr3_wait_fail", "RR3_STOP_CONVERGE_MS")),
+    ("src/httpd.rs", ("/api/board/stop",)),
+)
 OLD_PAT = re.compile(
     r"\b(?:HTTP_TIMEOUT_MS|ASR_RETRY_DELAY_MS|RETRY_DELAY_MS|MAX_REPLY|RR3_LLM_MAX_TOKENS)\b"
 )
@@ -84,6 +93,8 @@ def check_crate(crate: pathlib.Path) -> list[str]:
         rows += _need(crate, rel, tokens, "机制核接入缺席")
     for rel in CONST_FILES:
         rows += _need(crate, rel, ("RR3_CONTRACT_",), "契约常量单源缺席")
+    for rel, tokens in L0_FILES:
+        rows += _need(crate, rel, tokens, "L0 半双工/显式停播门缺席")
     return rows + _old_syms(crate)
 
 
@@ -98,6 +109,8 @@ def _fixture(base: pathlib.Path) -> pathlib.Path:
         files[rel] = files.get(rel, "") + "".join(f"// {tok}\n" for tok in tokens)
     for rel in CONST_FILES:
         files[rel] = files.get(rel, "") + "RR3_CONTRACT_HEARTBEAT_MS\n"
+    for rel, tokens in L0_FILES:
+        files[rel] = files.get(rel, "") + "".join(f"// {tok}\n" for tok in tokens)
     files["src/dialog.rs"] = "use rr_dialog_mech::Rr3TurnEvent;\nRR3_CONTRACT_HEARTBEAT_MS\n"
     for rel, body in files.items():
         path = crate / rel
@@ -115,6 +128,7 @@ def _cases():
         ("机制核断开", MECH_FILES[0][0], "fn x() {}\n", "机制核接入缺席"),
         ("契约字面量回潮", CONST_FILES[0], "fn x() {}\n", "契约常量单源缺席"),
         ("旧重复符号回潮", POLICY_FILES[0], "const HTTP_TIMEOUT_MS: u32 = 8_000;\n", "旧重复符号回潮"),
+        ("L0 半双工门回退", L0_FILES[0][0], "fn x() {}\n", "L0 半双工/显式停播门缺席"),
     )
 
 
