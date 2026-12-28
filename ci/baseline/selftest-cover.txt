@@ -20,3 +20,4 @@ ci/platform/buildroot-image-check-init.sh | 镜像检查初始化段，由 build
 rock3-tools/deploy/verify-board-config.selftest.sh | 部署面配置校验的自检夹具，由 verify-board-config.sh 调用
 ci/audit/gate_entry.py | 自检分发骨架（audit_cli/audit_entry），由 read_face / stub_scan 等调用方的自检间接执行
 ci/audit/soc_ledger.py | 自检由 workflows_audit --self-test 的 _soc_bads/_s32_cases 覆盖（本入口 --self-test 转发同一自检入口）
+ci/audit/dialog_core_gate.py | 由 ci/platform/dialog-core-gate.sh（check.sh ⑬m）按名调用 --self-test；反证注入见 _selftest

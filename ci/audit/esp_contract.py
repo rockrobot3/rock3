@@ -12,7 +12,7 @@ SKIP；共享核接线若回退（断开 rr-cloud-proto / rr-dialog-mech / rr-di
    （rr3_cloud_lease）且不得回退调用 rr3_cloud_call（单次请求 + 运行器单轨）；
 3. dialog/turn.rs、dialog/ports.rs 实现 Rr3TurnPorts 并驱动 rr3_run_turn
    （ESP 云端编排由运行器单轨决策）；
-4. dialog/mech.rs、dialog/local_plan.rs 消费 rr_dialog_mech 的 Rr3TurnEvent；
+4. dialog/mech.rs 投影 rr_dialog_mech::Rr3TurnRecord、dialog/local_plan.rs 使用 Rr3ErrorCode；
 5. dialog/ports_llm.rs、autonomy.rs 引用 RR3_CONTRACT_*（契约常量单源，不抄字面量）；
 6. 旧重复符号/契约字面量名零命中（HTTP_TIMEOUT_MS / ASR_RETRY_DELAY_MS /
    RETRY_DELAY_MS / MAX_REPLY / RR3_LLM_MAX_TOKENS）。
@@ -35,8 +35,8 @@ POLICY_FILES = (
     "src/cloud/http/stream.rs",
 )
 MECH_FILES = (
-    "src/dialog/mech.rs",
-    "src/dialog/local_plan.rs",
+    ("src/dialog/mech.rs", ("rr_dialog_mech", "Rr3TurnRecord")),
+    ("src/dialog/local_plan.rs", ("rr_dialog_mech", "Rr3ErrorCode")),
 )
 PORT_FILES = (
     ("src/dialog/turn.rs", ("rr_dialog_runner", "rr3_run_turn")),
@@ -80,8 +80,8 @@ def check_crate(crate: pathlib.Path) -> list[str]:
         rows += _forbid(crate, rel, "rr3_cloud_call(", "云重试双轨回潮")
     for rel, tokens in PORT_FILES:
         rows += _need(crate, rel, tokens, "运行器单轨缺席")
-    for rel in MECH_FILES:
-        rows += _need(crate, rel, ("rr_dialog_mech", "Rr3TurnEvent"), "机制核接入缺席")
+    for rel, tokens in MECH_FILES:
+        rows += _need(crate, rel, tokens, "机制核接入缺席")
     for rel in CONST_FILES:
         rows += _need(crate, rel, ("RR3_CONTRACT_",), "契约常量单源缺席")
     return rows + _old_syms(crate)
@@ -94,8 +94,8 @@ def _fixture(base: pathlib.Path) -> pathlib.Path:
         files[rel] = files.get(rel, "") + "let _ = rr3_cloud_lease();\n"
     for rel, tokens in PORT_FILES:
         files[rel] = files.get(rel, "") + "".join(f"// {tok}\n" for tok in tokens)
-    for rel in MECH_FILES:
-        files[rel] = files.get(rel, "") + "use rr_dialog_mech::Rr3TurnEvent;\n"
+    for rel, tokens in MECH_FILES:
+        files[rel] = files.get(rel, "") + "".join(f"// {tok}\n" for tok in tokens)
     for rel in CONST_FILES:
         files[rel] = files.get(rel, "") + "RR3_CONTRACT_HEARTBEAT_MS\n"
     files["src/dialog.rs"] = "use rr_dialog_mech::Rr3TurnEvent;\nRR3_CONTRACT_HEARTBEAT_MS\n"
@@ -112,7 +112,7 @@ def _cases():
         ("租约心跳回退", POLICY_FILES[0], "fn x() {}\n", "租约心跳缺席"),
         ("云重试双轨回潮", POLICY_FILES[1], "rr3_cloud_call(1);\n", "云重试双轨回潮"),
         ("运行器单轨断开", PORT_FILES[0][0], "fn x() {}\n", "运行器单轨缺席"),
-        ("机制核断开", MECH_FILES[0], "fn x() {}\n", "机制核接入缺席"),
+        ("机制核断开", MECH_FILES[0][0], "fn x() {}\n", "机制核接入缺席"),
         ("契约字面量回潮", CONST_FILES[0], "fn x() {}\n", "契约常量单源缺席"),
         ("旧重复符号回潮", POLICY_FILES[0], "const HTTP_TIMEOUT_MS: u32 = 8_000;\n", "旧重复符号回潮"),
     )
