@@ -6,7 +6,9 @@
 1. 镜像清单 7 目标 × 9 命令（probe/flash/verify-boot/backup/recover/provision/
    provision-image/ota-push/install）每格显式 status+非空 reason；
    status 只认 supported|na（deferred 不得出现在代码路径）；
-   maturity 只认 reference|host-tested|board-tested（k1/k3 未到板须 reference）。
+   maturity 只认 reference|host-tested|board-tested（k1/k3 未到板须 reference）；
+   board-tested 必须同时带非空 board_evidence（证据册文件名，主入口核文件存在），
+   未测目标不得写 board-tested。
 2. 适配器声明表 `RR3_ADAPTER_SUPPORT` 与清单矩阵逐格对账：supported ⇔ 适配器声明；
    na ⇔ 适配器不得声明；每个目标按族/芯片映射到唯一适配器。
 3. 真跑 `rr3-flash targets --json` 对账：7 目标 × 9 格无空值、与清单一致。
@@ -77,6 +79,10 @@ def _check_target(t, adapter, errs):
         errs.append(f"{tid}: maturity 非法/缺失: {mat!r}")
     if tid in ("k1", "k3") and mat != "reference":
         errs.append(f"{tid}: 未到板 maturity 须 reference，实际 {mat!r}")
+    if mat == "board-tested":
+        ev = t.get("board_evidence")
+        if not isinstance(ev, str) or not ev.strip():
+            errs.append(f"{tid}: board-tested 缺 board_evidence 真板回执")
     cmds = t.get("commands")
     if not isinstance(cmds, dict):
         errs.append(f"{tid}: 缺 [target.commands] 矩阵")
@@ -140,6 +146,21 @@ def check_targets_json(out, manifest_text):
     return errs
 
 
+def check_evidence(root, manifest_text):
+    errs = []
+    doc = tomllib.loads(manifest_text)
+    base = root / "rock3-docs/docs-closed/evidence/实测"
+    for t in doc.get("target", []):
+        if t.get("maturity") != "board-tested":
+            continue
+        ev = t.get("board_evidence")
+        if not isinstance(ev, str) or not ev.strip():
+            continue
+        if not (base / f"{ev}.md").is_file():
+            errs.append(f"{t.get('id', '?')}: board_evidence 证据页不存在: {ev}.md")
+    return errs
+
+
 def run_cli(root):
     env = dict(os.environ)
     cmd = [
@@ -193,6 +214,13 @@ def self_test(manifest_text, adapter_text):
             ok = False
         else:
             print(f"PASS 自检：{name}")
+    bad_mat = manifest_text.replace('maturity = "host-tested"', 'maturity = "board-tested"', 1)
+    errs, _ = check(bad_mat, adapter_text)
+    if not errs:
+        print("FAIL 自检：board-tested 无回执未判红")
+        ok = False
+    else:
+        print("PASS 自检：board-tested 无回执即红")
     # 删 EspS3 声明里的 ota-push（第 1 处在 RR3_MATRIX_CMDS 常量，第 2 处即 EspS3）
     bad_adapter = adapter_text.replace('"ota-push",', "", 2)
     errs, _ = check(manifest_text, bad_adapter)
@@ -229,6 +257,9 @@ def main(argv):
     if jerrs:
         for e in jerrs:
             print(f"FAIL 烧录覆盖矩阵: {e}")
+        return 1
+    for e in check_evidence(root, manifest_text):
+        print(f"FAIL 烧录覆盖矩阵: {e}")
         return 1
     print("PASS  烧录覆盖矩阵：7 目标 × 9 命令显式无空值，适配器声明与清单逐格一致，targets --json 对账通过")
     return 0
