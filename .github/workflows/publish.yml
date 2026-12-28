@@ -233,11 +233,13 @@ jobs:
           CARGO_TARGET_DIR: /tmp/rr3-build
         run: |
           set -euo pipefail
+          out="$RUNNER_TEMP/rr3-riscv-out"
+          mkdir -p "$out"
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-riscv64.tar.gz"
-          bash rock3-tools/deploy/pack-bundle.sh riscv64gc-unknown-linux-gnu "$asset"
-          bash ci/platform/bundle-contract.sh "$asset" riscv64gc-unknown-linux-gnu 'RISC-V'
-          sha256sum "$asset" > riscv-distro-sha256.txt
-          cat riscv-distro-sha256.txt
+          bash rock3-tools/deploy/pack-bundle.sh riscv64gc-unknown-linux-gnu "$out/$asset"
+          bash ci/platform/bundle-contract.sh "$out/$asset" riscv64gc-unknown-linux-gnu 'RISC-V'
+          (cd "$out" && sha256sum "$asset" > riscv-distro-sha256.txt)
+          cat "$out/riscv-distro-sha256.txt"
       - name: 生成并签名统一镜像清单（K1 / K3 riscv64 distro bundle）
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
         env:
@@ -253,25 +255,26 @@ jobs:
           CARGO_TARGET_DIR="$RUNNER_TEMP/rr3-flash-target" cargo build --locked --release \
             --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
           FLASH_BIN="$RUNNER_TEMP/rr3-flash-target/release/rr3-flash"
+          out="$RUNNER_TEMP/rr3-riscv-out"
           asset="rockrobot3-distro-${VERSION}-riscv64.tar.gz"
           for tgt in k1 k3; do
             python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
-              --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
+              --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out "$out" \
               --artifact "bundle:distro-bundle:${asset}" --feature distro \
               --verify-bin "$FLASH_BIN"
           done
-          sha256sum "$asset" image-manifest-k1.toml image-manifest-k3.toml > riscv-distro-sha256.txt
-          cat riscv-distro-sha256.txt
+          (cd "$out" && sha256sum "$asset" image-manifest-k1.toml image-manifest-k3.toml > riscv-distro-sha256.txt)
+          cat "$out/riscv-distro-sha256.txt"
       - name: 上传 release 资产（riscv64 distro bundle + K1/K3 统一清单 + sha256）
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           tag_name: ${{ github.ref_name }}
           files: |
-            rockrobot3-distro-${{ steps.meta.outputs.version }}-riscv64.tar.gz
-            image-manifest-k1.toml
-            image-manifest-k3.toml
-            riscv-distro-sha256.txt
+            ${{ runner.temp }}/rr3-riscv-out/rockrobot3-distro-${{ steps.meta.outputs.version }}-riscv64.tar.gz
+            ${{ runner.temp }}/rr3-riscv-out/image-manifest-k1.toml
+            ${{ runner.temp }}/rr3-riscv-out/image-manifest-k3.toml
+            ${{ runner.temp }}/rr3-riscv-out/riscv-distro-sha256.txt
           fail_on_unmatched_files: true
       - uses: oras-project/setup-oras@7aaaa39a92a58d993bf61fb110ec1fe52ce4b965 # v2
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
@@ -289,10 +292,11 @@ jobs:
             exit 1
           fi
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-riscv64.tar.gz"
+          odir="$RUNNER_TEMP/rr3-riscv-out"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.distro-bundle.v1.tar+gzip \
-            "$asset:application/gzip" image-manifest-k1.toml:application/toml \
-            image-manifest-k3.toml:application/toml riscv-distro-sha256.txt:text/plain
+            "$odir/$asset:application/gzip" "$odir/image-manifest-k1.toml:application/toml" \
+            "$odir/image-manifest-k3.toml:application/toml" "$odir/riscv-distro-sha256.txt:text/plain"
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（$asset + K1/K3 清单 + riscv-distro-sha256.txt）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -520,8 +524,10 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           # 发布集装配与三道判据（ELF 齐 / 分区表按芯片校验 / bootloader magic e9）
           # 在 rock3-tools/deploy/fw-set.sh（2026-11-27 批135 从本步收出，名称与 sha
-          # 清单是发布合同的一部分）。
-          bash rock3-tools/deploy/fw-set.sh --from "$classic" "$s3" "$boot_classic" "$boot_s3"
+          # 清单是发布合同的一部分）。产物写 $RUNNER_TEMP，禁落源码区。
+          out="$RUNNER_TEMP/rr3-fw"
+          mkdir -p "$out"
+          bash rock3-tools/deploy/fw-set.sh --from "$classic" "$s3" "$boot_classic" "$boot_s3" --out "$out"
       - name: 安装 espflash 4.6.0（整片镜像装配，预编译件 + sha256）
         run: |
           set -euo pipefail
@@ -539,14 +545,15 @@ jobs:
       - name: 装配整片烧录镜像（classic safe / S3 full）
         run: |
           set -euo pipefail
-          bash rock3-tools/deploy/image-esp32.sh --elf rr3-periph-base-esp32-safe-dev.elf \
-            --chip esp32 --flash-size 4mb --out rr3-esp32-safe-merged.bin \
-            --bootloader rr3-bootloader-esp32-dev.bin --partitions rr3-partitions-classic.csv
-          bash rock3-tools/deploy/image-esp32.sh --elf rr3-periph-base-esp32s3-full-dev.elf \
-            --chip esp32s3 --flash-size 16mb --out rr3-esp32s3-full-merged.bin \
-            --bootloader rr3-bootloader-esp32s3-dev.bin --partitions rr3-partitions-s3.csv
-          sha256sum rr3-esp32-safe-merged.bin rr3-esp32s3-full-merged.bin \
-            | tee -a firmware-sha256.txt
+          out="$RUNNER_TEMP/rr3-fw"
+          bash rock3-tools/deploy/image-esp32.sh --elf "$out/rr3-periph-base-esp32-safe-dev.elf" \
+            --chip esp32 --flash-size 4mb --out "$out/rr3-esp32-safe-merged.bin" \
+            --bootloader "$out/rr3-bootloader-esp32-dev.bin" --partitions "$out/rr3-partitions-classic.csv"
+          bash rock3-tools/deploy/image-esp32.sh --elf "$out/rr3-periph-base-esp32s3-full-dev.elf" \
+            --chip esp32s3 --flash-size 16mb --out "$out/rr3-esp32s3-full-merged.bin" \
+            --bootloader "$out/rr3-bootloader-esp32s3-dev.bin" --partitions "$out/rr3-partitions-s3.csv"
+          (cd "$out" && sha256sum rr3-esp32-safe-merged.bin rr3-esp32s3-full-merged.bin \
+            | tee -a firmware-sha256.txt)
       - name: 生成并签名统一镜像清单（ESP32 classic / S3）
         env:
           KEY_HEX: ${{ secrets.RR3_OTA_SIGNING_KEY }}
@@ -561,42 +568,43 @@ jobs:
             --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
           FLASH_BIN="$RUNNER_TEMP/rr3-flash-target/release/rr3-flash"
           VER="${GITHUB_REF_NAME#v}"
+          out="$RUNNER_TEMP/rr3-fw"
           # 启动/失败面标记真值在 rock3-contracts/deploy/image-manifest.toml（[[target]]），
           # rr3-codegen 生成 image-manifest-defaults_gen.toml 供清单缺省消费，这里不再手抄词形；
           # READY 行因命令面独占 UART2 拓扑不可达，不列入硬标记（见 boot-verify.sh）。
           python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-classic \
-            --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-            --partition-table rr3-partitions-classic.csv \
+            --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out "$out" \
+            --partition-table "$out/rr3-partitions-classic.csv" \
             --artifact "merged:merged:rr3-esp32-safe-merged.bin:0" \
             --artifact "elf:flash-bin:rr3-periph-base-esp32-safe-dev.elf:0x10000" \
             --artifact "bootloader:bootloader:rr3-bootloader-esp32-dev.bin:0x1000" \
             --feature dialog --verify-bin "$FLASH_BIN"
           python3 rock3-tools/deploy/image-manifest-gen.py --target esp32-s3 \
-            --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
-            --partition-table rr3-partitions-s3.csv \
+            --version "$VER" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out "$out" \
+            --partition-table "$out/rr3-partitions-s3.csv" \
             --artifact "merged:merged:rr3-esp32s3-full-merged.bin:0" \
             --artifact "elf:flash-bin:rr3-periph-base-esp32s3-full-dev.elf:0x10000" \
             --artifact "bootloader:bootloader:rr3-bootloader-esp32s3-dev.bin:0" \
             --feature dialog --verify-bin "$FLASH_BIN"
-          sha256sum image-manifest-esp32-classic.toml image-manifest-esp32-s3.toml \
-            | tee -a firmware-sha256.txt
+          (cd "$out" && sha256sum image-manifest-esp32-classic.toml image-manifest-esp32-s3.toml \
+            | tee -a firmware-sha256.txt)
       - name: 上传 release 资产（双芯片 + 同版 bootloader + 分区表 + 统一清单 + 烧录说明）
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           tag_name: ${{ github.ref_name }}
           files: |
-            rr3-periph-base-esp32-safe-dev.elf
-            rr3-periph-base-esp32s3-full-dev.elf
-            rr3-esp32-safe-merged.bin
-            rr3-esp32s3-full-merged.bin
-            rr3-bootloader-esp32-dev.bin
-            rr3-bootloader-esp32s3-dev.bin
-            rr3-partitions-classic.csv
-            rr3-partitions-s3.csv
-            image-manifest-esp32-classic.toml
-            image-manifest-esp32-s3.toml
-            FLASHING.md
-            firmware-sha256.txt
+            ${{ runner.temp }}/rr3-fw/rr3-periph-base-esp32-safe-dev.elf
+            ${{ runner.temp }}/rr3-fw/rr3-periph-base-esp32s3-full-dev.elf
+            ${{ runner.temp }}/rr3-fw/rr3-esp32-safe-merged.bin
+            ${{ runner.temp }}/rr3-fw/rr3-esp32s3-full-merged.bin
+            ${{ runner.temp }}/rr3-fw/rr3-bootloader-esp32-dev.bin
+            ${{ runner.temp }}/rr3-fw/rr3-bootloader-esp32s3-dev.bin
+            ${{ runner.temp }}/rr3-fw/rr3-partitions-classic.csv
+            ${{ runner.temp }}/rr3-fw/rr3-partitions-s3.csv
+            ${{ runner.temp }}/rr3-fw/image-manifest-esp32-classic.toml
+            ${{ runner.temp }}/rr3-fw/image-manifest-esp32-s3.toml
+            ${{ runner.temp }}/rr3-fw/FLASHING.md
+            ${{ runner.temp }}/rr3-fw/firmware-sha256.txt
           fail_on_unmatched_files: true
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -616,20 +624,21 @@ jobs:
             echo "::error title=fw-immutable::读 $ref 失败且非 404：${out:0:400}"
             exit 1
           fi
+          out="$RUNNER_TEMP/rr3-fw"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.firmware.v1+json \
-            rr3-periph-base-esp32-safe-dev.elf:application/octet-stream \
-            rr3-periph-base-esp32s3-full-dev.elf:application/octet-stream \
-            rr3-esp32-safe-merged.bin:application/octet-stream \
-            rr3-esp32s3-full-merged.bin:application/octet-stream \
-            rr3-bootloader-esp32-dev.bin:application/octet-stream \
-            rr3-bootloader-esp32s3-dev.bin:application/octet-stream \
-            rr3-partitions-classic.csv:text/csv \
-            rr3-partitions-s3.csv:text/csv \
-            image-manifest-esp32-classic.toml:application/toml \
-            image-manifest-esp32-s3.toml:application/toml \
-            FLASHING.md:text/markdown \
-            firmware-sha256.txt:text/plain
+            "$out/rr3-periph-base-esp32-safe-dev.elf:application/octet-stream" \
+            "$out/rr3-periph-base-esp32s3-full-dev.elf:application/octet-stream" \
+            "$out/rr3-esp32-safe-merged.bin:application/octet-stream" \
+            "$out/rr3-esp32s3-full-merged.bin:application/octet-stream" \
+            "$out/rr3-bootloader-esp32-dev.bin:application/octet-stream" \
+            "$out/rr3-bootloader-esp32s3-dev.bin:application/octet-stream" \
+            "$out/rr3-partitions-classic.csv:text/csv" \
+            "$out/rr3-partitions-s3.csv:text/csv" \
+            "$out/image-manifest-esp32-classic.toml:application/toml" \
+            "$out/image-manifest-esp32-s3.toml:application/toml" \
+            "$out/FLASHING.md:text/markdown" \
+            "$out/firmware-sha256.txt:text/plain"
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（双 ELF + 双整片镜像 + 双 bootloader + 双芯片分区表 + 烧录说明 + sha256）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -718,12 +727,14 @@ jobs:
       - name: 出包 + A10 契约断言（判据与 platforms 腿同源）
         run: |
           set -euo pipefail
+          out="$RUNNER_TEMP/rr3-distro-out"
+          mkdir -p "$out"
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz"
-          bash rock3-tools/deploy/pack-bundle.sh aarch64-unknown-linux-musl "$asset"
-          bash ci/platform/bundle-contract.sh "$asset" \
+          bash rock3-tools/deploy/pack-bundle.sh aarch64-unknown-linux-musl "$out/$asset"
+          bash ci/platform/bundle-contract.sh "$out/$asset" \
             aarch64-unknown-linux-musl 'ARM aarch64'
-          sha256sum "$asset" > distro-sha256.txt
-          cat distro-sha256.txt
+          (cd "$out" && sha256sum "$asset" > distro-sha256.txt)
+          cat "$out/distro-sha256.txt"
       - name: 生成并签名统一镜像清单（RK3566 + Pi 4B + host-distro distro bundle）
         env:
           KEY_HEX: ${{ secrets.RR3_OTA_SIGNING_KEY }}
@@ -738,26 +749,27 @@ jobs:
           CARGO_TARGET_DIR="$RUNNER_TEMP/rr3-flash-target" cargo build --locked --release \
             --manifest-path rock3-tools/cli/rr3-flash/Cargo.toml
           FLASH_BIN="$RUNNER_TEMP/rr3-flash-target/release/rr3-flash"
+          out="$RUNNER_TEMP/rr3-distro-out"
           asset="rockrobot3-distro-${VERSION}-aarch64.tar.gz"
           for tgt in rk3566 pi4b host-distro; do
             python3 rock3-tools/deploy/image-manifest-gen.py --target "$tgt" \
-              --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out . \
+              --version "$VERSION" --commit "$GITHUB_SHA" --key-file "$RUNNER_TEMP/rr3-manifest.key" --out "$out" \
               --artifact "bundle:distro-bundle:${asset}" --feature distro \
               --verify-bin "$FLASH_BIN"
           done
-          sha256sum "$asset" image-manifest-rk3566.toml image-manifest-pi4b.toml \
-            image-manifest-host-distro.toml > distro-sha256.txt
-          cat distro-sha256.txt
+          (cd "$out" && sha256sum "$asset" image-manifest-rk3566.toml image-manifest-pi4b.toml \
+            image-manifest-host-distro.toml > distro-sha256.txt)
+          cat "$out/distro-sha256.txt"
       - name: 上传 release 资产（distro bundle + 统一清单 + sha256）
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           tag_name: ${{ github.ref_name }}
           files: |
-            rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz
-            image-manifest-rk3566.toml
-            image-manifest-pi4b.toml
-            image-manifest-host-distro.toml
-            distro-sha256.txt
+            ${{ runner.temp }}/rr3-distro-out/rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz
+            ${{ runner.temp }}/rr3-distro-out/image-manifest-rk3566.toml
+            ${{ runner.temp }}/rr3-distro-out/image-manifest-pi4b.toml
+            ${{ runner.temp }}/rr3-distro-out/image-manifest-host-distro.toml
+            ${{ runner.temp }}/rr3-distro-out/distro-sha256.txt
           fail_on_unmatched_files: true
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -778,11 +790,12 @@ jobs:
             exit 1
           fi
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz"
+          odir="$RUNNER_TEMP/rr3-distro-out"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.distro-bundle.v1.tar+gzip \
-            "$asset:application/gzip" image-manifest-rk3566.toml:application/toml \
-            image-manifest-pi4b.toml:application/toml \
-            image-manifest-host-distro.toml:application/toml distro-sha256.txt:text/plain
+            "$odir/$asset:application/gzip" "$odir/image-manifest-rk3566.toml:application/toml" \
+            "$odir/image-manifest-pi4b.toml:application/toml" \
+            "$odir/image-manifest-host-distro.toml:application/toml" "$odir/distro-sha256.txt:text/plain"
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（$asset + distro-sha256.txt）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
