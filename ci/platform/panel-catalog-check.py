@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""面板能力清单门（S36-1 / P-03 schema v3）：以 capability/panel-catalog.toml 为
+"""面板能力清单门（S36-1 / P-03 schema v4）：以 capability/panel-catalog.toml 为
 单一真源，校验条目形状/枚举/唯一性/v3 能力字段与写/动作闭环声明，并与 host
 RR3_PANEL_ROUTES、板侧 RR3_BOARD_ROUTES 逐条等集合、applies 逐字一致；自带正例
 + 16 负例自检。
-
 用法：
   python3 ci/platform/panel-catalog-check.py
   python3 ci/platform/panel-catalog-check.py --self-test
 退出码：0 = 全过；1 = 任一判据失败。
 """
-
 import argparse
 import pathlib
 import re
 import sys
 import tomllib
-
 from panel_cas_owners import CAS_OWNERS, cas_owner_errors
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "rock3-contracts" / "capability" / "panel-catalog.toml"
 HOST_SRC = (
@@ -33,7 +29,6 @@ HOST_SRC = (
 BOARD_SRC = (
     ROOT / "rock3-tools" / "firmware" / "esp32-periph-base" / "src" / "httpd.rs"
 )
-
 KEYS = {
     "id",
     "group",
@@ -51,6 +46,12 @@ KEYS = {
     "verify",
     "audit",
     "cas",
+    "audience",
+    "title",
+    "page",
+    "desc",
+    "impact",
+    "order",
 }
 GROUPS = {"sys", "auth", "cfg", "mod", "act", "board"}
 CARRIERS = {"host", "board"}
@@ -61,14 +62,12 @@ WIDGETS = {"status", "table", "form", "action", "log", "console", "catalog"}
 DANGERS = {"low", "medium", "high"}
 CONFIRMS = {"none", "required"}
 CASES = {"none", "required"}
+AUDIENCES = {"operator", "dev", "both"}
+PAGES = {"overview", "dialog", "model", "network", "maintenance", "debug"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
-
-
 def die(msg):
     print(f"::error title=panel-catalog::{msg}", file=sys.stderr)
     raise SystemExit(1)
-
-
 def section(text, marker):
     start = text.find(marker)
     if start < 0:
@@ -77,24 +76,18 @@ def section(text, marker):
     if end < 0:
         die(f"路由申报区段未闭合 {marker}")
     return text[start:end]
-
-
 def host_routes(text):
     pat = re.compile(
         r'\(\s*"(GET|POST)",\s*"(/[^"]*)",\s*&\[.*?\],\s*"([^"]*)"\s*,?\s*\)',
         re.S,
     )
     return pat.findall(section(text, "pub const RR3_PANEL_ROUTES"))
-
-
 def board_routes(text):
     pat = re.compile(
         r'\(\s*"(GET|POST)",\s*"(/[^"]*)",\s*&\[.*?\],\s*"([^"]*)",\s*[^)]*\)',
         re.S,
     )
     return pat.findall(section(text, "RR3_BOARD_ROUTES"))
-
-
 def cover_errors(e, i):
     covers = e["covers"]
     if not isinstance(covers, list) or not covers:
@@ -104,8 +97,25 @@ def cover_errors(e, i):
     if len(set(covers)) != len(covers):
         return [f"条目 #{i} covers 重复: {covers!r}"]
     return []
-
-
+def text_errors(e, i):
+    errs = []
+    for key in ("title", "desc", "impact"):
+        if not e[key].strip():
+            errs.append(f"条目 #{i} {key} 不得为空")
+    if not isinstance(e["order"], int) or isinstance(e["order"], bool) or e["order"] < 1:
+        errs.append(f"条目 #{i} order 须为正整数: {e['order']!r}")
+    if not e["desc"].strip() or e["desc"] == e["label"]:
+        errs.append(f"条目 #{i} desc 须提供独立说明文案")
+    return errs
+def name_errors(e, i):
+    errs = []
+    if not NAME_RE.match(e["schema"]):
+        errs.append(f"条目 #{i} schema 非法: {e['schema']!r}")
+    if e["verify"] and not e["verify"].startswith("/"):
+        errs.append(f"条目 #{i} verify 须为空或面板路径: {e['verify']!r}")
+    if e["audit"] and not NAME_RE.match(e["audit"]):
+        errs.append(f"条目 #{i} audit 非法: {e['audit']!r}")
+    return errs
 def enum_errors(e, i):
     errs = []
     if not e["id"] or not e["label"] or not e["path"].startswith("/"):
@@ -120,51 +130,37 @@ def enum_errors(e, i):
         ("danger", DANGERS),
         ("confirm", CONFIRMS),
         ("cas", CASES),
+        ("audience", AUDIENCES),
+        ("page", PAGES),
     )
     for key, allowed in checks:
         if e[key] not in allowed:
             errs.append(f"条目 #{i} {key} 非法: {e[key]}")
-    if not NAME_RE.match(e["schema"]):
-        errs.append(f"条目 #{i} schema 非法: {e['schema']!r}")
-    if e["verify"] and not e["verify"].startswith("/"):
-        errs.append(f"条目 #{i} verify 须为空或面板路径: {e['verify']!r}")
-    if e["audit"] and not NAME_RE.match(e["audit"]):
-        errs.append(f"条目 #{i} audit 非法: {e['audit']!r}")
-    return errs
-
-
+    return errs + text_errors(e, i) + name_errors(e, i)
 def confirm_errors(e, i, write):
     if write and e["confirm"] != "required":
         return [f"条目 #{i} 写/动作未声明 confirm=required: {e['id']}"]
     if not write and e["confirm"] != "none":
         return [f"条目 #{i} 非写/动作不得要求确认: {e['id']}"]
     return []
-
-
 def cas_errors(e, i, write):
     if write and e["cas"] not in CASES:
         return [f"条目 #{i} 写/动作 cas 非法: {e['id']}"]
     if not write and e["cas"] != "none":
         return [f"条目 #{i} 非写/动作不得要求 CAS: {e['id']}"]
     return []
-
-
 def verify_errors(e, i, write):
     if write and not e["verify"]:
         return [f"条目 #{i} 写/动作缺 verify 回读路径: {e['id']}"]
     if not write and e["verify"]:
         return [f"条目 #{i} 非写/动作不得声明 verify: {e['id']}"]
     return []
-
-
 def audit_errors(e, i, need):
     if need and not e["audit"]:
         return [f"条目 #{i} 写/动作/登录缺 audit 审计事件: {e['id']}"]
     if not need and e["audit"]:
         return [f"条目 #{i} 非写/动作不得声明 audit: {e['id']}"]
     return []
-
-
 def closed_errors(e, i):
     write = e["kind"] in {"write", "action"}
     need_audit = write or (e["kind"] == "auth" and e["method"] == "POST")
@@ -177,8 +173,6 @@ def closed_errors(e, i):
     if e["danger"] == "high" and not write:
         errs.append(f"条目 #{i} 非写/动作不得标 high 危险级: {e['id']}")
     return errs
-
-
 def row_errors(e, i, seen_ids, seen_paths):
     if not isinstance(e, dict):
         return [f"条目 #{i} 非表"]
@@ -186,7 +180,7 @@ def row_errors(e, i, seen_ids, seen_paths):
         miss = sorted(KEYS - set(e))
         extra = sorted(set(e) - KEYS)
         return [f"条目 #{i} 键集漂移（缺={miss} 多={extra}）"]
-    str_keys = KEYS - {"covers"}
+    str_keys = KEYS - {"covers", "order"}
     if not all(isinstance(e[k], str) for k in str_keys):
         return [f"条目 #{i} 存在非字符串字段"]
     errs = cover_errors(e, i)
@@ -201,8 +195,6 @@ def row_errors(e, i, seen_ids, seen_paths):
         errs.append(f"(carrier,method,path) 重复: {key}")
     seen_paths.add(key)
     return errs
-
-
 def ref_errors(entries):
     errs = []
     gets = {
@@ -227,21 +219,28 @@ def ref_errors(entries):
         else:
             audits[a] = i
     return errs
-
-
+def order_errors(entries):
+    errs, seen = [], {}
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict):
+            continue
+        key = (e.get("carrier"), e.get("page"))
+        order = e.get("order")
+        if key in seen and seen[key] == order:
+            errs.append(f"条目 #{i} 页内 order 重复: {key} order={order}")
+        seen[key] = order
+    return errs
 def catalog_maps(entries):
     errs = []
     seen_ids, seen_paths = set(), set()
     for i, e in enumerate(entries):
         errs += row_errors(e, i, seen_ids, seen_paths)
-    errs += ref_errors(entries)
+    errs += ref_errors(entries) + order_errors(entries)
     maps = {"host": {}, "board": {}}
     for e in entries:
         if isinstance(e, dict) and e.get("carrier") in maps and e.get("method") in METHODS:
             maps[e["carrier"]][(e["method"], e.get("path", ""))] = e.get("applies", "")
     return errs, maps
-
-
 def source_map(rows, carrier, errs):
     out = {}
     for method, path, applies in rows:
@@ -249,8 +248,6 @@ def source_map(rows, carrier, errs):
             errs.append(f"{carrier} 源码路由重复: {method} {path}")
         out[(method, path)] = applies
     return out
-
-
 def cross_errors(carrier, cat, src):
     errs = []
     for key in sorted(set(src) - set(cat)):
@@ -263,15 +260,13 @@ def cross_errors(carrier, cat, src):
                 f"{carrier} {key[0]} {key[1]} applies 漂移: 目录={cat[key]!r} 源码={src[key]!r}"
             )
     return errs
-
-
 def check_texts(cat_text, host_text, board_text):
     try:
         doc = tomllib.loads(cat_text)
     except Exception as exc:  # noqa: BLE001 —— 解析失败即判红
         return [f"清单 TOML 解析失败: {exc}"]
-    if doc.get("schema_version") != 3:
-        return [f"schema_version 必须为 3，收到 {doc.get('schema_version')!r}"]
+    if doc.get("schema_version") != 4:
+        return [f"schema_version 必须为 4，收到 {doc.get('schema_version')!r}"]
     entries = doc.get("entries")
     if not isinstance(entries, list) or not entries:
         return ["entries 必须是非空数组"]
@@ -281,8 +276,6 @@ def check_texts(cat_text, host_text, board_text):
     errs += cross_errors("host", maps["host"], src_host)
     errs += cross_errors("board", maps["board"], src_board)
     return errs
-
-
 def self_test():
     host = (
         'pub const RR3_PANEL_ROUTES: &[(&str, &str, &[&str], &str)] = &[\n'
@@ -297,8 +290,14 @@ def self_test():
         '    ("GET", "/", &[], "", h),\n'
         "];\n"
     )
-    good = (
-        "schema_version = 3\nentries = [\n"
+    def add_v4(text):
+        n = [0]
+        def one(m):
+            n[0] += 1
+            return m.group(0)[:-3] + f', audience = "both", title = "标题", page = "overview", desc = "独立说明{n[0]}", impact = "只读", order = {n[0]} }},'
+        return re.sub(r'\{ id = ".*?" \},', one, text)
+    good = add_v4(
+        "schema_version = 4\nentries = [\n"
         '{ id = "host.sys.index", group = "sys", label = "首页", carrier = "host", method = "GET", path = "/", kind = "static", applies = "", covers = ["panel"], schema = "panel.index.v1", widget = "console", danger = "low", confirm = "none", verify = "", audit = "", cas = "none" },\n'
         '{ id = "host.mod.xr", group = "mod", label = "读口", carrier = "host", method = "GET", path = "/api/x", kind = "read", applies = "", covers = ["ops"], schema = "panel.xr.v1", widget = "table", danger = "low", confirm = "none", verify = "", audit = "", cas = "none" },\n'
         '{ id = "host.mod.x", group = "mod", label = "写口", carrier = "host", method = "POST", path = "/api/x", kind = "write", applies = "live", covers = ["ops"], schema = "panel.x.v1", widget = "form", danger = "medium", confirm = "required", verify = "/api/x", audit = "panel.x", cas = "required" },\n'
@@ -327,6 +326,12 @@ def self_test():
         ("schema 非法", good.replace('schema = "panel.x.v1"', 'schema = "Panel X"')),
         ("cas 非法", good.replace('cas = "none"', 'cas = "maybe"', 1)),
         ("非写声明 cas", good.replace('cas = "none"', 'cas = "required"', 1)),
+        ("缺 audience", good.replace(', audience = "both"', "", 1)),
+        ("audience 非法", good.replace('audience = "both"', 'audience = "moon"', 1)),
+        ("page 非法", good.replace('page = "overview"', 'page = "moon"', 1)),
+        ("order 非正", good.replace('order = 1', 'order = 0', 1)),
+        ("desc 与 label 相同", good.replace('desc = "独立说明1"', 'desc = "首页"', 1)),
+        ("页内 order 重复", good.replace('order = 2', 'order = 1', 1)),
     ]
     for label, text in cases:
         if not check_texts(text, host, board):
@@ -338,8 +343,6 @@ def self_test():
         if errs:
             die(f"自检正例被拒: {eid}: {errs}")
     print(f"PASS  panel-catalog 自检（正例 + {len(cases) + 1} 负例）")
-
-
 def main():
     ap = argparse.ArgumentParser(description="面板能力清单门")
     ap.add_argument("--self-test", action="store_true")
@@ -365,9 +368,7 @@ def main():
     host_n = sum(1 for e in doc["entries"] if e["carrier"] == "host")
     board_n = sum(1 for e in doc["entries"] if e["carrier"] == "board")
     print(
-        f"PASS  面板能力清单 schema v3：host {host_n} 条 + board {board_n} 条与路由申报逐条一致"
+        f"PASS  面板能力清单 schema v4（双模字段）：host {host_n} 条 + board {board_n} 条与路由申报逐条一致"
     )
-
-
 if __name__ == "__main__":
     main()

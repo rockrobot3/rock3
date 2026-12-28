@@ -31,6 +31,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 WWW = ROOT / "rock3-modules" / "rr3-interact" / "src" / "adapters" / "panel" / "www"
 SRC_DIR = WWW / "src"
 OUT = WWW / "app.js"
+OUT_CSS = WWW / "app.css"
+CSS_BANNER = (
+    "/* SPDX-License-Identifier: Apache-2.0 */\n"
+    "/* 由 www/src/*.css 确定性拼接生成（改源后运行 ci/platform/panel-frontend-build.py --write） */\n"
+)
 SERVER_RS = WWW.parent / "server.rs"
 INDEX_HTML = WWW / "index.html"
 TOKEN_CONST_RE = re.compile(r'RR3_PANEL_TOKEN_FILE_DEFAULT:\s*&str\s*=\s*"([^"]+)"')
@@ -69,7 +74,15 @@ def build(src_dir):
     return BANNER + "\n\n".join(parts) + "\n"
 
 
-def check(src_dir, out):
+def build_css(src_dir):
+    files = sorted(src_dir.glob("*.css"))
+    if not files:
+        raise SystemExit(f"::error title=panel-frontend::源目录无 .css: {src_dir}")
+    parts = [p.read_text(encoding="utf-8").rstrip("\n") for p in files]
+    return CSS_BANNER + "\n\n".join(parts) + "\n"
+
+
+def check(src_dir, out, out_css):
     built = build(src_dir)
     try:
         actual = out.read_text(encoding="utf-8")
@@ -79,7 +92,36 @@ def check(src_dir, out):
         return [
             "www/app.js 与 www/src/*.js 重生成不一致（改源后运行 panel-frontend-build.py --write）"
         ]
+    built_css = build_css(src_dir)
+    try:
+        actual_css = out_css.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"产物不可读 {out_css}: {exc}"]
+    if actual_css != built_css:
+        return [
+            "www/app.css 与 www/src/*.css 重生成不一致（改源后运行 panel-frontend-build.py --write）"
+        ]
     return []
+
+
+def csp_static_errors(index_html):
+    """CSP 静态面：首页无内联 style/script 与 on* 事件属性，样式/脚本均外链。"""
+    try:
+        html = index_html.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"首页不可读: {exc}"]
+    errs = []
+    if re.search(r"<style[\s>]", html, re.I):
+        errs.append("首页残留内联 <style>（须外链 /app.css）")
+    if re.search(r"\sstyle\s*=", html, re.I):
+        errs.append("首页残留 style= 属性（CSP 禁止内联样式）")
+    if re.search(r"\son[a-z]+\s*=", html, re.I):
+        errs.append("首页残留内联 on* 事件属性（CSP 禁止内联脚本）")
+    if re.search(r"<script(?![^>]*\bsrc\s*=)[^>]*>", html, re.I):
+        errs.append("首页残留内联 <script>（须外链 /app.js）")
+    if 'href="/app.css"' not in html or 'src="/app.js"' not in html:
+        errs.append("首页须外链 /app.css 与 /app.js")
+    return errs
 
 
 def token_hint_errors(server_rs, index_html):
@@ -134,63 +176,87 @@ def board_page_errors(html_path, page_rs, httpd_rs, auth_rs):
     return errs
 
 
+def _selftest_assets(base):
+    src = base / "src"
+    src.mkdir()
+    (src / "20-b.js").write_text("const b = 1;\n", encoding="utf-8")
+    (src / "10-a.js").write_text("const a = 1;\n", encoding="utf-8")
+    (src / "00-style.css").write_text("body { margin:0; }\n", encoding="utf-8")
+    out, out_css = base / "app.js", base / "app.css"
+    out.write_text(build(src), encoding="utf-8")
+    out_css.write_text(build_css(src), encoding="utf-8")
+    if check(src, out, out_css):
+        raise SystemExit("::error title=panel-frontend::自检正例被拒")
+    out.write_text(out.read_text(encoding="utf-8") + "// drift\n", encoding="utf-8")
+    if not check(src, out, out_css):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（漂移）")
+    out.write_text(build(src), encoding="utf-8")
+    out_css.write_text(build_css(src) + "/* drift */\n", encoding="utf-8")
+    if not check(src, out, out_css):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（样式漂移）")
+    ih = base / "idx.html"
+    ih.write_text('<link rel="stylesheet" href="/app.css"><script src="/app.js"></script>\n', encoding="utf-8")
+    if csp_static_errors(ih):
+        raise SystemExit("::error title=panel-frontend::自检正例被拒（CSP 静态）")
+    ih.write_text('<style>a{}</style><script src="/app.js"></script>\n', encoding="utf-8")
+    if not csp_static_errors(ih):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（内联 style）")
+    built = build(src)
+    if built.index("const a") > built.index("const b"):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（排序）")
+    (src / "10-a.js").unlink()
+    (src / "20-b.js").unlink()
+    try:
+        build(src)
+    except SystemExit:
+        pass
+    else:
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（空源）")
+    (src / "00-style.css").unlink()
+    try:
+        build_css(src)
+    except SystemExit:
+        pass
+    else:
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（空样式源）")
+
+
+def _selftest_text(base):
+    srv, idx = base / "server.rs", base / "index.html"
+    srv.write_text('pub const RR3_PANEL_TOKEN_FILE_DEFAULT: &str = "/etc/x/tok";\n', encoding="utf-8")
+    idx.write_text('<input id="login-token" placeholder="输入面板令牌（/etc/x/tok）">\n', encoding="utf-8")
+    if token_hint_errors(srv, idx):
+        raise SystemExit("::error title=panel-frontend::自检正例被拒（提示对表）")
+    idx.write_text('<input id="login-token" placeholder="输入面板令牌（/etc/y/tok）">\n', encoding="utf-8")
+    if not token_hint_errors(srv, idx):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（提示漂移）")
+    srv.write_text("// 无常量\n", encoding="utf-8")
+    if not token_hint_errors(srv, idx):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（常量缺位）")
+    bp, bh, bd, ba = base / "page.rs", base / "index.html", base / "httpd.rs", base / "auth.rs"
+    bp.write_text('pub(crate) const P: &str = include_str!("../../web/index.html");\n', encoding="utf-8")
+    bh.write_text("fetch('/api/board/state',{headers:{'X-RR3-Token':t}})\n", encoding="utf-8")
+    bd.write_text('    ("GET", "/api/board/state", &[], "", h),\n', encoding="utf-8")
+    ba.write_text("// X-RR3-Token\n", encoding="utf-8")
+    if board_page_errors(bh, bp, bd, ba):
+        raise SystemExit("::error title=panel-frontend::自检正例被拒（板载页对表）")
+    bp.write_text('pub(crate) const P: &str = "<!doctype html>";\n', encoding="utf-8")
+    if not board_page_errors(bh, bp, bd, ba):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（内联 HTML 残留）")
+    bp.write_text('pub(crate) const P: &str = include_str!("../../web/index.html");\n', encoding="utf-8")
+    bh.write_text("fetch('/api/board/state');fetch('/api/board/ghost');\n", encoding="utf-8")
+    if not board_page_errors(bh, bp, bd, ba):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（未声明路由）")
+    bh.write_text("fetch('/api/board/state');fetch('/api/state');\n", encoding="utf-8")
+    if not board_page_errors(bh, bp, bd, ba):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（越界 host 路由）")
+
+
 def self_test():
     with tempfile.TemporaryDirectory() as td:
         base = pathlib.Path(td)
-        src = base / "src"
-        src.mkdir()
-        (src / "20-b.js").write_text("const b = 1;\n", encoding="utf-8")
-        (src / "10-a.js").write_text("const a = 1;\n", encoding="utf-8")
-        out = base / "app.js"
-        out.write_text(build(src), encoding="utf-8")
-        if check(src, out):
-            raise SystemExit("::error title=panel-frontend::自检正例被拒")
-        out.write_text(out.read_text(encoding="utf-8") + "// drift\n", encoding="utf-8")
-        if not check(src, out):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（漂移）")
-        built = build(src)
-        if built.index("const a") > built.index("const b"):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（排序）")
-        (src / "10-a.js").unlink()
-        (src / "20-b.js").unlink()
-        try:
-            build(src)
-        except SystemExit:
-            pass
-        else:
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（空源）")
-        srv = base / "server.rs"
-        idx = base / "index.html"
-        srv.write_text('pub const RR3_PANEL_TOKEN_FILE_DEFAULT: &str = "/etc/x/tok";\n', encoding="utf-8")
-        idx.write_text('<input id="login-token" placeholder="输入面板令牌（/etc/x/tok）">\n', encoding="utf-8")
-        if token_hint_errors(srv, idx):
-            raise SystemExit("::error title=panel-frontend::自检正例被拒（提示对表）")
-        idx.write_text('<input id="login-token" placeholder="输入面板令牌（/etc/y/tok）">\n', encoding="utf-8")
-        if not token_hint_errors(srv, idx):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（提示漂移）")
-        srv.write_text("// 无常量\n", encoding="utf-8")
-        if not token_hint_errors(srv, idx):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（常量缺位）")
-        bp = base / "page.rs"
-        bh = base / "index.html"
-        bd = base / "httpd.rs"
-        ba = base / "auth.rs"
-        bp.write_text('pub(crate) const P: &str = include_str!("../../web/index.html");\n', encoding="utf-8")
-        bh.write_text("fetch('/api/board/state',{headers:{'X-RR3-Token':t}})\n", encoding="utf-8")
-        bd.write_text('    ("GET", "/api/board/state", &[], "", h),\n', encoding="utf-8")
-        ba.write_text("// X-RR3-Token\n", encoding="utf-8")
-        if board_page_errors(bh, bp, bd, ba):
-            raise SystemExit("::error title=panel-frontend::自检正例被拒（板载页对表）")
-        bp.write_text('pub(crate) const P: &str = "<!doctype html>";\n', encoding="utf-8")
-        if not board_page_errors(bh, bp, bd, ba):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（内联 HTML 残留）")
-        bp.write_text('pub(crate) const P: &str = include_str!("../../web/index.html");\n', encoding="utf-8")
-        bh.write_text("fetch('/api/board/state');fetch('/api/board/ghost');\n", encoding="utf-8")
-        if not board_page_errors(bh, bp, bd, ba):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（未声明路由）")
-        bh.write_text("fetch('/api/board/state');fetch('/api/state');\n", encoding="utf-8")
-        if not board_page_errors(bh, bp, bd, ba):
-            raise SystemExit("::error title=panel-frontend::自检负例未拒绝（越界 host 路由）")
+        _selftest_assets(base)
+        _selftest_text(base)
     print("PASS  panel-frontend 自检（正例 + 漂移/排序/空源/提示对表/板载页对表负例）")
 
 
@@ -204,10 +270,12 @@ def main():
         return
     if args.write:
         OUT.write_text(build(SRC_DIR), encoding="utf-8")
-        print(f"WROTE {OUT.relative_to(ROOT)}")
+        OUT_CSS.write_text(build_css(SRC_DIR), encoding="utf-8")
+        print(f"WROTE {OUT.relative_to(ROOT)} / {OUT_CSS.relative_to(ROOT)}")
         return
     errs = (
-        check(SRC_DIR, OUT)
+        check(SRC_DIR, OUT, OUT_CSS)
+        + csp_static_errors(INDEX_HTML)
         + token_hint_errors(SERVER_RS, INDEX_HTML)
         + board_page_errors(BOARD_HTML, BOARD_PAGE_RS, BOARD_HTTPD_RS, HOST_AUTH_RS)
     )
@@ -216,7 +284,9 @@ def main():
             print(f"::error title=panel-frontend::{e}", file=sys.stderr)
         raise SystemExit(1)
     n = len(list(SRC_DIR.glob("*.js")))
-    print(f"PASS  面板前端确定性构建：{n} 源文件重生成 == www/app.js")
+    nc = len(list(SRC_DIR.glob("*.css")))
+    print(f"PASS  面板前端确定性构建：{n} 脚本 + {nc} 样式重生成 == www/app.js + www/app.css")
+    print("PASS  CSP 静态面：首页无内联 style/script/on* 事件，外链 /app.css + /app.js")
     print("PASS  首用提示对表：login-token placeholder == RR3_PANEL_TOKEN_FILE_DEFAULT")
     print("PASS  板载页对表：web/index.html ↔ RR3_BOARD_ROUTES 双向等值 + 共享令牌头")
 

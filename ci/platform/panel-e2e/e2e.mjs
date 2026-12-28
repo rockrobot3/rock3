@@ -13,7 +13,7 @@ if (!base || !token) {
 }
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TABS = ["status", "hw", "sys", "wifi", "model", "dialog", "modules", "cfg", "catalog"];
+const TABS = ["status", "hw", "sys", "wifi", "model", "dialog", "modules", "cfg"];
 
 async function login(page, bad) {
   await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
@@ -101,7 +101,7 @@ async function runPhase1(browser) {
   await mp.waitForSelector("#health tbody tr", { timeout: 5000 });
   await views(mp);
   await overflow(mp);
-  await mp.click("header button");
+  await mp.click('header button[data-act="doLogout"]');
   await mp.waitForSelector("#login", { state: "visible", timeout: 5000 });
   const afterLogout = await mobile.request.get(base + "/api/state");
   assert(afterLogout.status() === 401, `登出后 /api/state 应 401，实得 ${afterLogout.status()}`);
