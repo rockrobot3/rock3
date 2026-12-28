@@ -177,16 +177,17 @@ rr3_br_install() {
 
 # 双槽与出厂恢复槽（批353）：rr_b 是 OTA 对侧槽、rr_factory 是恢复镜像，三者同
 # srcpath 但此前只验 rr_a——B 槽缺 rrd 时首次 OTA 切换即 brick，恢复槽空则兜底
-# 失效。判据取"换槽后必须能起"的最小集：rrd、S99rrd、装配单。
+# 失效。判据取"换槽后必须能起"的最小集：rrd、S99rrd、rrd-supervise（S49-495：
+# S99rrd 缺壳即拒绝裸起 rrd，槽里没壳等于起不来）、装配单。
 rr3_br_slots() {
   local img p
   for img in rr_b.ext4 rr_factory.ext4; do
-    for p in /usr/bin/rrd /etc/init.d/S99rrd; do
+    for p in /usr/bin/rrd /etc/init.d/S99rrd /usr/bin/rrd-supervise; do
       rr3_br_need "$img" "$p" "对侧/恢复槽未装入（切换或恢复会 brick）"
       rr3_br_exec "$img" "$p"
     done
     rr3_br_need "$img" /usr/lib/rockrobot3/profiles/variants/distro.toml "对侧/恢复槽缺装配单"
-    echo "PASS  ${img} 含 rrd/S99rrd/装配单（可执行，与 rr_a 同源）"
+    echo "PASS  ${img} 含 rrd/S99rrd/rrd-supervise/装配单（可执行，与 rr_a 同源）"
   done
 }
 
