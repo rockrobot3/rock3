@@ -212,6 +212,24 @@ st_pb() { # pack-bundle 产物路径形制门（S49-489）：落源码区须在�
 	printf 'PASS  self-test/pack-bundle 源码区产物路径拒\n'
 }
 
+st_pa() { # pack-arm64 形制门（S49-490）：源码区 OUT / 非 X.Y.Z 版本在编译前拒
+	local rc=0 out
+	out=$(bash "$repo/rock3-tools/deploy/pack-arm64.sh" \
+		"$repo/rock3-tools/deploy/rr3-forbidden-arm64" 2>&1) || rc=$?
+	if [ "$rc" -ne 2 ] || ! grep -qF '不得写入 rock3 源码区' <<<"$out" \
+		|| [ -e "$repo/rock3-tools/deploy/rr3-forbidden-arm64" ]; then
+		printf 'FAIL  self-test/pack-arm64 源码区 OUT 未拒（rc=%s；%s）\n' "$rc" "${out:0:200}"
+		return 1
+	fi
+	rc=0
+	out=$(RR3_DEB_VERSION=1.2 bash "$repo/rock3-tools/deploy/pack-arm64.sh" /tmp/rr3-st-pa 2>&1) || rc=$?
+	if [ "$rc" -ne 2 ] || ! grep -qF '不是 X.Y.Z' <<<"$out"; then
+		printf 'FAIL  self-test/pack-arm64 非 X.Y.Z 版本未拒（rc=%s；%s）\n' "$rc" "${out:0:200}"
+		return 1
+	fi
+	printf 'PASS  self-test/pack-arm64 源码区 OUT 与非 X.Y.Z 版本均拒\n'
+}
+
 self_test() {
 	local tmp
 	tmp="$(mktemp -d)"
@@ -248,6 +266,7 @@ self_test() {
 	st_pack "$tmp/rockrobot3-selftest5" "$st_bundle"
 	st_case 覆盖件在册放行 0
 	st_pb || st_fail=1
+	st_pa || st_fail=1
 	[ "$st_fail" -eq 0 ] || return 3
 	return 0
 }
