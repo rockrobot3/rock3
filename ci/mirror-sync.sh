@@ -16,8 +16,8 @@
 #   modules/docs → main。docs-closed 是闭源叶，**只进 atomgit，永不镜像**。
 set -euo pipefail
 
-# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd；本脚本在 ci/ 下，仓根为其上一级。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 token_file="${1:-$HOME/.config/rock3/github.token}"
 askpass=""
 if [ -n "$token_file" ] && [ -f "$token_file" ]; then
