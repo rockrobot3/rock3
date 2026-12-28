@@ -3,17 +3,40 @@
 # RK3566 参考机到货前静态点验（A3）：只查"数据面是否齐、是否自相矛盾"，
 # 不冒充真板证据。缺件/字段不符退出 1；轴档案未标定只警告（归真板标定）。
 #
-# 用法：rk3566-onboard-check.sh [--strict]
+# 用法：rk3566-onboard-check.sh [--strict] | --self-test
 #   --strict：轴档案缺失也判红（发布前使用）；缺省只警告。
+#   --self-test：自检用法面形制门（不跑静态点验）。
 set -euo pipefail
+
+# 用法面形制门（S49-512）：旧写法 `[ "${1:-}" = "--strict" ] && strict=1` 对其余
+# 参数一律静默忽略——发布前手误 `--stric` 会降级成缺省非 strict 照绿（fail-open）。
+# 现在只认 --strict：手误选项/多余参数按用法错 rc=2 点名。
+strict=0
+if [ "$#" -gt 1 ]; then
+  echo "FAIL  参数过多（$# 个；用法: rk3566-onboard-check.sh [--strict]）" >&2
+  exit 2
+fi
+case "${1:-}" in
+  "") ;;
+  --strict) strict=1 ;;
+  -h | --help) sed -n '3,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --self-test)
+    out=$(bash "$0" --stric 2>&1) && rc=0 || rc=$?
+    if [ "$rc" -ne 2 ] || ! grep -qF '未知参数: --stric' <<<"$out"; then
+      printf 'FAIL  self-test/手误选项未按用法错拒（rc=%s；%s）\n' "$rc" "${out:0:160}" >&2
+      exit 1
+    fi
+    echo "PASS  rk3566-onboard-check 自检（手误选项 rc=2 点名）"
+    exit 0
+    ;;
+  *) echo "FAIL  未知参数: ${1}（用法: rk3566-onboard-check.sh [--strict]）" >&2; exit 2 ;;
+esac
 
 # 仓根按脚本自身定位（S49-498）：旧写法用 git rev-parse，cwd 不在仓内即报
 # 「不在 git 仓库内」——静态点验件应能在任意 cwd 运行，且不依赖 .git 存在。
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
-strict=0
-[ "${1:-}" = "--strict" ] && strict=1
 fail=0
 warn=0
 
