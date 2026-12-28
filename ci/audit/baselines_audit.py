@@ -41,6 +41,7 @@ BASELINES = (
     "ci/baseline/gate-w-baseline.txt",
     "ci/baseline/gate-win-baseline.txt",
     "ci/baseline/metrics-baseline.json",
+    "ci/baseline/panel-reply-baseline.txt",
     "ci/baseline/unsafe-baseline.txt",
 )
 # 方向政策：默认"上限"（值只降不升 = 收紧）；下列基线是"下限"（值只升不降 = 收紧）。

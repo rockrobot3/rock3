@@ -275,7 +275,8 @@ rr3_br_extlinux() {
   done
   echo "PASS  extlinux append 含 root=LABEL=rr_a 与 console=ttyS2"
   repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-  dtbs=$(python3 -c 'import sys, tomllib; print(" ".join(tomllib.load(open(sys.argv[1], "rb"))["dtb"]))' \
+  # Ubuntu 22.04 镜像作业的 Python 3.10 无 tomllib；契约 dtb 是 JSON 数组字面量。
+  dtbs=$(python3 -c 'import json,re,sys; m=re.search(r"^\s*dtb\s*=\s*(\[[^\]]*\])", open(sys.argv[1], encoding="utf-8").read(), re.M); print(" ".join(json.loads(m.group(1))))' \
     "$repo/rock3-contracts/deploy/rk3566-image.toml") || {
     echo "::error title=br-extlinux::读不出契约 dtb 清单"
     exit 1

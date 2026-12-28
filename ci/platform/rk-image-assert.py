@@ -11,12 +11,17 @@ GPT 分区集合/偏移、裸区 loader 字节一致与板级 dtb 在场，替�
 
 import argparse
 import hashlib
+import json
 import pathlib
 import re
 import subprocess
 import sys
 import tempfile
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:
+    tomllib = None
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "rock3-contracts" / "deploy" / "rk3566-image.toml"
@@ -28,8 +33,44 @@ def die(title, msg):
     raise SystemExit(1)
 
 
+def _toml_value(raw):
+    """契约只含字符串/布尔/整数/字符串数组；无 tomllib 时按该子集解析。"""
+    raw = raw.strip()
+    if raw.startswith('"') and raw.endswith('"'):
+        return json.loads(raw)
+    if raw == "true":
+        return True
+    if raw == "false":
+        return False
+    if raw.startswith("[") and raw.endswith("]"):
+        inner = raw[1:-1].strip()
+        return [_toml_value(x) for x in inner.split(",") if x.strip()] if inner else []
+    return int(raw)
+
+
+def _parse_contract(text):
+    """Ubuntu 22.04 镜像作业的 Python 3.10 无 tomllib；按契约子集兜底解析。"""
+    doc, cur = {}, None
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("[[") and line.endswith("]]"):
+            cur = {}
+            doc.setdefault(line[2:-2].strip(), []).append(cur)
+            continue
+        if "=" not in line:
+            raise ValueError(f"非法契约行: {raw!r}")
+        key, val = line.split("=", 1)
+        (cur if cur is not None else doc)[key.strip()] = _toml_value(val)
+    return doc
+
+
 def load_contract(path):
-    return tomllib.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    text = pathlib.Path(path).read_text(encoding="utf-8")
+    if tomllib is not None:
+        return tomllib.loads(text)
+    return _parse_contract(text)
 
 
 def parse_size(text):
@@ -212,6 +253,9 @@ def expect_fail(label, fn):
 
 
 def self_test():
+    text = CONTRACT.read_text(encoding="utf-8")
+    if tomllib is not None and _parse_contract(text) != tomllib.loads(text):
+        die("self-test", "契约兜底解析与 tomllib 不一致")
     doc = load_contract(CONTRACT)
     with tempfile.TemporaryDirectory(prefix="rr3-rk-assert-") as td:
         tmp = pathlib.Path(td)
