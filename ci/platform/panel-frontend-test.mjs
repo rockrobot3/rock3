@@ -110,7 +110,7 @@ test("modelSaveBody 与 modelVerifyText 对齐闭环", () => {
     name: "m2", base_url: "u", model_id: "id", active: false,
     key_ref: "", expected_active: "",
   });
-  assert.equal("api_key_ref" in b2, false);
+  assert.equal(b2.api_key_ref, "", "空 key_ref 显式空串以清除旧引用");
   assert.equal(b2.expected_active, null, "空 active 用 null 表达期望无 active");
   assert.match(ctx.modelVerifyText({ verify: { ok: true, active: "m1" } }), /回读=一致\(active=m1\)/);
   assert.equal(ctx.modelVerifyText({}), "");
@@ -533,4 +533,140 @@ test("写状态机 409 冲突给出明确提示且不自动重试", async () => 
   assert.equal(writes, 1, "409 不得自动重试");
   assert.equal(ctx.writePhase(), "conflict");
   assert.ok(cache.get("confirm").style.display === "none");
+});
+
+test("tabLoaders 覆盖全部六页且网络页自动扫描", async () => {
+  const paths = [];
+  const { ctx } = loadApp(async (path) => {
+    paths.push(path);
+    if (path === "/api/wifi/scan") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { items: [], backend: "fake" } }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+  });
+  assert.deepEqual(
+    [...ctx.rr3TabKeys()].sort(),
+    ["debug", "dialog", "maintenance", "model", "network", "overview"],
+    "六页全部有加载器",
+  );
+  assert.equal(ctx.rr3TabLoad("unknown"), false);
+  assert.equal(ctx.rr3TabLoad("network"), true);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(paths.includes("/api/wifi/scan"), `网络页应触发扫描: ${paths}`);
+});
+
+test("danger 缺省/未知一律 fail-closed 须确认词", async () => {
+  const { ctx } = loadApp(async (path) => {
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  });
+  assert.equal(ctx.dangerWord(undefined), "确认");
+  assert.equal(ctx.dangerWord(null), "确认");
+  assert.equal(ctx.dangerWord("fatal"), "确认");
+  assert.equal(ctx.dangerWord("HIGH"), "确认");
+  assert.equal(ctx.dangerWord("high"), "确认");
+  assert.equal(ctx.dangerWord("medium"), "");
+  assert.equal(ctx.dangerWord("low"), "");
+  let seen = "";
+  ctx.askConfirm = async (_text, opts) => { seen = opts && opts.word; return false; };
+  assert.equal(await ctx.confirmWrite("/api/write/host.mod.key_set", {}), null);
+  assert.equal(seen, "确认", "应答缺 danger 须按 high 要求确认词");
+});
+
+test("写失败 409 不陈旧重试：按钮改为刷新读面", async () => {
+  const { ctx, cache } = loadApp();
+  let retries = 0;
+  let refreshes = 0;
+  ctx.setWriteFail("wf-msg", "已被其他会话修改", { status: 409 }, () => { retries += 1; }, () => { refreshes += 1; });
+  const el = cache.get("wf-msg");
+  const btn = el.children.at(-1);
+  assert.equal(btn.textContent, "刷新");
+  await btn.onclick();
+  assert.equal(retries, 0, "409 不得重跑旧写请求");
+  assert.equal(refreshes, 1);
+  ctx.setWriteFail("wf-msg2", "网络失败", { status: 500 }, () => { retries += 1; });
+  const btn2 = cache.get("wf-msg2").children.at(-1);
+  assert.equal(btn2.textContent, "重试");
+  await btn2.onclick();
+  assert.equal(retries, 1);
+});
+
+test("cfg absent/null 不发陈旧 CAS，不可得清空缓存", async () => {
+  let available = true;
+  let saved = false;
+  let confirmCalls = 0;
+  const { ctx, cache } = loadApp(async (path) => {
+    if (path === "/api/cfg") {
+      return {
+        ok: true, status: 200,
+        json: async () => (available
+          ? { available: true, entries: [{ target: "domain", name: "rail5v", key: "armed", saved }] }
+          : { available: false, reason: "配置读面不可得" }),
+      };
+    }
+    if (path === "/api/confirm") { confirmCalls += 1; }
+    return { ok: true, status: 200, json: async () => ({}) };
+  });
+  ctx.document.getElementById("cfg-target").value = "domain";
+  ctx.document.getElementById("cfg-name").value = "rail5v";
+  ctx.document.getElementById("cfg-key").value = "armed";
+  ctx.document.getElementById("cfg-value").value = "true";
+  ctx.document.getElementById("cfg-evidence").value = "实测/1";
+  await ctx.cfgStateLoad();
+  assert.equal(cache.get("cfg-expected").value, "false");
+  available = false;
+  await ctx.cfgStateLoad();
+  assert.equal(cache.get("cfg-expected").value, "", "不可得须清空期望值");
+  await ctx.cfgWrite();
+  assert.equal(confirmCalls, 0, "不可得缓存不得发起写确认");
+  assert.match(cache.get("cfg-msg").textContent, /三态读面缓存无/);
+  available = true;
+  saved = null;
+  await ctx.cfgStateLoad();
+  await ctx.cfgWrite();
+  assert.equal(confirmCalls, 0, "saved=null 不得以 null 作 CAS 期望");
+  assert.match(cache.get("cfg-msg").textContent, /三态读面缓存无/);
+});
+
+test("cfgWrite 409 冲突后刷新读面而非重放旧写", async () => {
+  let cfgReads = 0;
+  let writes = 0;
+  const { ctx, cache } = loadApp(async (path) => {
+    if (path === "/api/auth/status") {
+      return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+    }
+    if (path === "/api/cfg") {
+      cfgReads += 1;
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          available: true,
+          entries: [{ target: "domain", name: "rail5v", key: "armed", saved: false }],
+        }),
+      };
+    }
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t", danger: "high" }) };
+    }
+    writes += 1;
+    return { ok: false, status: 409, json: async () => ({ ok: false, error: "版本旧" }) };
+  });
+  ctx.askConfirm = async () => true;
+  ctx.document.getElementById("cfg-target").value = "domain";
+  ctx.document.getElementById("cfg-name").value = "rail5v";
+  ctx.document.getElementById("cfg-key").value = "armed";
+  ctx.document.getElementById("cfg-value").value = "true";
+  ctx.document.getElementById("cfg-evidence").value = "实测/1";
+  await ctx.cfgStateLoad();
+  await ctx.cfgWrite();
+  assert.equal(writes, 1);
+  const msg = cache.get("cfg-msg");
+  assert.match(msg.textContent, /已被其他会话修改/);
+  const btn = msg.children.at(-1);
+  assert.equal(btn.textContent, "刷新");
+  await btn.onclick();
+  assert.equal(cfgReads, 2, "冲突后按钮应刷新三态读面");
+  assert.equal(writes, 1, "冲突后不得重放旧写");
 });
