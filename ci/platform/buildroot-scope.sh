@@ -298,6 +298,15 @@ rr3_scope_selftest() {
   rr3_sc_case "子模块内 dts 补丁 → dtb 面" 0 image=true "dtb=true" \
     "$RR3_SC_UMB_IMG" "$RR3_SC_UMB_PATCH" push refs/heads/main "$RR3_SC_MSG_FULL" || fail=1
   rr3_sc_leaf_cases || fail=1
+  # ⑧ 选项缺值 → 用法错 rc=2 并点名（旧实现裸 shift 2 落 set -e 静默 rc=1，无任何输出）。
+  local out rc
+  out="$(bash "$SELF" --base 2>&1)" && rc=0 || rc=$?
+  if [ "$rc" -ne 2 ] || ! printf '%s\n' "$out" | grep -q '参数 --base 缺值'; then
+    echo "FAIL  self-test/选项缺值（rc=${rc} 期望 2）: $out"
+    fail=1
+  else
+    echo "PASS  self-test/选项缺值 → 用法错 rc=2"
+  fi
   return "$fail"
 }
 
@@ -314,18 +323,31 @@ rr3_sc_leaf_cases() {
   return "$fail"
 }
 
+usage() {
+  echo "ERROR: $1" >&2
+  echo "用法: $0 --base <sha|空> --head <sha> --event <名> --ref <refs/…> --msg-file <文件> | --self-test" >&2
+}
+
 main() {
   local base="" head="" event="push" ref="" msg_file="" self=0
   while [ $# -gt 0 ]; do
     case "$1" in
-      --base) base="${2:-}"; shift 2 ;;
-      --head) head="${2:?--head 缺参数}"; shift 2 ;;
-      --event) event="${2:?--event 缺参数}"; shift 2 ;;
-      --ref) ref="${2:-}"; shift 2 ;;
-      --msg-file) msg_file="${2:?--msg-file 缺参数}"; shift 2 ;;
+      --base | --head | --event | --ref | --msg-file)
+        if [ "$#" -lt 2 ]; then
+          usage "参数 $1 缺值"
+          return 2
+        fi
+        ;;
+    esac
+    case "$1" in
+      --base) base="$2"; shift 2 ;;
+      --head) head="$2"; shift 2 ;;
+      --event) event="$2"; shift 2 ;;
+      --ref) ref="$2"; shift 2 ;;
+      --msg-file) msg_file="$2"; shift 2 ;;
       --self-test) self=1; shift ;;
       *)
-        echo "用法: $0 --base <sha|空> --head <sha> --event <名> --ref <refs/…> --msg-file <文件> | --self-test" >&2
+        usage "未知参数: $1"
         return 2
         ;;
     esac
