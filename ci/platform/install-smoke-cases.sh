@@ -377,3 +377,22 @@ lock_shape_case() {
   case_add "锁位形制门→FIFO/符号链接拒且 .owner 不写穿"
 }
 
+# 用法面形制门（S49-510）：手误选项/多余位置参数不得落「部署包不存在」误导归因；
+# 判据 rc=2 且点名（旧实现把 --chek-only 当 BUNDLE 报缺件、第三位置参数静默丢弃）。
+usage_case() {
+  local out rc
+  rc=0
+  out=$(bash rock3-tools/deploy/install-bundle.sh --chek-only "$WORK/bundle.tar.gz" 2>&1) || rc=$?
+  if [ "$rc" -ne 2 ] || ! grep -q '未知参数: --chek-only' <<<"$out"; then
+    printf '%s\n' "$out" >&2
+    die "用法面：手误选项未按用法错拒（rc=${rc}）"
+  fi
+  rc=0
+  out=$(bash rock3-tools/deploy/install-bundle.sh "$WORK/bundle.tar.gz" "$ROOT" extra 2>&1) || rc=$?
+  if [ "$rc" -ne 2 ] || ! grep -q '位置参数过多' <<<"$out"; then
+    printf '%s\n' "$out" >&2
+    die "用法面：多余位置参数未拒（rc=${rc}）"
+  fi
+  case_add "用法面→手误选项/多余位置参数 rc=2 点名"
+}
+
