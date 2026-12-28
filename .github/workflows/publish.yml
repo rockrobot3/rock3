@@ -292,11 +292,11 @@ jobs:
             exit 1
           fi
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-riscv64.tar.gz"
-          odir="$RUNNER_TEMP/rr3-riscv-out"
+          cd "$RUNNER_TEMP/rr3-riscv-out"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.distro-bundle.v1.tar+gzip \
-            "$odir/$asset:application/gzip" "$odir/image-manifest-k1.toml:application/toml" \
-            "$odir/image-manifest-k3.toml:application/toml" "$odir/riscv-distro-sha256.txt:text/plain"
+            "$asset:application/gzip" image-manifest-k1.toml:application/toml \
+            image-manifest-k3.toml:application/toml riscv-distro-sha256.txt:text/plain
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（$asset + K1/K3 清单 + riscv-distro-sha256.txt）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -624,21 +624,21 @@ jobs:
             echo "::error title=fw-immutable::读 $ref 失败且非 404：${out:0:400}"
             exit 1
           fi
-          out="$RUNNER_TEMP/rr3-fw"
+          cd "$RUNNER_TEMP/rr3-fw"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.firmware.v1+json \
-            "$out/rr3-periph-base-esp32-safe-dev.elf:application/octet-stream" \
-            "$out/rr3-periph-base-esp32s3-full-dev.elf:application/octet-stream" \
-            "$out/rr3-esp32-safe-merged.bin:application/octet-stream" \
-            "$out/rr3-esp32s3-full-merged.bin:application/octet-stream" \
-            "$out/rr3-bootloader-esp32-dev.bin:application/octet-stream" \
-            "$out/rr3-bootloader-esp32s3-dev.bin:application/octet-stream" \
-            "$out/rr3-partitions-classic.csv:text/csv" \
-            "$out/rr3-partitions-s3.csv:text/csv" \
-            "$out/image-manifest-esp32-classic.toml:application/toml" \
-            "$out/image-manifest-esp32-s3.toml:application/toml" \
-            "$out/FLASHING.md:text/markdown" \
-            "$out/firmware-sha256.txt:text/plain"
+            rr3-periph-base-esp32-safe-dev.elf:application/octet-stream \
+            rr3-periph-base-esp32s3-full-dev.elf:application/octet-stream \
+            rr3-esp32-safe-merged.bin:application/octet-stream \
+            rr3-esp32s3-full-merged.bin:application/octet-stream \
+            rr3-bootloader-esp32-dev.bin:application/octet-stream \
+            rr3-bootloader-esp32s3-dev.bin:application/octet-stream \
+            rr3-partitions-classic.csv:text/csv \
+            rr3-partitions-s3.csv:text/csv \
+            image-manifest-esp32-classic.toml:application/toml \
+            image-manifest-esp32-s3.toml:application/toml \
+            FLASHING.md:text/markdown \
+            firmware-sha256.txt:text/plain
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（双 ELF + 双整片镜像 + 双 bootloader + 双芯片分区表 + 烧录说明 + sha256）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -790,12 +790,12 @@ jobs:
             exit 1
           fi
           asset="rockrobot3-distro-${{ steps.meta.outputs.version }}-aarch64.tar.gz"
-          odir="$RUNNER_TEMP/rr3-distro-out"
+          cd "$RUNNER_TEMP/rr3-distro-out"
           oras push "$ref" \
             --artifact-type application/vnd.rr3.distro-bundle.v1.tar+gzip \
-            "$odir/$asset:application/gzip" "$odir/image-manifest-rk3566.toml:application/toml" \
-            "$odir/image-manifest-pi4b.toml:application/toml" \
-            "$odir/image-manifest-host-distro.toml:application/toml" "$odir/distro-sha256.txt:text/plain"
+            "$asset:application/gzip" image-manifest-rk3566.toml:application/toml \
+            image-manifest-pi4b.toml:application/toml \
+            image-manifest-host-distro.toml:application/toml distro-sha256.txt:text/plain
           oras manifest fetch "$ref" >/dev/null
           echo "PASS  已推送 $ref（$asset + distro-sha256.txt）"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
