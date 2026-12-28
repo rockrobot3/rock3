@@ -341,6 +341,9 @@ run_audit "⑬k 产线供给契约（S47-1）" python3 ci/platform/prod-schema-c
 run_audit "⑬l ESP 构建计划与分区表（N-33）" bash ci/platform/esp-plan-check.sh
 run_audit "⑬m 对话核心反回归门（R2-e）" bash ci/platform/dialog-core-gate.sh
 run_audit "⑬n 装配/平台矩阵与覆盖门（R5-a）" bash -c 'python3 ci/platform/profile-targets.py --self-test && python3 ci/platform/profile-targets.py'
+run_audit "⑬o CI 壳脚本基线门（R6-d）" bash ci/platform/shell-lint.sh
+run_audit "⑬p 计数键契约门（R6-b）" python3 ci/platform/counter-keys.py
+run_audit "⑬q 文档数字/帮助漂移门（R6-e）" python3 ci/platform/doc-drift.py
 # ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt
 # 钉数（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许静默跳过）。
 # 计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，形状坏照 ⑩ 纪律 fail-closed。
@@ -375,11 +378,7 @@ rr3_step_17
 step "⑱ 两轨启动参数对表（S99rrd ↔ rrd.service）"
 rr3_step_18
 
-# ⑲ 流水线结构审计（2026-12-03 批646）：CI gate `scripts` 的两步（自检 + 结构
-# 审计：并发组 / job 超时 / action 版本矩阵 / 权限与失败显形 / 五芯片矩阵腿 /
-# 发布面 / 制品托管）此前只在 CI 跑——本地改 workflow 时 check.sh 全绿、推送后
-# 才红，治理面本地与 CI 不同源。判据与 CI 逐字同源（同一脚本、同两步，不抄规则）；
-# python3 缺位按 SKIP 明说（同 ⑮ 纪律）。
+# ⑲ 流水线结构审计：与 CI 同一脚本同两步（本地/CI 同源，python3 缺位 SKIP）。
 step "⑲ 流水线结构审计（自检 + 结构：并发组/超时/action 矩阵/权限/滤器活性/跳过面+gate 全量/白名单含自身/dispatch 可补拍/五芯片/发布面）"
 rr3_step_19
 

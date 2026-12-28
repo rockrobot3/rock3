@@ -2,16 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # P-07 面板浏览器 e2e 入口：Playwright/Chromium 钉版依赖在 panel-e2e/package.json；
 # node/依赖/浏览器缺位即红（零跳过），由 panel-frontend-test.sh 接入 check.sh ⑬i。
-set -euo pipefail
-cd "$(dirname "$0")/../.."
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/rr3-shell.sh"
+rr3_cd_root
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "FAIL 面板 e2e：PATH 中缺 node" >&2
-  exit 1
+  rr3_die "面板 e2e：PATH 中缺 node"
 fi
 if [ ! -d ci/platform/panel-e2e/node_modules/playwright ]; then
-  echo "FAIL 面板 e2e：缺 Playwright 依赖（先 cd ci/platform/panel-e2e && npm ci && npx playwright install chromium）" >&2
-  exit 1
+  rr3_die "面板 e2e：缺 Playwright 依赖（先 cd ci/platform/panel-e2e && npm ci && npx playwright install chromium）"
 fi
 if ! node -e 'const {chromium}=require("./ci/platform/panel-e2e/node_modules/playwright"); const fs=require("fs"); if(!fs.existsSync(chromium.executablePath())) process.exit(1);'; then
   chrome=""

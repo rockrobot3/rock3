@@ -61,6 +61,7 @@ EV_CALL = re.compile(r"\brr3_ev\s*\(")
 EV_TOKEN = re.compile(r"Rr3TurnEvent::")
 CODE_USE = re.compile(r"Rr3ErrorCode::([A-Z]\w*)")
 KEY_USE = re.compile(r'counter_bump\("([^"]+)"')
+KEY_CNT = re.compile(r"counter_bump\(\s*(?:rr_dialog_mech::)?CNT_([A-Z0-9_]+)")
 
 
 def _exempt(rel: str) -> bool:
@@ -170,6 +171,7 @@ def _uses(root: pathlib.Path, rel_dir: str):
     for _, src in _app_files(root, rel_dir):
         codes |= set(CODE_USE.findall(src))
         keys |= set(KEY_USE.findall(src))
+        keys |= {k.lower() for k in KEY_CNT.findall(src)}
     return codes, keys
 
 

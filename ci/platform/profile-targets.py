@@ -232,7 +232,7 @@ def _bad_bridge(base):
 
 
 def self_test():
-    cases = [
+    probes = [
         ("正例", None, 0),
         ("rtos 绑定宿主模块必红", _bad_profile, 1),
         ("空矩阵格必红", _bad_matrix, 1),
@@ -241,14 +241,14 @@ def self_test():
         ("optional_bridge 悬空必红", _bad_bridge, 1),
     ]
     bad = 0
-    for name, mutate, want in cases:
+    for label, fn, exp in probes:
         with tempfile.TemporaryDirectory() as td:
-            _case(Path(td), mutate)
+            _case(Path(td), fn)
             _, errs = scan_root(td)
-            hit = 1 if errs else 0
-            ok = hit == want
-            bad += 0 if ok else 1
-            print(f"{'PASS' if ok else 'FAIL'}  profile-targets 自检：{name}（errs={errs[:2]}）")
+            got = 1 if errs else 0
+            if got != exp:
+                bad += 1
+            print(f"{'PASS' if got == exp else 'FAIL'}  profile-targets 自检：{label}（errs={errs[:2]}）")
     return 1 if bad else 0
 
 

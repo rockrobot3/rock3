@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # 面板前端门入口（S36/P-02 + S36-6）：确定性构建校验 + node --test 纯函数/交互单测；
 # node 缺位默认门红（exit 1），仅显式 --allow-skip 供本机调试放行（CI/验收不得使用）。
-set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/rr3-shell.sh"
 allow_skip=0
 for arg in "$@"; do
   case "$arg" in
@@ -10,7 +10,7 @@ for arg in "$@"; do
     *) printf '用法: %s [--allow-skip]\n' "$0" >&2; exit 2 ;;
   esac
 done
-cd "$(dirname "$0")/../.."
+rr3_cd_root
 python3 ci/platform/panel-frontend-build.py --self-test
 python3 ci/platform/panel-frontend-build.py
 if ! command -v node >/dev/null 2>&1; then

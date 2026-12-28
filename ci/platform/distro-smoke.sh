@@ -11,9 +11,9 @@
 # macOS 本机无法真装 deb（0.0.2 方案 P1）——打包器装配单测本机跑，真装只认这里（远端回执才算数）。
 #
 # 仅 CI 调用（需 docker）；本地想单跑装配逻辑用 rr3-pack --stage-only。
-set -euo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/rr3-shell.sh"
 
-cd "$(dirname "$0")/../.." # 仓根
+rr3_cd_root
 
 IMAGE="rust:bookworm"
 # 时延数字要能被人看到（批199）：job 日志匿名读不到，注解/step summary 是公开面。
@@ -21,8 +21,7 @@ IMAGE="rust:bookworm"
 # 容器侧 `>> 挂载点` 在目标架构宿主上失败，而 ERR trap 只能回显 echo 原文——看不出
 # 是"挂载点不是文件"还是"只读"。改成容器把 `timing …` 打到 stdout、宿主用 tee 收
 # 一份再从里面取：机制与宿主架构无关，少一个可失败面。
-LOG=$(mktemp "${TMPDIR:-/tmp}/rr3-distro-log.XXXXXX")
-trap 'rm -f "$LOG"' EXIT
+LOG="$(rr3_tmpfile rr3-distro-log)"
 # 镜像先显式拉一次（批1168/1170）：docker run 的隐式拉取失败只剩一句 exit code，把
 # "docker.io 限流/鉴权/网络"这类外部原因与脚本缺陷混在一起（2026-12-17 实证：三线同时
 # 红在 `auth.docker.io/token: 429` 与 `authentication required`，注解里只有 setup 步骤
