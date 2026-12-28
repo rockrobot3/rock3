@@ -144,14 +144,15 @@ def part_checks(r, doc, errs):
     need(errs, "rkdeveloptool reset" not in ft, "flash-maskrom.md 仍写无效的 rkdeveloptool reset")
     need(errs, "rkdeveloptool gpt" not in ft, "flash-maskrom.md 仍含冗余 gpt 步（wl 0 已含 GPT）")
     pbt = (r / doc["post_build"]).read_text(encoding="utf-8")
-    need(errs, re.search(r"LABEL=boot\s+/boot\s+vfat", pbt) is not None,
-         "post-build fstab 缺 boot 分区挂载（LABEL=boot /boot vfat；OTA 改不到 extlinux.conf）")
+    need(errs, re.search(r"LABEL=boot\s+/boot\s+vfat", pbt) is not None, "post-build fstab 缺 boot 分区挂载（LABEL=boot /boot vfat；OTA 改不到 extlinux.conf）")
     need(errs, "S99rrd.sh" in pbt,
          "post-build 未安装 S99rrd.sh（镜像缺 /etc/init.d/S99rrd，开机不起 rrd）")
     s99t = (r / doc["s99_init"]).read_text(encoding="utf-8")
     for tok in ("RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_SLOT_DEV=/dev",
                 "/data/rockrobot3/rrd-trust.env"):
         need(errs, tok in s99t, f"S99rrd 缺 OTA 信任表注入 {tok}（ctl.ota 恒拒）")
+    for tok in ("restart 失败", "未启动新实例"):
+        need(errs, tok in s99t, f"S99rrd restart 超时未判红（缺 {tok}；旧实现落双启防抖 exit 0 假成功）")
     bd = (r / doc["board_doc"]).read_text(encoding="utf-8")
     for tok, why in (
         ("export RR3_OTA_TRUST_SLOT_DEV=/dev", "作业卡行 7 直调 CLI 缺信任前缀注入"),
@@ -350,10 +351,8 @@ def self_test():
              "ext4 卷标", "分区号", "ext4 卷标"),
             ("defconfig 丢 i2c-tools", "rock3-base/os/buildroot/configs/rock3_zero3_defconfig",
              "BR2_PACKAGE_I2C_TOOLS=y", "", "BR2_PACKAGE_I2C_TOOLS"),
-            ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
-             "rkdeveloptool rd", "rkdeveloptool reset", "reset"),
-            ("烧录文档 maskrom 复位漏子码 3", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
-             "rkdeveloptool rd 3", "rkdeveloptool rd", "rd 3"),
+            ("烧录文档复位命令回退 reset", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md", "rkdeveloptool rd", "rkdeveloptool reset", "reset"),
+            ("烧录文档 maskrom 复位漏子码 3", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md", "rkdeveloptool rd 3", "rkdeveloptool rd", "rd 3"),
             ("烧录文档模式判定回退 PID", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
              "bcdUSB", "PID 表", "bcdUSB"),
             ("烧录文档回退冗余 gpt", "rock3-base/os/buildroot/board/radxa-zero3/flash-maskrom.md",
@@ -378,6 +377,7 @@ def self_test():
             ("rr_b 分区指错镜像", "rock3-base/os/buildroot/board/radxa-zero3/genimage.cfg",
              'partition rr_b {\n\t\timage = "rr_b.ext4"', 'partition rr_b {\n\t\timage = "rr_a.ext4"',
              "分区 rr_b 未指向镜像 rr_b.ext4"),
+            ("S99rrd restart 超时未判红", "rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh", "restart 失败", "restart 跳过", "restart 超时未判红"),
         ]
         for c in cases:
             mut_case(tmp, *c)
