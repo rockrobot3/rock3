@@ -53,6 +53,8 @@ ROUND_KEYS = frozenset(
         "barge_stop_ack_ms",
         "barge_stop_ack_miss",
         "stale_play_drop",
+        "barge_in_detected",
+        "barge_in_ignored_guard",
     }
 )
 EV_CALL = re.compile(r"\brr3_ev\s*\(")
