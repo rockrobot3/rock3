@@ -153,6 +153,7 @@ def part_checks(r, doc, errs):
         need(errs, tok in s99t, f"S99rrd 缺 OTA 信任表注入 {tok}（ctl.ota 恒拒）")
     for tok in ("restart 失败", "未启动新实例"):
         need(errs, tok in s99t, f"S99rrd restart 超时未判红（缺 {tok}；旧实现落双启防抖 exit 0 假成功）")
+    need(errs, re.search(r"守护壳启动失败[^\n]*\n\s*exit 1", s99t) is not None, "S99rrd start-stop-daemon 失败未判红（缺 exit 1；旧实现只点名照返 0，restart 假成功）")
     bd = (r / doc["board_doc"]).read_text(encoding="utf-8")
     for tok, why in (
         ("export RR3_OTA_TRUST_SLOT_DEV=/dev", "作业卡行 7 直调 CLI 缺信任前缀注入"),
@@ -363,9 +364,7 @@ def self_test():
             ("post-build 丢 S99rrd 安装", "rock3-base/os/buildroot/board/radxa-zero3/post-build.sh",
              'install -m 0755 "$SCRIPT_DIR/S99rrd.sh"', 'install -m 0755 "$SCRIPT_DIR/S99old.sh"',
              "S99rrd.sh"),
-            ("S99rrd 丢 OTA 信任表", "rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh",
-             "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_BOOTCONF=/boot",
-             "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux"),
+            ("S99rrd 丢 OTA 信任表", "rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh", "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_BOOTCONF=/boot", "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux"),
             ("作业卡漏回滚解除 rollback ok", "rock3-base/os/distro/boards/rk3566-zero3.md",
              "rr3-ota-ctl rollback ok --env /etc/fw_env.config", "rr3-ota-ctl rollback ok",
              "rollback ok --env /etc/fw_env.config"),
@@ -378,6 +377,7 @@ def self_test():
              'partition rr_b {\n\t\timage = "rr_b.ext4"', 'partition rr_b {\n\t\timage = "rr_a.ext4"',
              "分区 rr_b 未指向镜像 rr_b.ext4"),
             ("S99rrd restart 超时未判红", "rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh", "restart 失败", "restart 跳过", "restart 超时未判红"),
+            ("S99rrd start-stop-daemon 失败未判红", "rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh", "日志路径见下\" >&2\n\t\t\texit 1", "日志路径见下\" >&2\n\t\t\ttrue", "start-stop-daemon 失败未判红"),
         ]
         for c in cases:
             mut_case(tmp, *c)
