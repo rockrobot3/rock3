@@ -27,6 +27,10 @@ rr3_bc_need() {
     echo "::error title=br-boot::qemu-aarch64-static 缺席（装载门真跑无法执行）"
     return 1
   fi
+  if [ ! -d "$d" ]; then
+    echo "::error title=br-boot::镜像目录缺位: ${d}（参数指错？用法见脚本头）"
+    return 1
+  fi
   target="$(cd "${d}/.." && pwd)/target"
   if [ ! -x "$target/bin/sh" ] && [ ! -d "$target/usr/lib" ]; then
     echo "::error title=br-boot::buildroot staging 缺失（${target}，qemu -L 无 sysroot）"
@@ -183,7 +187,11 @@ rr3_bc_main() {
 # 形状级自检（不触 qemu）：负例 sed 词形 / 判据词形 / sink 推导三例——真跑由
 # image job 执法；判据词漂移（"拒绝 boot"/"boot 序"改字）在这里先红。
 rr3_bc_selftest() {
-  local ok=0
+  local ok=0 s root task
+  # 判据词形按脚本自身定位仓根（S49-496）：旧写法用 cwd 相对路径，非仓根调用
+  # 会把「找不到文件」误报成「daemon 日志词漂移」，把 cwd 事故伪装成判据腐化。
+  root="$(cd "$(dirname "$0")/../.." && pwd)"
+  task="$root/rock3-base/runtime/services/rrd/src/daemon/task.rs"
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/rr3-bc-st.XXXXXX")
   trap 'rm -rf "$tmp"' EXIT
   printf 'wire 九字段\nrated_a = 3.0\n' >"$tmp/w.toml"
@@ -201,9 +209,11 @@ rr3_bc_selftest() {
     echo "FAIL  self-test/sink 推导：$s"
     ok=1
   fi
-  if grep -q '拒绝 boot' rock3-base/runtime/services/rrd/src/daemon/task.rs 2>/dev/null \
-    && grep -q 'boot 序（' rock3-base/runtime/services/rrd/src/daemon/task.rs 2>/dev/null; then
+  if [ -f "$task" ] && grep -q '拒绝 boot' "$task" && grep -q 'boot 序（' "$task"; then
     echo "PASS  self-test/判据词形（task.rs 两个日志词在册）"
+  elif [ ! -f "$task" ]; then
+    echo "FAIL  self-test/判据词形（判据件缺位: ${task}）"
+    ok=1
   else
     echo "FAIL  self-test/判据词形（daemon 日志词漂移——判据件与实现同批改）"
     ok=1
