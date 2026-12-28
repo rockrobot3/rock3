@@ -12,16 +12,19 @@
 # 退出码：0 全部通过；1 任一步失败（文案点名失败对象）。
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: 不在 git 仓库内" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-517）：旧写法 git rev-parse 在非仓内 cwd 报「不在 git 仓库内」、
+# 在 rock3-tools 等叶仓子目录误定位到叶仓根（cd 后链上步骤全找不到）。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
-
 BIN="${1:-}"
+if [ "${BIN}" = "--self-test" ]; then
+  rc=0; out=$(bash "$0" 2>&1) || rc=$?
+  [ "$rc" -eq 2 ] && grep -qF '缺可执行 rr3-ota-ctl' <<<"$out" || { echo "FAIL  ota-sign-smoke self-test/缺参未按用法错拒（rc=${rc}）" >&2; exit 1; }
+  echo "PASS  ota-sign-smoke 自检（仓根自定位 + 缺参 rc=2 点名）"; exit 0
+fi
 if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
-  echo "用法: $0 <rr3-ota-ctl 可执行文件>" >&2
-  exit 1
+  echo "ERROR: 缺可执行 rr3-ota-ctl（用法: $0 <rr3-ota-ctl 可执行文件>）" >&2
+  exit 2
 fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/rr3-ota-sign.XXXXXX")"
@@ -43,13 +46,9 @@ printf '%s\n' "$(printf '11%.0s' $(seq 1 32))" > "$key"
 chmod 600 "$key"
 printf 'rr3-rootfs-smoke' > "$image"
 
-"$BIN" keypub --key-file "$key" --out-pub "$pub" >/dev/null \
-  || fail "keypub 失败"
-"$BIN" manifest --image "$image" --platform rk3566 --board radxa-zero3 \
-  --version 0.0.8 --key-file "$key" --out "$manifest" >/dev/null \
-  || fail "manifest 生成失败"
-"$BIN" sign --manifest "$manifest" --key-file "$key" --sig-out "$sig" >/dev/null \
-  || fail "签名失败"
+"$BIN" keypub --key-file "$key" --out-pub "$pub" >/dev/null || fail "keypub 失败"
+"$BIN" manifest --image "$image" --platform rk3566 --board radxa-zero3 --version 0.0.8 --key-file "$key" --out "$manifest" >/dev/null || fail "manifest 生成失败"
+"$BIN" sign --manifest "$manifest" --key-file "$key" --sig-out "$sig" >/dev/null || fail "签名失败"
 
 verify() {
   "$BIN" verify --manifest "$manifest" --sig "$sig" --pub "$pub" \
