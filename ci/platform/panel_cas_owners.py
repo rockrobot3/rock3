@@ -24,6 +24,10 @@ CAS_OWNERS = {
         "rock3-base/runtime/services/rrd/src/domain_write/params.rs",
         "expected",
     ),
+    "host.act.volume": (
+        "rock3-modules/rr3-interact/src/adapters/panel/exec/volume.rs",
+        "cas_conflict",
+    ),
 }
 
 
