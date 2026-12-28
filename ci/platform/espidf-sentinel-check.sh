@@ -10,10 +10,8 @@
 # 内的原因见其 Cargo.toml 注记），由主门禁 ④/⑥ 与 CI lint 按普通独立工程全覆盖，
 # 不在本门重复执跑。
 set -uo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——当前目录不在 git 仓库内。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export CARGO_TERM_COLOR=never
 . "$root/ci/lib/esp_gate.sh"
 rr3_esp_gate_setup "$root" "rock3-tools/firmware/espidf-sentinel"

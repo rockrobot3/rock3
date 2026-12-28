@@ -38,10 +38,8 @@
 # --strict 口径 = "七列全部真跑齐才放行"（与 ipct003.sh --strict 同语义）。
 # bash 3.2 兼容（macOS 自带 bash）：不用关联数组/mapfile，格用 st<N>/tx<N> 变量 + case。
 set -uo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——请在本仓内执行。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root" || exit 1
 root_real="$(cd "$root" && pwd -P)"
 export PATH="$HOME/.cargo/bin:$PATH"

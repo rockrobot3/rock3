@@ -13,10 +13,8 @@
 # 平台差异只是数据（三元组、执行方式、容器平台）。链接器环境由调用方注入
 # （musl 走 rust-lld，gnu 走 apt 交叉，与 cross-artifacts.sh 同口径）。
 set -euo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: 不在 git 仓库内" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 target="${1:-}"
 mode="${2:-}"
 platform="${3:-}"

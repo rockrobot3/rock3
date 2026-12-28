@@ -7,10 +7,8 @@
 # 退出码：0 全部通过；1 任一行失败（输出该行测试尾部）。
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: 不在 git 仓库内" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
 log="$(mktemp "${TMPDIR:-/tmp}/rr3-fault-matrix.XXXXXX")"

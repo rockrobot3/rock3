@@ -16,10 +16,8 @@
 # 流水线的 classic 腿传 esp32（只跑 classic 构建面）、S3 腿传 esp32s3（只跑 S3 check
 # 面），失败归因不跨芯片；本地与其余调用方不传参，整门口径与此前完全一致。
 set -uo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——当前目录不在 git 仓库内。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 export CARGO_TERM_COLOR=never
 # 产物定位共享单点：target-dir 由仓根 .cargo/config.toml 移出源码区，不得写死

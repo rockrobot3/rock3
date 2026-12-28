@@ -16,10 +16,8 @@
 #   modules/docs → main。docs-closed 是闭源叶，**只进 atomgit，永不镜像**。
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: 不在 git 仓库内" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 token_file="${1:-$HOME/.config/rock3/github.token}"
 askpass=""
 if [ -n "$token_file" ] && [ -f "$token_file" ]; then

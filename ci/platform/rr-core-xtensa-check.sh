@@ -19,10 +19,8 @@
 # 0.0.5 批M：控制原语叶子件 rr-mech 同批进本门同三处点位（自 rr-core 下沉后，控制图
 # 用例随件迁入 rr-mech，宿主面须点名 rr-mech 才真跑；裸机面须点名才点验）。
 set -uo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——当前目录不在 git 仓库内。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$root/ci/lib/skip.sh"
 cd "$root/rock3-base/runtime" || { echo "ERROR: 无法进入 rock3-base/runtime" >&2; exit 1; }
 

@@ -29,10 +29,8 @@ set -uo pipefail
 strict=0
 [ "${1:-}" = "--strict" ] && strict=1
 
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——请在本仓内执行。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root" || exit 1
 . "$root/ci/lib/cargo-net.sh"
 

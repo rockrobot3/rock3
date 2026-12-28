@@ -16,10 +16,8 @@
 # 本门只验**构建面**；上板验收（Flash/PSRAM 识别、I2C 0x3C、OLED、双轴、ADC 标定、
 # 双麦 DoA、与 classic 的字节/行为对拍）走 W1/T2 runbook，不属 CI。
 set -uo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——当前目录不在 git 仓库内。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 export CARGO_TERM_COLOR=never
 # 管理令牌门（httpd.rs 编译期断言）：本门只验构建面、不产生产镜像，显式允许

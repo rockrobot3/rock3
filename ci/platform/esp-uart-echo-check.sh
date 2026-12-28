@@ -7,10 +7,8 @@
 # 纪律：工具链缺位 = 本地 SKIP / CI 即红（ci/lib/skip.sh）；
 #       工具链在位但编译失败 = FAIL；编译退出 0 但 ELF 不在树 = FAIL。
 set -uo pipefail
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: git rev-parse --show-toplevel 失败——当前目录不在 git 仓库内。" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-518）：不依赖 .git 与 cwd，叶仓子目录/发布树同口径。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$root/ci/lib/esp_gate.sh"
 rr3_esp_gate_setup "$root" "rock3-tools/firmware/esp32-uart-echo"
 
