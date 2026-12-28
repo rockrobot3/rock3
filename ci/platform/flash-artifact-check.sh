@@ -18,6 +18,19 @@
 # 前置：该芯片的 release 档已构建（esp32-gates 的 periph-base 门）且 espflash 4.x 在场。
 # 退出：0 = 正/负例都成立；1 = 判据违约（逐项点名）；2 = 用法错误。
 set -euo pipefail
+# 用法面形制门（S49-527）：多余参数原先被静默忽略（带着跑完整轮真件正负例）；
+# --help 落未知芯片分支退 2；两路都收口为：帮助 rc=0 打用法、缺/多参数 rc=2 点名。
+if [ "${1:-}" = "--self-test" ]; then
+  rc=0; out=$(bash "$0" 2>&1) || rc=$?
+  [ "$rc" -eq 2 ] && grep -qF '用法:' <<<"$out" || { echo "FAIL  self-test/缺参未 rc=2 打用法（rc=${rc}）" >&2; exit 1; }
+  rc=0; out=$(bash "$0" esp32 extra 2>&1) || rc=$?
+  [ "$rc" -eq 2 ] && grep -qF '参数过多' <<<"$out" || { echo "FAIL  self-test/多余参数未拒（rc=${rc}）" >&2; exit 1; }
+  rc=0; out=$(bash "$0" --help 2>&1) || rc=$?
+  [ "$rc" -eq 0 ] && grep -qF '用法:' <<<"$out" || { echo "FAIL  self-test/--help 未 rc=0 打用法（rc=${rc}）" >&2; exit 1; }
+  echo "PASS  flash-artifact-check 自检（缺参/多参 rc=2 点名；--help rc=0）"; exit 0
+fi
+case "${1:-}" in -h|--help) echo "用法: $0 <esp32|esp32s3>"; exit 0 ;; esac
+[ "$#" -eq 1 ] || { echo "用法: $0 <esp32|esp32s3>（参数过多：$# 个）" >&2; exit 2; }
 cd "$(dirname "$0")/../.." # 仓根
 
 CHIP=${1:-}
