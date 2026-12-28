@@ -74,18 +74,24 @@ def board_page_text():
 
 
 def load_faces():
-    js = "\n".join(
-        p.read_text(encoding="utf-8") for p in sorted((WWW / "src").glob("*.js"))
-    )
+    js_parts = []
+    for d in (WWW / "shared", WWW / "src"):
+        if d.is_dir():
+            js_parts += [p.read_text(encoding="utf-8") for p in sorted(d.glob("*.js"))]
+    js = "\n".join(js_parts)
     html = (WWW / "index.html").read_text(encoding="utf-8")
     host_src = "\n".join(p.read_text(encoding="utf-8") for p in sorted(HOST_TESTS.rglob("*.rs")))
     board_srcs = "\n".join(p.read_text(encoding="utf-8") for p in sorted(BOARD_DIR.rglob("*.rs")))
+    board_js = ""
+    app_js = BOARD_DIR.parent / "web" / "app.js"
+    if app_js.is_file():
+        board_js = app_js.read_text(encoding="utf-8")
     return {
         "host_render": strip_code(js) + "\n" + strip_html(html),
         "host_test": strip_code(host_src, True)
         + "\n"
         + strip_code((PANEL / "server.rs").read_text(encoding="utf-8"), True),
-        "board_render": strip_code(board_page_text()),
+        "board_render": strip_code(board_page_text() + "\n" + board_js),
         "board_test": strip_code(board_srcs, True),
     }
 

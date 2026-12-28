@@ -29,3 +29,4 @@ fi
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/rr3-build}"
 cargo test -q --locked --manifest-path rock3-modules/rr3-interact/Cargo.toml \
   --features panel-e2e e2e_panel_browser -- --nocapture
+node ci/platform/panel-e2e/board-e2e.mjs

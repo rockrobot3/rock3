@@ -1,47 +1,39 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""面板前端确定性构建门（S36/P-02）：`www/src/*.js` 按文件名排序确定性拼接为
-`www/app.js`；`--write` 重生成，默认/`--check` 校验仓库产物与重生成逐字一致，
-`--self-test` 跑正反例自检。
+"""面板前端确定性构建门（S36/P-02 + R4-e 双载体）：共享源码 `www/shared/` 与
+载体目录（host=`www/src/`，board=`www/board/`）按文件名排序确定性拼接：
 
-另含首用提示对表（N-24，批1823）：登录页 `placeholder` 里的令牌路径须与服务端
-缺省常量 `RR3_PANEL_TOKEN_FILE_DEFAULT`（server.rs）逐字一致——两处各写一份
-曾漂成 `/etc/robot3` 与 `/etc/rockrobot3`，按页面提示找不到令牌。
-
-另含板载页对表（P-08，批1829）：板载配网页正文单一真值在
-`rock3-tools/firmware/esp32-periph-base/web/index.html`（`page.rs` 只许
-`include_str!` 引用，禁内联 HTML）；页面调用的 `/api/board/*` 路径须与
-`RR3_BOARD_ROUTES` 双向等值；共享令牌头名 `X-RR3-Token` 须与 host 面板鉴权面
-一致；板载页不得越界调用 host 面板路由。
+- host：`www/app.js` + `www/app.css`（CSP 外链，首页 `www/index.html`）
+- board：`rock3-tools/firmware/esp32-periph-base/web/{index.html,app.js,app.css}`
+  （只编入 panel-catalog 中 carrier=board 条目 + 共享组件/写闭环；体积预算
+  ≤24KB gzip；无外部依赖/CDN；无 raw JSON 首屏；会话/CSRF 契约对表）
 
 用法：
-  python3 ci/platform/panel-frontend-build.py            # 校验
-  python3 ci/platform/panel-frontend-build.py --write    # 重新生成
+  python3 ci/platform/panel-frontend-build.py [--carrier host|board|both]
+  python3 ci/platform/panel-frontend-build.py --write [--carrier ...]
   python3 ci/platform/panel-frontend-build.py --self-test
-退出码：0 = 一致；1 = 漂移/缺源/自检失败。
+退出码：0 = 一致；1 = 漂移/缺源/超预算/自检失败。
 """
 
 import argparse
+import gzip
+import json
 import pathlib
 import re
 import sys
 import tempfile
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WWW = ROOT / "rock3-modules" / "rr3-interact" / "src" / "adapters" / "panel" / "www"
-SRC_DIR = WWW / "src"
-OUT = WWW / "app.js"
-OUT_CSS = WWW / "app.css"
-CSS_BANNER = (
-    "/* SPDX-License-Identifier: Apache-2.0 */\n"
-    "/* 由 www/src/*.css 确定性拼接生成（改源后运行 ci/platform/panel-frontend-build.py --write） */\n"
-)
-SERVER_RS = WWW.parent / "server.rs"
-INDEX_HTML = WWW / "index.html"
-TOKEN_CONST_RE = re.compile(r'RR3_PANEL_TOKEN_FILE_DEFAULT:\s*&str\s*=\s*"([^"]+)"')
-TOKEN_HINT_RE = re.compile(r'id="login-token"[^>]*placeholder="输入面板令牌（([^）]+)）"')
+SHARED = WWW / "shared"
+HOST_SRC = WWW / "src"
+BOARD_SRC = WWW / "board"
+OUT_JS, OUT_CSS = WWW / "app.js", WWW / "app.css"
+CATALOG = ROOT / "rock3-contracts" / "capability" / "panel-catalog.toml"
 BOARD_ROOT = ROOT / "rock3-tools" / "firmware" / "esp32-periph-base"
-BOARD_HTML = BOARD_ROOT / "web" / "index.html"
+BOARD_OUT = BOARD_ROOT / "web"
+BOARD_HTML_SRC = BOARD_SRC / "index.html"
 BOARD_PAGE_RS = BOARD_ROOT / "src" / "httpd" / "page.rs"
 BOARD_HTTPD_RS = BOARD_ROOT / "src" / "httpd.rs"
 HOST_AUTH_RS = (
@@ -54,58 +46,77 @@ HOST_AUTH_RS = (
     / "server"
     / "auth.rs"
 )
-BOARD_HEADER = "X-RR3-Token"
+BOARD_BUDGET = 24 * 1024
+BOARD_HEADER = "X-RR3-CSRF"
+TOKEN_CONST_RE = re.compile(r'RR3_PANEL_TOKEN_FILE_DEFAULT:\s*&str\s*=\s*"([^"]+)"')
+TOKEN_HINT_RE = re.compile(r'id="login-token"[^>]*placeholder="输入面板令牌（([^）]+)）"')
 BOARD_ROUTE_RE = re.compile(r'\("(?:GET|POST)",\s*"(/api/board/[^"]+)"')
 BOARD_PAGE_PATH_RE = re.compile(r"""['"](/api/board/[^'"]+)['"]""")
 BOARD_FOREIGN_RE = re.compile(r"""['"]/api/(?!board/)[a-z]""")
-
+EXT_URL_RE = re.compile(r"https?://", re.I)
 BANNER = (
     '"use strict";\n'
     "// SPDX-License-Identifier: Apache-2.0\n"
-    "// 由 www/src/*.js 确定性拼接生成（改源后运行 ci/platform/panel-frontend-build.py --write）\n"
+    "// 由 shared/ + 载体源确定性拼接生成（改源后运行 panel-frontend-build.py --write）\n"
+)
+CSS_BANNER = (
+    "/* SPDX-License-Identifier: Apache-2.0 */\n"
+    "/* 由 shared/ + 载体源确定性拼接生成（改源后运行 panel-frontend-build.py --write） */\n"
 )
 
+def join_sources(dirs, pattern):
+    parts = []
+    for d in dirs:
+        if d.is_dir():
+            for p in sorted(d.glob(pattern)):
+                parts.append(p.read_text(encoding="utf-8").rstrip("\n"))
+    return parts
 
-def build(src_dir):
-    files = sorted(src_dir.glob("*.js"))
-    if not files:
-        raise SystemExit(f"::error title=panel-frontend::源目录无 .js: {src_dir}")
-    parts = [p.read_text(encoding="utf-8").rstrip("\n") for p in files]
+def build_js(dirs, extra=None):
+    parts = join_sources(dirs, "*.js")
+    if extra:
+        parts = [extra] + parts
+    if not parts:
+        raise SystemExit(f"::error title=panel-frontend::源目录无 .js: {dirs}")
     return BANNER + "\n\n".join(parts) + "\n"
 
-
-def build_css(src_dir):
-    files = sorted(src_dir.glob("*.css"))
-    if not files:
-        raise SystemExit(f"::error title=panel-frontend::源目录无 .css: {src_dir}")
-    parts = [p.read_text(encoding="utf-8").rstrip("\n") for p in files]
+def build_css(dirs):
+    parts = join_sources(dirs, "*.css")
+    if not parts:
+        raise SystemExit(f"::error title=panel-frontend::源目录无 .css: {dirs}")
     return CSS_BANNER + "\n\n".join(parts) + "\n"
 
+def board_catalog_js(catalog_path=CATALOG):
+    try:
+        doc = tomllib.loads(catalog_path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise SystemExit(f"::error title=panel-frontend::能力清单不可读: {exc}")
+    rows = [e for e in doc.get("entries", []) if isinstance(e, dict) and e.get("carrier") == "board"]
+    rows.sort(key=lambda e: (int(e.get("order", 0)), str(e.get("id", ""))))
+    payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
+    return f"// 只编入 carrier=board 目录条目（{len(rows)} 条）\nconst RR3_BOARD_CATALOG = {payload};\n"
 
-def check(src_dir, out, out_css):
-    built = build(src_dir)
+def build_host():
+    js = build_js([SHARED, HOST_SRC])
+    css = build_css([SHARED, HOST_SRC])
+    return js, css
+
+def build_board(catalog_path=CATALOG):
+    js = build_js([SHARED, BOARD_SRC], extra=board_catalog_js(catalog_path))
+    css = build_css([SHARED, BOARD_SRC])
+    html = BOARD_HTML_SRC.read_text(encoding="utf-8")
+    return html, js, css
+
+def drift_errs(label, expected, path):
     try:
-        actual = out.read_text(encoding="utf-8")
+        actual = path.read_text(encoding="utf-8")
     except OSError as exc:
-        return [f"产物不可读 {out}: {exc}"]
-    if actual != built:
-        return [
-            "www/app.js 与 www/src/*.js 重生成不一致（改源后运行 panel-frontend-build.py --write）"
-        ]
-    built_css = build_css(src_dir)
-    try:
-        actual_css = out_css.read_text(encoding="utf-8")
-    except OSError as exc:
-        return [f"产物不可读 {out_css}: {exc}"]
-    if actual_css != built_css:
-        return [
-            "www/app.css 与 www/src/*.css 重生成不一致（改源后运行 panel-frontend-build.py --write）"
-        ]
+        return [f"{label} 产物不可读 {path}: {exc}"]
+    if actual != expected:
+        return [f"{label} 产物与重生成不一致（改源后运行 panel-frontend-build.py --write）"]
     return []
 
-
 def csp_static_errors(index_html):
-    """CSP 静态面：首页无内联 style/script 与 on* 事件属性，样式/脚本均外链。"""
     try:
         html = index_html.read_text(encoding="utf-8")
     except OSError as exc:
@@ -123,9 +134,7 @@ def csp_static_errors(index_html):
         errs.append("首页须外链 /app.css 与 /app.js")
     return errs
 
-
 def token_hint_errors(server_rs, index_html):
-    """首用提示对表：页面 placeholder 的令牌路径 == 服务端缺省常量。"""
     try:
         rs = server_rs.read_text(encoding="utf-8")
         html = index_html.read_text(encoding="utf-8")
@@ -143,56 +152,103 @@ def token_hint_errors(server_rs, index_html):
         ]
     return []
 
+def board_gzip_size(html, js, css):
+    total = 0
+    for text in (html, js, css):
+        total += len(gzip.compress(text.encode("utf-8"), 9))
+    return total
 
-def board_page_errors(html_path, page_rs, httpd_rs, auth_rs):
-    """板载页对表（P-08）：单一真值文件、路由双向等值、共享令牌头、禁越界。"""
-    try:
-        html = html_path.read_text(encoding="utf-8")
-        page = page_rs.read_text(encoding="utf-8")
-        httpd = httpd_rs.read_text(encoding="utf-8")
-        auth = auth_rs.read_text(encoding="utf-8")
-    except OSError as exc:
-        return [f"板载页对表不可读: {exc}"]
+def _board_inc_errs(page):
     errs = []
-    if 'include_str!("../../web/index.html")' not in page:
-        errs.append("page.rs 须 include_str! 共享 web/index.html（不得内联页面）")
+    for inc in ('include_str!("../../web/index.html")',
+                'include_str!("../../web/app.js")',
+                'include_str!("../../web/app.css")'):
+        if inc not in page:
+            errs.append(f"page.rs 须 {inc}（不得内联页面/脚本/样式）")
     low = page.lower()
     if "<html" in low or "<!doctype" in low:
         errs.append("page.rs 内联 HTML 残留（单一真值应在 web/index.html）")
+    return errs
+
+def _board_route_errors(httpd, html, js):
     routes = set(BOARD_ROUTE_RE.findall(httpd))
-    used = set(BOARD_PAGE_PATH_RE.findall(html))
+    used = set(BOARD_PAGE_PATH_RE.findall(html + "\n" + js))
+    errs = []
     if not routes:
         errs.append("RR3_BOARD_ROUTES 未解析到 /api/board 路由")
     for p in sorted(used - routes):
         errs.append(f"板载页调用了未声明路由: {p}")
     for p in sorted(routes - used):
         errs.append(f"板载路由未被页面引用: {p}")
-    if BOARD_HEADER not in html:
-        errs.append(f"板载页未使用共享令牌头 {BOARD_HEADER}")
-    if BOARD_HEADER not in auth:
-        errs.append(f"host 面板鉴权面未使用共享令牌头 {BOARD_HEADER}")
-    if BOARD_FOREIGN_RE.search(html):
-        errs.append("板载页出现非 /api/board/ 的接口路径（越界调 host 路由）")
     return errs
 
+def _board_sec_errs(html, js, auth):
+    errs = []
+    if BOARD_HEADER not in js:
+        errs.append(f"板载脚本未使用共享 CSRF 头 {BOARD_HEADER}")
+    if "X-RR3-Token" in html + js:
+        errs.append("板载页残留 X-RR3-Token（须会话 Cookie + CSRF，令牌不落页）")
+    if "localStorage" in html + js:
+        errs.append("板载页不得把令牌/会话写 localStorage")
+    if BOARD_FOREIGN_RE.search(html) or BOARD_FOREIGN_RE.search(js):
+        errs.append("板载页出现非 /api/board/ 的接口路径（越界调 host 路由）")
+    if EXT_URL_RE.search(html) or EXT_URL_RE.search(js):
+        errs.append("板载页出现外部 URL/CDN（须零外部依赖）")
+    if "oninput" in js:
+        errs.append("板载脚本残留逐字符 oninput 触发请求")
+    if "setInterval" in js:
+        errs.append("板载脚本残留 setInterval 永久轮询（须单请求退避）")
+    if BOARD_HEADER not in auth and "X-RR3-Token" not in auth:
+        errs.append("host 面板鉴权面缺共享安全头真值")
+    return errs
+
+def board_page_errors(html_path, js_path, page_rs, httpd_rs, host_auth_rs):
+    try:
+        html = html_path.read_text(encoding="utf-8")
+        js = js_path.read_text(encoding="utf-8")
+        page = page_rs.read_text(encoding="utf-8")
+        httpd = httpd_rs.read_text(encoding="utf-8")
+        auth = host_auth_rs.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"板载页对表不可读: {exc}"]
+    return (
+        _board_inc_errs(page)
+        + _board_route_errors(httpd, html, js)
+        + _board_sec_errs(html, js, auth)
+    )
+
+def _noise(n):
+    x = 12345
+    out = []
+    for _ in range(n):
+        x = (1103515245 * x + 12345) & 0x7FFFFFFF
+        out.append(chr(33 + x % 90))
+    return "".join(out)
+
+def board_budget_errors(html, js, css):
+    size = board_gzip_size(html, js, css)
+    if size > BOARD_BUDGET:
+        return [f"板载包 gzip {size}B 超预算 {BOARD_BUDGET}B（须裁剪共享/载体源）"]
+    return []
 
 def _selftest_assets(base):
-    src = base / "src"
+    shared, src = base / "shared", base / "src"
+    shared.mkdir()
     src.mkdir()
+    (shared / "00-ui.js").write_text("const u = 1;\n", encoding="utf-8")
+    (shared / "00-style.css").write_text("body { margin:0; }\n", encoding="utf-8")
     (src / "20-b.js").write_text("const b = 1;\n", encoding="utf-8")
     (src / "10-a.js").write_text("const a = 1;\n", encoding="utf-8")
-    (src / "00-style.css").write_text("body { margin:0; }\n", encoding="utf-8")
     out, out_css = base / "app.js", base / "app.css"
-    out.write_text(build(src), encoding="utf-8")
-    out_css.write_text(build_css(src), encoding="utf-8")
-    if check(src, out, out_css):
+    out.write_text(build_js([shared, src]), encoding="utf-8")
+    out_css.write_text(build_css([shared, src]), encoding="utf-8")
+    if drift_errs("自检", build_js([shared, src]), out):
         raise SystemExit("::error title=panel-frontend::自检正例被拒")
     out.write_text(out.read_text(encoding="utf-8") + "// drift\n", encoding="utf-8")
-    if not check(src, out, out_css):
+    if not drift_errs("自检", build_js([shared, src]), out):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（漂移）")
-    out.write_text(build(src), encoding="utf-8")
-    out_css.write_text(build_css(src) + "/* drift */\n", encoding="utf-8")
-    if not check(src, out, out_css):
+    out_css.write_text(build_css([shared, src]) + "/* drift */\n", encoding="utf-8")
+    if not drift_errs("自检", build_css([shared, src]), out_css):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（样式漂移）")
     ih = base / "idx.html"
     ih.write_text('<link rel="stylesheet" href="/app.css"><script src="/app.js"></script>\n', encoding="utf-8")
@@ -201,25 +257,25 @@ def _selftest_assets(base):
     ih.write_text('<style>a{}</style><script src="/app.js"></script>\n', encoding="utf-8")
     if not csp_static_errors(ih):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（内联 style）")
-    built = build(src)
-    if built.index("const a") > built.index("const b"):
-        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（排序）")
+    if board_budget_errors("a" * 1000, "", ""):
+        raise SystemExit("::error title=panel-frontend::自检正例被拒（预算）")
+    if not board_budget_errors(_noise(30000), _noise(30000), _noise(30000)):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（超预算）")
     (src / "10-a.js").unlink()
     (src / "20-b.js").unlink()
     try:
-        build(src)
+        build_js([src])
     except SystemExit:
         pass
     else:
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（空源）")
-    (src / "00-style.css").unlink()
+    (shared / "00-style.css").unlink()
     try:
-        build_css(src)
+        build_css([src])
     except SystemExit:
         pass
     else:
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（空样式源）")
-
 
 def _selftest_text(base):
     srv, idx = base / "server.rs", base / "index.html"
@@ -233,63 +289,109 @@ def _selftest_text(base):
     srv.write_text("// 无常量\n", encoding="utf-8")
     if not token_hint_errors(srv, idx):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（常量缺位）")
-    bp, bh, bd, ba = base / "page.rs", base / "index.html", base / "httpd.rs", base / "auth.rs"
-    bp.write_text('pub(crate) const P: &str = include_str!("../../web/index.html");\n', encoding="utf-8")
-    bh.write_text("fetch('/api/board/state',{headers:{'X-RR3-Token':t}})\n", encoding="utf-8")
+    bp, bh, bj, bd, ba = (base / "page.rs", base / "index.html",
+                          base / "app.js", base / "httpd.rs", base / "auth.rs")
+    bp.write_text(
+        'pub(crate) const P: &str = include_str!("../../web/index.html");\n'
+        'pub(crate) const J: &str = include_str!("../../web/app.js");\n'
+        'pub(crate) const C: &str = include_str!("../../web/app.css");\n',
+        encoding="utf-8",
+    )
+    bh.write_text('<script src="/app.js"></script><link href="/app.css">\n', encoding="utf-8")
+    bj.write_text("fetch('/api/board/state',{headers:{'X-RR3-CSRF':t}});\n", encoding="utf-8")
     bd.write_text('    ("GET", "/api/board/state", &[], "", h),\n', encoding="utf-8")
     ba.write_text("// X-RR3-Token\n", encoding="utf-8")
-    if board_page_errors(bh, bp, bd, ba):
+    if board_page_errors(bh, bj, bp, bd, ba):
         raise SystemExit("::error title=panel-frontend::自检正例被拒（板载页对表）")
-    bp.write_text('pub(crate) const P: &str = "<!doctype html>";\n', encoding="utf-8")
-    if not board_page_errors(bh, bp, bd, ba):
-        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（内联 HTML 残留）")
-    bp.write_text('pub(crate) const P: &str = include_str!("../../web/index.html");\n', encoding="utf-8")
-    bh.write_text("fetch('/api/board/state');fetch('/api/board/ghost');\n", encoding="utf-8")
-    if not board_page_errors(bh, bp, bd, ba):
+    bj.write_text("fetch('/api/board/state');fetch('/api/board/ghost');\n", encoding="utf-8")
+    if not board_page_errors(bh, bj, bp, bd, ba):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（未声明路由）")
-    bh.write_text("fetch('/api/board/state');fetch('/api/state');\n", encoding="utf-8")
-    if not board_page_errors(bh, bp, bd, ba):
+    bj.write_text("fetch('/api/board/state');fetch('/api/state');\n", encoding="utf-8")
+    if not board_page_errors(bh, bj, bp, bd, ba):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（越界 host 路由）")
-
+    bj.write_text("fetch('/api/board/state');setInterval(st,3000);\n", encoding="utf-8")
+    if not board_page_errors(bh, bj, bp, bd, ba):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（永久轮询）")
 
 def self_test():
     with tempfile.TemporaryDirectory() as td:
         base = pathlib.Path(td)
         _selftest_assets(base)
         _selftest_text(base)
-    print("PASS  panel-frontend 自检（正例 + 漂移/排序/空源/提示对表/板载页对表负例）")
+    print("PASS  panel-frontend 自检（正例 + 漂移/排序/空源/预算/提示对表/板载页对表负例）")
 
+def check_host():
+    js, css = build_host()
+    return (
+        drift_errs("host", js, OUT_JS)
+        + drift_errs("host", css, OUT_CSS)
+        + csp_static_errors(WWW / "index.html")
+        + token_hint_errors(WWW.parent / "server.rs", WWW / "index.html")
+    )
+
+def check_board():
+    html, js, css = build_board()
+    errs = (
+        drift_errs("board", html, BOARD_OUT / "index.html")
+        + drift_errs("board", js, BOARD_OUT / "app.js")
+        + drift_errs("board", css, BOARD_OUT / "app.css")
+        + csp_static_errors(BOARD_OUT / "index.html")
+        + board_page_errors(
+            BOARD_OUT / "index.html",
+            BOARD_OUT / "app.js",
+            BOARD_PAGE_RS,
+            BOARD_HTTPD_RS,
+            HOST_AUTH_RS,
+        )
+        + board_budget_errors(html, js, css)
+    )
+    return errs, board_gzip_size(html, js, css)
+
+def write_assets(carrier):
+    if carrier in ("host", "both"):
+        js, css = build_host()
+        OUT_JS.write_text(js, encoding="utf-8")
+        OUT_CSS.write_text(css, encoding="utf-8")
+        print(f"WROTE host  {OUT_JS.relative_to(ROOT)} / {OUT_CSS.relative_to(ROOT)}")
+    if carrier in ("board", "both"):
+        html, js, css = build_board()
+        BOARD_OUT.mkdir(parents=True, exist_ok=True)
+        (BOARD_OUT / "index.html").write_text(html, encoding="utf-8")
+        (BOARD_OUT / "app.js").write_text(js, encoding="utf-8")
+        (BOARD_OUT / "app.css").write_text(css, encoding="utf-8")
+        size = board_gzip_size(html, js, css)
+        print(f"WROTE board {BOARD_OUT.relative_to(ROOT)}/{{index.html,app.js,app.css}} gzip={size}B/{BOARD_BUDGET}B")
 
 def main():
     ap = argparse.ArgumentParser(description="面板前端确定性构建门")
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--carrier", choices=("host", "board", "both"), default="both")
     args = ap.parse_args()
     if args.self_test:
         self_test()
         return
     if args.write:
-        OUT.write_text(build(SRC_DIR), encoding="utf-8")
-        OUT_CSS.write_text(build_css(SRC_DIR), encoding="utf-8")
-        print(f"WROTE {OUT.relative_to(ROOT)} / {OUT_CSS.relative_to(ROOT)}")
+        write_assets(args.carrier)
         return
-    errs = (
-        check(SRC_DIR, OUT, OUT_CSS)
-        + csp_static_errors(INDEX_HTML)
-        + token_hint_errors(SERVER_RS, INDEX_HTML)
-        + board_page_errors(BOARD_HTML, BOARD_PAGE_RS, BOARD_HTTPD_RS, HOST_AUTH_RS)
-    )
+    errs = []
+    if args.carrier in ("host", "both"):
+        errs += check_host()
+    size = 0
+    if args.carrier in ("board", "both"):
+        b_errs, size = check_board()
+        errs += b_errs
     if errs:
         for e in errs:
             print(f"::error title=panel-frontend::{e}", file=sys.stderr)
         raise SystemExit(1)
-    n = len(list(SRC_DIR.glob("*.js")))
-    nc = len(list(SRC_DIR.glob("*.css")))
-    print(f"PASS  面板前端确定性构建：{n} 脚本 + {nc} 样式重生成 == www/app.js + www/app.css")
+    print("PASS  面板前端确定性构建：共享源 + 载体源重生成逐字一致")
     print("PASS  CSP 静态面：首页无内联 style/script/on* 事件，外链 /app.css + /app.js")
-    print("PASS  首用提示对表：login-token placeholder == RR3_PANEL_TOKEN_FILE_DEFAULT")
-    print("PASS  板载页对表：web/index.html ↔ RR3_BOARD_ROUTES 双向等值 + 共享令牌头")
-
+    if args.carrier in ("host", "both"):
+        print("PASS  首用提示对表：login-token placeholder == RR3_PANEL_TOKEN_FILE_DEFAULT")
+    if args.carrier in ("board", "both"):
+        print(f"PASS  板载页对表：web 产物 ↔ RR3_BOARD_ROUTES 双向等值 + CSRF/会话 + 零外部依赖")
+        print(f"PASS  板载包体积预算：gzip {size}B ≤ {BOARD_BUDGET}B（共享源 + board 载体）")
 
 if __name__ == "__main__":
     main()

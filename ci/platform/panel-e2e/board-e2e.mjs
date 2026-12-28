@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: Apache-2.0
+// 板侧面板夹具 e2e（R4-e）：本地 HTTP 夹具提供板侧 web 产物与模拟会话/CSRF/
+// 状态/审计/动作 API，真 Chromium 覆盖：令牌登录（无逐字符请求）、单请求状态与
+// 退避、能力裁剪如实点名、确认+CSRF+回读+审计、raw JSON 仅开发者解锁、320px
+// 无横向溢出、登出清会话、零 console error。
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..", "..", "..");
+const WEB = path.join(ROOT, "rock3-tools", "firmware", "esp32-periph-base", "web");
+const TOKEN = "board-test-token";
+const CSRF = "csrf-test-12345678";
+const SID = "0123456789abcdef0123456789abcdef";
+const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+function stateJson() {
+  return {
+    pan_deg: 90, tilt_deg: 85, frame_mode: false, expr_mode: true, wander_on: false,
+    rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
+    rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
+    audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
+    tts_gate: false, tts_played: 1, tts_fail: 0,
+  };
+}
+
+function makeFixture() {
+  const fx = {
+    loginReqs: 0, stateReqs: 0, healthReqs: 0, bindingsReqs: 0,
+    auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
+    failState: 0, session: null, audit: [],
+    pushAudit(event, ok) {
+      this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
+      if (this.audit.length > 12) this.audit.shift();
+    },
+  };
+  const server = http.createServer((req, res) => {
+    const url = req.url || "/";
+    const send = (code, body, type, headers) => {
+      res.writeHead(code, Object.assign({ "Content-Type": type || "application/json; charset=utf-8" }, headers || {}));
+      res.end(body);
+    };
+    const cookieOk = () => (req.headers.cookie || "").includes(`rr3_board_sid=${SID}`) && fx.session === SID;
+    const readBody = () => new Promise((resolve) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    });
+    if (req.method === "GET" && (url === "/" || url === "/app.js" || url === "/app.css")) {
+      const name = url === "/" ? "index.html" : url.slice(1);
+      const type = name.endsWith(".js") ? "application/javascript; charset=utf-8"
+        : name.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8";
+      return send(200, fs.readFileSync(path.join(WEB, name), "utf8"), type);
+    }
+    if (req.method === "GET" && url === "/api/board/auth/status") {
+      const ok = cookieOk();
+      return send(200, JSON.stringify({
+        authenticated: ok, csrf: ok ? CSRF : "", role: "operator", cloud: false,
+      }));
+    }
+    if (req.method === "POST" && url === "/api/board/auth/login") {
+      fx.loginReqs += 1;
+      return readBody().then((raw) => {
+        const v = JSON.parse(raw || "{}");
+        if (v.token !== TOKEN) {
+          fx.pushAudit("board.auth.login", false);
+          return send(401, JSON.stringify({ ok: false, error: "admin token missing or invalid" }));
+        }
+        fx.session = SID;
+        fx.pushAudit("board.auth.login", true);
+        return send(200, JSON.stringify({ ok: true, csrf: CSRF, role: "operator", cloud: false }), null, {
+          "Set-Cookie": `rr3_board_sid=${SID}; HttpOnly; SameSite=Strict; Path=/`,
+        });
+      });
+    }
+    if (req.method === "POST" && url === "/api/board/auth/logout") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      if (req.headers["x-rr3-csrf"] !== CSRF) {
+        fx.csrfRejects += 1;
+        return send(403, JSON.stringify({ ok: false, error: "csrf token missing or invalid" }));
+      }
+      fx.session = null;
+      fx.pushAudit("board.auth.logout", true);
+      return send(200, JSON.stringify({ ok: true }), null, {
+        "Set-Cookie": "rr3_board_sid=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/",
+      });
+    }
+    if (req.method === "GET" && url === "/api/board/state") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.stateReqs += 1;
+      if (fx.failState > 0) {
+        fx.failState -= 1;
+        return send(503, JSON.stringify({ ok: false, error: "busy" }));
+      }
+      return send(200, JSON.stringify(stateJson()));
+    }
+    if (req.method === "GET" && url === "/api/board/health") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.healthReqs += 1;
+      return send(200, JSON.stringify({ alive: true, heap_free: 12345, tasks: 3 }));
+    }
+    if (req.method === "GET" && url === "/api/board/bindings") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.bindingsReqs += 1;
+      return send(200, JSON.stringify({ i2c_sda: 21, cred_store: "nvs:rr3" }));
+    }
+    if (req.method === "GET" && url === "/api/board/audit") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.auditReqs += 1;
+      return send(200, JSON.stringify({ items: fx.audit }));
+    }
+    if (req.method === "POST" && (url === "/api/board/oled" || url === "/api/board/reboot")) {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      if (req.headers["x-rr3-csrf"] !== CSRF) {
+        fx.csrfRejects += 1;
+        return send(403, JSON.stringify({ ok: false, error: "csrf token missing or invalid" }));
+      }
+      return readBody().then((raw) => {
+        if (url.endsWith("/oled")) {
+          fx.oledReqs += 1;
+          const v = JSON.parse(raw || "{}");
+          if (!v.text) return send(200, JSON.stringify({ ok: false, err: "text missing" }));
+          fx.pushAudit("board.oled", true);
+          return send(200, JSON.stringify({ ok: true }));
+        }
+        fx.rebootReqs += 1;
+        fx.pushAudit("board.reboot", true);
+        return send(200, JSON.stringify({ ok: true }));
+      });
+    }
+    return send(404, JSON.stringify({ ok: false, error: "not found" }));
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      resolve({ fx, server, base: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+}
+
+async function login(page) {
+  await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
+  await page.fill("#login-token", TOKEN);
+  await page.click("#login-form button[type=submit]");
+  await page.waitForSelector("#app", { state: "visible", timeout: 5000 });
+  await page.waitForFunction(
+    () => /水平角/.test(document.querySelector("#state-rows")?.textContent || ""),
+    null, { timeout: 5000 });
+}
+
+async function overflow(page) {
+  const bad = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(bad <= 1, `页面横向溢出 ${bad}px`);
+}
+
+async function run() {
+  const { fx, server, base } = await makeFixture();
+  const browser = await chromium.launch({
+    executablePath: process.env.RR3_PANEL_BROWSER || undefined,
+    args: ["--no-sandbox"],
+  });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("console", (m) => {
+      if (m.type() === "error" && !/Failed to load resource: the server responded with a status of (401|503)/.test(m.text())) {
+        errors.push(m.text());
+      }
+    });
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
+    const first = await page.evaluate(() => document.body.innerText);
+    assert(!/pan_deg|rail_mv|"audit"/.test(first), "首屏不得出现 raw JSON 字段");
+    assert(await page.isHidden("#app"), "未登录主面板须隐藏");
+    await page.fill("#login-token", "wrong-token");
+    assert(fx.loginReqs === 0, "输入令牌过程不得发请求（无逐字符 oninput）");
+    await page.click("#login-form button[type=submit]");
+    await page.waitForFunction(
+      () => /登录失败|令牌/.test(document.querySelector("#login-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(await page.isVisible("#login"), "错令牌仍须停在登录框");
+    await login(page);
+    assert(fx.stateReqs === 1, `登录后状态应单请求（实得 ${fx.stateReqs}）`);
+    assert(fx.healthReqs === 0 && fx.bindingsReqs === 0, "健康/绑定不得自动三路轮询");
+    const delays = await page.evaluate(() => [
+      boardBackoffNext(1), boardBackoffNext(2), boardBackoffNext(9),
+    ]);
+    assert(JSON.stringify(delays) === JSON.stringify([2000, 4000, 30000]), `退避序列不符: ${delays}`);
+    const unsupported = await page.textContent("#unsupported");
+    assert(/该板型不支持/.test(unsupported || ""), "classic 裁剪能力须如实点名");
+    assert(!(await page.isVisible('#actions button:has-text("上传并播放")')), "不支持能力不得渲染按钮");
+    assert(await page.isVisible('#actions button:has-text("OLED 上屏")'), "OLED 入口须渲染");
+    assert(await page.isHidden("#debug-box"), "raw JSON 调试区默认隐藏");
+    await page.click("#debug-unlock");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.fill("#confirm-word", "错");
+    await page.click("#confirm-ok");
+    assert(/确认词/.test((await page.textContent("#confirm-err")) || ""), "错误确认词须拒绝");
+    await page.fill("#confirm-word", "确认");
+    await page.click("#confirm-ok");
+    await page.waitForSelector("#debug-box", { state: "visible", timeout: 5000 });
+    assert(/pan_deg/.test((await page.textContent("#debug-json")) || ""), "解锁后调试区显示 raw JSON");
+    await page.fill("#oled-text", "HELLO");
+    await page.click('#actions button:has-text("OLED 上屏")');
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已执行：OLED 提示/.test(document.querySelector("#action-msg")?.textContent || "")
+        && /回读/.test(document.querySelector("#action-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.oledReqs === 1 && fx.csrfRejects === 0, "动作须带 CSRF 且只提交一次");
+    await page.waitForFunction(
+      () => /board\.oled/.test(document.querySelector("#audit-rows")?.textContent || ""),
+      null, { timeout: 5000 });
+    await page.click('#actions button:has-text("重启板子")');
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.fill("#confirm-word", "错");
+    await page.click("#confirm-ok");
+    assert(fx.rebootReqs === 0, "high 危险级确认词不符不得提交");
+    await page.fill("#confirm-word", "确认");
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已执行：重启板子/.test(document.querySelector("#action-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.rebootReqs === 1, "重启动作须提交一次");
+    await page.waitForFunction(
+      () => /board\.reboot/.test(document.querySelector("#audit-rows")?.textContent || ""),
+      null, { timeout: 5000 });
+    await page.click("#btn-health");
+    await page.click("#btn-bindings");
+    await page.waitForFunction(
+      () => /heap_free/.test(document.querySelector("#health-rows")?.textContent || "")
+        && /i2c_sda/.test(document.querySelector("#bindings-rows")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.healthReqs === 1 && fx.bindingsReqs === 1, "健康/绑定按需各请求一次");
+    const text = await page.evaluate(() => document.body.innerText);
+    assert(!/undefined|NaN/.test(text), "页面不得出现 undefined/NaN 占位");
+    fx.failState = 1;
+    await page.waitForFunction(
+      () => /状态拉取失败/.test(document.querySelector("#state-msg")?.textContent || ""),
+      null, { timeout: 6000 });
+    await page.waitForFunction(
+      () => /状态已刷新/.test(document.querySelector("#state-msg")?.textContent || ""),
+      null, { timeout: 7000 });
+    const mobile = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const mp = await mobile.newPage();
+    const mErr = [];
+    mp.on("console", (m) => { if (m.type() === "error") mErr.push(m.text()); });
+    mp.on("pageerror", (e) => mErr.push(String(e)));
+    await mp.goto(base + "/", { waitUntil: "domcontentloaded" });
+    await login(mp);
+    await overflow(mp);
+    assert(mErr.length === 0, `移动端 console error: ${mErr.join(" | ")}`);
+    await mobile.close();
+    await page.click("#logout");
+    await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
+    assert(await page.isHidden("#app"), "登出后主面板须隐藏");
+    assert(fx.session === null, "登出须注销服务端会话");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
+    assert(await page.isHidden("#app"), "重载后无会话须回登录框");
+    assert(errors.length === 0, `桌面 console error: ${errors.join(" | ")}`);
+    await ctx.close();
+    console.log(`PASS board e2e（login/state/backoff/action/audit/cap/debug/mobile；stateReqs=${fx.stateReqs}）`);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+await run();

@@ -67,7 +67,7 @@ FN_NEXT_MAX = 50
 FFI_PREFIXES = ("AudioQueue",)
 # 独立成文件的测试夹具：由 `#[cfg(test)]` / `#[cfg(all(test, …))]` 挂载，
 # `git ls-files` 会单独列出；不按文件名排除，panic/CC/重复率口径就会被测试面污染。
-TEST_ONLY_FILES = ("test_support.rs", "test_fixtures.rs")
+TEST_ONLY_FILES = ("test_support.rs", "test_fixtures.rs", "tests_session.rs")
 # 长睡门槛：≥1000ms 的字面量 sleep 在模块/守护生产路径上计红。
 LONG_SLEEP_MS = 1000
 SLEEP_LITERAL = re.compile(
