@@ -154,9 +154,18 @@ head_override=""
 chips=1
 while [ $# -gt 0 ]; do
   case "$1" in
-    --branch) branch="${2:?--branch 缺参数}"; shift 2 ;;
-    --repo) repo="${2:?--repo 缺参数}"; shift 2 ;;
-    --head) head_override="${2:?--head 缺参数}"; shift 2 ;;
+    --branch | --repo | --head)
+      [ "$#" -ge 2 ] || {
+        echo "ERROR: $1 缺参数" >&2
+        echo "用法: $0 [--branch <名>] [--repo <owner/name>] [--head <sha>] [--no-chips] [--self-test]" >&2
+        exit 2
+      }
+      ;;
+  esac
+  case "$1" in
+    --branch) branch="$2"; shift 2 ;;
+    --repo) repo="$2"; shift 2 ;;
+    --head) head_override="$2"; shift 2 ;;
     --no-chips) chips=0; shift ;;
     --self-test) self_test; exit $? ;;
     *)

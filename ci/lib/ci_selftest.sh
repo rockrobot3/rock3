@@ -182,8 +182,23 @@ self_test() {
   st_orbit_gates "$d"
   st_orbit_stuck "$d"
   st_orbit_sched "$d"
+  st_usage_cases
   [ "$st_fail" -eq 0 ] || return 3
   return 0
+}
+
+# 选项缺值（S49-507）：--branch 缺值须按用法错 rc=2 并点名，不得落 bash 噪声 rc=1。
+st_usage_cases() {
+  local self out rc=0
+  self="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/ci-status.sh"
+  out=$(bash "$self" --branch 2>&1) || rc=$?
+  if [ "$rc" -ne 2 ] || ! grep -qF 'ERROR: --branch 缺参数' <<<"$out" \
+    || ! grep -qF '用法:' <<<"$out"; then
+    printf 'FAIL  self-test/选项缺值（rc=%s；输出=%s）\n' "$rc" "${out:0:160}"
+    st_fail=1
+    return
+  fi
+  printf 'PASS  self-test/选项缺值（rc=2 点名缺参数）\n'
 }
 
 # 补取记忆（批529）：新建标记=新鲜（TTL 内不再复核）；mtime 拨到 TTL 外=过期。
