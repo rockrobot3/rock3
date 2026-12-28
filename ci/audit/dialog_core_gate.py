@@ -50,6 +50,9 @@ ROUND_KEYS = frozenset(
         "tts_start_missing",
         "planned_ms_clamped",
         "played_ms_clamped",
+        "barge_stop_ack_ms",
+        "barge_stop_ack_miss",
+        "stale_play_drop",
     }
 )
 EV_CALL = re.compile(r"\brr3_ev\s*\(")
