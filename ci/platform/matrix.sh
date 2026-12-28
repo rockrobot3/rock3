@@ -48,6 +48,15 @@ usage() {
   echo "用法: bash ci/platform/matrix.sh [--strict] [--manual <列号> --evidence <仓内证据文件路径>]"
 }
 
+# 用法面自检（S49-523）：误参须 rc=2 点名（旧实现 rc=1 与业务失败混码）；--help rc=0。
+if [ "${1:-}" = "--self-test" ]; then
+  rc=0; out=$(bash "$0" --bogus 2>&1) || rc=$?
+  [ "$rc" -eq 2 ] && grep -qF '未知参数' <<<"$out" || { echo "FAIL  matrix self-test/误参未按用法错拒（rc=${rc}）" >&2; exit 1; }
+  rc=0; out=$(bash "$0" --help 2>&1) || rc=$?
+  [ "$rc" -eq 0 ] && grep -qF '用法:' <<<"$out" || { echo "FAIL  matrix self-test/--help 未 rc=0 打用法（rc=${rc}）" >&2; exit 1; }
+  echo "PASS  matrix 自检（误参 rc=2 点名；--help rc=0 打用法）"; exit 0
+fi
+
 strict=0
 manual_col=""
 manual_evidence=""
@@ -55,24 +64,25 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --strict) strict=1; shift ;;
     --manual)
-      [ $# -ge 2 ] || { echo "ERROR: --manual 需要列号参数。" >&2; usage >&2; exit 1; }
+      [ $# -ge 2 ] || { echo "ERROR: --manual 需要列号参数。" >&2; usage >&2; exit 2; }
       manual_col="$2"; shift 2 ;;
     --evidence)
-      [ $# -ge 2 ] || { echo "ERROR: --evidence 需要路径参数。" >&2; usage >&2; exit 1; }
+      [ $# -ge 2 ] || { echo "ERROR: --evidence 需要路径参数。" >&2; usage >&2; exit 2; }
       manual_evidence="$2"; shift 2 ;;
-    *) echo "ERROR: 未知参数：$1" >&2; usage >&2; exit 1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "ERROR: 未知参数：$1" >&2; usage >&2; exit 2 ;;
   esac
 done
 if { [ -n "$manual_col" ] && [ -z "$manual_evidence" ]; } ||
    { [ -z "$manual_col" ] && [ -n "$manual_evidence" ]; }; then
   echo "ERROR: --manual <列号> 与 --evidence <路径> 必须成对给出。" >&2
   usage >&2
-  exit 1
+  exit 2
 fi
 case "$manual_col" in
   "") ;;
   1|2|3|4|5|6|7) ;;
-  *) echo "ERROR: --manual 列号须为 1..7（§12.6 七列），得：'$manual_col'。" >&2; exit 1 ;;
+  *) echo "ERROR: --manual 列号须为 1..7（§12.6 七列），得：'$manual_col'。" >&2; exit 2 ;;
 esac
 
 scratch="$(mktemp -d)" || { echo "ERROR: mktemp 失败。" >&2; exit 1; }
