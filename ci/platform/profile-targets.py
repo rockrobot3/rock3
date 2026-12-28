@@ -104,9 +104,8 @@ def _cell_degrade(cell, reasons):
     return out
 
 
-def _profile_errors(root, row, prof, mods, by_name):
+def _role_errors(name, row, prof):
     errs = []
-    name = row.get("name")
     if row.get("role") not in ROLES:
         errs.append(f"profile {name} role 非法: {row.get('role')!r}")
     if row.get("maturity") not in MATS:
@@ -117,7 +116,14 @@ def _profile_errors(root, row, prof, mods, by_name):
         errs.append(f"profile {name} 文件 role 与索引不一致")
     if prof.get("maturity") != row.get("maturity"):
         errs.append(f"profile {name} 文件 maturity 与索引不一致")
+    if name in ("spacemit-k1", "spacemit-k3") and row.get("maturity") != "reference":
+        errs.append(f"profile {name} 未到板 maturity 须 reference")
+    return errs
+
+
+def _binding_errors(name, row, prof, mods):
     bindings = prof.get("bindings", {})
+    errs = []
     for slot, mod in bindings.items():
         if mod != "firmware" and mod not in mods:
             errs.append(f"profile {name} 绑定 {slot}={mod} 不在 module.toml")
@@ -128,8 +134,13 @@ def _profile_errors(root, row, prof, mods, by_name):
             errs.append(f"ESP profile {name} 绑定引用宿主机模块: {sorted(set(bad))}")
     if row.get("mode") == "host" and "firmware" in bindings.values():
         errs.append(f"host profile {name} 不得绑定 firmware 伪模块")
-    if name in ("spacemit-k1", "spacemit-k3") and row.get("maturity") != "reference":
-        errs.append(f"profile {name} 未到板 maturity 须 reference")
+    return errs
+
+
+def _profile_errors(root, row, prof, mods, by_name):
+    name = row.get("name")
+    errs = _role_errors(name, row, prof)
+    errs += _binding_errors(name, row, prof, mods)
     bridge = prof.get("optional_bridge")
     if bridge and not _bridge_ok(bridge, by_name):
         errs.append(f"profile {name} optional_bridge={bridge!r} 不是含 esp32-classic 的 rig")

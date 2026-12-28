@@ -48,7 +48,6 @@ fail=0
 tmpout="$(mktemp)" || { echo "ERROR: mktemp 失败，无法捕获步骤输出。" >&2; exit 1; }
 trap 'rm -f "$tmpout"' EXIT
 trap 'rm -f "$tmpout"; exit 130' INT TERM
-
 # 叶子仓门禁统一聚合：全部叶子的独立门禁集中在 ci/leaves/，叶子仓自身不再保留 ci/。
 . "$root/ci/lib/leaves.sh"
 rr3_run_leaf_gates

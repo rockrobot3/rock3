@@ -50,11 +50,10 @@ rr3_esp_preflight xtensa-esp32-espidf "esp32-periph-base 门"
 # 先反证这条传播链还在（喂一个必然失败的构建，必须被传成红）。
 rr3_esp_selftest classic || fail=1
 
-# ⑧pre clippy 门（2026-11-21 治理；2026-11-27 批123 起走公共实现）：以固件最全
-# 特性档 autonomy,tts + all-targets 跑 -D warnings；其余档由既有五档 build/test
-# 编译面覆盖。门体在 ci/lib/esp-env.sh 的 rr3_esp_clippy。
+# ⑧pre clippy 门（R5-c）：classic 以矩阵合法最大档（autonomy+spk-tone）跑 -D warnings；
+# cloud/tts/playout 属矩阵禁止组合，由下方负例编译断言拒绝。门体在 ci/lib/esp-env.sh。
 if ! rr3_esp_step clippy rr3_esp_clippy esp32-periph-base /tmp/rr3-esp32-periph-clippy.log \
-     --no-default-features --features "${plan_feat},cloud"; then
+     --no-default-features --features "${plan_feat},autonomy,spk-tone"; then
   fail=1
 fi
 
@@ -99,27 +98,37 @@ rr3_esp_step spk-tone rr3_esp_build "classic spk-tone 档构建（W4-1 I2S TX �
 rr3_esp_step autonomy rr3_esp_build "classic autonomy 档构建（W3-2a SNTP）" \
   "classic autonomy 档构建失败" --no-default-features --features "${plan_feat},autonomy" || fail=1
 
-# ⑦e ADR-0030 全链档 no-http 编译面（网络照常起，HTTP 配置面关闭；W7 探针）
+# ⑦e ADR-0030 no-http 合法档（classic 关闭 HTTP 配置面；不叠加 cloud）
 nohttp_elf=""
-if rr3_esp_step no-http rr3_esp_cargo --no-default-features --features "${plan_feat},cloud,no-http"; then
+if rr3_esp_step no-http rr3_esp_cargo --no-default-features --features "${plan_feat},no-http"; then
   nohttp_elf="$(rr3_cargo_artifact xtensa-esp32-espidf debug esp32-periph-base)" \
     || { echo "FAIL  no-http 档无法解析 target_directory" >&2; fail=1; }
   if [ -n "${nohttp_elf:-}" ] && [ -f "$nohttp_elf" ]; then
     cp "$nohttp_elf" /tmp/rr3-build/esp32-classic-nohttp
-    echo "PASS  classic autonomy+tts+no-http 档构建（W7 全链探针）"
+    echo "PASS  classic no-http 档构建（classic 合法组合）"
   else
     echo "FAIL  no-http 档 ELF 不在树" >&2
     fail=1
   fi
 else
-  echo "FAIL  classic autonomy+tts+no-http 档构建失败" >&2
+  echo "FAIL  classic no-http 档构建失败" >&2
   fail=1
 fi
 
-# ⑦d W4-2 播放面编译（tts feature；与 autonomy 组合＝W6 全链固件形态；
-#     与 spk-tone 互斥，故单独一条腿）
-rr3_esp_step autonomy+tts rr3_esp_build "classic 云全链档构建（W4-2 播放面）" \
-  "classic 云全链档构建失败" --no-default-features --features "${plan_feat},tts" || fail=1
+# ⑦d R5-c 非法组合负例：classic + cloud/tts/playout 必须编译失败且原因可读。
+for neg_feat in cloud playout; do
+  neg_log="/tmp/rr3-esp32-neg-${neg_feat}.log"
+  if cargo +esp build --locked --no-default-features \
+       --features "${plan_feat},${neg_feat}" "${RR3_ESP_MIRROR[@]}" >"$neg_log" 2>&1; then
+    echo "FAIL  classic+${neg_feat} 应被矩阵断言拒绝，但编译通过" >&2
+    fail=1
+  elif grep -q "禁止启用" "$neg_log"; then
+    echo "PASS  classic+${neg_feat} 编译失败且原因可读（矩阵负例）"
+  else
+    echo "FAIL  classic+${neg_feat} 编译失败但缺可读原因（查 build.rs 断言）" >&2
+    fail=1
+  fi
+done
 
 # ⑦g 分区表落地核验（N-33）：classic safe 4MB 分区表含 factory、不含 spool；
 #     factory 必须出现在构建产物 partition-table.bin 里（配置漂移必须点名）。
@@ -152,16 +161,6 @@ if ! rr3_esp_step test-spk rr3_esp_test_build \
   fail=1
 fi
 
-# ⑧b W4-2b 云 TTS/播放面测试码编译（tts 与 spk-tone 互斥，故单列一条；
-#     xtensa 目标只验编译，用例执行归宿主机制核与真板）
-esp_tts_test_log=/tmp/rr3-esp32-periph-tts-test.log
-rr3_esp_step test-tts rr3_esp_test_build \
-  "甲面 tts 档单测编译（--no-run）：cloud/playout 测试码在编" \
-  "esp32-periph-base tts 单测编译失败" \
-  "$esp_tts_test_log" --no-default-features --features "${plan_feat},tts" || fail=1
-
-# ⑨ release 构建面（生产烧录档）：dev 档 opt-level=2 只代表开发构建，
-# release 的 codegen 差异必须独立出产物证据（与 S3 门 ⑨ 同口径）。
 rr3_esp_step release rr3_esp_release xtensa-esp32-espidf classic \
   --no-default-features --features "${plan_feat}" || fail=1
 rel_elf="$RR3_ESP_REL_ELF"
