@@ -208,7 +208,13 @@ st_pb() { # pack-bundle 产物路径形制门（S49-489）：落源码区须在�
 		printf 'FAIL  self-test/pack-bundle 源码区产物路径未拒（rc=%s；%s）\n' "$rc" "${out:0:200}"
 		return 1
 	fi
-	printf 'PASS  self-test/pack-bundle 源码区产物路径拒\n'
+	rc=0
+	out=$(bash "$repo/rock3-tools/deploy/pack-bundle.sh" --target x 2>&1) || rc=$?
+	if [ "$rc" -ne 2 ] || ! grep -qF '未知参数: --target' <<<"$out"; then
+		printf 'FAIL  self-test/pack-bundle 手误选项未按用法错拒（rc=%s；%s）\n' "$rc" "${out:0:200}"
+		return 1
+	fi
+	printf 'PASS  self-test/pack-bundle 源码区产物路径拒 + 手误选项 rc=2 点名\n'
 }
 
 st_pa() { # pack-arm64 形制门（S49-490）：源码区 OUT / 非 X.Y.Z 版本在编译前拒
