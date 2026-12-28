@@ -121,12 +121,19 @@ for f in \
   rock3-base/os/buildroot/board/radxa-zero3/rk3566-drill-selftest.sh; do
   check_file "$f"
 done
-grep -qF 'S99rrd.sh' "$pb" \
-  && ok "post-build 安装 S99rrd.sh 到 /etc/init.d/S99rrd" \
-  || bad "post-build 未安装 S99rrd.sh"
-grep -qF 'rk3566-drill' "$pb" \
-  && ok "post-build 安装 rk3566-drill 到 /usr/bin（到板即跑 §0.11 行 5/8）" \
-  || bad "post-build 未安装 rk3566-drill"
+for it in \
+  'rrd-supervise.sh:/usr/bin/rrd-supervise' \
+  'rrd-supervise-selftest.sh:/usr/bin/rrd-supervise-selftest.sh' \
+  'rk3566-drill.sh:/usr/bin/rk3566-drill' \
+  'rk3566-drill-selftest.sh:/usr/bin/rk3566-drill-selftest.sh' \
+  'S99rrd.sh:/etc/init.d/S99rrd'; do
+  src="${it%%:*}"
+  dst="${it#*:}"
+  needle=$(printf '%s" "$TARGET%s' "$src" "$dst")
+  grep -qF -- "$needle" "$pb" \
+    && ok "post-build 安装 ${dst}" \
+    || bad "post-build 缺安装行：${src} → ${dst}"
+done
 if sh "$s99" --self-test >/dev/null 2>&1; then
   ok "S99rrd 宿主自检 PASS（pid 读口形制门：符号链接/非数字/超长/FIFO 拒）"
 else
