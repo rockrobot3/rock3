@@ -4,6 +4,35 @@
 # 主册全局量 d（镜像目录）与 host（宿主工具目录）——本册只装函数，主册在
 # 全局量定义后 source，函数运行时解析（bash 动态作用域）。
 # S99rrd 两件（批340/341）：装载正门参数同形 + 启动失败点名。
+# S99rrd 接线与判红锚（S49-528 自 rr3_br_s99 抽出守 50 行门）：token 清单 + start-stop-daemon
+# 失败后紧跟 exit 1 的判红锚（镜像面独立再钉，不靠静态契约门）。
+rr3_br_s99_tok() {
+  local k s99=$1
+  for k in "/usr/bin/rrd-supervise" "rrd-child.pid" "已有守护壳" "孤儿 rrd" "rrd-console.log" \
+    "RR3_HEARTBEAT_FILE" "RR3_SUPERVISE_HEARTBEAT" "/var/run/rrd.heartbeat" \
+    "RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs" \
+    "RR3_SUPERVISE_SNAPSHOT_SRC=/var/run/rock3-ipc.sock.log" \
+    "RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash" \
+    "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux" \
+    "RR3_OTA_TRUST_ENV=/etc" \
+    "RR3_OTA_TRUST_CMDLINE=/proc" \
+    "RR3_OTA_TRUST_KEYS=/data/rockrobot3/keys" \
+    "RR3_OTA_TRUST_SLOT_DEV=/dev" \
+    "/data/rockrobot3/rrd-trust.env" \
+    "restart 失败" "未启动新实例"; do
+    if ! printf '%s\n' "$s99" | grep -q -- "$k"; then
+      echo "::error title=br-s99rrd::S99rrd 缺 ${k}（崩溃后无人重启或自检判错对象）"
+      exit 1
+    fi
+  done
+  # 启动失败判红锚（S49-519/528）：镜像里 S99rrd 若是旧版（start-stop-daemon 失败只点名
+  # 照返 0），restart 会把启动失败吞成成功——镜像面独立再钉一次 exit 1，不靠静态契约门。
+  if ! printf '%s\n' "$s99" | grep -A1 '守护壳启动失败' | grep -q 'exit 1'; then
+    echo "::error title=br-s99rrd::S99rrd start-stop-daemon 失败未判红（缺 exit 1；restart 假成功）"
+    exit 1
+  fi
+}
+
 rr3_br_s99() {
   local k s99 tmp_s99
   # 装载正门参数（批340）：S99rrd 必须与 rrd.service 的 ExecStart 同形传 --contracts
@@ -32,22 +61,7 @@ rr3_br_s99() {
   # 判龄面静默退回"只判退出码"，假死守护名存实亡。
   # 日志留存接线（批921 #32）：持久位 + 崩溃快照三变量——缺任一，重启原因与
   # 崩溃现场在掉电后不可回溯（壳日志与控制台退回 tmpfs）。
-  for k in "/usr/bin/rrd-supervise" "rrd-child.pid" "已有守护壳" "孤儿 rrd" "rrd-console.log" \
-    "RR3_HEARTBEAT_FILE" "RR3_SUPERVISE_HEARTBEAT" "/var/run/rrd.heartbeat" \
-    "RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs" \
-    "RR3_SUPERVISE_SNAPSHOT_SRC=/var/run/rock3-ipc.sock.log" \
-    "RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash" \
-    "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux" \
-    "RR3_OTA_TRUST_ENV=/etc" \
-    "RR3_OTA_TRUST_CMDLINE=/proc" \
-    "RR3_OTA_TRUST_KEYS=/data/rockrobot3/keys" \
-    "RR3_OTA_TRUST_SLOT_DEV=/dev" \
-    "/data/rockrobot3/rrd-trust.env"; do
-    if ! printf '%s\n' "$s99" | grep -q -- "$k"; then
-      echo "::error title=br-s99rrd::S99rrd 缺 ${k}（崩溃后无人重启或自检判错对象）"
-      exit 1
-    fi
-  done
+  rr3_br_s99_tok "$s99"
   echo "PASS  S99rrd 经 rrd-supervise 起 rrd，自检读子进程 pid"
   # 语法门（批360/批364）：字符串断言看不见语法错——板上 BusyBox ash 遇到语法错会
   # 整脚本拒跑，rrd 根本不启，而"含某字符串"仍全绿。先宿主 `sh -n` 判 POSIX 大致面，
