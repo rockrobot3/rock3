@@ -156,6 +156,40 @@ async function overflow(page) {
   const bad = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(bad <= 1, `页面横向溢出 ${bad}px`);
 }
+async function a11y(page, tag) {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    if (!document.documentElement.lang) out.push("html 缺 lang");
+    if (!document.querySelector("main")) out.push("缺 main");
+    if (!document.querySelector("header")) out.push("缺 header");
+    if (!document.querySelector("section")) out.push("缺 section");
+    const seen = new Map();
+    document.querySelectorAll("[id]").forEach((el) => {
+      if (seen.has(el.id)) out.push("重复 id " + el.id);
+      seen.set(el.id, 1);
+    });
+    document.querySelectorAll("input, select, textarea").forEach((el) => {
+      const vis = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+      if (!vis) return;
+      const name = el.getAttribute("aria-label") || el.getAttribute("placeholder")
+        || el.getAttribute("title") || (el.id && document.querySelector(`label[for="${el.id}"]`))
+        || (el.closest && el.closest("label"));
+      if (!name) out.push("控件缺可访问名: " + (el.id || el.tagName));
+    });
+    document.querySelectorAll("button").forEach((el) => {
+      const vis = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+      if (vis && !((el.innerText || "").trim() || el.getAttribute("aria-label") || el.getAttribute("title"))) {
+        out.push("按钮缺可访问名");
+      }
+    });
+    document.querySelectorAll('[role="dialog"]').forEach((d) => {
+      if (!d.getAttribute("aria-modal")) out.push("dialog 缺 aria-modal");
+    });
+    if (!document.querySelector('[aria-live="polite"], [role="status"]')) out.push("缺 aria-live 消息区");
+    return out;
+  });
+  assert(bad.length === 0, `a11y 基线失败(${tag}): ${bad.join("; ")}`);
+}
 
 async function run() {
   const { fx, server, base } = await makeFixture();
@@ -186,6 +220,7 @@ async function run() {
       null, { timeout: 5000 });
     assert(await page.isVisible("#login"), "错令牌仍须停在登录框");
     await login(page);
+    await a11y(page, "board-login");
     assert(fx.stateReqs === 1, `登录后状态应单请求（实得 ${fx.stateReqs}）`);
     assert(fx.healthReqs === 0 && fx.bindingsReqs === 0, "健康/绑定不得自动三路轮询");
     const delays = await page.evaluate(() => [

@@ -46,6 +46,50 @@ async function overflow(page) {
   const bad = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert(bad <= 1, `页面横向溢出 ${bad}px`);
 }
+async function a11y(page, tag) {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    if (!document.documentElement.lang) out.push("html 缺 lang");
+    if (!document.querySelector("main")) out.push("缺 main");
+    if (!document.querySelector("header")) out.push("缺 header");
+    if (!document.querySelector("section")) out.push("缺 section");
+    const seen = new Map();
+    document.querySelectorAll("[id]").forEach((el) => {
+      if (seen.has(el.id)) out.push("重复 id " + el.id);
+      seen.set(el.id, 1);
+    });
+    document.querySelectorAll("input, select, textarea").forEach((el) => {
+      const vis = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+      if (!vis) return;
+      const name = el.getAttribute("aria-label") || el.getAttribute("placeholder")
+        || el.getAttribute("title") || (el.id && document.querySelector(`label[for="${el.id}"]`))
+        || (el.closest && el.closest("label"));
+      if (!name) out.push("控件缺可访问名: " + (el.id || el.tagName));
+    });
+    document.querySelectorAll("button").forEach((el) => {
+      const vis = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+      if (vis && !((el.innerText || "").trim() || el.getAttribute("aria-label") || el.getAttribute("title"))) {
+        out.push("按钮缺可访问名");
+      }
+    });
+    document.querySelectorAll('[role="dialog"]').forEach((d) => {
+      if (!d.getAttribute("aria-modal")) out.push("dialog 缺 aria-modal");
+    });
+    if (!document.querySelector('[aria-live="polite"], [role="status"]')) out.push("缺 aria-live 消息区");
+    return out;
+  });
+  assert(bad.length === 0, `a11y 基线失败(${tag}): ${bad.join("; ")}`);
+}
+
+async function confirmModal(page, word) {
+  await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+  if (word) {
+    await page.waitForSelector("#confirm-word", { state: "visible", timeout: 3000 });
+    await page.fill("#confirm-word", word);
+  }
+  await page.click("#confirm-ok");
+  await page.waitForSelector("#confirm", { state: "hidden", timeout: 5000 });
+}
 
 async function runPhase1(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -59,6 +103,7 @@ async function runPhase1(browser) {
   await login(page, true);
   errors.length = 0;
   await login(page, false);
+  await a11y(page, "phase1-login");
   const csrfDeny = await page.evaluate(async () => {
     const r = await fetch("/api/action/host.act.relay", {
       method: "POST",
@@ -77,6 +122,7 @@ async function runPhase1(browser) {
   for (let i = 0; i < 80 && sseCount < 2; i += 1) await sleep(100);
   assert(sseCount >= 2, `SSE 断线后须自动重连，实得请求 ${sseCount}`);
   await views(page);
+  await a11y(page, "phase1-views");
   const dbgVisible = await page.isVisible('nav button[data-tab="debug"]');
   if (dbgVisible) {
     await page.click('nav button[data-tab="debug"]');
@@ -151,6 +197,174 @@ async function runPhase2(browser) {
   await ctx.close();
 }
 
+async function runPhase3(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource: the server responded with a status of (401|409|428|503)/.test(m.text())) {
+      errors.push(m.text());
+    }
+  });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await gotoLogin(page);
+  await login(page, false);
+  await a11y(page, "phase3-login");
+  await page.click('nav button[data-tab="overview"]');
+  await page.waitForFunction(
+    () => /运行正常|需要处理/.test(document.querySelector("#overview-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="dialog"]');
+  await page.fill("#dialog-text-input", "你好");
+  await page.click('button[data-act="dialogText"]');
+  await confirmModal(page);
+  await page.waitForFunction(
+    () => /已起文本轮/.test(document.querySelector("#dialog-text-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('button[data-act="dialogStop"]');
+  await page.waitForFunction(
+    () => /已停止|无在跑/.test(document.querySelector("#dialog-stop-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="model"]');
+  await page.waitForFunction(
+    () => document.querySelectorAll("#model-rows tbody tr").length >= 2,
+    null, { timeout: 5000 });
+  const m1Row = page.locator("#model-rows tbody tr", { hasText: "m1" }).first();
+  await m1Row.locator('button:has-text("测试")').click();
+  await confirmModal(page);
+  await page.waitForFunction(
+    () => /探测通过|连通/.test(document.querySelector("#model-rows-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const p2 = await ctx2.newPage();
+  await gotoLogin(p2);
+  await login(p2, false);
+  await p2.click('nav button[data-tab="model"]');
+  await p2.waitForFunction(
+    () => document.querySelectorAll("#model-rows tbody tr").length >= 2,
+    null, { timeout: 5000 });
+  await p2.locator("#model-rows tbody tr", { hasText: "m2" }).first()
+    .locator('button:has-text("激活")').click();
+  await confirmModal(p2);
+  await p2.waitForFunction(
+    () => /当前生效：m2/.test(document.querySelector("#model-rows-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await ctx2.close();
+  const m2Row = page.locator("#model-rows tbody tr", { hasText: "m2" }).first();
+  await m2Row.locator('button:has-text("激活")').click();
+  await confirmModal(page);
+  await page.waitForFunction(
+    () => /已被其他会话修改/.test(document.querySelector("#model-rows-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  const refreshBtn = page.locator("#model-rows-msg button", { hasText: "刷新" });
+  assert(await refreshBtn.isVisible(), "409 冲突须提供刷新按钮而非陈旧重试");
+  await refreshBtn.click();
+  await page.waitForFunction(
+    () => /当前生效：m2/.test(document.querySelector("#model-rows-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.locator("#model-rows tbody tr", { hasText: "m1" }).first()
+    .locator('button:has-text("激活")').click();
+  await confirmModal(page);
+  await page.waitForFunction(
+    () => /当前生效：m1/.test(document.querySelector("#model-rows-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="network"]');
+  await page.fill("#wifi-ssid", "TestNet");
+  await page.fill("#wifi-pass", "secret123");
+  await page.click('button[data-act="wifiConnect"]');
+  await confirmModal(page);
+  await page.waitForFunction(
+    () => /connected=true/.test(document.querySelector("#wifi-connect-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="maintenance"]');
+  await page.click('button[data-act="backupExport"]');
+  await page.waitForFunction(
+    () => /备份已导出/.test(document.querySelector("#backup-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.fill("#ota-url", "https://ota.example/fw.img");
+  await page.fill("#ota-platform", "rk3566");
+  await page.fill("#ota-board", "radxa-zero3");
+  await page.fill("#ota-version", "0.0.9");
+  await page.fill("#ota-slot", "rr_b");
+  await page.fill("#ota-slot-dev", "/dev/disk/by-label/rr_b");
+  await page.fill("#ota-limit", "3");
+  await page.click('button[data-act="otaUpgrade"]');
+  await confirmModal(page, "确认");
+  await page.waitForFunction(
+    () => /升级已启动/.test(document.querySelector("#ota-upgrade-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="dialog"]');
+  let stops = 0;
+  page.on("request", (r) => { if (r.url().includes("/api/action/host.act.dialog_stop")) stops += 1; });
+  await page.click('button[data-act="dialogStop"]', { clickCount: 2 });
+  await page.waitForTimeout(400);
+  assert(stops === 1, `双击提交只发一次（实得 ${stops}）`);
+  const text = await page.evaluate(() => document.body.innerText);
+  assert(!/undefined|NaN/.test(text), "phase3 页面不得出现 undefined/NaN");
+  await a11y(page, "phase3-flow");
+  assert(errors.length === 0, `operator 流程 console error: ${errors.join(" | ")}`);
+  await page.click('header button[data-act="doLogout"]');
+  await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
+  await ctx.close();
+}
+
+async function runPhase4(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/Failed to load resource: the server responded with a status of (401|403|428)/.test(m.text())) {
+      errors.push(m.text());
+    }
+  });
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await gotoLogin(page);
+  await login(page, false);
+  assert(!(await page.isVisible('nav button[data-tab="debug"]')), "operator 不得见调试台导航");
+  const devStatus = await page.evaluate(async () => {
+    const r = await fetch("/api/action/host.mod.module_restart", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-RR3-CSRF": csrf },
+      body: JSON.stringify({ module: "rr3-act" }),
+    });
+    return r.status;
+  });
+  assert(devStatus === 403, `operator 调 dev 口应 403，实得 ${devStatus}`);
+  await page.evaluate(async () => { await api("/api/auth/logout", {}); });
+  await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
+  await login(page, false);
+  page.once("dialog", (d) => d.accept(token));
+  await page.click('header button[data-act="unlockDev"]');
+  await page.waitForSelector('nav button[data-tab="debug"]', { state: "visible", timeout: 5000 });
+  await page.click('nav button[data-tab="debug"]');
+  await page.waitForFunction(
+    () => document.querySelectorAll("#catalog tbody tr").length >= 56,
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="maintenance"]');
+  await page.waitForFunction(
+    () => document.querySelectorAll("#counters tbody tr").length >= 1,
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="debug"]');
+  await page.fill("#module-restart-name", "rr3-act");
+  await page.click('button[data-act="moduleRestart"]');
+  await confirmModal(page);
+  await page.waitForFunction(
+    () => /已投递手动重启/.test(document.querySelector("#module-restart-msg")?.textContent || ""),
+    null, { timeout: 5000 });
+  await page.click('nav button[data-tab="maintenance"]');
+  await page.click('button[data-act="audit"]');
+  await page.waitForFunction(
+    () => /module_restart|panel\.mod\.module_restart/.test(document.querySelector("#audit")?.textContent || ""),
+    null, { timeout: 5000 });
+  const auditText = (await page.textContent("#audit")) || "";
+  assert(/panel\.act\.relay|relay/.test(auditText), "审计须含 operator 动作留痕");
+  assert(/module_restart|panel\.mod\.module_restart/.test(auditText), "审计须含 dev 模块重启留痕");
+  await a11y(page, "phase4-dev");
+  assert(errors.length === 0, `developer 流程 console error: ${errors.join(" | ")}`);
+  await ctx.close();
+}
+
 const browser = await chromium.launch({
   executablePath: process.env.RR3_PANEL_BROWSER || undefined,
   args: ["--no-sandbox"],
@@ -158,6 +372,8 @@ const browser = await chromium.launch({
 try {
   if (phase === "phase1") await runPhase1(browser);
   else if (phase === "phase2") await runPhase2(browser);
+  else if (phase === "phase3") await runPhase3(browser);
+  else if (phase === "phase4") await runPhase4(browser);
   else throw new Error("未知 phase: " + phase);
   console.log("PASS panel e2e " + phase);
 } finally {

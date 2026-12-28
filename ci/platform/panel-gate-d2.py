@@ -20,22 +20,17 @@ CATALOG = ROOT / "rock3-contracts" / "capability" / "panel-catalog.toml"
 WWW = ROOT / "rock3-modules" / "rr3-interact" / "src" / "adapters" / "panel" / "www"
 PANEL = WWW.parent
 HOST_TESTS = PANEL / "server" / "tests"
-BOARD_SRC = (
-    ROOT / "rock3-tools" / "firmware" / "esp32-periph-base" / "src" / "httpd.rs"
-)
+BOARD_SRC = ROOT / "rock3-tools" / "firmware" / "esp32-periph-base" / "src" / "httpd.rs"
 BOARD_DIR = BOARD_SRC.parent
 BOARD_HTML = BOARD_DIR.parent / "web" / "index.html"
 
-# 板载页对齐（S36-5）已落地：板侧 11 条路由全渲染，无渲染/测试豁免。
-# 新增豁免必须写 reason 与 until 日期，过期或已恢复覆盖即红。
+# 板载页对齐（S36-5/R4-e）已落地：无渲染/测试豁免；新增须 reason+until 否则红。
 RENDER_ALLOW = {}
 TEST_ALLOW = {}
-
 
 def die(msg):
     print(f"::error title=panel-gate-d2::{msg}", file=sys.stderr)
     raise SystemExit(1)
-
 
 _JS_TOK = re.compile(
     r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*[\s\S]*?\*/'
@@ -44,17 +39,14 @@ _RUST_TOK = re.compile(
     r'r(#*)"[\s\S]*?"\1|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\\n])\'|//[^\n]*|/\*[\s\S]*?\*/'
 )
 
-
 def strip_code(s, rust=False):
     tok = _RUST_TOK if rust else _JS_TOK
     return tok.sub(
         lambda m: "" if m.group(0).startswith(("//", "/*")) else m.group(0), s
     )
 
-
 def strip_html(s):
     return re.sub(r"<!--.*?-->", "", s, flags=re.S)
-
 
 def board_page_text():
     """板载页正文单一真值：web/index.html（P-08 批1829 收敛，page.rs 只许 include_str!）。"""
@@ -71,7 +63,6 @@ def board_page_text():
     if not BOARD_HTML.is_file():
         die("板侧页面源缺 web/index.html")
     return BOARD_HTML.read_text(encoding="utf-8")
-
 
 def load_faces():
     js_parts = []
@@ -95,7 +86,6 @@ def load_faces():
         "board_test": strip_code(board_srcs, True),
     }
 
-
 def render_keys(text):
     keys = set()
     for m in re.finditer(r'"([^"\n\\]+)"|\'([^\'\n\\]+)\'', text):
@@ -108,17 +98,14 @@ def render_keys(text):
         keys.add("/")
     return keys
 
-
 def confirm_paths(text):
     return set(re.findall(r'confirmWrite\(\s*"([^"]+)"', text))
-
 
 def _skip_quote(s, i, q):
     j, n = i + 1, len(s)
     while j < n and s[j] != q:
         j += 2 if s[j] == "\\" else 1
     return j + 1
-
 
 def _body_end(text, i):
     depth, n = 1, len(text)
@@ -138,19 +125,16 @@ def _body_end(text, i):
         i += 1
     return i - 1
 
-
 def test_fns(text):
     pat = r"#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn\s+(\w+)\s*\([^)]*\)[^{]*\{"
     return [(m.group(1), text[m.end() : _body_end(text, m.end())])
             for m in re.finditer(pat, text)]
-
 
 def table_index(text):
     tables = {}
     for m in re.finditer(r"const\s+(\w+)[^=;]*=\s*&\[(.*?)\];", text, re.S):
         tables[m.group(1)] = set(re.findall(r'"([^"\n]*)"', m.group(2)))
     return tables
-
 
 def test_covered(text, path):
     tables = table_index(text)
@@ -166,7 +150,6 @@ def test_covered(text, path):
         ):
             return True
     return False
-
 
 def field_errors(e, write):
     eid, verify, audit = e.get("id"), e.get("verify", ""), e.get("audit", "")
@@ -185,7 +168,6 @@ def field_errors(e, write):
             errs.append(f"{eid} {msg}")
     return errs
 
-
 def high_errors(e, faces, carrier):
     if e.get("danger") != "high" or e.get("kind") not in {"write", "action"}:
         return []
@@ -200,14 +182,12 @@ def high_errors(e, faces, carrier):
         return [f"{eid} 板侧 danger=high 未接确认弹窗"]
     return []
 
-
 def loop_errors(e, faces, carrier):
     write = e.get("kind") in {"write", "action"}
     errs = field_errors(e, write) + high_errors(e, faces, carrier)
     if e.get("danger") == "high" and not write:
         errs.append(f"{e.get('id')} 非写/动作不得标 high 危险级")
     return errs
-
 
 def face_errors(e, faces, render_allow, test_allow):
     carrier, eid, path = e.get("carrier"), e.get("id"), e.get("path", "")
@@ -225,7 +205,6 @@ def face_errors(e, faces, render_allow, test_allow):
         errs.append(f"{eid} 无自动化测试证据 {path}")
     return errs
 
-
 def allow_errors(allow, key, seen):
     errs = []
     for eid, row in allow.items():
@@ -241,7 +220,6 @@ def allow_errors(allow, key, seen):
             except ValueError:
                 errs.append(f"{key} 条目 {eid} until 非 ISO 日期: {row['until']}")
     return errs
-
 
 def check_doc(doc, faces, render_allow, test_allow):
     entries = doc.get("entries")
@@ -275,13 +253,52 @@ def check_doc(doc, faces, render_allow, test_allow):
     errs += allow_errors(test_allow, "test_allow", seen)
     return errs, counts
 
+def nav_errs(doc, html):
+    tabs = set(re.findall(r'data-tab="([^"]+)"', html))
+    errs = []
+    for e in doc.get("entries", []):
+        if e.get("carrier") != "host":
+            continue
+        pg = e.get("page")
+        if pg not in tabs:
+            errs.append(f"{e.get('id')} 所属页 {pg} 不在导航")
+    return errs
+
+def cap_errs():
+    httpd = BOARD_SRC.read_text(encoding="utf-8")
+    cloud = set(re.findall(
+        r'#\[cfg\(feature = "cloud"\)\]\s*\n\s*\("(?:GET|POST)",\s*"([^"]+)"', httpd))
+    acts = (WWW / "board" / "20-actions.js").read_text(encoding="utf-8")
+    m = re.search(r"const BOARD_CLOUD_PATHS = \[(.*?)\];", acts, re.S)
+    paths = set(re.findall(r'"(/api/board/[^"]+)"', m.group(1))) if m else set()
+    errs = []
+    if cloud != paths:
+        errs.append(f"板侧能力裁剪解释与 cfg(cloud) 路由不一致: gate={sorted(cloud)} ui={sorted(paths)}")
+    if "该板型不支持" not in acts:
+        errs.append("板侧缺「该板型不支持」如实点名")
+    return errs
+
+def a11y_errs():
+    host = (WWW / "index.html").read_text(encoding="utf-8")
+    board = (BOARD_DIR.parent / "web" / "index.html").read_text(encoding="utf-8")
+    ui = (WWW / "shared" / "00-ui.js").read_text(encoding="utf-8")
+    errs = []
+    for name, html in (("host", host), ("board", board)):
+        for need in ("<main", "<header", "<section", 'role="dialog"', 'aria-modal="true"'):
+            if need not in html:
+                errs.append(f"{name} 首页缺无障碍基线 {need}")
+    if "<nav" not in host:
+        errs.append("host 首页缺语义化 <nav>")
+    for need in ("aria-live", "rr3A11yInit", "aria-label"):
+        if need not in ui:
+            errs.append(f"共享 UI 缺无障碍基线 {need}")
+    return errs
 
 def entry(**kw):
     base = dict(id="host.a", carrier="host", method="GET", path="/api/a", kind="read",
                 danger="low", confirm="none", verify="", audit="")
     base.update(kw)
     return base
-
 
 def self_test():
     good = {
@@ -350,8 +367,9 @@ def self_test():
         die("自检负例未拒绝: 豁免缺 until")
     if not check_doc(good, faces, {"host.ghost": {"reason": "理由", "until": "2099-12-31"}}, {})[0]:
         die("自检负例未拒绝: 豁免条目不在 catalog")
-    print("PASS  panel-gate-d2 自检（正例 + 15 负例）")
-
+    if not nav_errs({"entries": [{"carrier": "host", "page": "ghost", "id": "x"}]}, '<button data-tab="overview">'):
+        raise SystemExit("::error title=panel-gate-d2::自检负例未拒绝: 导航缺页")
+    print("PASS  panel-gate-d2 自检（正例 + 16 负例）")
 
 def main():
     ap = argparse.ArgumentParser(description="门 d v3 面板覆盖 3.0")
@@ -362,6 +380,8 @@ def main():
         return
     doc = tomllib.loads(CATALOG.read_text(encoding="utf-8"))
     errs, counts = check_doc(doc, load_faces(), RENDER_ALLOW, TEST_ALLOW)
+    host_html = (WWW / "index.html").read_text(encoding="utf-8")
+    errs += nav_errs(doc, host_html) + cap_errs() + a11y_errs()
     if errs:
         for e in errs:
             print(f"::error title=panel-gate-d2::{e}", file=sys.stderr)
@@ -373,7 +393,6 @@ def main():
             counts["write"], counts["render_allow"], counts["test_allow"],
         )
     )
-
 
 if __name__ == "__main__":
     main()
