@@ -14,10 +14,9 @@
 # 判据：0 合规 / 1 违约（逐项点名） / 2 用法错误 / 3 self-test 失败
 set -euo pipefail
 
-repo=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	echo "FAIL  不在 git 仓库内" >&2
-	exit 2
-}
+# 仓根按脚本自身定位（S49-498）：旧写法用 git rev-parse，cwd 不在仓内即退 2——
+# 契约判据应能在任意 cwd 运行；提交号等 git 取数仍用 `git -C "$repo"`。
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 fail() {
 	echo "FAIL  $*" >&2

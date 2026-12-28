@@ -7,10 +7,9 @@
 #   --strict：轴档案缺失也判红（发布前使用）；缺省只警告。
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
-  echo "ERROR: 不在 git 仓库内" >&2
-  exit 1
-}
+# 仓根按脚本自身定位（S49-498）：旧写法用 git rev-parse，cwd 不在仓内即报
+# 「不在 git 仓库内」——静态点验件应能在任意 cwd 运行，且不依赖 .git 存在。
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
 strict=0
