@@ -5,7 +5,7 @@
 set -euo pipefail
 
 BIN=${1:-/tmp/rr3-target/release/rr3-flash}
-DIR=$(mktemp -d /tmp/rr3-provi.XXXXXX)
+DIR=$(mktemp -d "${TMPDIR:-/tmp}/rr3-provi.XXXXXX")
 trap 'rm -rf "$DIR"' EXIT
 
 IMG=$DIR/boot.ext4

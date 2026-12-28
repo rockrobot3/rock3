@@ -20,7 +20,7 @@ PACK="${RR3_PACK_BIN:-/tmp/rr3-build/release/rr3-pack}"
 	exit 2
 }
 
-work="$(mktemp -d /tmp/rr3-assembly-smoke.XXXXXX)"
+work="$(mktemp -d "${TMPDIR:-/tmp}/rr3-assembly-smoke.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 TARGET="$work/target"
 BINARIES="$work/binaries"

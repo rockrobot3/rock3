@@ -98,7 +98,7 @@ build_img() {
     x86_64|amd64) arch=amd64 ;;
     *) die "不支持的宿主架构: $(uname -m)" ;;
   esac
-  ctx="$(mktemp -d /tmp/rr3-flasher-ctx.XXXXXX)"
+  ctx="$(mktemp -d "${TMPDIR:-/tmp}/rr3-flasher-ctx.XXXXXX")"
   cp "$DF" "$ctx/Dockerfile"
   cp "$RULES" "$ctx/99-rockrobot3.rules"
   cp "$TARGET_DIR/release/rr3-flash" "$ctx/rr3-flash"
