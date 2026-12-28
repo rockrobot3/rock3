@@ -341,6 +341,7 @@ run_audit "⑬j 门 d v2 面板覆盖 2.0（S36/P-03）" bash -c 'python3 ci/pla
 run_audit "⑬k 产线供给契约（S47-1）" python3 ci/platform/prod-schema-check.py
 run_audit "⑬l ESP 构建计划与分区表（N-33）" bash ci/platform/esp-plan-check.sh
 run_audit "⑬m 对话核心反回归门（R2-e）" bash ci/platform/dialog-core-gate.sh
+run_audit "⑬n 装配/平台矩阵与覆盖门（R5-a）" bash -c 'python3 ci/platform/profile-targets.py --self-test && python3 ci/platform/profile-targets.py'
 # ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt
 # 钉数（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许静默跳过）。
 # 计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，形状坏照 ⑩ 纪律 fail-closed。
