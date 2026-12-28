@@ -76,6 +76,21 @@ else
   fail=1
 fi
 
+# ⑫ R2-d classic 裁剪门：safe 离线形态不链接共享运行器（依赖图 + ELF 符号双证）。
+tree_out="$(cargo +esp tree --offline --locked --no-default-features --features "${plan_feat}" 2>/dev/null)" || tree_out=""
+if [ -z "$tree_out" ]; then
+  echo "FAIL  classic 依赖图解析失败（无法证明裁剪）" >&2
+  fail=1
+elif printf '%s\n' "$tree_out" | grep -q "rr-dialog-runner"; then
+  echo "FAIL  classic 依赖图含 rr-dialog-runner（classic safe 必须裁剪运行器）" >&2
+  fail=1
+elif [ -f "$elf" ] && nm "$elf" 2>/dev/null | grep -q "rr_dialog_runner"; then
+  echo "FAIL  classic ELF 含 rr_dialog_runner 符号（裁剪门未生效）" >&2
+  fail=1
+else
+  echo "PASS  classic 裁剪门：依赖图与 ELF 均不含 rr-dialog-runner"
+fi
+
 # ⑦b W4-1 I2S TX 验收档编译面（spk-tone feature；默认固件零行为变化）
 rr3_esp_step spk-tone rr3_esp_build "classic spk-tone 档构建（W4-1 I2S TX 验收面）" \
   "classic spk-tone 档构建失败" --no-default-features --features "${plan_feat},spk-tone" || fail=1
