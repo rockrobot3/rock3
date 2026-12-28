@@ -36,7 +36,6 @@ if ! cd "$root"; then
 fi
 # 审计脚本会 import 同目录模块；禁写字节码，避免在源码树里留下 __pycache__。
 export PYTHONDONTWRITEBYTECODE=1
-
 # 装配单真值面源码集（B9 起 profile.rs 按 模型/解析/装载 三分）：定义点落在
 # 主文件或 profile/ 子模块都算单点——门禁按"内容"执法，不按文件名执法，结构
 # 重构（搬文件）不再失锚；测试面（profile/tests/）不计入声明扫描。
@@ -45,7 +44,6 @@ if [ -z "$prof_src" ]; then
   echo "ERROR: 装配单真值面源码集为空（rock3-base/runtime/services/rrd/src/profile* 不存在），规约门拒绝执行。" >&2
   exit 1
 fi
-
 fail=0
 tmpout="$(mktemp)" || { echo "ERROR: mktemp 失败，无法捕获步骤输出。" >&2; exit 1; }
 trap 'rm -f "$tmpout"' EXIT
@@ -160,6 +158,8 @@ printf 'SKIP  ⑥-esp esp 条件工程 4 件本地不跑测试（同 ④-esp 口
 # 腐化即红。漂移的现场比对归板上线 runbook（boards §10 步④）与 build-onboard 报告段。
 step "⑥b 部署面配置漂移门·工具自检（verify-board-config --self-test）"
 run bash -c 'bash rock3-tools/deploy/verify-board-config.sh --self-test && bash rock3-tools/deploy/stage-image.sh --self-test && bash rock3-tools/deploy/build-onboard.sh --self-test && bash rock3-tools/deploy/flash-artifact.sh --self-test && bash rock3-tools/deploy/image-smoke.sh --self-test && bash rock3-tools/deploy/ota-bundle.sh --self-test'
+step "⑥c 烧录覆盖矩阵门（7 目标 × 9 命令显式矩阵 × 适配器声明对账）"
+run bash ci/platform/flash-coverage.sh
 
 # ⑦ §13 静态断言（0.0.5 批E：零策略载荷 / F⊗F / 五件套 / 入口体量；全 fail-closed，
 #    逐条点名后整步 FAIL）。"每格一件·不留空格"的反向断言在 rr-registry 契约测试
