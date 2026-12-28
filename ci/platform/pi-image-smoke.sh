@@ -101,6 +101,14 @@ set -e
 grep -qF '形制须为 sha256:<64hex>' <<<"$err" ||
   { echo "FAIL pi-image-smoke: digest 形制非法未点名形制（${err}）" >&2; exit 1; }
 [ ! -e "$BAD2" ] || { echo "FAIL pi-image-smoke: digest 形制非法仍产生输出目录" >&2; exit 1; }
+# 负例：参数缺值须按用法错退出 2 并点名，不得落 ERR trap "意外退出"（S49-501）。
+set +e
+err=$(bash "$ROOT/rock3-tools/deploy/image-pi4b.sh" --base 2>&1 >/dev/null)
+rc=$?
+set -e
+[ "$rc" -eq 2 ] || { echo "FAIL pi-image-smoke: 参数缺值应退出 2，实得 ${rc}（${err}）" >&2; exit 1; }
+[ "$err" = 'FAIL  参数 --base 缺值（--help 查看用法）' ] ||
+  { echo "FAIL pi-image-smoke: 参数缺值未按用法错归因（${err}）" >&2; exit 1; }
 # 负例：符号链接父目录绕行写进源码区须拒（S49-433）。
 ln -s "$ROOT/rock3-tools/deploy" "$DIR/sneak"
 set +e
