@@ -500,3 +500,37 @@ test("SSE 重连退避：失败次数指数退避并封顶 30s", () => {
   assert.equal(ctx.sseBackoffMs(5), 30000, "封顶 30s");
   assert.equal(ctx.sseBackoffMs(99), 30000, "超大失败次数仍封顶");
 });
+
+test("SSE v2 信封拆装与旧格式兼容", () => {
+  const { ctx } = loadApp();
+  const env = ctx.sseUnwrap(JSON.stringify({
+    v: 2, seq: 3, ts: 1, kind: "state", data: { health: { modules: [] } },
+  }));
+  assert.equal(env.kind, "state");
+  assert.equal(env.seq, 3);
+  assert.equal(env.data.health.modules.length, 0);
+  const old = ctx.sseUnwrap(JSON.stringify({ health: { modules: [] } }));
+  assert.equal(old.kind, "state");
+  assert.equal(old.data.health.modules.length, 0);
+});
+
+test("写状态机 409 冲突给出明确提示且不自动重试", async () => {
+  let writes = 0;
+  const { ctx, cache } = loadApp(async (path) => {
+    if (path === "/api/auth/status") {
+      return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+    }
+    if (path === "/api/confirm") {
+      return { ok: true, status: 200, json: async () => ({ ok: true, confirm_token: "t", danger: "low" }) };
+    }
+    writes += 1;
+    return { ok: false, status: 409, json: async () => ({ ok: false, error: "版本旧" }) };
+  });
+  const p = ctx.confirmWrite("/api/write/host.cfg.x", { expected: false });
+  await new Promise((r) => setImmediate(r));
+  ctx.confirmDone(true);
+  await assert.rejects(p, /已被其他会话修改/);
+  assert.equal(writes, 1, "409 不得自动重试");
+  assert.equal(ctx.writePhase(), "conflict");
+  assert.ok(cache.get("confirm").style.display === "none");
+});

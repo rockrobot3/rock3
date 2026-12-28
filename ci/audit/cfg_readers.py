@@ -25,7 +25,52 @@ from pathlib import Path
 TEST_ATTR = re.compile(r"#\[cfg\(test\)\]")
 SECT = re.compile(r"^\[([^\[\]]+)\]$")
 KEY = re.compile(r"^([A-Za-z0-9_-]+)\s*=")
-LIT = re.compile(r'"([^"\\]*)"')
+LIT = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+
+def _skip_line_comment(src, j):
+    nl = src.find("\n", j)
+    return len(src) if nl < 0 else nl + 1
+
+
+def _skip_raw_string(src, j):
+    k = j + 1
+    hashes = 0
+    while k < len(src) and src[k] == "#":
+        hashes += 1
+        k += 1
+    if k >= len(src) or src[k] != '"':
+        return None
+    end = src.find('"' + "#" * hashes, k + 1)
+    return len(src) if end < 0 else end + 1 + hashes
+
+
+def _skip_quoted(src, j):
+    k = j + 1
+    while k < len(src):
+        if src[k] == "\\":
+            k += 2
+            continue
+        if src[k] == '"':
+            return k + 1
+        k += 1
+    return len(src)
+
+
+def _skip_str_or_comment(src, j):
+    """若 `j` 位于字符串/注释起点，返回跳过后的下标；否则 None。
+
+    括号配对须忽略字面量与注释内的花括号，否则测试块里的 JSON 样本会
+    让裁除边界错位，把测试字面量漏进生产读者面（或反向误裁生产代码）。
+    """
+    n = len(src)
+    if src[j] == "/" and j + 1 < n and src[j + 1] == "/":
+        return _skip_line_comment(src, j)
+    if src[j] == "r" and j + 1 < n and src[j + 1] in '#"':
+        return _skip_raw_string(src, j)
+    if src[j] == '"':
+        return _skip_quoted(src, j)
+    return None
 
 
 def strip_tests(src):
@@ -51,6 +96,10 @@ def strip_tests(src):
             continue
         depth = 0
         while j < len(src):
+            nxt = _skip_str_or_comment(src, j)
+            if nxt is not None:
+                j = nxt
+                continue
             if src[j] == "{":
                 depth += 1
             elif src[j] == "}":

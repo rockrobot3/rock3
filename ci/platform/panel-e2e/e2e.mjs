@@ -13,7 +13,7 @@ if (!base || !token) {
 }
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TABS = ["status", "hw", "sys", "wifi", "model", "dialog", "modules", "cfg"];
+const TABS = ["overview", "dialog", "model", "network", "maintenance"];
 
 async function login(page, bad) {
   await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
@@ -77,19 +77,29 @@ async function runPhase1(browser) {
   for (let i = 0; i < 80 && sseCount < 2; i += 1) await sleep(100);
   assert(sseCount >= 2, `SSE 断线后须自动重连，实得请求 ${sseCount}`);
   await views(page);
-  await page.click('nav button[data-tab="hw"]');
-  await page.click('#tab-hw button:has-text("吸合")');
+  const dbgVisible = await page.isVisible('nav button[data-tab="debug"]');
+  if (dbgVisible) {
+    await page.click('nav button[data-tab="debug"]');
+    await page.waitForSelector("#tab-debug.on", { timeout: 5000 });
+  }
+  await page.click('nav button[data-tab="maintenance"]');
+  await page.click('#tab-maintenance button:has-text("吸合")');
   await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
   const prompt = (await page.textContent("#confirm-text")) || "";
   assert(prompt.includes("确认吸合继电器"), `确认文案缺动作: ${prompt}`);
-  await page.click("#confirm-ok");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#confirm", { state: "hidden", timeout: 5000 });
+  await page.click('#tab-maintenance button:has-text("吸合")');
+  await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+  await page.keyboard.press("Enter");
   await page.waitForFunction(
     () => /已吸合/.test(document.querySelector("#relay-msg")?.textContent || ""),
     null, { timeout: 5000 });
-  await page.click('nav button[data-tab="sys"]');
   await page.waitForFunction(
     () => /panel\.act\.relay/.test(document.querySelector("#audit")?.textContent || ""),
     null, { timeout: 5000 });
+  const undef = await page.evaluate(() => /undefined|NaN/.test(document.body.innerText));
+  assert(!undef, "页面不得出现 undefined/NaN 占位");
   const mobile = await browser.newContext({ viewport: { width: 375, height: 812 } });
   const mp = await mobile.newPage();
   const mErr = [];
@@ -101,6 +111,13 @@ async function runPhase1(browser) {
   await mp.waitForSelector("#health tbody tr", { timeout: 5000 });
   await views(mp);
   await overflow(mp);
+  const small = await browser.newContext({ viewport: { width: 320, height: 640 } });
+  const sp = await small.newPage();
+  await gotoLogin(sp);
+  await login(sp, false);
+  await sp.waitForSelector("#health tbody tr", { timeout: 5000 });
+  await overflow(sp);
+  await small.close();
   await mp.click('header button[data-act="doLogout"]');
   await mp.waitForSelector("#login", { state: "visible", timeout: 5000 });
   const afterLogout = await mobile.request.get(base + "/api/state");
@@ -122,8 +139,8 @@ async function runPhase2(browser) {
   await gotoLogin(page);
   await login(page, false);
   await page.waitForSelector("#health tbody tr", { timeout: 5000 });
-  await page.click('nav button[data-tab="hw"]');
-  await page.click('#tab-hw button:has-text("吸合")');
+  await page.click('nav button[data-tab="maintenance"]');
+  await page.click('#tab-maintenance button:has-text("吸合")');
   await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
   await page.click("#confirm-ok");
   await page.waitForFunction(

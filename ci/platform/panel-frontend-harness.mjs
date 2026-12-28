@@ -72,6 +72,9 @@ export function loadApp(fetchImpl, overrides = {}) {
       return mkEl("");
     },
     addEventListener() {},
+    querySelector() {
+      return null;
+    },
     querySelectorAll() {
       return [];
     },

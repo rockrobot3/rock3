@@ -383,7 +383,7 @@ test("日志视图：底部跟随不抢滚动、暂停/隐藏停轮询、关键�
     }
     return { ok: true, status: 200, json: async () => ({}) };
   });
-  document.getElementById("tab-sys").classList = { contains: () => true };
+  document.getElementById("tab-maintenance").classList = { contains: () => true };
   const el = document.getElementById("logs");
   el.scrollHeight = 1000;
   el.clientHeight = 100;
