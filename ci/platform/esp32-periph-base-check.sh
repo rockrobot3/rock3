@@ -76,9 +76,10 @@ else
 fi
 
 # ⑫ R2-d classic 裁剪门：safe 离线形态不链接共享运行器（依赖图 + ELF 符号双证）。
-tree_out="$(cargo +esp tree --offline --locked --no-default-features --features "${plan_feat}" 2>/dev/null)" || tree_out=""
+tree_out="$(cargo +esp tree --offline --locked --no-default-features --features "${plan_feat}" \
+  "${RR3_ESP_MIRROR[@]}" 2>/tmp/rr3-esp-tree.err)" || tree_out=""
 if [ -z "$tree_out" ]; then
-  echo "FAIL  classic 依赖图解析失败（无法证明裁剪）" >&2
+  echo "FAIL  classic 依赖图解析失败（无法证明裁剪）: $(tail -1 /tmp/rr3-esp-tree.err 2>/dev/null)" >&2
   fail=1
 elif printf '%s\n' "$tree_out" | grep -q "rr-dialog-runner"; then
   echo "FAIL  classic 依赖图含 rr-dialog-runner（classic safe 必须裁剪运行器）" >&2

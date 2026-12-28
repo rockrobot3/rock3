@@ -64,8 +64,14 @@ PY
 }
 
 build_bin() {
-  CARGO_TARGET_DIR="$TARGET_DIR" cargo build --quiet --locked --release \
-    --manifest-path "$ROOT/rock3-tools/cli/rr3-flash/Cargo.toml"
+  mkdir -p "$TARGET_DIR"
+  # 在 flasher 同源 base（rust:bookworm）内构建，避免宿主 glibc 高于运行镜像导致
+  # 二进制在容器内缺 GLIBC 符号；产物仍落 /tmp，不写源码区。
+  docker run --rm \
+    -v "$ROOT:/src:ro" -v "$TARGET_DIR:/target" \
+    -w /src/rock3-tools/cli/rr3-flash -e CARGO_TARGET_DIR=/target \
+    rust:bookworm cargo build --quiet --locked --release \
+    --manifest-path /src/rock3-tools/cli/rr3-flash/Cargo.toml
   test -x "$TARGET_DIR/release/rr3-flash" || die "rr3-flash 二进制未产出"
 }
 
