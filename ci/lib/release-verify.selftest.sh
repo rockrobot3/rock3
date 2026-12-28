@@ -226,12 +226,15 @@ rv_deep_case() { # 名称 期望码 开关 期望片段
 	rv_expect "$1" "$2" "$rc" "$out" "$4"
 }
 
-# 用法面：非正式版 tag 必须在取数之前拒绝（退出 2）。
+# 用法面：非正式版 tag 与选项缺值都必须在取数之前拒绝（退出 2）。
 rv_usage_case() {
-	local rc
+	local rc out
 	bash "$rv_main" --tag latest >/dev/null 2>&1
 	rc=$?
-	rv_expect 非semver拒绝 2 "$rc" ""
+	rv_expect 非semver拒绝 2 "$rc" "" || return 1
+	out=$(bash "$rv_main" --tag 2>&1)
+	rc=$?
+	rv_expect 选项缺值拒绝 2 "$rc" "$out" 'ERROR: --tag 缺参数' '用法'
 }
 
 rr3_rv_self_test() {

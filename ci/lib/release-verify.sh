@@ -338,12 +338,17 @@ rr3_tag_empty() { # <是否有取数失败> <候选包名串>
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-	--tag) TAG="${2:?--tag 缺参数}"; shift 2 ;;
+	--tag | --repo | --classes)
+		[ "$#" -ge 2 ] || { echo "ERROR: $1 缺参数" >&2; usage; }
+		;;
+	esac
+	case "$1" in
+	--tag) TAG="$2"; shift 2 ;;
 	# `--repo` 只取首段作为 registry owner：运行镜像 = ghcr.io/<owner>/rock3，
 	# 其余制品 = rockrobot3-*；仓库名不参与取数；签名身份另由 SIG_ID_RE 固定 canonical 仓，
 	# 两者都不随本参数放宽。
-	--repo) OWNER="${2:?--repo 缺参数}"; OWNER="${OWNER%%/*}"; shift 2 ;;
-	--classes) CLASSES="${2:?--classes 缺参数}"; shift 2 ;;
+	--repo) OWNER="$2"; OWNER="${OWNER%%/*}"; shift 2 ;;
+	--classes) CLASSES="$2"; shift 2 ;;
 	--with-signature) SIGN=1; shift ;;
 	--deep) DEEP=1; shift ;;
 	--self-test)
