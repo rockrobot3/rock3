@@ -18,10 +18,9 @@
 # 依赖：oras（按 docker 登录凭据读私有包）、python3；本脚本不登录、不推送。
 set -uo pipefail
 
-root=$(git rev-parse --show-toplevel 2>/dev/null) || {
-	echo "FAIL  不在 git 仓库内" >&2
-	exit 2
-}
+# 仓根按脚本自身定位（S49-499）：旧写法用 git rev-parse，cwd 不在仓内即退 2，
+# 连 --self-test 都跑不了；本册住 ci/lib/，上两级即仓根。
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 TAG=""
 OWNER="rockrobot3"
