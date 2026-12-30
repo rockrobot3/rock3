@@ -22,7 +22,7 @@ function stateJson(fx) {
   return {
     pan_deg: fx.pan, tilt_deg: fx.tilt, pan_pwm_us: fx.pan ? 1500 : 0, tilt_pwm_us: 1500, frame_mode: false, expr_mode: true,
     status_mode: fx.status, expression: fx.expr, pan_min: 60, pan_max: 120,
-    pan_center: 90, tilt_min: 0, tilt_max: 100, tilt_center: 0, wander_on: false,
+    pan_center: 90, tilt_min: -50, tilt_max: 0, tilt_center: 0, wander_on: false,
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
     rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
     audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
@@ -123,7 +123,7 @@ function makeFixture() {
       return send(200, JSON.stringify({
         ok: true, base: "api.example.com/v1", model: "tts-1", voice: "alloy",
         asr_model: "whisper-1", llm_model: "deepseek-chat",
-        llm_base: "https://api.example.com/v1", key_set: true,
+        llm_base: "https://api.example.com/v1", key_set: true, llm_key_set: true,
       }));
     }
     if (req.method === "GET" && url === "/api/board/wifi") {
@@ -131,6 +131,7 @@ function makeFixture() {
       fx.wifiReqs += 1;
       return send(200, JSON.stringify({
         ok: true, current: "HomeWiFi", history: ["HomeWiFi", "Lab-Guest"],
+        sta_connected: true, sta_ip: "192.168.1.88", ap_ssid: "RR3-BOARD", ap_ip: "192.168.4.1",
       }));
     }
     if (req.method === "POST" && (url === "/api/board/oled" || url === "/api/board/reboot"
@@ -293,7 +294,8 @@ async function run() {
     await page.click('.tab-btn[data-tab="cloud"]');
     await page.waitForSelector("#cloud-unsupported", { state: "visible", timeout: 5000 });
     assert(/未启用云能力/.test((await page.textContent("#cloud-unsupported")) || ""), "classic 裁剪能力须如实点名");
-    assert(await page.isDisabled("#cloud-save"), "不支持能力不得可提交");
+    assert(await page.isDisabled("#cloud-tts-save"), "不支持能力不得可提交 TTS");
+    assert(await page.isDisabled("#cloud-llm-save"), "不支持能力不得可提交 LLM");
     await a11y(page, "board-cloud-classic");
     await page.click('.tab-btn[data-tab="display"]');
     await page.fill("#oled-text", "你好洛克");
@@ -322,30 +324,35 @@ async function run() {
       null, { timeout: 5000 });
     assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2500, "表情写口形状不符");
     await page.click('.tab-btn[data-tab="servo"]');
-    await page.fill("#pan-num", "100");
-    await page.fill("#tilt-num", "40");
+    await page.evaluate(() => {
+      const p = document.getElementById("pan-slider"), t = document.getElementById("tilt-slider");
+      p.value = "100"; p.dispatchEvent(new Event("input", { bubbles: true }));
+      t.value = "-30"; t.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     await page.click("#servo-apply");
     await page.waitForFunction(
-      () => /已受理目标角度：水平 100° \/ 俯仰 40°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P100° T40°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /已受理目标角度：水平 100° \/ 俯仰 -30°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P100° T-30°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.servoReqs === 1 && fx.csrfRejects === 0, "舵机写须带 CSRF 且只提交一次");
-    assert(/水平 100° \/ 俯仰 40°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
+    assert(/水平 100° \/ 俯仰 -30°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
     await page.click("#servo-center");
     await page.waitForFunction(
       () => /水平 90° \/ 俯仰 0°/.test(document.querySelector("#servo-msg")?.textContent || "")
         && /已回读 P90° T0°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 0, "垂直正常须按 90°/0° 生效");
-    await page.click('[data-axis="tilt"][data-role="hi"]');
+    await page.click('[data-axis="tilt"][data-role="lo"]');
     await page.waitForFunction(
-      () => /水平 90° \/ 俯仰 100°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P90° T100°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /水平 90° \/ 俯仰 -50°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P90° T-50°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 3 && fx.pan === 90 && fx.tilt === 100, "低头预设须落到 100° 逻辑位");
+    assert(fx.servoReqs === 3 && fx.pan === 90 && fx.tilt === -50, "抬头预设须落到 -50° 逻辑位");
     await page.click('.tab-btn[data-tab="wifi"]');
     await page.waitForFunction(
       () => /HomeWiFi/.test(document.querySelector("#wifi-current")?.textContent || "")
+        && /192\.168\.1\.88/.test(document.querySelector("#wifi-current")?.textContent || "")
+        && /RR3-BOARD/.test(document.querySelector("#wifi-current")?.textContent || "")
         && /Lab-Guest/.test(document.querySelector("#wifi-history")?.textContent || ""),
       null, { timeout: 5000 });
     await page.click('#wifi-history .net-item');
@@ -429,15 +436,26 @@ async function run() {
     await page.fill("#cloud-model", "tts-1");
     await page.fill("#cloud-voice", "alloy");
     await page.fill("#cloud-key", "sk-demo-key");
-    await page.click("#cloud-save");
+    await page.click("#cloud-tts-save");
     await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
     await page.click("#confirm-ok");
     await page.waitForFunction(
-      () => /已保存云配置/.test(document.querySelector("#cloud-msg")?.textContent || ""),
+      () => /已保存 TTS\/ASR 配置/.test(document.querySelector("#cloud-tts-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.cloudSaveReqs === 1 && fx.cloudBody.base === "https://api.new.com/v1", "云 Base 须自动补 https 并写入");
-    assert(fx.cloudBody.model === "tts-1" && fx.cloudBody.voice === "alloy", "云必填字段须提交");
-    assert(fx.cloudBody.key === "sk-demo-key" && fx.csrfRejects === 0, "云 Key 须带 CSRF 提交且不泄露");
+    assert(fx.cloudSaveReqs === 1 && fx.cloudBody.base === "https://api.new.com/v1", "音频 Base 须自动补 https 并写入");
+    assert(fx.cloudBody.model === "tts-1" && fx.cloudBody.voice === "alloy", "TTS 必填字段须提交");
+    assert(fx.cloudBody.key === "sk-demo-key" && fx.csrfRejects === 0, "音频 Key 须带 CSRF 提交且不泄露");
+    await page.fill("#cloud-llm-base", "api.llm.com/v1");
+    await page.fill("#cloud-llm", "chat-demo");
+    await page.fill("#cloud-llm-key", "sk-llm-key");
+    await page.click("#cloud-llm-save");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已保存 LLM 独立配置/.test(document.querySelector("#cloud-llm-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudSaveReqs === 2 && fx.cloudBody.llm_base === "https://api.llm.com/v1", "LLM Base 须独立归一化保存");
+    assert(fx.cloudBody.llm_model === "chat-demo" && fx.cloudBody.llm_key === "sk-llm-key", "LLM 模型与独立 Key 须提交");
     await page.click("#logout");
     await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
     await page.reload({ waitUntil: "domcontentloaded" });
