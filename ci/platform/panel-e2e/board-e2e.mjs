@@ -20,7 +20,7 @@ const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 
 function stateJson(fx) {
   return {
-    pan_deg: fx.pan, tilt_deg: fx.tilt, frame_mode: false, expr_mode: true,
+    pan_deg: fx.pan, tilt_deg: fx.tilt, pan_pwm_us: fx.pan ? 1500 : 0, tilt_pwm_us: 1500, frame_mode: false, expr_mode: true,
     status_mode: fx.status, expression: fx.expr, pan_min: 60, pan_max: 120,
     tilt_min: 80, tilt_max: 100, wander_on: false,
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
@@ -201,6 +201,8 @@ async function a11y(page, tag) {
   const bad = await page.evaluate(() => {
     const out = [];
     if (!document.documentElement.lang) out.push("html 缺 lang");
+    const vp = document.querySelector('meta[name="viewport"]')?.getAttribute("content") || "";
+    if (!/width=device-width/.test(vp) || !/user-scalable=no/.test(vp)) out.push("viewport 缺移动端锁定");
     if (!document.querySelector("main")) out.push("缺 main");
     if (!document.querySelector("header")) out.push("缺 header");
     if (!document.querySelector("section")) out.push("缺 section");
