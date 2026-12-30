@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// 板侧面板夹具 e2e（R4-e）：本地 HTTP 夹具提供板侧 web 产物与模拟会话/CSRF/
+// 板侧面板夹具 e2e（分页控制台）：本地 HTTP 夹具提供板侧 web 产物与模拟会话/CSRF/
 // 状态/审计/动作 API，真 Chromium 覆盖：令牌登录（无逐字符请求）、单请求状态与
-// 退避、能力裁剪如实点名、确认+CSRF+回读+审计、raw JSON 仅开发者解锁、320px
-// 无横向溢出、登出清会话、零 console error。
+// 退避、分页与 a11y、云能力裁剪如实点名、舵机/OLED/表情/云端配置写闭环、确认+
+// CSRF+回读+审计、raw JSON 仅开发者解锁、320px 无横向溢出、登出清会话、零 console error。
 
 import http from "node:http";
 import fs from "node:fs";
@@ -18,9 +18,11 @@ const CSRF = "csrf-test-12345678";
 const SID = "0123456789abcdef0123456789abcdef";
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 
-function stateJson() {
+function stateJson(fx) {
   return {
-    pan_deg: 90, tilt_deg: 85, frame_mode: false, expr_mode: true, wander_on: false,
+    pan_deg: fx.pan, tilt_deg: fx.tilt, frame_mode: false, expr_mode: true,
+    status_mode: fx.status, expression: fx.expr, pan_min: 60, pan_max: 120,
+    tilt_min: 80, tilt_max: 100, wander_on: false,
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
     rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
     audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
@@ -32,7 +34,9 @@ function makeFixture() {
   const fx = {
     loginReqs: 0, stateReqs: 0, healthReqs: 0, bindingsReqs: 0,
     auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
-    failState: 0, session: null, audit: [],
+    servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0,
+    failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
+    pan: 90, tilt: 85, expr: "idle", status: false,
     pushAudit(event, ok) {
       this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
       if (this.audit.length > 12) this.audit.shift();
@@ -59,7 +63,7 @@ function makeFixture() {
     if (req.method === "GET" && url === "/api/board/auth/status") {
       const ok = cookieOk();
       return send(200, JSON.stringify({
-        authenticated: ok, csrf: ok ? CSRF : "", role: "operator", cloud: false,
+        authenticated: ok, csrf: ok ? CSRF : "", role: "operator", cloud: fx.cloud,
       }));
     }
     if (req.method === "POST" && url === "/api/board/auth/login") {
@@ -72,7 +76,7 @@ function makeFixture() {
         }
         fx.session = SID;
         fx.pushAudit("board.auth.login", true);
-        return send(200, JSON.stringify({ ok: true, csrf: CSRF, role: "operator", cloud: false }), null, {
+        return send(200, JSON.stringify({ ok: true, csrf: CSRF, role: "operator", cloud: fx.cloud }), null, {
           "Set-Cookie": `rr3_board_sid=${SID}; HttpOnly; SameSite=Strict; Path=/`,
         });
       });
@@ -96,7 +100,7 @@ function makeFixture() {
         fx.failState -= 1;
         return send(503, JSON.stringify({ ok: false, error: "busy" }));
       }
-      return send(200, JSON.stringify(stateJson()));
+      return send(200, JSON.stringify(stateJson(fx)));
     }
     if (req.method === "GET" && url === "/api/board/health") {
       if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
@@ -113,7 +117,17 @@ function makeFixture() {
       fx.auditReqs += 1;
       return send(200, JSON.stringify({ items: fx.audit }));
     }
-    if (req.method === "POST" && (url === "/api/board/oled" || url === "/api/board/reboot")) {
+    if (req.method === "GET" && url === "/api/board/cloud") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.cloudGetReqs += 1;
+      return send(200, JSON.stringify({
+        ok: true, base: "api.example.com/v1", model: "tts-1", voice: "alloy",
+        asr_model: "whisper-1", llm_model: "deepseek-chat",
+        llm_base: "https://api.example.com/v1", key_set: true,
+      }));
+    }
+    if (req.method === "POST" && (url === "/api/board/oled" || url === "/api/board/reboot"
+      || url === "/api/board/servo" || url === "/api/board/face" || url === "/api/board/cloud")) {
       if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
       if (req.headers["x-rr3-csrf"] !== CSRF) {
         fx.csrfRejects += 1;
@@ -123,8 +137,35 @@ function makeFixture() {
         if (url.endsWith("/oled")) {
           fx.oledReqs += 1;
           const v = JSON.parse(raw || "{}");
-          if (!v.text) return send(200, JSON.stringify({ ok: false, err: "text missing" }));
+          if (v.mode === "status") {
+            fx.status = true; fx.expr = "idle";
+          } else {
+            if (!v.text) return send(200, JSON.stringify({ ok: false, err: "text missing" }));
+            fx.status = false;
+          }
           fx.pushAudit("board.oled", true);
+          return send(200, JSON.stringify({ ok: true, mode: v.mode || "text" }));
+        }
+        if (url.endsWith("/servo")) {
+          fx.servoReqs += 1;
+          const v = JSON.parse(raw || "{}");
+          if (v.pan !== undefined) fx.pan = v.pan;
+          if (v.tilt !== undefined) fx.tilt = v.tilt;
+          fx.pushAudit("board.servo", true);
+          return send(200, JSON.stringify({ ok: true, pan: v.pan, tilt: v.tilt, accepted: true }));
+        }
+        if (url.endsWith("/face")) {
+          fx.faceReqs += 1;
+          const v = JSON.parse(raw || "{}");
+          fx.faceBody = v;
+          fx.expr = v.expression || "idle"; fx.status = false;
+          fx.pushAudit("board.face", true);
+          return send(200, JSON.stringify({ ok: true, expression: fx.expr, hold_ms: v.hold_ms || 0 }));
+        }
+        if (url.endsWith("/cloud")) {
+          fx.cloudSaveReqs += 1;
+          fx.cloudBody = JSON.parse(raw || "{}");
+          fx.pushAudit("board.cloud", true);
           return send(200, JSON.stringify({ ok: true }));
         }
         fx.rebootReqs += 1;
@@ -227,10 +268,61 @@ async function run() {
       boardBackoffNext(1), boardBackoffNext(2), boardBackoffNext(9),
     ]);
     assert(JSON.stringify(delays) === JSON.stringify([2000, 4000, 30000]), `退避序列不符: ${delays}`);
-    const unsupported = await page.textContent("#unsupported");
-    assert(/该板型不支持/.test(unsupported || ""), "classic 裁剪能力须如实点名");
-    assert(!(await page.isVisible('#actions button:has-text("上传并播放")')), "不支持能力不得渲染按钮");
-    assert(await page.isVisible('#actions button:has-text("OLED 上屏")'), "OLED 入口须渲染");
+    await page.click('.tab-btn[data-tab="cloud"]');
+    await page.waitForSelector("#cloud-unsupported", { state: "visible", timeout: 5000 });
+    assert(/未启用云能力/.test((await page.textContent("#cloud-unsupported")) || ""), "classic 裁剪能力须如实点名");
+    assert(await page.isDisabled("#cloud-save"), "不支持能力不得可提交");
+    await a11y(page, "board-cloud-classic");
+    await page.click('.tab-btn[data-tab="display"]');
+    await page.fill("#oled-text", "你好洛克");
+    await page.click("#oled-send");
+    await page.waitForFunction(
+      () => /文字已整屏上屏/.test(document.querySelector("#oled-msg")?.textContent || "")
+        && /回读/.test(document.querySelector("#oled-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.oledReqs === 1 && fx.csrfRejects === 0, "OLED 写须带 CSRF 且只提交一次");
+    await page.click("#oled-status");
+    await page.waitForFunction(
+      () => /已切换到姿态状态屏/.test(document.querySelector("#oled-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.oledReqs === 2 && fx.status === true, "状态屏模式须提交 mode=status");
+    await page.selectOption("#face-hold", "2000");
+    await page.click('.face-grid button[data-face="happy"]');
+    await page.waitForFunction(
+      () => /已触发表情：开心/.test(document.querySelector("#face-msg")?.textContent || "")
+        && /表情：开心/.test(document.querySelector("#face-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2000, "表情写口形状不符");
+    await page.click('.tab-btn[data-tab="servo"]');
+    await page.fill("#pan-num", "75");
+    await page.fill("#tilt-num", "95");
+    await page.click("#servo-apply");
+    await page.waitForFunction(
+      () => /已受理目标角度：水平 75° \/ 俯仰 95°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P75° T95°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.servoReqs === 1 && fx.csrfRejects === 0, "舵机写须带 CSRF 且只提交一次");
+    assert(/水平 75° \/ 俯仰 95°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
+    await page.click("#servo-center");
+    await page.waitForFunction(
+      () => /水平 90° \/ 俯仰 90°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P90° T90°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 90, "回中位须生效");
+    await page.click('.tab-btn[data-tab="diag"]');
+    await page.click("#btn-health");
+    await page.click("#btn-bindings");
+    await page.waitForFunction(
+      () => /heap_free/.test(document.querySelector("#health-rows")?.textContent || "")
+        && /i2c_sda/.test(document.querySelector("#bindings-rows")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.healthReqs === 1 && fx.bindingsReqs === 1, "健康/绑定按需各请求一次");
+    await page.waitForFunction(
+      () => /board\.oled/.test(document.querySelector("#audit-rows")?.textContent || "")
+        && /board\.face/.test(document.querySelector("#audit-rows")?.textContent || "")
+        && /board\.servo/.test(document.querySelector("#audit-rows")?.textContent || ""),
+      null, { timeout: 5000 });
+    await page.click('.tab-btn[data-tab="dev"]');
     assert(await page.isHidden("#debug-box"), "raw JSON 调试区默认隐藏");
     await page.click("#debug-unlock");
     await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
@@ -241,19 +333,7 @@ async function run() {
     await page.click("#confirm-ok");
     await page.waitForSelector("#debug-box", { state: "visible", timeout: 5000 });
     assert(/pan_deg/.test((await page.textContent("#debug-json")) || ""), "解锁后调试区显示 raw JSON");
-    await page.fill("#oled-text", "HELLO");
-    await page.click('#actions button:has-text("OLED 上屏")');
-    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
-    await page.click("#confirm-ok");
-    await page.waitForFunction(
-      () => /已执行：OLED 提示/.test(document.querySelector("#action-msg")?.textContent || "")
-        && /回读/.test(document.querySelector("#action-msg")?.textContent || ""),
-      null, { timeout: 5000 });
-    assert(fx.oledReqs === 1 && fx.csrfRejects === 0, "动作须带 CSRF 且只提交一次");
-    await page.waitForFunction(
-      () => /board\.oled/.test(document.querySelector("#audit-rows")?.textContent || ""),
-      null, { timeout: 5000 });
-    await page.click('#actions button:has-text("重启板子")');
+    await page.click("#btn-reboot");
     await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
     await page.fill("#confirm-word", "错");
     await page.click("#confirm-ok");
@@ -261,19 +341,12 @@ async function run() {
     await page.fill("#confirm-word", "确认");
     await page.click("#confirm-ok");
     await page.waitForFunction(
-      () => /已执行：重启板子/.test(document.querySelector("#action-msg")?.textContent || ""),
+      () => /已发送重启指令/.test(document.querySelector("#dev-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.rebootReqs === 1, "重启动作须提交一次");
     await page.waitForFunction(
       () => /board\.reboot/.test(document.querySelector("#audit-rows")?.textContent || ""),
       null, { timeout: 5000 });
-    await page.click("#btn-health");
-    await page.click("#btn-bindings");
-    await page.waitForFunction(
-      () => /heap_free/.test(document.querySelector("#health-rows")?.textContent || "")
-        && /i2c_sda/.test(document.querySelector("#bindings-rows")?.textContent || ""),
-      null, { timeout: 5000 });
-    assert(fx.healthReqs === 1 && fx.bindingsReqs === 1, "健康/绑定按需各请求一次");
     const text = await page.evaluate(() => document.body.innerText);
     assert(!/undefined|NaN/.test(text), "页面不得出现 undefined/NaN 占位");
     fx.failState = 1;
@@ -290,19 +363,45 @@ async function run() {
     mp.on("pageerror", (e) => mErr.push(String(e)));
     await mp.goto(base + "/", { waitUntil: "domcontentloaded" });
     await login(mp);
-    await overflow(mp);
+    for (const tab of ["overview", "servo", "display", "wifi", "cloud", "audio", "diag", "dev"]) {
+      await mp.click(`.tab-btn[data-tab="${tab}"]`);
+      await overflow(mp);
+    }
     assert(mErr.length === 0, `移动端 console error: ${mErr.join(" | ")}`);
     await mobile.close();
     await page.click("#logout");
     await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
     assert(await page.isHidden("#app"), "登出后主面板须隐藏");
     assert(fx.session === null, "登出须注销服务端会话");
+    fx.cloud = true;
+    await login(page);
+    await page.click('.tab-btn[data-tab="cloud"]');
+    await page.waitForFunction(
+      () => /api\.example\.com/.test(document.querySelector("#cloud-base")?.value || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudGetReqs === 1, `云配置读回应单请求（实得 ${fx.cloudGetReqs}）`);
+    assert(/已配置/.test((await page.getAttribute("#cloud-key", "placeholder")) || ""), "Key 状态须提示已配置");
+    await page.fill("#cloud-base", "api.new.com/v1");
+    await page.fill("#cloud-model", "tts-1");
+    await page.fill("#cloud-voice", "alloy");
+    await page.fill("#cloud-key", "sk-demo-key");
+    await page.click("#cloud-save");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已保存云配置/.test(document.querySelector("#cloud-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudSaveReqs === 1 && fx.cloudBody.base === "https://api.new.com/v1", "云 Base 须自动补 https 并写入");
+    assert(fx.cloudBody.model === "tts-1" && fx.cloudBody.voice === "alloy", "云必填字段须提交");
+    assert(fx.cloudBody.key === "sk-demo-key" && fx.csrfRejects === 0, "云 Key 须带 CSRF 提交且不泄露");
+    await page.click("#logout");
+    await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
     assert(await page.isHidden("#app"), "重载后无会话须回登录框");
     assert(errors.length === 0, `桌面 console error: ${errors.join(" | ")}`);
     await ctx.close();
-    console.log(`PASS board e2e（login/state/backoff/action/audit/cap/debug/mobile；stateReqs=${fx.stateReqs}）`);
+    console.log(`PASS board e2e（login/tabs/backoff/servo/oled/face/cloud/audit/debug/mobile；stateReqs=${fx.stateReqs}）`);
   } finally {
     await browser.close();
     server.close();
