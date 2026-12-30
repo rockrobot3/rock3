@@ -21,8 +21,8 @@ const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 function stateJson(fx) {
   return {
     pan_deg: fx.pan, tilt_deg: fx.tilt, pan_pwm_us: fx.pan ? 1500 : 0, tilt_pwm_us: 1500, frame_mode: false, expr_mode: true,
-    status_mode: fx.status, expression: fx.expr, pan_min: 60, pan_max: 120,
-    tilt_min: 80, tilt_max: 100, wander_on: false,
+    status_mode: fx.status, expression: fx.expr, pan_min: 84, pan_max: 144,
+    pan_center: 114, tilt_min: 50, tilt_max: 100, tilt_center: 75, wander_on: false,
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
     rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
     audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
@@ -36,7 +36,7 @@ function makeFixture() {
     auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
     servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0,
     failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
-    pan: 90, tilt: 85, expr: "idle", status: false,
+    pan: 114, tilt: 50, expr: "idle", status: false,
     pushAudit(event, ok) {
       this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
       if (this.audit.length > 12) this.audit.shift();
@@ -264,6 +264,15 @@ async function run() {
     assert(await page.isVisible("#login"), "错令牌仍须停在登录框");
     await login(page);
     await a11y(page, "board-login");
+    assert(await page.getAttribute("html", "data-theme") === "light", "默认须浅色白底主题");
+    await page.click("#theme-btn");
+    assert(await page.getAttribute("html", "data-theme") === "dark", "主题切换须支持深色");
+    await page.click("#theme-btn");
+    await page.click("#theme-btn");
+    assert(await page.getAttribute("html", "data-theme") === "light", "主题循环须回到浅色");
+    assert(await page.isHidden('.tab-btn[data-tab="diag"]'), "用户模式须隐藏诊断入口");
+    await page.click("#mode-dev");
+    assert(await page.isVisible('.tab-btn[data-tab="diag"]'), "开发者模式须显示诊断入口");
     assert(fx.stateReqs === 1, `登录后状态应单请求（实得 ${fx.stateReqs}）`);
     assert(fx.healthReqs === 0 && fx.bindingsReqs === 0, "健康/绑定不得自动三路轮询");
     const delays = await page.evaluate(() => [
@@ -296,21 +305,27 @@ async function run() {
       null, { timeout: 5000 });
     assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2000, "表情写口形状不符");
     await page.click('.tab-btn[data-tab="servo"]');
-    await page.fill("#pan-num", "75");
-    await page.fill("#tilt-num", "95");
+    await page.fill("#pan-num", "100");
+    await page.fill("#tilt-num", "60");
     await page.click("#servo-apply");
     await page.waitForFunction(
-      () => /已受理目标角度：水平 75° \/ 俯仰 95°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P75° T95°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /已受理目标角度：水平 100° \/ 俯仰 60°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P100° T60°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.servoReqs === 1 && fx.csrfRejects === 0, "舵机写须带 CSRF 且只提交一次");
-    assert(/水平 75° \/ 俯仰 95°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
+    assert(/水平 100° \/ 俯仰 60°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
     await page.click("#servo-center");
     await page.waitForFunction(
-      () => /水平 90° \/ 俯仰 90°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P90° T90°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /水平 114° \/ 俯仰 75°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P114° T75°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 90, "回中位须生效");
+    assert(fx.servoReqs === 2 && fx.pan === 114 && fx.tilt === 75, "回中位须按校准中位生效");
+    await page.click('[data-axis="tilt"][data-role="lo"]');
+    await page.waitForFunction(
+      () => /水平 114° \/ 俯仰 50°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P114° T50°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.servoReqs === 3 && fx.pan === 114 && fx.tilt === 50, "抬头预设须落到 50° 校准位");
     await page.click('.tab-btn[data-tab="diag"]');
     await page.click("#btn-health");
     await page.click("#btn-bindings");
@@ -365,6 +380,8 @@ async function run() {
     mp.on("pageerror", (e) => mErr.push(String(e)));
     await mp.goto(base + "/", { waitUntil: "domcontentloaded" });
     await login(mp);
+    await overflow(mp);
+    await mp.click("#mode-dev");
     for (const tab of ["overview", "servo", "display", "wifi", "cloud", "audio", "diag", "dev"]) {
       await mp.click(`.tab-btn[data-tab="${tab}"]`);
       try { await overflow(mp); } catch (e) { throw new Error(`移动端 ${tab} 页：${e.message}`); }
