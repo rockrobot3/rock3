@@ -365,7 +365,7 @@ async function run() {
     await login(mp);
     for (const tab of ["overview", "servo", "display", "wifi", "cloud", "audio", "diag", "dev"]) {
       await mp.click(`.tab-btn[data-tab="${tab}"]`);
-      await overflow(mp);
+      try { await overflow(mp); } catch (e) { throw new Error(`移动端 ${tab} 页：${e.message}`); }
     }
     assert(mErr.length === 0, `移动端 console error: ${mErr.join(" | ")}`);
     await mobile.close();
