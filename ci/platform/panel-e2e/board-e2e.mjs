@@ -22,7 +22,7 @@ function stateJson(fx) {
   return {
     pan_deg: fx.pan, tilt_deg: fx.tilt, pan_pwm_us: fx.pan ? 1500 : 0, tilt_pwm_us: 1500, frame_mode: false, expr_mode: true,
     status_mode: fx.status, expression: fx.expr, pan_min: 60, pan_max: 120,
-    pan_center: 90, tilt_min: -50, tilt_max: 50, tilt_center: 0, wander_on: false,
+    pan_center: 90, tilt_min: 0, tilt_max: 100, tilt_center: 0, wander_on: false,
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
     rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
     audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
@@ -36,7 +36,7 @@ function makeFixture() {
     auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
     servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0, wifiReqs: 0,
     failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
-    pan: 90, tilt: -50, expr: "idle", status: false,
+    pan: 90, tilt: 0, expr: "idle", status: false,
     pushAudit(event, ok) {
       this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
       if (this.audit.length > 12) this.audit.shift();
@@ -297,6 +297,7 @@ async function run() {
     await a11y(page, "board-cloud-classic");
     await page.click('.tab-btn[data-tab="display"]');
     await page.fill("#oled-text", "你好洛克");
+    assert(/你好洛克/.test((await page.textContent("#oled-preview")) || ""), "OLED 输入须同步预览");
     await page.click("#oled-send");
     await page.waitForFunction(
       () => /文字已整屏上屏/.test(document.querySelector("#oled-msg")?.textContent || "")
@@ -322,26 +323,26 @@ async function run() {
     assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2500, "表情写口形状不符");
     await page.click('.tab-btn[data-tab="servo"]');
     await page.fill("#pan-num", "100");
-    await page.fill("#tilt-num", "-30");
+    await page.fill("#tilt-num", "40");
     await page.click("#servo-apply");
     await page.waitForFunction(
-      () => /已受理目标角度：水平 100° \/ 俯仰 -30°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P100° T-30°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /已受理目标角度：水平 100° \/ 俯仰 40°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P100° T40°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.servoReqs === 1 && fx.csrfRejects === 0, "舵机写须带 CSRF 且只提交一次");
-    assert(/水平 100° \/ 俯仰 -30°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
+    assert(/水平 100° \/ 俯仰 40°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
     await page.click("#servo-center");
     await page.waitForFunction(
       () => /水平 90° \/ 俯仰 0°/.test(document.querySelector("#servo-msg")?.textContent || "")
         && /已回读 P90° T0°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 0, "回中位须按逻辑中位 90°/0° 生效");
-    await page.click('[data-axis="tilt"][data-role="lo"]');
+    assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 0, "正常姿态须按 90°/0° 生效");
+    await page.click('[data-axis="tilt"][data-role="hi"]');
     await page.waitForFunction(
-      () => /水平 90° \/ 俯仰 -50°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P90° T-50°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /水平 90° \/ 俯仰 100°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P90° T100°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 3 && fx.pan === 90 && fx.tilt === -50, "抬头预设须落到 -50° 逻辑位");
+    assert(fx.servoReqs === 3 && fx.pan === 90 && fx.tilt === 100, "低头预设须落到 100° 逻辑位");
     await page.click('.tab-btn[data-tab="wifi"]');
     await page.waitForFunction(
       () => /HomeWiFi/.test(document.querySelector("#wifi-current")?.textContent || "")
