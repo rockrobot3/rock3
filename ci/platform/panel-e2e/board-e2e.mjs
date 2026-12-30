@@ -21,8 +21,8 @@ const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 function stateJson(fx) {
   return {
     pan_deg: fx.pan, tilt_deg: fx.tilt, pan_pwm_us: fx.pan ? 1500 : 0, tilt_pwm_us: 1500, frame_mode: false, expr_mode: true,
-    status_mode: fx.status, expression: fx.expr, pan_min: 84, pan_max: 144,
-    pan_center: 114, tilt_min: 50, tilt_max: 100, tilt_center: 75, wander_on: false,
+    status_mode: fx.status, expression: fx.expr, pan_min: 60, pan_max: 120,
+    pan_center: 90, tilt_min: -50, tilt_max: 50, tilt_center: 0, wander_on: false,
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
     rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
     audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
@@ -34,9 +34,9 @@ function makeFixture() {
   const fx = {
     loginReqs: 0, stateReqs: 0, healthReqs: 0, bindingsReqs: 0,
     auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
-    servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0,
+    servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0, wifiReqs: 0,
     failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
-    pan: 114, tilt: 50, expr: "idle", status: false,
+    pan: 90, tilt: -50, expr: "idle", status: false,
     pushAudit(event, ok) {
       this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
       if (this.audit.length > 12) this.audit.shift();
@@ -126,6 +126,13 @@ function makeFixture() {
         llm_base: "https://api.example.com/v1", key_set: true,
       }));
     }
+    if (req.method === "GET" && url === "/api/board/wifi") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.wifiReqs += 1;
+      return send(200, JSON.stringify({
+        ok: true, current: "HomeWiFi", history: ["HomeWiFi", "Lab-Guest"],
+      }));
+    }
     if (req.method === "POST" && (url === "/api/board/oled" || url === "/api/board/reboot"
       || url === "/api/board/servo" || url === "/api/board/face" || url === "/api/board/cloud")) {
       if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
@@ -139,6 +146,8 @@ function makeFixture() {
           const v = JSON.parse(raw || "{}");
           if (v.mode === "status") {
             fx.status = true; fx.expr = "idle";
+          } else if (v.mode === "cancel") {
+            fx.status = false; fx.expr = "idle";
           } else {
             if (!v.text) return send(200, JSON.stringify({ ok: false, err: "text missing" }));
             fx.status = false;
@@ -270,9 +279,11 @@ async function run() {
     await page.click("#theme-btn");
     await page.click("#theme-btn");
     assert(await page.getAttribute("html", "data-theme") === "light", "主题循环须回到浅色");
-    assert(await page.isHidden('.tab-btn[data-tab="diag"]'), "用户模式须隐藏诊断入口");
+    assert(await page.isVisible('.tab-btn[data-tab="diag"]'), "用户模式也须展示诊断入口");
+    assert(await page.isVisible('.tab-btn[data-tab="dev"]'), "用户模式也须展示开发者入口");
+    assert(await page.isHidden("#ov-rail"), "用户模式隐藏技术 KPI（密度开关）");
     await page.click("#mode-dev");
-    assert(await page.isVisible('.tab-btn[data-tab="diag"]'), "开发者模式须显示诊断入口");
+    assert(await page.isVisible("#ov-rail"), "开发者模式显示技术 KPI");
     assert(fx.stateReqs === 1, `登录后状态应单请求（实得 ${fx.stateReqs}）`);
     assert(fx.healthReqs === 0 && fx.bindingsReqs === 0, "健康/绑定不得自动三路轮询");
     const delays = await page.evaluate(() => [
@@ -297,35 +308,48 @@ async function run() {
       () => /已切换到姿态状态屏/.test(document.querySelector("#oled-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.oledReqs === 2 && fx.status === true, "状态屏模式须提交 mode=status");
-    await page.selectOption("#face-hold", "2000");
+    await page.click("#oled-cancel");
+    await page.waitForFunction(
+      () => /已取消文字屏/.test(document.querySelector("#oled-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.oledReqs === 3 && fx.status === false && fx.expr === "idle", "取消文字屏须恢复待机表情");
+    assert(await page.inputValue("#face-hold") === "2500", "表情默认时长须为 2.5 秒自动回落");
     await page.click('.face-grid button[data-face="happy"]');
     await page.waitForFunction(
       () => /已触发表情：开心/.test(document.querySelector("#face-msg")?.textContent || "")
         && /表情：开心/.test(document.querySelector("#face-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2000, "表情写口形状不符");
+    assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2500, "表情写口形状不符");
     await page.click('.tab-btn[data-tab="servo"]');
     await page.fill("#pan-num", "100");
-    await page.fill("#tilt-num", "60");
+    await page.fill("#tilt-num", "-30");
     await page.click("#servo-apply");
     await page.waitForFunction(
-      () => /已受理目标角度：水平 100° \/ 俯仰 60°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P100° T60°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /已受理目标角度：水平 100° \/ 俯仰 -30°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P100° T-30°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.servoReqs === 1 && fx.csrfRejects === 0, "舵机写须带 CSRF 且只提交一次");
-    assert(/水平 100° \/ 俯仰 60°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
+    assert(/水平 100° \/ 俯仰 -30°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
     await page.click("#servo-center");
     await page.waitForFunction(
-      () => /水平 114° \/ 俯仰 75°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P114° T75°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /水平 90° \/ 俯仰 0°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P90° T0°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 2 && fx.pan === 114 && fx.tilt === 75, "回中位须按校准中位生效");
+    assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 0, "回中位须按逻辑中位 90°/0° 生效");
     await page.click('[data-axis="tilt"][data-role="lo"]');
     await page.waitForFunction(
-      () => /水平 114° \/ 俯仰 50°/.test(document.querySelector("#servo-msg")?.textContent || "")
-        && /已回读 P114° T50°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      () => /水平 90° \/ 俯仰 -50°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P90° T-50°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 3 && fx.pan === 114 && fx.tilt === 50, "抬头预设须落到 50° 校准位");
+    assert(fx.servoReqs === 3 && fx.pan === 90 && fx.tilt === -50, "抬头预设须落到 -50° 逻辑位");
+    await page.click('.tab-btn[data-tab="wifi"]');
+    await page.waitForFunction(
+      () => /HomeWiFi/.test(document.querySelector("#wifi-current")?.textContent || "")
+        && /Lab-Guest/.test(document.querySelector("#wifi-history")?.textContent || ""),
+      null, { timeout: 5000 });
+    await page.click('#wifi-history .net-item');
+    assert(await page.inputValue("#wifi-ssid") === "HomeWiFi", "WiFi 历史点击须填入 SSID");
+    assert(fx.wifiReqs >= 1, "WiFi 记录读回应发出请求");
     await page.click('.tab-btn[data-tab="diag"]');
     await page.click("#btn-health");
     await page.click("#btn-bindings");
