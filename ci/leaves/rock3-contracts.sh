@@ -31,6 +31,7 @@ bad += rr3_required(root, (
     "capability/chain-contract.toml",
     "deploy/image-manifest.toml",
     "deploy/legacy-flash-map.toml",
+    "deploy/ota-targets.toml",
     "messaging/topics.toml",
     "wire/envelope.schema.json",
     "wire/dialog-turn-record.schema.json",
@@ -56,6 +57,36 @@ try:
         bad.append("compat.toml 的 wire 必须在 readable_wire 窗口内")
 except Exception as exc:  # noqa: BLE001 —— 缺件已在上面点名
     bad.append(f"compat.toml/VERSION 对账失败: {exc}")
+
+try:
+    import re
+    ota = tomllib.loads((root / "deploy/ota-targets.toml").read_text(encoding="utf-8"))
+    if ota.get("schema_version") != 1 or ota.get("schema") != "ota-targets":
+        bad.append("ota-targets.toml schema_version/schema 不符")
+    rows = ota.get("target") or []
+    tok = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}")
+    ids, pairs = [], set()
+    for row in rows:
+        for key in ("id", "platform", "board", "machine"):
+            if not isinstance(row.get(key), str) or not tok.fullmatch(row[key]):
+                bad.append(f"ota-targets.toml {key} 非法: {row.get(key)!r}")
+        if not isinstance(row.get("asset_supported"), bool):
+            bad.append(f"ota-targets.toml asset_supported 必须 bool: {row.get('id')!r}")
+        ids.append(row.get("id"))
+        pairs.add((row.get("platform"), row.get("board")))
+    if len(ids) != len(set(ids)) or len(pairs) != len(rows):
+        bad.append("ota-targets.toml target id 或 platform/board 重复")
+    manifest = tomllib.loads((root / "deploy/image-manifest.toml").read_text(encoding="utf-8"))
+    mids = {t.get("id") for t in manifest.get("target", [])}
+    if set(ids) != mids:
+        bad.append(f"ota-targets.toml 与 image-manifest 目标集不一致: {sorted(set(ids) ^ mids)}")
+    hw = root.parent / "rock3-hardware" / "machines"
+    if hw.is_dir():
+        for machine in {r.get("machine") for r in rows}:
+            if not (hw / f"{machine}.toml").is_file():
+                bad.append(f"ota-targets.toml machine 档案缺失: {machine}")
+except Exception as exc:  # noqa: BLE001 —— 缺件/语法已在上面点名
+    bad.append(f"ota-targets.toml 校验失败: {exc}")
 rr3_report(bad)
 print("PASS  rock3-contracts 仓 TOML/JSON 可解析，必需件在位")
 PY
