@@ -26,7 +26,7 @@ function stateJson(fx) {
     rail_mv: 5120, rail_raw: 2048, rail_valid: true, rail_tier: "Ok",
     rail_low_events: 0, move_fail_events: 0, selfheal_skipped: 0, binding_mismatch: 0,
     audio_on: false, audio_seq: 0, audio_sent: 0, audio_dropped: 0,
-    tts_gate: false, tts_played: 1, tts_fail: 0,
+    tts_gate: false, tts_played: 1, tts_fail: 0, say_done: fx.sayDone, say_ok: fx.sayOk,
   };
 }
 
@@ -35,6 +35,7 @@ function makeFixture() {
     loginReqs: 0, stateReqs: 0, healthReqs: 0, bindingsReqs: 0,
     auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
     servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0, wifiReqs: 0,
+    sayReqs: 0, sayDone: 0, sayOk: 0, sayActive: false,
     failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
     pan: 90, tilt: 0, expr: "idle", status: false,
     pushAudit(event, ok) {
@@ -133,6 +134,30 @@ function makeFixture() {
         ok: true, current: "HomeWiFi", history: ["HomeWiFi", "Lab-Guest"],
         sta_connected: true, sta_ip: "192.168.1.88", ap_ssid: "RR3-BOARD", ap_ip: "192.168.4.1",
       }));
+    }
+    if (req.method === "POST" && url === "/api/board/say") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      if (req.headers["x-rr3-csrf"] !== CSRF) {
+        fx.csrfRejects += 1;
+        return send(403, JSON.stringify({ ok: false, error: "csrf token missing or invalid" }));
+      }
+      return readBody().then(() => {
+        if (fx.sayActive) return send(200, JSON.stringify({ ok: false, err: "上一条朗读尚未结束，请稍候再试" }));
+        fx.sayReqs += 1;
+        fx.sayActive = true;
+        fx.pushAudit("board.say", true);
+        setTimeout(() => { fx.sayDone += 1; fx.sayOk += 1; fx.sayActive = false; }, 450);
+        return send(200, JSON.stringify({ ok: true }));
+      });
+    }
+    if (req.method === "POST" && url === "/api/board/stop") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      if (req.headers["x-rr3-csrf"] !== CSRF) {
+        fx.csrfRejects += 1;
+        return send(403, JSON.stringify({ ok: false, error: "csrf token missing or invalid" }));
+      }
+      fx.sayActive = false;
+      return send(200, JSON.stringify({ ok: true }));
     }
     if (req.method === "POST" && (url === "/api/board/oled" || url === "/api/board/reboot"
       || url === "/api/board/servo" || url === "/api/board/face" || url === "/api/board/cloud")) {
@@ -462,6 +487,15 @@ async function run() {
       null, { timeout: 5000 });
     assert(fx.cloudSaveReqs === 2 && fx.cloudBody.llm_base === "https://api.llm.com/v1", "LLM Base 须独立归一化保存");
     assert(fx.cloudBody.llm_model === "chat-demo" && fx.cloudBody.llm_key === "sk-llm-key", "LLM 模型与独立 Key 须提交");
+    await page.click('.tab-btn[data-tab="audio"]');
+    await page.fill("#say-text", "测试朗读");
+    await page.click("#say-btn");
+    assert(await page.isDisabled("#say-btn"), "云朗读提交后须锁忙，防重复点击");
+    await page.waitForFunction(
+      () => /朗读完成/.test(document.querySelector("#audio-msg")?.textContent || ""),
+      null, { timeout: 6000 });
+    assert(fx.sayReqs === 1, `云朗读须只提交一次（实得 ${fx.sayReqs}）`);
+    assert(!(await page.isDisabled("#say-btn")), "朗读完成后须解锁按钮");
     await page.click("#logout");
     await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
     await page.reload({ waitUntil: "domcontentloaded" });
