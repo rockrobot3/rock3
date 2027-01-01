@@ -30,6 +30,8 @@ CELL_FIELDS = (
     "required_partitions", "forbidden_partitions", "min_free_heap_bytes",
     "min_stack_bytes", "degradation",
 )
+RES_KEYS = ("max_threads", "stack_budget_bytes", "audio_buffer_bytes", "net_buffer_bytes")
+GATES = {"always", "http"}
 
 
 def _load(root, rel):
@@ -75,6 +77,92 @@ def _matrix_errors(doc, manifest_ids, rows):
         errs += _cell_fields(cell)
         errs += _cell_role(cell, by_name)
         errs += _cell_degrade(cell, reasons)
+        errs += _cell_res(cell)
+    return errs
+
+
+def _nonneg(cell, key):
+    v = cell.get(key)
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def _res_name_err(name, names, tid, key):
+    if isinstance(name, str) and name and name not in names:
+        names.add(name)
+        return []
+    return [f"矩阵格 {tid} {key} 名非法/重复: {name!r}"]
+
+
+def _res_gate_err(gate, allowed, tid, key, name):
+    if gate not in GATES and gate not in allowed:
+        return [f"矩阵格 {tid} {key}.{name} gate 越界: {gate!r}"]
+    if gate == "http" and "no-http" not in allowed:
+        return [f"矩阵格 {tid} {key}.{name} gate=http 但目标不支持 no-http"]
+    return []
+
+
+def _res_size_err(row, is_buf, tid, key, name):
+    raw = row.get("bytes") if is_buf else row.get("stack_bytes")
+    if not isinstance(raw, int) or isinstance(raw, bool) or raw <= 0:
+        return [f"矩阵格 {tid} {key}.{name} 字节数非法: {raw!r}"]
+    if is_buf and row.get("kind") not in ("audio", "net"):
+        return [f"矩阵格 {tid} buffer.{name} kind 非法: {row.get('kind')!r}"]
+    return []
+
+
+def _res_rows(cell, key, allowed, is_buf):
+    tid = cell.get("target")
+    rows = cell.get(key, [])
+    if not isinstance(rows, list):
+        return [f"矩阵格 {tid} {key} 非数组"], [], 0
+    errs, names, total = [], set(), 0
+    for row in rows:
+        if not isinstance(row, dict):
+            errs.append(f"矩阵格 {tid} {key} 项非表")
+            continue
+        name, gate = row.get("name"), row.get("gate")
+        bad = (_res_name_err(name, names, tid, key)
+               + _res_gate_err(gate, allowed, tid, key, name)
+               + _res_size_err(row, is_buf, tid, key, name))
+        if bad:
+            errs.extend(bad)
+            continue
+        total += row["bytes"] if is_buf else row["stack_bytes"]
+    return errs, rows, total
+
+
+def _buf_sum(bufs, kind):
+    return sum(
+        r.get("bytes", 0) for r in bufs
+        if isinstance(r, dict) and r.get("kind") == kind
+        and isinstance(r.get("bytes"), int) and r.get("bytes") > 0
+    )
+
+
+def _cell_res(cell):
+    tid, role = cell.get("target"), cell.get("role")
+    if any(not _nonneg(cell, k) for k in RES_KEYS):
+        return [f"矩阵格 {tid} 资源预算字段缺/非非负整数: {RES_KEYS}"]
+    allowed = cell.get("allowed_features", [])
+    te, threads, tsum = _res_rows(cell, "threads", allowed, False)
+    be, bufs, _ = _res_rows(cell, "buffers", allowed, True)
+    errs = te + be
+    if role == "host":
+        zero = all(cell.get(k) == 0 for k in RES_KEYS)
+        if not zero or threads or bufs:
+            errs.append(f"矩阵格 {tid} 为 host，资源预算须零值且无线程/缓冲分项")
+        return errs
+    if not threads or not bufs:
+        errs.append(f"矩阵格 {tid} 固件线程/缓冲分项为空")
+    if len(threads) > cell["max_threads"]:
+        errs.append(f"矩阵格 {tid} 线程数 {len(threads)} 超 max_threads={cell['max_threads']}")
+    if tsum > cell["stack_budget_bytes"]:
+        errs.append(f"矩阵格 {tid} 线程栈合计 {tsum} 超 stack_budget_bytes={cell['stack_budget_bytes']}")
+    asum, nsum = _buf_sum(bufs, "audio"), _buf_sum(bufs, "net")
+    if asum > cell["audio_buffer_bytes"]:
+        errs.append(f"矩阵格 {tid} 音频缓冲合计 {asum} 超 audio_buffer_bytes={cell['audio_buffer_bytes']}")
+    if nsum > cell["net_buffer_bytes"]:
+        errs.append(f"矩阵格 {tid} 网络缓冲合计 {nsum} 超 net_buffer_bytes={cell['net_buffer_bytes']}")
     return errs
 
 
@@ -189,9 +277,15 @@ def _fixture():
         "schema = 1\nschema_name = \"firmware-matrix\"\n"
         "degradation_reasons = [\"none\", \"heap_budget\"]\n"
         "[[cell]]\ntarget = \"esp32-classic\"\nprofile = \"p\"\nrole = \"peripheral\"\n"
-        "allowed_features = [\"esp32\"]\nforbidden_features = [\"cloud\"]\n"
+        "allowed_features = [\"esp32\", \"no-http\"]\nforbidden_features = [\"cloud\"]\n"
         "required_partitions = [\"factory\"]\nforbidden_partitions = [\"spool\"]\n"
-        "min_free_heap_bytes = 1\nmin_stack_bytes = 1\ndegradation = [\"none\"]\n"
+        "min_free_heap_bytes = 1\nmin_stack_bytes = 1\n"
+        "max_threads = 1\nstack_budget_bytes = 16384\n"
+        "audio_buffer_bytes = 4096\nnet_buffer_bytes = 512\n"
+        "degradation = [\"none\"]\n"
+        "[[cell.threads]]\nname = \"runtime\"\ngate = \"always\"\nstack_bytes = 16384\n"
+        "[[cell.buffers]]\nname = \"mic_buf\"\ngate = \"always\"\nkind = \"audio\"\nbytes = 4096\n"
+        "[[cell.buffers]]\nname = \"wifi_body\"\ngate = \"http\"\nkind = \"net\"\nbytes = 512\n"
     )
     index = (
         "[[profile]]\nname = \"p\"\nkind = \"variant\"\nmode = \"rtos\"\n"
@@ -231,6 +325,16 @@ def _bad_bridge(base):
     p.write_text(p.read_text().replace('[bindings]', 'optional_bridge = "ghost"\n[bindings]'), encoding="utf-8")
 
 
+def _bad_stack_cap(base):
+    p = base / MATRIX
+    p.write_text(p.read_text().replace("stack_budget_bytes = 16384", "stack_budget_bytes = 8192"), encoding="utf-8")
+
+
+def _bad_gate(base):
+    p = base / MATRIX
+    p.write_text(p.read_text().replace('gate = "always"', 'gate = "ghost"', 1), encoding="utf-8")
+
+
 def self_test():
     probes = [
         ("正例", None, 0),
@@ -239,6 +343,8 @@ def self_test():
         ("未知目标必红", _bad_target, 1),
         ("非法 role 必红", _bad_role, 1),
         ("optional_bridge 悬空必红", _bad_bridge, 1),
+        ("线程栈超预算必红", _bad_stack_cap, 1),
+        ("未知 gate 必红", _bad_gate, 1),
     ]
     bad = 0
     for label, fn, exp in probes:
