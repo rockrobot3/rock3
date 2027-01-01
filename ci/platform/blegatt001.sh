@@ -5,13 +5,14 @@
 # **不在门禁步序内**：依赖已部署的 BlueZ + rrd，CI 容器无硬件与系统总线；供板侧
 # 验收/现场排查使用。按真实线协议验证：
 #   1. GATT 服务与 4 特征对象模型齐全；广播对象 Release 后自动恢复；
-#   2. 未配对写 ctrl 被拒（配对门）；
+#   2. 未配对写 ctrl/pair 被拒（配对门）、写 reply 无效方法拒；
 #   3. 连续 3 次错码后锁定，正确码仍被拒；未开启 StartNotify 时锁定变更不发 status 通知；
 #   4. 干净会话配对（status 实发通知 Value=49）后写扫描请求分片，reply 读回应答帧并实发 Reply 通知（RR/0x82）；
 #   5. status/reply 特征 StartNotify/StopNotify 状态位切换正常；
 #   6. 写未知请求类型整帧，reply 读回 `RR 0x83` 错误帧（req=0x7f code=ARG）；未开通知时不发 reply 信号；
 #   7. 写空载荷 connect 整帧，reply 回 `RR 0x83`（req=0x02 code=ARG，不触网）；
-#   8. 结束重启 rrd 复位，确认 paired=false 与 LE 广播 ActiveInstances=1。
+#   8. 非法分片全拒（缺首片/错序号/错偏移/超长/重组超时）、错误帧长度/CRC 拒、连续非法请求后队列恢复；
+#   9. 结束重启 rrd 复位，确认 paired=false 与 LE 广播 ActiveInstances=1。
 # 全程不打印配对码/口令；任一步失败退出码 1（EXIT trap 仍会重启 rrd 复位）。
 #
 # 用法：sudo bash ci/platform/blegatt001.sh
@@ -143,7 +144,61 @@ check_unpaired_gate() {
     die "未配对写 ctrl 未被拒绝"
   fi
   grep -q "BLE 未配对或已锁定" <<<"$out" || die "未配对拒写文案异常: $out"
-  pass "未配对写 ctrl 被拒（BLE 未配对或已锁定）"
+  if out=$(write_char pair 1 48 2>&1); then
+    die "未配对写 pair 形制错误未被拒"
+  fi
+  grep -q "BLE 配对码形制非法" <<<"$out" || die "未配对写 pair 错误文案异常: $out"
+  if out=$(write_char reply 0 2>&1); then
+    die "写只读 reply 特征未被拒"
+  fi
+  pass "未配对写 ctrl/pair 被拒（配对门/形制门）、写 reply 无效方法拒"
+}
+
+chunk_err() {
+  local want="$1"
+  shift
+  local out
+  if out=$(write_char ctrl "$@" 2>&1); then
+    die "非法写入未被拒绝（期望 ${want}）"
+  fi
+  grep -q "$want" <<<"$out" || die "非法写入错误文案异常（期望 ${want}）: $out"
+}
+
+check_bad_chunks() {
+  chunk_err "缺首片或已超时" 12 1 2 0 9 0 10 0 6 0 0 0 0
+  write_char ctrl 14 1 1 0 9 0 10 0 0 82 82 1 1 0 0 >/dev/null
+  chunk_err "序号/总长/偏移不连续" 12 1 2 0 8 0 10 0 6 0 0 0 0
+  write_char ctrl 14 1 1 0 9 0 10 0 0 82 82 1 1 0 0 >/dev/null
+  chunk_err "序号/总长/偏移不连续" 11 1 2 0 9 0 10 0 7 0 0 0
+  chunk_err "分片形制非法" 9 1 3 0 1 2 1 0 0 0
+  write_char ctrl 14 1 1 0 9 0 10 0 0 82 82 1 1 0 0 >/dev/null
+  sleep 11
+  chunk_err "缺首片或已超时" 12 1 2 0 9 0 10 0 6 0 0 0 0
+  pass "非法分片全拒：缺首片/错序号/错偏移/超长/重组超时"
+}
+
+check_bad_frame() {
+  chunk_err "帧头/长度非法" 19 1 3 0 7 0 11 0 0 82 82 1 1 0 7 0 2 0 0 0
+  chunk_err "CRC 校验失败" 18 1 3 0 7 0 10 0 0 82 82 1 1 0 7 0 0 0 0
+  pass "错误整帧被拒：帧头/长度非法与 CRC 校验失败"
+}
+
+check_err_queue() {
+  local i reply n
+  write_char ctrl 18 1 3 0 10 0 10 0 0 82 82 1 1 0 10 0 0 215 184 >/dev/null
+  for i in $(seq 1 30); do
+    reply=$(read_char reply)
+    n=$(awk '{print $2}' <<<"$reply")
+    if [ "${n:-0}" -gt 10 ]; then
+      read -r -a RR_ARR < <(awk '{$1="";$2="";print}' <<<"$reply")
+      if [ "${RR_ARR[3]}" = "130" ] && [ "${RR_ARR[5]}" = "10" ]; then
+        pass "连续非法请求后队列恢复：valid scan seq=10 正常应答"
+        return 0
+      fi
+    fi
+    sleep 0.2
+  done
+  die "连续非法请求后队列未恢复（最后 reply=${reply:-空}）"
 }
 
 check_lock_path() {
@@ -283,6 +338,9 @@ main() {
   check_lock_path
   restart_wait
   check_pair_scan
+  check_bad_chunks
+  check_bad_frame
+  check_err_queue
   check_notify
   check_kind_err
   check_conn_empty
