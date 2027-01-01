@@ -4,7 +4,7 @@
 #
 # **不在门禁步序内**：依赖已部署的 BlueZ + rrd，CI 容器无硬件与系统总线；供板侧
 # 验收/现场排查使用。按真实线协议验证：
-#   1. GATT 服务与 4 特征对象模型齐全；
+#   1. GATT 服务与 4 特征对象模型齐全；广播对象 Release 后自动恢复；
 #   2. 未配对写 ctrl 被拒（配对门）；
 #   3. 连续 3 次错码后锁定，正确码仍被拒；
 #   4. 干净会话配对（status 实发通知 Value=49）后写扫描请求分片，reply 读回应答帧并实发 Reply 通知（RR/0x82）；
@@ -126,6 +126,17 @@ check_objects() {
   pass "GATT 对象模型：服务与 pair/status/ctrl/reply 4 特征齐全（bus=${BUS}）"
 }
 
+check_adv_restore() {
+  local before
+  before=$(wc -l <"$LOG")
+  busctl --system call "$BUS" /org/rockrobot3/ble/adv0 org.bluez.LEAdvertisement1 Release >/dev/null
+  sleep 1.2
+  tail -n +"$((before + 1))" "$LOG" \
+    | grep -q "LE 广播仍由 BlueZ 在册\|LE 广播已恢复" \
+    || die "广播 Release 后未自动恢复"
+  pass "广播 Release 后自动恢复（BlueZ 在册同步/重注册）"
+}
+
 check_unpaired_gate() {
   local out
   if out=$(write_char ctrl 1 0 2>&1); then
@@ -239,6 +250,7 @@ main() {
   trap cleanup EXIT
   restart_wait
   check_objects
+  check_adv_restore
   [ "$(status_byte)" = "48" ] || die "干净会话 status 非 '0'"
   check_unpaired_gate
   check_lock_path
