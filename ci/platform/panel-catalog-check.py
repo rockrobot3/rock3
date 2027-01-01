@@ -3,7 +3,7 @@
 """面板能力清单门（S36-1 / P-03 schema v4）：以 capability/panel-catalog.toml 为
 单一真源，校验条目形状/枚举/唯一性/v3 能力字段与写/动作闭环声明，并与 host
 RR3_PANEL_ROUTES、板侧 RR3_BOARD_ROUTES 逐条等集合、applies 逐字一致；自带正例
-+ 16 负例自检。
++ 负例自检。
 用法：
   python3 ci/platform/panel-catalog-check.py
   python3 ci/platform/panel-catalog-check.py --self-test
@@ -69,6 +69,9 @@ OPERATOR_BANNED = (
     ("内部方法", re.compile(r"\b(?:rr3|ctl)\.(?:ctl\.[a-z_]+|[a-z_]+)\b")),
     ("内部缩写", re.compile(r"\bCAS\b|saved/active/pending|0-1000|\bschema\b")),
 )
+PLACEHOLDER_DESC = re.compile(
+    r"（(?:sys|auth|cfg|mod|act|board)/(?:static|auth|read|write|action|board)）$"
+)
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 def die(msg):
     print(f"::error title=panel-catalog::{msg}", file=sys.stderr)
@@ -111,6 +114,8 @@ def text_errors(e, i):
         errs.append(f"条目 #{i} order 须为正整数: {e['order']!r}")
     if not e["desc"].strip() or e["desc"] == e["label"]:
         errs.append(f"条目 #{i} desc 须提供独立说明文案")
+    if PLACEHOLDER_DESC.search(e["desc"]):
+        errs.append(f"条目 #{i} desc 仍为占位式 group/kind 模板: {e['id']}")
     return errs
 def name_errors(e, i):
     errs = []
@@ -350,6 +355,7 @@ def self_test():
         ("desc 与 label 相同", good.replace('desc = "独立说明1"', 'desc = "首页"', 1)),
         ("页内 order 重复", good.replace('order = 2', 'order = 1', 1)),
         ("operator 文案含内部术语", good.replace('desc = "独立说明1"', 'desc = "调用 GET /api/x 查看"', 1)),
+        ("desc 占位式模板", good.replace('desc = "独立说明1"', 'desc = "首页（sys/static）"', 1)),
     ]
     for label, text in cases:
         if not check_texts(text, host, board):
