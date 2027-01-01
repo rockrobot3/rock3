@@ -209,17 +209,18 @@ rr3_step_9d
 # 行程唯一真值点 = 执行轴档案 rock3-hardware/machines/axis/<machine>-<instance>.toml 的
 # center/lo/hi 三键：host 侧经装配注入（RR3_ACT_AXIS_STATE）进模块，板侧经
 # 生成器（rr3-codegen）落 axis_gen.rs 常量表——两条读者路都溯源档案。
-# 全仓四字面零命中 fail-closed：旧行程键名（host config 侧，件五② 撤除）与
-# 板侧三旧手写行程常量名（件五③ 撤除改生成表）。注释/断言提及字面量名同样
-# 红（严格口径——表述一律用"行程键/手写行程字面量"泛称，防回流靠门不靠记性）。
+# 全仓旧字面零命中 fail-closed：旧行程键名（host config 侧，件五② 撤除）、
+# 板侧三旧手写行程常量名（件五③ 撤除改生成表）、旧方向键名、旧 tilt 区间
+# 与 DoA 手写 raw 角（U21 单源收口）。注释/断言提及字面量名同样红（严格口径
+# ——表述一律用泛称，防回流靠门不靠记性）。
 # 豁免（四处，非放水）：
 #   rock3-docs/ —— status/conventions/全案/ADR 是历史账，记录漂移与裁定，不改史；
 #   本步自身 —— 执法文本（grep 模式）必然含字面量，门不自查自身；
 #   target/ —— 构建产物不属仓面；
 #   .embuild/ —— esp-idf SDK 树（⑨-c/⑨-d 的 ESP32 构建依赖，批N5 件二笔2 补豁免：
 #   同 target 同性质的构建产物，几十万文件的全树扫描还让本门在冷缓存下拖数分钟）。
-step "⑨-e 行程真值单点（门 g：旧行程键名与板侧旧行程常量名全仓零命中，档案是唯一真值）"
-rr3_step_9e
+step "⑨-e 行程真值单点（门 g：旧行程键/旧舵机字面量全仓零命中，档案是唯一真值）"
+rr3_step_9e; run bash "$root/ci/steps/9e.sh" --self-test
 
 # —— ⑨-w 依赖面禁令（基-35，裁定 12；全案 §24.4 C 组 / architecture §14，0.0.5 增补轮六
 #     第 0.5 步建门）。判据（可施工面，窄化已登记 decisions.md 基-35 行）：

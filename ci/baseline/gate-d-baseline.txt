@@ -30,7 +30,7 @@
 #   不动。同批件四：/api/wiring covers 补申报 domain/evidence 一笔（assembly 快照
 #   批N21 件二起渲染 evidence，读面可读即申报）；行 1 红账上限维持 0（红账 0→1→0
 #   同批复位，未上调）。
-# 84 = 2027-01-01 U21 轴规范角映射契约：axis 14→15（dir_sign 退出，ui_at_rlo/
+# 84 = 2027-01-01 U21 轴规范角映射契约：axis 14→15（旧方向键退出，ui_at_rlo/
 #   ui_at_rhi 两键入 RR3_ACT_PROFILE_FIELDS），/api/wiring covers 同批补申报
 #   axis/ui_at_rlo + axis/ui_at_rhi（一进一出净 +1）；红账维持 0 不上调。
 0
