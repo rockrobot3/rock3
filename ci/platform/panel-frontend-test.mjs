@@ -165,6 +165,11 @@ test("对话流状态/失败原因/转录行缺字段占位", () => {
   assert.match(lines[1], /我：你好 ｜ 机器人：你好呀 ｜ 已完成/);
   assert.match(lines[0], /我：（无文本） ｜ 机器人：（未回复） ｜ 语音合成失败/);
   assert.deepEqual([...ctx.convoLines(null)], []);
+  assert.equal(ctx.turnTimeline({}), "");
+  const tl = ctx.turnTimeline({ mech: { marks: [100, null, 130, 280, null, 500, 700, null, null, null, null] } });
+  assert.equal(tl, "唤醒+0ms → 收音完成+30ms → 识别完成+180ms → 语音合成完成+400ms → 播报完成+600ms");
+  const rowsWithTl = [...ctx.convoLines([{ ok: true, user: "你好", reply: "在", mech: { marks: [10, 30, null, null, null, null, null, null, null, null, null] } }])];
+  assert.match(rowsWithTl[0], /时间线：唤醒\+0ms → 开始收音\+20ms/);
 });
 
 test("versionRows 与 diagLines 缺字段占位与脱敏", () => {
