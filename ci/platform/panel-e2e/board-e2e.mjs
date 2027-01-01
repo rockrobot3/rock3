@@ -37,6 +37,11 @@ function makeFixture() {
     servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0, wifiReqs: 0,
     sayReqs: 0, sayDone: 0, sayOk: 0, sayActive: false,
     failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
+    cloudCfg: {
+      base: "https://api.example.com/v1", model: "tts-1", voice: "alloy",
+      asr_model: "whisper-1", llm_model: "deepseek-chat", llmBase: "",
+      llmSrc: "inherit", ttsKey: "sk-demo", llmKey: "",
+    },
     pan: 90, tilt: 0, expr: "idle", status: false,
     pushAudit(event, ok) {
       this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
@@ -121,10 +126,18 @@ function makeFixture() {
     if (req.method === "GET" && url === "/api/board/cloud") {
       if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
       fx.cloudGetReqs += 1;
+      const c = fx.cloudCfg;
+      const own = c.llmSrc === "override" && !!c.llmBase;
+      const eff = own ? c.llmBase : c.base;
+      const ttsKey = !!c.ttsKey, llmOwn = !!c.llmKey;
       return send(200, JSON.stringify({
-        ok: true, base: "api.example.com/v1", model: "tts-1", voice: "alloy",
-        asr_model: "whisper-1", llm_model: "deepseek-chat",
-        llm_base: "https://api.example.com/v1", key_set: true, llm_key_set: true,
+        ok: true, base: c.base, model: c.model, voice: c.voice,
+        asr_model: c.asr_model, llm_model: c.llm_model,
+        llm_base: own ? c.llmBase : "", llm_base_effective: eff,
+        llm_base_source: own ? "override" : "inherit",
+        key_set: ttsKey, tts_key_set: ttsKey,
+        llm_key_own: llmOwn, llm_key_effective: !!(llmOwn || ttsKey),
+        llm_key_set: !!(llmOwn || ttsKey),
       }));
     }
     if (req.method === "GET" && url === "/api/board/wifi") {
@@ -200,7 +213,21 @@ function makeFixture() {
         }
         if (url.endsWith("/cloud")) {
           fx.cloudSaveReqs += 1;
-          fx.cloudBody = JSON.parse(raw || "{}");
+          const v = JSON.parse(raw || "{}");
+          fx.cloudBody = v;
+          const c = fx.cloudCfg;
+          for (const k of ["base", "model", "voice", "asr_model", "llm_model"]) {
+            if (v[k] !== undefined) c[k] = v[k];
+          }
+          if (v.key) c.ttsKey = v.key;
+          if (v.clear_tts_key) c.ttsKey = "";
+          if (v.llm_key) c.llmKey = v.llm_key;
+          if (v.clear_llm_key) c.llmKey = "";
+          if (v.llm_base_mode === "inherit") c.llmSrc = "inherit";
+          if (v.llm_base_mode === "override" && v.llm_base) {
+            c.llmBase = v.llm_base;
+            c.llmSrc = "override";
+          }
           fx.pushAudit("board.cloud", true);
           return send(200, JSON.stringify({ ok: true }));
         }
@@ -479,7 +506,14 @@ async function run() {
       () => /api\.example\.com/.test(document.querySelector("#cloud-base")?.value || ""),
       null, { timeout: 5000 });
     assert(fx.cloudGetReqs === 1, `云配置读回应单请求（实得 ${fx.cloudGetReqs}）`);
-    assert(/已配置/.test((await page.getAttribute("#cloud-key", "placeholder")) || ""), "Key 状态须提示已配置");
+    assert(/已配置/.test((await page.textContent("#cloud-key-state")) || ""), "Key 状态须提示已配置");
+    assert(await page.isChecked("#cloud-llm-inherit"), "缺省 LLM Base 须为继承");
+    assert(await page.isDisabled("#cloud-llm-base"), "继承模式下自定义 Base 输入须禁用");
+    assert(/继承（https:\/\/api\.example\.com\/v1）/.test((await page.textContent("#cloud-llm-source")) || ""),
+      "来源标签须显示继承生效值");
+    assert(/回退音频 Key/.test((await page.textContent("#cloud-llm-key-state")) || ""), "LLM Key 须显示回退状态");
+    assert(!(await page.isDisabled("#cloud-key-clear")), "已设音频 Key 时清除按钮可用");
+    assert(await page.isDisabled("#cloud-llm-key-clear"), "未设专属 Key 时清除按钮禁用");
     await page.fill("#cloud-base", "api.new.com/v1");
     await page.fill("#cloud-model", "tts-1");
     await page.fill("#cloud-voice", "alloy");
@@ -493,6 +527,10 @@ async function run() {
     assert(fx.cloudSaveReqs === 1 && fx.cloudBody.base === "https://api.new.com/v1", "音频 Base 须自动补 https 并写入");
     assert(fx.cloudBody.model === "tts-1" && fx.cloudBody.voice === "alloy", "TTS 必填字段须提交");
     assert(fx.cloudBody.key === "sk-demo-key" && fx.csrfRejects === 0, "音频 Key 须带 CSRF 提交且不泄露");
+    assert(/继承（https:\/\/api\.new\.com\/v1）/.test((await page.textContent("#cloud-llm-source")) || ""),
+      "改 TTS base 后继承的 LLM Base 须跟随生效");
+    await page.click("#cloud-llm-override");
+    assert(!(await page.isDisabled("#cloud-llm-base")), "自定义模式须启用输入");
     await page.fill("#cloud-llm-base", "api.llm.com/v1");
     await page.fill("#cloud-llm", "chat-demo");
     await page.fill("#cloud-llm-key", "sk-llm-key");
@@ -500,10 +538,58 @@ async function run() {
     await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
     await page.click("#confirm-ok");
     await page.waitForFunction(
-      () => /已保存 LLM 独立配置/.test(document.querySelector("#cloud-llm-msg")?.textContent || ""),
+      () => /已保存 LLM 配置/.test(document.querySelector("#cloud-llm-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.cloudSaveReqs === 2 && fx.cloudBody.llm_base === "https://api.llm.com/v1", "LLM Base 须独立归一化保存");
+    assert(fx.cloudBody.llm_base_mode === "override", "自定义 LLM Base 须显式 override");
     assert(fx.cloudBody.llm_model === "chat-demo" && fx.cloudBody.llm_key === "sk-llm-key", "LLM 模型与独立 Key 须提交");
+    assert(await page.isChecked("#cloud-llm-override"), "保存后须保持自定义模式");
+    assert(/自定义/.test((await page.textContent("#cloud-llm-source")) || ""), "来源标签须显示自定义");
+    assert(!(await page.isDisabled("#cloud-llm-key-clear")), "设专属 Key 后清除按钮可用");
+    await page.fill("#cloud-base", "api.second.com/v1");
+    await page.click("#cloud-tts-save");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已保存 TTS\/ASR 配置/.test(document.querySelector("#cloud-tts-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudSaveReqs === 3 && fx.cloudBody.base === "https://api.second.com/v1", "再次更新 TTS base");
+    assert(await page.isChecked("#cloud-llm-override"), "改 TTS base 后 LLM 须保持自定义");
+    assert(/自定义/.test((await page.textContent("#cloud-llm-source")) || ""), "LLM 来源须保持自定义");
+    assert((await page.inputValue("#cloud-llm-base")) === "https://api.llm.com/v1", "LLM 自定义 Base 不得被 TTS 更新覆盖");
+    await page.click("#cloud-llm-inherit");
+    await page.click("#cloud-llm-save");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已保存（继承）/.test(document.querySelector("#cloud-llm-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudSaveReqs === 4 && fx.cloudBody.llm_base_mode === "inherit" && fx.cloudBody.llm_base === undefined,
+      "切回继承须显式 inherit 且不带 llm_base");
+    assert(await page.isChecked("#cloud-llm-inherit"), "保存后须为继承模式");
+    assert(/继承（https:\/\/api\.second\.com\/v1）/.test((await page.textContent("#cloud-llm-source")) || ""),
+      "切回继承后 LLM Base 须跟随当前音频 Base");
+    assert(await page.isDisabled("#cloud-llm-base"), "继承模式自定义输入须禁用");
+    await page.click("#cloud-llm-key-clear");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已清除 LLM Key/.test(document.querySelector("#cloud-llm-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudSaveReqs === 5 && fx.cloudBody.clear_llm_key === true && fx.cloudBody.llm_key === undefined,
+      "清除 LLM Key 须显式标志且不回传密文");
+    assert(/回退音频 Key/.test((await page.textContent("#cloud-llm-key-state")) || ""), "清除专属 Key 后须回退音频 Key");
+    assert(await page.isDisabled("#cloud-llm-key-clear"), "清除后专属 Key 按钮须禁用");
+    await page.click("#cloud-key-clear");
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已清除音频 Key/.test(document.querySelector("#cloud-tts-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.cloudSaveReqs === 6 && fx.cloudBody.clear_tts_key === true && fx.cloudBody.key === undefined,
+      "清除音频 Key 须显式标志且不回传密文");
+    assert((await page.textContent("#cloud-key-state")) === "未配置", "清除音频 Key 后须显示未配置");
+    assert((await page.textContent("#cloud-llm-key-state")) === "未配置", "音频 Key 清除后 LLM Key 须为未配置");
     await page.click('.tab-btn[data-tab="audio"]');
     await page.fill("#say-text", "测试朗读");
     await page.click("#say-btn");
