@@ -458,3 +458,43 @@ test("SSE 驱动状态：正常停 2s 定时器，隐藏释放 SSE 槽位，连�
   await new Promise((r) => setImmediate(r));
   assert.ok([...timers.timeouts.values()].some((t) => t.ms === 5000), "5s 轮询接管");
 });
+
+test("对话页 SSE turn 事件：实时状态与转录行刷新", async () => {
+  const sseInst = [];
+  class FakeES {
+    constructor(url) { this.url = url; this.closed = false; sseInst.push(this); }
+    addEventListener(k, fn) { this["on_" + k] = fn; }
+    close() { this.closed = true; }
+  }
+  const turns = {
+    capacity: 64,
+    total: 2,
+    turns: [
+      { trace: 7, ok: true, user: "开灯", reply: "好的" },
+      { trace: 8, ok: false, stage: "asr" },
+    ],
+    live: { active: true, trace: 8, stage: "tts" },
+  };
+  const { ctx, cache, document } = loadApp(async (path) => {
+    if (path === "/api/brain/turns") {
+      return { ok: true, status: 200, json: async () => ({ result: turns }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  }, { EventSource: FakeES });
+  document.getElementById("login").style.display = "none";
+  ctx.startEvents();
+  sseInst[0].onopen();
+  sseInst[0].on_turn({
+    data: JSON.stringify({ v: 2, seq: 1, ts: 0, kind: "turn", data: turns }),
+  });
+  assert.equal(cache.get("dialog-live-state").textContent, "正在说…");
+  assert.match(cache.get("dialog-live-detail").textContent, /第 8 轮/);
+  const rows = cache.get("dialog-thread").children.map((c) => c.textContent);
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /我：（无文本） ｜ 机器人：（未回复） ｜ 语音识别未完成/);
+  assert.match(rows[1], /我：开灯 ｜ 机器人：好的 ｜ 已完成/);
+  turns.live = { active: false, trace: 8, stage: "idle" };
+  await ctx.turnsLoad();
+  assert.equal(cache.get("dialog-live-state").textContent, "待机");
+  assert.equal(cache.get("dialog-live-detail").textContent, "等待下一次对话…");
+});
