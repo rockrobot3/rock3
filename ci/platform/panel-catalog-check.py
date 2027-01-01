@@ -64,6 +64,11 @@ CONFIRMS = {"none", "required"}
 CASES = {"none", "required"}
 AUDIENCES = {"operator", "dev", "both"}
 PAGES = {"overview", "dialog", "model", "network", "maintenance", "debug"}
+OPERATOR_BANNED = (
+    ("端点路径", re.compile(r"(?:GET|POST)?\s*/api/")),
+    ("内部方法", re.compile(r"\b(?:rr3|ctl)\.(?:ctl\.[a-z_]+|[a-z_]+)\b")),
+    ("内部缩写", re.compile(r"\bCAS\b|saved/active/pending|0-1000|\bschema\b")),
+)
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 def die(msg):
     print(f"::error title=panel-catalog::{msg}", file=sys.stderr)
@@ -137,6 +142,18 @@ def enum_errors(e, i):
         if e[key] not in allowed:
             errs.append(f"条目 #{i} {key} 非法: {e[key]}")
     return errs + text_errors(e, i) + name_errors(e, i)
+def operator_errors(e, i):
+    if e["audience"] == "dev":
+        return []
+    errs = []
+    for key in ("label", "title", "desc", "impact"):
+        for name, pat in OPERATOR_BANNED:
+            m = pat.search(e[key])
+            if m:
+                errs.append(
+                    f"条目 #{i} operator 文案含内部术语({name}): {e['id']}.{key}={m.group(0)!r}"
+                )
+    return errs
 def confirm_errors(e, i, write):
     if write and e["confirm"] != "required":
         return [f"条目 #{i} 写/动作未声明 confirm=required: {e['id']}"]
@@ -186,7 +203,7 @@ def row_errors(e, i, seen_ids, seen_paths):
     errs = cover_errors(e, i)
     if errs:
         return errs
-    errs = enum_errors(e, i) + closed_errors(e, i)
+    errs = enum_errors(e, i) + closed_errors(e, i) + operator_errors(e, i)
     if e["id"] in seen_ids:
         errs.append(f"id 重复: {e['id']}")
     seen_ids.add(e["id"])
@@ -332,6 +349,7 @@ def self_test():
         ("order 非正", good.replace('order = 1', 'order = 0', 1)),
         ("desc 与 label 相同", good.replace('desc = "独立说明1"', 'desc = "首页"', 1)),
         ("页内 order 重复", good.replace('order = 2', 'order = 1', 1)),
+        ("operator 文案含内部术语", good.replace('desc = "独立说明1"', 'desc = "调用 GET /api/x 查看"', 1)),
     ]
     for label, text in cases:
         if not check_texts(text, host, board):
