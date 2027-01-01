@@ -52,6 +52,11 @@ L0_FILES = (
     ("src/dialog/speak.rs", ("rr3_stop_flag", "rr3_wait_fail", "RR3_STOP_CONVERGE_MS")),
     ("src/httpd.rs", ("/api/board/stop",)),
 )
+BOOT_FILES = (
+    ("src/boot/diag.rs", ("stage=", "code=", "free=", "esp_get_free_heap_size", "mic_thread_fail")),
+    ("src/mic.rs", ("spawn_mic_smoke", "Result<(), String>", "mic_thread_fail")),
+    ("src/boot.rs", ("spawn_audio(audio, &bus)?;", "spawn_planes(ctl, rt, bus.clone())?;")),
+)
 OLD_PAT = re.compile(
     r"\b(?:HTTP_TIMEOUT_MS|ASR_RETRY_DELAY_MS|RETRY_DELAY_MS|MAX_REPLY|RR3_LLM_MAX_TOKENS)\b"
 )
@@ -95,6 +100,9 @@ def check_crate(crate: pathlib.Path) -> list[str]:
         rows += _need(crate, rel, ("RR3_CONTRACT_",), "契约常量单源缺席")
     for rel, tokens in L0_FILES:
         rows += _need(crate, rel, tokens, "L0 半双工/显式停播门缺席")
+    for rel, tokens in BOOT_FILES:
+        rows += _need(crate, rel, tokens, "必需启动失败结构化/停机路径缺席")
+    rows += _forbid(crate, "src/mic.rs", "std::process::abort(", "采集起栈失败绕过统一停机")
     return rows + _old_syms(crate)
 
 
@@ -111,6 +119,8 @@ def _fixture(base: pathlib.Path) -> pathlib.Path:
         files[rel] = files.get(rel, "") + "RR3_CONTRACT_HEARTBEAT_MS\n"
     for rel, tokens in L0_FILES:
         files[rel] = files.get(rel, "") + "".join(f"// {tok}\n" for tok in tokens)
+    for rel, tokens in BOOT_FILES:
+        files[rel] = files.get(rel, "") + "".join(f"// {tok}\n" for tok in tokens) + "\n"
     files["src/dialog.rs"] = "use rr_dialog_mech::Rr3TurnEvent;\nRR3_CONTRACT_HEARTBEAT_MS\n"
     for rel, body in files.items():
         path = crate / rel
@@ -129,6 +139,8 @@ def _cases():
         ("契约字面量回潮", CONST_FILES[0], "fn x() {}\n", "契约常量单源缺席"),
         ("旧重复符号回潮", POLICY_FILES[0], "const HTTP_TIMEOUT_MS: u32 = 8_000;\n", "旧重复符号回潮"),
         ("L0 半双工门回退", L0_FILES[0][0], "fn x() {}\n", "L0 半双工/显式停播门缺席"),
+        ("必需失败结构化回退", "src/boot/diag.rs", "fn x() {}\n", "必需启动失败结构化/停机路径缺席"),
+        ("采集失败绕过停机", "src/mic.rs", "std::process::abort()\n", "采集起栈失败绕过统一停机"),
     )
 
 
@@ -161,7 +173,7 @@ def main() -> int:
         print("FAIL  esp_contract: " + row)
     if bads:
         return 1
-    print("PASS  esp_contract: ESP 共享核契约形制（依赖/租约单次/运行器单轨/机制核/契约单源/旧符号零命中）")
+    print("PASS  esp_contract: ESP 共享核契约形制（依赖/租约单次/运行器单轨/机制核/契约单源/旧符号零命中/必需失败结构化）")
     return 0
 
 
