@@ -93,8 +93,17 @@ def board_catalog_js(catalog_path=CATALOG):
         raise SystemExit(f"::error title=panel-frontend::能力清单不可读: {exc}")
     rows = [e for e in doc.get("entries", []) if isinstance(e, dict) and e.get("carrier") == "board"]
     rows.sort(key=lambda e: (int(e.get("order", 0)), str(e.get("id", ""))))
-    payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
-    return f"// 只编入 carrier=board 目录条目（{len(rows)} 条）\nconst RR3_BOARD_CATALOG = {payload};\n"
+    projected = [
+        {
+            "id": str(e.get("id", "")),
+            "method": str(e.get("method", "")),
+            "path": str(e.get("path", "")),
+            "title": str(e.get("title") or e.get("label", "")),
+        }
+        for e in rows
+    ]
+    payload = json.dumps(projected, ensure_ascii=False, separators=(",", ":"))
+    return f"// 只编入 carrier=board 目录条目（{len(projected)} 条，前端渲染投影为 id/method/path/title）\nconst RR3_BOARD_CATALOG = {payload};\n"
 
 def build_host():
     js = build_js([SHARED, HOST_SRC])
