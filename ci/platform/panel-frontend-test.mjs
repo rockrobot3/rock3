@@ -281,7 +281,7 @@ test("接线图读面缺字段与非数组不崩", () => {
   );
   assert.equal(
     json(ctx.wiringAxisCells({ pin: "s1" })),
-    '["s1",null,null,null,null,null,null,null,null,null,null,"—"]'
+    '["s1",null,null,null,null,null,null,null,null,null,null,null,"—"]'
   );
   assert.equal(json(ctx.wiringRows([null, { a: 1 }], ["a", "b"])), "[[null,null],[1,null]]");
 });

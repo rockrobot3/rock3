@@ -291,7 +291,7 @@ rr3_step_9af
 #         pin/<field>  ← 装配单模块 RR3_PIN_KEYS（⑨-a 同款 awk，声明数判等）；
 #         role/<req>   ← rock3-contracts/capability/roles.toml requires 逐项（⑨-a 同款拆词）；
 #         domain/<f>   ← 装配单模块 RR3_DOMAIN_KEYS（声明数判等）；
-#         axis/<field> ← rr-hal-api 的 RR3_ACT_PROFILE_FIELDS 十四键（该常量已
+#         axis/<field> ← rr-hal-api 的 RR3_ACT_PROFILE_FIELDS 十五键（该常量已
 #                        按契约族拆进 src/ 子模块，扫描面随内容走、不钉单文件名）。
 #       分子 = ∪ 每端点 covers 申报（panel/server.rs RR3_PANEL_ROUTES 第三列 ＋
 #       板侧 httpd.rs RR3_BOARD_ROUTES 第三列，批N13 件二扩入两源同扫），
