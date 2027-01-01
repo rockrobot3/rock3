@@ -8,7 +8,8 @@
 #   2. 未配对写 ctrl 被拒（配对门）；
 #   3. 连续 3 次错码后锁定，正确码仍被拒；
 #   4. 干净会话配对后写扫描请求分片，reply 读回 `RR 0x82` 应答帧；
-#   5. 结束重启 rrd 复位，确认 paired=false 与 LE 广播 ActiveInstances=1。
+#   5. 写未知请求类型整帧，reply 读回 `RR 0x83` 错误帧（req=0x7f code=ARG）；
+#   6. 结束重启 rrd 复位，确认 paired=false 与 LE 广播 ActiveInstances=1。
 # 全程不打印配对码/口令；任一步失败退出码 1（EXIT trap 仍会重启 rrd 复位）。
 #
 # 用法：sudo bash ci/platform/blegatt001.sh
@@ -157,6 +158,29 @@ check_pair_scan() {
   pass "配对成功 → ctrl 扫描分片 → reply 读回整帧 len=$n payload=$plen"
 }
 
+check_bad_kind_reply() {
+  local reply n i ok=""
+  local -a arr chunk
+  chunk=(1 3 0 2 0 10 0 0 82 82 1 127 0 2 0 0 172 55)
+  write_char ctrl 18 "${chunk[@]}" >/dev/null
+  for i in $(seq 1 30); do
+    reply=$(read_char reply)
+    n=$(awk '{print $2}' <<<"$reply")
+    if [ "${n:-0}" -gt 10 ]; then
+      read -r -a arr < <(awk '{$1="";$2="";print}' <<<"$reply")
+      if [ "${arr[3]}" = "131" ] && [ "${arr[5]}" = "2" ]; then
+        ok=1
+        break
+      fi
+    fi
+    sleep 0.2
+  done
+  [ "$ok" = "1" ] || die "未知请求类型未回 RSP_ERR/seq=2（reply=$reply）"
+  [ "${arr[2]}" = "1" ] && [ "${arr[8]}" = "127" ] && [ "${arr[9]}" = "1" ] \
+    || die "RSP_ERR 载荷异常（req=${arr[8]} code=${arr[9]}）"
+  pass "未知请求类型 kind=0x7f 回 RSP_ERR(req=0x7f code=ARG)"
+}
+
 check_clean_restore() {
   local new ai
   restart_wait
@@ -177,6 +201,7 @@ main() {
   check_lock_path
   restart_wait
   check_pair_scan
+  check_bad_kind_reply
   check_clean_restore
   trap - EXIT
   echo "BLE-GATT-001：全部通过"
