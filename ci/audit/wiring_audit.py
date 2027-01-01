@@ -50,6 +50,7 @@ ALLOW = {
     "ci/leaves/rr3-sdk.sh": "由 ci/lib/leaves.sh 按 ci/leaves/*.sh 通配执行，正文里没有逐文件名",
     "ci/platform/esp32-periph-base-check.sh": "workflows 用 ${{ matrix.chip }}-periph-base-check.sh 拼名（esp32/esp32s3 共用一条腿）",
     "ci/platform/esp32s3-periph-base-check.sh": "workflows 用 ${{ matrix.chip }}-periph-base-check.sh 拼名（esp32/esp32s3 共用一条腿）",
+    "ci/platform/blegatt001.sh": "真机 GATT 自检须已部署 BlueZ/rrd 与系统 D-Bus，root 执行，无门禁入口；壳语法与基线由 ⑬o shell-lint 全量 glob 覆盖",
 }
 REF_SUFFIX = ("*.sh", "*.py")
 # 本文件持有全部检测模式（豁免表里写着被豁免的文件名），拿它自己的正文做"谁引用了谁"
