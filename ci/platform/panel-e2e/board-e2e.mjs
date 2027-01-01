@@ -184,6 +184,7 @@ function makeFixture() {
         if (url.endsWith("/servo")) {
           fx.servoReqs += 1;
           const v = JSON.parse(raw || "{}");
+          fx.servoBody = v;
           if (v.pan !== undefined) fx.pan = v.pan;
           if (v.tilt !== undefined) fx.tilt = v.tilt;
           fx.pushAudit("board.servo", true);
@@ -355,16 +356,19 @@ async function run() {
     assert((await page.getAttribute("#pan-slider", "min")) === "60", "滑块下限须来自状态");
     assert((await page.getAttribute("#tilt-slider", "max")) === "25", "滑块上限须来自状态");
     await page.evaluate(() => {
-      const p = document.getElementById("pan-slider"), t = document.getElementById("tilt-slider");
-      p.value = "100"; p.dispatchEvent(new Event("input", { bubbles: true }));
-      t.value = "20"; t.dispatchEvent(new Event("input", { bubbles: true }));
+      const p = document.getElementById("pan-num"), t = document.getElementById("tilt-num");
+      p.value = "100"; p.dispatchEvent(new Event("change", { bubbles: true }));
+      t.value = "20"; t.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    assert((await page.inputValue("#pan-slider")) === "100", "精确输入须同步滑块");
+    assert((await page.inputValue("#tilt-slider")) === "20", "精确输入须同步滑块");
     await page.click("#servo-apply");
     await page.waitForFunction(
       () => /已受理目标角度：水平 100° \/ 俯仰 20°/.test(document.querySelector("#servo-msg")?.textContent || "")
         && /已回读 P100° T20°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
     assert(fx.servoReqs === 1 && fx.csrfRejects === 0, "舵机写须带 CSRF 且只提交一次");
+    assert(fx.servoBody.pan === 100 && fx.servoBody.tilt === 20, "双轴都改时须双轴下发");
     assert(/水平 100° \/ 俯仰 20°/.test((await page.textContent("#servo-cur")) || ""), "舵机回读须更新当前角度");
     await page.click("#servo-center");
     await page.waitForFunction(
@@ -373,17 +377,25 @@ async function run() {
       null, { timeout: 5000 });
     assert(fx.servoReqs === 2 && fx.pan === 90 && fx.tilt === 0, "垂直须按 90°/0° 生效");
     await page.click('[data-axis="tilt"][data-role="lo"]');
+    assert(fx.servoReqs === 2, "预设只改目标，不得立即下发（防误触）");
+    assert((await page.inputValue("#tilt-num")) === "-25", "预设须同步精确输入框");
+    assert(/点「应用目标角度」下发/.test((await page.textContent("#servo-msg")) || ""), "预设须提示需确认下发");
+    await page.click("#servo-apply");
     await page.waitForFunction(
-      () => /水平 90° \/ 俯仰 -25°/.test(document.querySelector("#servo-msg")?.textContent || "")
+      () => /已受理目标角度：俯仰 -25°/.test(document.querySelector("#servo-msg")?.textContent || "")
         && /已回读 P90° T-25°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 3 && fx.pan === 90 && fx.tilt === -25, "抬头预设须落到 -25° 逻辑位");
+    assert(fx.servoReqs === 3 && fx.tilt === -25 && fx.servoBody.pan === undefined,
+      "抬头预设只下发 tilt，不重发未改的 pan");
     await page.click('[data-axis="tilt"][data-role="hi"]');
+    assert(fx.servoReqs === 3, "低头预设同样只改目标");
+    await page.click("#servo-apply");
     await page.waitForFunction(
-      () => /水平 90° \/ 俯仰 25°/.test(document.querySelector("#servo-msg")?.textContent || "")
+      () => /已受理目标角度：俯仰 25°/.test(document.querySelector("#servo-msg")?.textContent || "")
         && /已回读 P90° T25°/.test(document.querySelector("#servo-msg")?.textContent || ""),
       null, { timeout: 5000 });
-    assert(fx.servoReqs === 4 && fx.pan === 90 && fx.tilt === 25, "低头预设须落到 +25° 逻辑位");
+    assert(fx.servoReqs === 4 && fx.tilt === 25 && fx.servoBody.pan === undefined,
+      "低头预设只下发 tilt，不重发未改的 pan");
     await page.click('.tab-btn[data-tab="wifi"]');
     await page.waitForFunction(
       () => /HomeWiFi/.test(document.querySelector("#wifi-current")?.textContent || "")
