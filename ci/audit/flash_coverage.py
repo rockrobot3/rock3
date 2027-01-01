@@ -44,6 +44,7 @@ TARGET_ADAPTER = {
 }
 MATURITY = {"reference", "host-tested", "board-tested"}
 STATUS = {"supported", "na"}
+NA_FORBIDDEN = ("未落地", "未实现", "TODO", "暂缓", "后续")
 
 
 def parse_adapter(text):
@@ -67,6 +68,10 @@ def _check_cell(tid, c, cell, errs, supported, cells):
         errs.append(f"{tid}.{c}: status 非法（禁 deferred）: {st!r}")
     if not isinstance(reason, str) or not reason.strip():
         errs.append(f"{tid}.{c}: 空原因")
+    if st == "na" and isinstance(reason, str):
+        bad = [w for w in NA_FORBIDDEN if w in reason]
+        if bad:
+            errs.append(f"{tid}.{c}: na 原因不得含未完成词 {bad}")
     if st == "supported":
         supported.add(c)
     cells.append(f"{c}={st}")
@@ -204,6 +209,22 @@ def self_test(manifest_text, adapter_text):
             manifest_text.replace(
                 'ota-push = { status = "na", reason = "单 app 无 A/B 槽，不支持 OTA" }',
                 'ota-push = { status = "deferred", reason = "待板" }',
+            ),
+        ),
+        (
+            "na 原因含未落地即红",
+            manifest_text.replace(
+                'reason = "ESP 供给由板侧配网/云配置写口落 NVS（凭据只进 NVS，不固化进可分发镜像；ADR-0035 裁项）"',
+                'reason = "合并 bin 供给注入未落地"',
+                1,
+            ),
+        ),
+        (
+            "na 原因含 TODO 即红",
+            manifest_text.replace(
+                'reason = "ESP 供给由板侧配网/云配置写口落 NVS（凭据只进 NVS，不固化进可分发镜像；ADR-0035 裁项）"',
+                'reason = "TODO 后续补"',
+                1,
             ),
         ),
     ]
