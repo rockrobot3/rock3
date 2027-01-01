@@ -349,6 +349,11 @@ async function run() {
       null, { timeout: 5000 });
     assert(fx.faceReqs === 1 && fx.faceBody.expression === "happy" && fx.faceBody.hold_ms === 2500, "表情写口形状不符");
     await page.click('.tab-btn[data-tab="servo"]');
+    assert((await page.textContent("#ov-pan-sub")) === "居中 90°", "Pan KPI 说明须随状态行程渲染");
+    assert((await page.textContent("#ov-tilt-sub")) === "抬头25°~低头25°", "Tilt KPI 说明须随状态行程渲染");
+    assert((await page.textContent("#pan-center")) === "90", "滑块标签居中值须来自状态而非静态模板");
+    assert((await page.getAttribute("#pan-slider", "min")) === "60", "滑块下限须来自状态");
+    assert((await page.getAttribute("#tilt-slider", "max")) === "25", "滑块上限须来自状态");
     await page.evaluate(() => {
       const p = document.getElementById("pan-slider"), t = document.getElementById("tilt-slider");
       p.value = "100"; p.dispatchEvent(new Event("input", { bubbles: true }));
