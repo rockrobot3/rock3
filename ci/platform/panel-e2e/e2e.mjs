@@ -225,6 +225,9 @@ async function runPhase3(browser) {
   await page.waitForFunction(
     () => /运行正常|需要处理/.test(document.querySelector("#overview-msg")?.textContent || ""),
     null, { timeout: 5000 });
+  assert(await page.isVisible('#overview-actions button:has-text("开始对话")'), "概览须有运行入口");
+  await page.click('#overview-actions button:has-text("开始对话")');
+  await page.waitForSelector("#tab-dialog.on", { timeout: 5000 });
   await page.click('nav button[data-tab="dialog"]');
   await page.fill("#dialog-text-input", "你好");
   await page.click('button[data-act="dialogText"]');
