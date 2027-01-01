@@ -35,6 +35,8 @@ function makeFixture() {
     loginReqs: 0, stateReqs: 0, healthReqs: 0, bindingsReqs: 0,
     auditReqs: 0, oledReqs: 0, rebootReqs: 0, csrfRejects: 0,
     servoReqs: 0, faceReqs: 0, cloudGetReqs: 0, cloudSaveReqs: 0, wifiReqs: 0,
+    gwReqs: 0, gwSaveReqs: 0, gwBody: null,
+    gw: { host: "192.168.1.50", port: 8765, mode: "gateway", token: true, connected: true, state: "ready" },
     sayReqs: 0, sayDone: 0, sayOk: 0, sayActive: false,
     failState: 0, session: null, audit: [], cloud: false, cloudBody: null, faceBody: null,
     cloudCfg: {
@@ -147,6 +149,39 @@ function makeFixture() {
         ok: true, current: "HomeWiFi", history: ["HomeWiFi", "Lab-Guest"],
         sta_connected: true, sta_ip: "192.168.1.88", ap_ssid: "RR3-BOARD", ap_ip: "192.168.4.1",
       }));
+    }
+    if (req.method === "GET" && url === "/api/board/gateway") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      fx.gwReqs += 1;
+      return send(200, JSON.stringify({
+        ok: true, configured: !!fx.gw.host, host: fx.gw.host, port: fx.gw.port,
+        mode: fx.gw.mode, token_set: fx.gw.token, connected: fx.gw.connected,
+        state: fx.gw.state, tx_frames: 4, rx_frames: 3, drop_frames: 0, turns: 1,
+      }));
+    }
+    if (req.method === "POST" && url === "/api/board/gateway") {
+      if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
+      if (req.headers["x-rr3-csrf"] !== CSRF) {
+        fx.csrfRejects += 1;
+        return send(403, JSON.stringify({ ok: false, error: "csrf token missing or invalid" }));
+      }
+      return readBody().then((raw) => {
+        const v = JSON.parse(raw || "{}");
+        if (typeof v.host !== "string" || !Number.isInteger(v.port) || v.port < 1 || v.port > 65535) {
+          return send(200, JSON.stringify({ ok: false, err: "字段非法" }));
+        }
+        fx.gwSaveReqs += 1;
+        fx.gwBody = v;
+        fx.gw.host = v.host;
+        fx.gw.port = v.port;
+        fx.gw.mode = v.mode || fx.gw.mode;
+        if (v.gw_token === "") fx.gw.token = false;
+        else if (typeof v.gw_token === "string") fx.gw.token = true;
+        fx.pushAudit("board.gateway", true);
+        return send(200, JSON.stringify({
+          ok: true, host: fx.gw.host, port: fx.gw.port, mode: fx.gw.mode, token_set: fx.gw.token,
+        }));
+      });
     }
     if (req.method === "POST" && url === "/api/board/say") {
       if (!cookieOk()) return send(401, JSON.stringify({ ok: false, error: "session expired" }));
@@ -433,6 +468,36 @@ async function run() {
     await page.click('#wifi-history .net-item');
     assert(await page.inputValue("#wifi-ssid") === "HomeWiFi", "WiFi 历史点击须填入 SSID");
     assert(fx.wifiReqs >= 1, "WiFi 记录读回应发出请求");
+    await page.waitForFunction(
+      () => /已连接/.test(document.querySelector("#gw-state")?.textContent || "")
+        && /192\.168\.1\.50:8765/.test(document.querySelector("#gw-state")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(await page.inputValue("#gw-host") === "192.168.1.50"
+      && await page.inputValue("#gw-port") === "8765"
+      && await page.inputValue("#gw-mode") === "gateway", "网关配置须回填表单");
+    assert(/已设置/.test((await page.textContent("#gw-token-set")) || ""), "已存令牌须只读提示");
+    await page.fill("#gw-host", "192.168.1.60");
+    await page.fill("#gw-port", "9000");
+    await page.selectOption("#gw-mode", "local");
+    await page.fill("#gw-token", "tok-demo");
+    await page.click('#gw-form button[type="submit"]');
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已保存/.test(document.querySelector("#gw-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.gwSaveReqs === 1 && fx.gwBody.host === "192.168.1.60" && fx.gwBody.port === 9000
+      && fx.gwBody.mode === "local" && fx.gwBody.gw_token === "tok-demo", "网关配置须提交主机端口模式与令牌");
+    await page.fill("#gw-host", "192.168.1.61");
+    await page.check("#gw-token-clear");
+    await page.click('#gw-form button[type="submit"]');
+    await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
+    await page.click("#confirm-ok");
+    await page.waitForFunction(
+      () => /已保存/.test(document.querySelector("#gw-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.gwSaveReqs === 2 && fx.gwBody.gw_token === "" && fx.gwBody.host === "192.168.1.61",
+      "清除令牌须显式提交空串且主机更新");
     await page.click('.tab-btn[data-tab="diag"]');
     await page.click("#btn-health");
     await page.click("#btn-bindings");

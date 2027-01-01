@@ -109,11 +109,14 @@ def build_host():
     css = build_css([SHARED, HOST_SRC])
     return js, css
 
+def board_compact(text):
+    return "\n".join(ln.strip() for ln in text.splitlines() if ln.strip()) + "\n"
+
 def build_board(catalog_path=CATALOG):
     js = build_js([SHARED, BOARD_SRC], extra=board_catalog_js(catalog_path))
     css = build_css([SHARED, BOARD_SRC])
     html = BOARD_HTML_SRC.read_text(encoding="utf-8")
-    return html, js, css
+    return board_compact(html), board_compact(js), board_compact(css)
 
 def drift_errs(label, expected, path):
     try:
