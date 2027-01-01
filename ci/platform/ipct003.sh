@@ -91,9 +91,17 @@ fi
 # linux/arm64 容器真跑 + 逐行 diff
 echo "=== [4/5] linux/arm64 容器真跑 ==="
 if command -v docker > /dev/null 2>&1; then
-  # CARGO_TARGET_DIR 指到容器内临时目录：aarch64 产物不落回宿主 target，权限也不串
-  if docker run --rm --platform linux/arm64 \
-      -v "$root":/w -w /w -e CARGO_TARGET_DIR=/tmp/ipct003-target \
+  # CARGO_TARGET_DIR 指到容器内临时目录：aarch64 产物不落回宿主 target，权限也不串；
+  # 宿主有 Cargo registry 缓存时挂载只读并离网（容器直连 crates.io CDN 本网会僵死）。
+  dargs=(--rm --platform linux/arm64 -v "$root":/w -w /w -e CARGO_TARGET_DIR=/tmp/ipct003-target)
+  cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+  if [ -d "$cargo_home/registry" ]; then
+    dargs+=(-v "$cargo_home/registry":/usr/local/cargo/registry:ro -e CARGO_NET_OFFLINE=true)
+    if [ -f "$cargo_home/config.toml" ]; then
+      dargs+=(-v "$cargo_home/config.toml":/usr/local/cargo/config.toml:ro)
+    fi
+  fi
+  if docker run "${dargs[@]}" \
       rust:1-slim \
       cargo run --locked -q --manifest-path rock3-base/runtime/Cargo.toml -p rr-ipc --bin ipct003_dump \
       > "$tmp/arm64.txt"; then
@@ -104,7 +112,7 @@ if command -v docker > /dev/null 2>&1; then
       fail=1
     fi
   else
-    echo "FAIL  linux/arm64 容器内构建/运行失败（网络拉镜像或 rust:1-slim 环境问题）"
+    echo "FAIL  linux/arm64 容器内构建/运行失败（镜像/缓存/离线依赖或 rust:1-slim 环境问题）"
     fail=1
   fi
 else
