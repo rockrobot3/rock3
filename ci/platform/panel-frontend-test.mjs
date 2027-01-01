@@ -145,6 +145,28 @@ test("brainSaveText 与 turnCells/turnsSummary 缺字段占位", () => {
   assert.equal(ctx.turnsSummary({ capacity: 64, total: 3 }, 3), "共 3 / 64 轮（累计 3）。");
 });
 
+test("对话流状态/失败原因/转录行缺字段占位", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.dialogStateText(null), "待机");
+  assert.equal(ctx.dialogStateText({ active: false }), "待机");
+  assert.equal(ctx.dialogStateText({ active: true, stage: "capture" }), "正在听…");
+  assert.equal(ctx.dialogStateText({ active: true, stage: "intent" }), "正在想…");
+  assert.equal(ctx.dialogStateText({ active: true, stage: "tts" }), "正在说…");
+  assert.equal(ctx.dialogStateText({ active: true, stage: "bogus" }), "正在处理…");
+  assert.equal(ctx.turnResultText({ ok: true }), "已完成");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "asr" }), "语音识别未完成");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "llm" }), "模型回复失败");
+  assert.equal(ctx.turnResultText(null), "—");
+  const lines = [...ctx.convoLines([
+    { ok: true, user: "你好", reply: "你好呀" },
+    { ok: false, stage: "tts" },
+  ])];
+  assert.equal(lines.length, 2);
+  assert.match(lines[1], /我：你好 ｜ 机器人：你好呀 ｜ 已完成/);
+  assert.match(lines[0], /我：（无文本） ｜ 机器人：（未回复） ｜ 语音合成失败/);
+  assert.deepEqual([...ctx.convoLines(null)], []);
+});
+
 test("versionRows 与 diagLines 缺字段占位与脱敏", () => {
   const { ctx } = loadApp();
   const rows = [...ctx.versionRows({}, {})].map((r) => [...r]);
