@@ -9,7 +9,8 @@
 #   3. 连续 3 次错码后锁定，正确码仍被拒；
 #   4. 干净会话配对后写扫描请求分片，reply 读回 `RR 0x82` 应答帧；
 #   5. 写未知请求类型整帧，reply 读回 `RR 0x83` 错误帧（req=0x7f code=ARG）；
-#   6. 结束重启 rrd 复位，确认 paired=false 与 LE 广播 ActiveInstances=1。
+#   6. 写空载荷 connect 整帧，reply 回 `RR 0x83`（req=0x02 code=ARG，不触网）；
+#   7. 结束重启 rrd 复位，确认 paired=false 与 LE 广播 ActiveInstances=1。
 # 全程不打印配对码/口令；任一步失败退出码 1（EXIT trap 仍会重启 rrd 复位）。
 #
 # 用法：sudo bash ci/platform/blegatt001.sh
@@ -181,6 +182,29 @@ check_bad_kind_reply() {
   pass "未知请求类型 kind=0x7f 回 RSP_ERR(req=0x7f code=ARG)"
 }
 
+check_bad_connect_reply() {
+  local reply n i ok=""
+  local -a arr chunk
+  chunk=(1 3 0 3 0 10 0 0 82 82 1 2 0 3 0 0 167 251)
+  write_char ctrl 18 "${chunk[@]}" >/dev/null
+  for i in $(seq 1 30); do
+    reply=$(read_char reply)
+    n=$(awk '{print $2}' <<<"$reply")
+    if [ "${n:-0}" -gt 10 ]; then
+      read -r -a arr < <(awk '{$1="";$2="";print}' <<<"$reply")
+      if [ "${arr[3]}" = "131" ] && [ "${arr[5]}" = "3" ]; then
+        ok=1
+        break
+      fi
+    fi
+    sleep 0.2
+  done
+  [ "$ok" = "1" ] || die "空载荷 connect 未回 RSP_ERR/seq=3（reply=$reply）"
+  [ "${arr[2]}" = "1" ] && [ "${arr[8]}" = "2" ] && [ "${arr[9]}" = "1" ] \
+    || die "空载荷 connect 错误载荷异常（req=${arr[8]} code=${arr[9]}）"
+  pass "空载荷 connect 回 RSP_ERR(req=0x02 code=ARG，未触网)"
+}
+
 check_clean_restore() {
   local new ai
   restart_wait
@@ -202,6 +226,7 @@ main() {
   restart_wait
   check_pair_scan
   check_bad_kind_reply
+  check_bad_connect_reply
   check_clean_restore
   trap - EXIT
   echo "BLE-GATT-001：全部通过"
