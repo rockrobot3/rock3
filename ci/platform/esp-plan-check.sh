@@ -6,8 +6,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 python3 "$root/ci/platform/esp_plan_check.py" --self-test || exit 1
 python3 "$root/ci/platform/esp_plan_check.py" --root "$root" || exit 1
 . "$root/ci/lib/esp-plan.sh"
-if [ "$(rr3_fw_features esp32)" != "esp32,voice-local,face" ]; then
-  echo "FAIL  classic 计划 feature 集不符（期望 esp32,voice-local,face）" >&2
+if [ "$(rr3_fw_features esp32)" != "esp32,voice-local,face,playout" ]; then
+  echo "FAIL  classic 计划 feature 集不符（期望 esp32,voice-local,face,playout）" >&2
   exit 1
 fi
 if [ "$(rr3_fw_features esp32s3)" != "esp32s3,voice-local,face,playout,autonomy,cloud" ]; then
