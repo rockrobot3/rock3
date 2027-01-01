@@ -5,7 +5,7 @@
 #   ① 依赖面 = 能力面：deps 恰好 {rr3mod, rr-hal-api}，实现 crate 与外部依赖一律越界；
 #   ② 门面不成模块：有 src/lib.rs 且同时重导出两面，不得有 src/main.rs / module.toml；
 #   ③ 工作面干净：git 索引无缺件、工作树无未入册或未提交文件。
-set -uo pipefail
+set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)" || {
   echo "ERROR: 无法定位 rr3-sdk 仓根" >&2
   exit 1
