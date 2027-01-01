@@ -156,6 +156,11 @@ test("对话流状态/失败原因/转录行缺字段占位", () => {
   assert.equal(ctx.turnResultText({ ok: true }), "已完成");
   assert.equal(ctx.turnResultText({ ok: false, stage: "asr" }), "语音识别未完成");
   assert.equal(ctx.turnResultText({ ok: false, stage: "llm" }), "模型回复失败");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "mech", code: "network_timeout" }), "网络超时");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "mech", code: "no_speech" }), "没有听到说话");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "mech", code: "user" }), "已手动取消");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "mech", code: "deadline" }), "处理超时");
+  assert.equal(ctx.turnResultText({ ok: false, stage: "mech", code: "unknown" }), "未完成");
   assert.equal(ctx.turnResultText(null), "—");
   const lines = [...ctx.convoLines([
     { ok: true, user: "你好", reply: "你好呀" },
