@@ -29,6 +29,8 @@ cd "$root/rock3-tools/firmware/esp32-periph-base" || { echo "ERROR: 无法进入
 . "$root/ci/lib/esp-plan.sh"
 # N-33：feature 集与分区表由装配单经 rr3-codegen 生成（fw_plan.env），本门只消费。
 rr3_fw_vars esp32
+# 提示音验收档与播放面互斥（都独占 I2S1）：验收档 feature 集从计划集去掉 playout。
+spk_feat="${plan_feat//,playout/}"
 
 # W7-b1a 分区表核验时间锚：先于本门任何构建创建。缓存恢复的旧 partition-table.bin
 # （早于锚点）不参与判定，避免"拿上一轮的绿表冒充本轮"。
@@ -50,10 +52,15 @@ rr3_esp_preflight xtensa-esp32-espidf "esp32-periph-base 门"
 # 先反证这条传播链还在（喂一个必然失败的构建，必须被传成红）。
 rr3_esp_selftest classic || fail=1
 
-# ⑧pre clippy 门（R5-c）：classic 以矩阵合法最大档（autonomy+spk-tone）跑 -D warnings；
-# cloud/tts/playout 属矩阵禁止组合，由下方负例编译断言拒绝。门体在 ci/lib/esp-env.sh。
+# ⑧pre clippy 门（R5-c）：classic 以矩阵合法最大档（autonomy+playout）跑 -D warnings；
+# 提示音验收档（spk-tone，与 playout 互斥）另跑一档；cloud/tts 属矩阵禁止组合，
+# 由下方负例编译断言拒绝。门体在 ci/lib/esp-env.sh。
 if ! rr3_esp_step clippy rr3_esp_clippy esp32-periph-base /tmp/rr3-esp32-periph-clippy.log \
-     --no-default-features --features "${plan_feat},autonomy,spk-tone"; then
+     --no-default-features --features "${plan_feat},autonomy"; then
+  fail=1
+fi
+if ! rr3_esp_step clippy-spk rr3_esp_clippy esp32-periph-base /tmp/rr3-esp32-periph-clippy-spk.log \
+     --no-default-features --features "${spk_feat},autonomy,spk-tone"; then
   fail=1
 fi
 
@@ -91,9 +98,9 @@ else
   echo "PASS  classic 裁剪门：依赖图与 ELF 均不含 rr-dialog-runner"
 fi
 
-# ⑦b W4-1 I2S TX 验收档编译面（spk-tone feature；默认固件零行为变化）
+# ⑦b W4-1 I2S TX 验收档编译面（spk-tone feature；与播放面互斥，去掉 playout）
 rr3_esp_step spk-tone rr3_esp_build "classic spk-tone 档构建（W4-1 I2S TX 验收面）" \
-  "classic spk-tone 档构建失败" --no-default-features --features "${plan_feat},spk-tone" || fail=1
+  "classic spk-tone 档构建失败" --no-default-features --features "${spk_feat},spk-tone,autonomy" || fail=1
 
 # ⑦c W3-2a 自治档编译面（autonomy feature：SNTP 对时；默认固件零行为变化）
 rr3_esp_step autonomy rr3_esp_build "classic autonomy 档构建（W3-2a SNTP）" \
@@ -116,8 +123,8 @@ else
   fail=1
 fi
 
-# ⑦d R5-c 非法组合负例：classic + cloud/tts/playout 必须编译失败且原因可读。
-for neg_feat in cloud playout; do
+# ⑦d R5-c 非法组合负例：classic + cloud/tts（含禁区）必须编译失败且原因可读。
+for neg_feat in cloud; do
   neg_log="/tmp/rr3-esp32-neg-${neg_feat}.log"
   if cargo +esp build --locked --no-default-features \
        --features "${plan_feat},${neg_feat}" "${RR3_ESP_MIRROR[@]}" >"$neg_log" 2>&1; then
@@ -158,7 +165,13 @@ esp_test_log=/tmp/rr3-esp32-periph-test.log
 if ! rr3_esp_step test-spk rr3_esp_test_build \
   "甲面单测编译（--no-run）：板侧纯逻辑层单测在编（httpd/cred + atoms 机制核）" \
   "esp32-periph-base 单测编译失败（cargo +esp test --no-run）" \
-  "$esp_test_log" --no-default-features --features "${plan_feat},spk-tone,autonomy"; then
+  "$esp_test_log" --no-default-features --features "${spk_feat},spk-tone,autonomy"; then
+  fail=1
+fi
+if ! rr3_esp_step test-gw rr3_esp_test_build \
+  "甲面单测编译（--no-run）：播放面/局域网网关档单测在编" \
+  "esp32-periph-base 网关档单测编译失败（cargo +esp test --no-run）" \
+  /tmp/rr3-esp32-periph-gw-test.log --no-default-features --features "${plan_feat},autonomy"; then
   fail=1
 fi
 
