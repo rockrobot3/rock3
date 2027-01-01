@@ -25,6 +25,9 @@ APP="/org/rockrobot3/ble/app"
 SVC="$APP/service0"
 IFACE="org.bluez.GattCharacteristic1"
 BUS=""
+RR_REPLY=""
+RR_LEN=0
+RR_ARR=()
 
 die() {
   echo "FAIL  BLE-GATT-001: $*" >&2
@@ -65,7 +68,7 @@ restart_wait() {
     fi
     sleep 0.2
   done
-  die "等待 $UNIT 重启后 BLE GATT 就绪超时（日志 $LOG）"
+  die "等待 ${UNIT} 重启后 BLE GATT 就绪超时（日志 ${LOG}）"
 }
 
 write_char() {
@@ -91,6 +94,24 @@ pin_bytes() {
   read -r -a PIN_BYTES < <(printf '%s' "$pin" | od -An -tu1)
 }
 
+wait_reply() {
+  local want="$1" i reply n
+  for i in $(seq 1 30); do
+    reply=$(read_char reply)
+    n=$(awk '{print $2}' <<<"$reply")
+    if [ "${n:-0}" -gt 10 ]; then
+      RR_REPLY="$reply"
+      RR_LEN="$n"
+      read -r -a RR_ARR < <(awk '{$1="";$2="";print}' <<<"$reply")
+      if [ -z "$want" ] || { [ "${RR_ARR[3]}" = "131" ] && [ "${RR_ARR[5]}" = "$want" ]; }; then
+        return 0
+      fi
+    fi
+    sleep 0.2
+  done
+  die "等待应答超时（want=${want} 最后 reply=${reply}）"
+}
+
 check_objects() {
   local om need
   om=$(busctl --system call "$BUS" "$APP" org.freedesktop.DBus.ObjectManager GetManagedObjects)
@@ -99,7 +120,7 @@ check_objects() {
       52524b33-0004-4b33-8000-000000000004 52524b33-0005-4b33-8000-000000000005; do
     grep -qF "$need" <<<"$om" || die "GetManagedObjects 缺 $need"
   done
-  pass "GATT 对象模型：服务与 pair/status/ctrl/reply 4 特征齐全（bus=$BUS）"
+  pass "GATT 对象模型：服务与 pair/status/ctrl/reply 4 特征齐全（bus=${BUS}）"
 }
 
 check_unpaired_gate() {
@@ -121,7 +142,7 @@ check_lock_path() {
     write_char pair "${#wrong}" "${PIN_BYTES[@]}" >/dev/null 2>&1 || true
   done
   st=$(status_byte)
-  [ "$st" = "50" ] || die "3 次错码后 status 非锁定态 '2'（实际 byte=$st）"
+  [ "$st" = "50" ] || die "3 次错码后 status 非锁定态 '2'（实际 byte=${st}）"
   pin_bytes "$pin"
   if out=$(write_char pair "${#pin}" "${PIN_BYTES[@]}" 2>&1); then
     die "锁定后正确配对码仍被接受"
@@ -131,77 +152,43 @@ check_lock_path() {
 }
 
 check_pair_scan() {
-  local pin reply n bytes plen i
-  local -a arr chunk
+  local pin plen
+  local -a chunk
   pin=$("$CTL" ble pin --show)
   pin_bytes "$pin"
   write_char pair "${#pin}" "${PIN_BYTES[@]}" >/dev/null
   [ "$(status_byte)" = "49" ] || die "配对成功但 status 非 '1'（byte=$(status_byte)）"
   chunk=(1 3 0 1 0 10 0 0 82 82 1 1 0 1 0 0 39 73)
   write_char ctrl 18 "${chunk[@]}" >/dev/null
-  reply=""
-  for i in $(seq 1 30); do
-    reply=$(read_char reply)
-    n=$(awk '{print $2}' <<<"$reply")
-    if [ "${n:-0}" -gt 10 ]; then
-      break
-    fi
-    sleep 0.2
-  done
-  n=$(awk '{print $2}' <<<"$reply")
-  [ "${n:-0}" -gt 10 ] || die "扫描应答超时（reply len=${n:-0}）"
-  read -r -a arr < <(awk '{$1="";$2="";print}' <<<"$reply")
-  [ "${arr[0]}" = "82" ] && [ "${arr[1]}" = "82" ] || die "应答帧魔数非 RR"
-  [ "${arr[2]}" = "1" ] && [ "${arr[3]}" = "130" ] || die "应答版本/类型非 ver1/scan(0x82)"
-  [ "${arr[4]}" = "0" ] && [ "${arr[5]}" = "1" ] || die "应答 seq 非 1"
-  plen=$((arr[6] * 256 + arr[7]))
-  [ $((n - 10)) -eq "$plen" ] || die "应答长度不自洽（n=$n plen=$plen）"
-  pass "配对成功 → ctrl 扫描分片 → reply 读回整帧 len=$n payload=$plen"
+  wait_reply ""
+  plen=$((RR_ARR[6] * 256 + RR_ARR[7]))
+  [ "${RR_ARR[0]}" = "82" ] && [ "${RR_ARR[1]}" = "82" ] \
+    || die "应答帧魔数非 RR（reply=${RR_REPLY}）"
+  [ "${RR_ARR[2]}" = "1" ] && [ "${RR_ARR[3]}" = "130" ] \
+    || die "应答版本/类型非 ver1/scan(0x82)（reply=${RR_REPLY}）"
+  [ "${RR_ARR[4]}" = "0" ] && [ "${RR_ARR[5]}" = "1" ] \
+    || die "应答 seq 非 1（reply=${RR_REPLY}）"
+  [ $((RR_LEN - 10)) -eq "$plen" ] || die "应答长度不自洽（n=${RR_LEN} plen=${plen}）"
+  pass "配对成功 → ctrl 扫描分片 → reply 读回整帧 len=${RR_LEN} payload=${plen}"
 }
 
-check_bad_kind_reply() {
-  local reply n i ok=""
-  local -a arr chunk
+check_kind_err() {
+  local -a chunk
   chunk=(1 3 0 2 0 10 0 0 82 82 1 127 0 2 0 0 172 55)
   write_char ctrl 18 "${chunk[@]}" >/dev/null
-  for i in $(seq 1 30); do
-    reply=$(read_char reply)
-    n=$(awk '{print $2}' <<<"$reply")
-    if [ "${n:-0}" -gt 10 ]; then
-      read -r -a arr < <(awk '{$1="";$2="";print}' <<<"$reply")
-      if [ "${arr[3]}" = "131" ] && [ "${arr[5]}" = "2" ]; then
-        ok=1
-        break
-      fi
-    fi
-    sleep 0.2
-  done
-  [ "$ok" = "1" ] || die "未知请求类型未回 RSP_ERR/seq=2（reply=$reply）"
-  [ "${arr[2]}" = "1" ] && [ "${arr[8]}" = "127" ] && [ "${arr[9]}" = "1" ] \
-    || die "RSP_ERR 载荷异常（req=${arr[8]} code=${arr[9]}）"
+  wait_reply 2
+  [ "${RR_ARR[2]}" = "1" ] && [ "${RR_ARR[8]}" = "127" ] && [ "${RR_ARR[9]}" = "1" ] \
+    || die "RSP_ERR 载荷异常（req=${RR_ARR[8]:-?} code=${RR_ARR[9]:-?} reply=${RR_REPLY}）"
   pass "未知请求类型 kind=0x7f 回 RSP_ERR(req=0x7f code=ARG)"
 }
 
-check_bad_connect_reply() {
-  local reply n i ok=""
-  local -a arr chunk
+check_conn_empty() {
+  local -a chunk
   chunk=(1 3 0 3 0 10 0 0 82 82 1 2 0 3 0 0 167 251)
   write_char ctrl 18 "${chunk[@]}" >/dev/null
-  for i in $(seq 1 30); do
-    reply=$(read_char reply)
-    n=$(awk '{print $2}' <<<"$reply")
-    if [ "${n:-0}" -gt 10 ]; then
-      read -r -a arr < <(awk '{$1="";$2="";print}' <<<"$reply")
-      if [ "${arr[3]}" = "131" ] && [ "${arr[5]}" = "3" ]; then
-        ok=1
-        break
-      fi
-    fi
-    sleep 0.2
-  done
-  [ "$ok" = "1" ] || die "空载荷 connect 未回 RSP_ERR/seq=3（reply=$reply）"
-  [ "${arr[2]}" = "1" ] && [ "${arr[8]}" = "2" ] && [ "${arr[9]}" = "1" ] \
-    || die "空载荷 connect 错误载荷异常（req=${arr[8]} code=${arr[9]}）"
+  wait_reply 3
+  [ "${RR_ARR[2]}" = "1" ] && [ "${RR_ARR[8]}" = "2" ] && [ "${RR_ARR[9]}" = "1" ] \
+    || die "空载荷 connect 错误载荷异常（req=${RR_ARR[8]:-?} code=${RR_ARR[9]:-?} reply=${RR_REPLY}）"
   pass "空载荷 connect 回 RSP_ERR(req=0x02 code=ARG，未触网)"
 }
 
@@ -211,7 +198,7 @@ check_clean_restore() {
   new=$(tail -n 10 "$LOG")
   printf '%s\n' "$new" | grep -q "BLE GATT 就绪.*paired=false" || die "复位后日志未见 paired=false"
   ai=$(busctl --system get-property org.bluez "$ADAPTER" org.bluez.LEAdvertisingManager1 ActiveInstances | awk '{print $2}')
-  [ "$ai" = "1" ] || die "复位后 LE 广播 ActiveInstances=$ai（须 1）"
+  [ "$ai" = "1" ] || die "复位后 LE 广播 ActiveInstances=${ai}（须 1）"
   pass "复位：rrd 重启后 paired=false、LE 广播 ActiveInstances=1"
 }
 
@@ -225,8 +212,8 @@ main() {
   check_lock_path
   restart_wait
   check_pair_scan
-  check_bad_kind_reply
-  check_bad_connect_reply
+  check_kind_err
+  check_conn_empty
   check_clean_restore
   trap - EXIT
   echo "BLE-GATT-001：全部通过"
