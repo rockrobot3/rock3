@@ -64,6 +64,12 @@ def _selftest_text(m, base):
     srv.write_text("// 无常量\n", encoding="utf-8")
     if not m.token_hint_errors(srv, idx):
         raise SystemExit("::error title=panel-frontend::自检负例未拒绝（常量缺位）")
+    idx.write_text('<section id="tab-overview"><h2>设备概览</h2><input id="v" placeholder="音量（%）"></section>\n<section id="tab-debug"><h2>GET /api/x ctl.x</h2></section>\n', encoding="utf-8")
+    if m.operator_copy_errors(idx):
+        raise SystemExit("::error title=panel-frontend::自检正例被拒（操作员文案）")
+    idx.write_text('<section id="tab-overview"><h2>GET /api/overview</h2></section>\n', encoding="utf-8")
+    if not m.operator_copy_errors(idx):
+        raise SystemExit("::error title=panel-frontend::自检负例未拒绝（操作员文案内部术语）")
     bp, bh, bj, bd, ba = (base / "page.rs", base / "index.html",
                           base / "app.js", base / "httpd.rs", base / "auth.rs")
     bp.write_text(
@@ -94,4 +100,4 @@ def run(m):
         base = pathlib.Path(td)
         _selftest_assets(m, base)
         _selftest_text(m, base)
-    print("PASS  panel-frontend 自检（正例 + 漂移/排序/空源/预算/提示对表/板载页对表负例）")
+    print("PASS  panel-frontend 自检（正例 + 漂移/排序/空源/预算/提示对表/操作员文案/板载页对表负例）")

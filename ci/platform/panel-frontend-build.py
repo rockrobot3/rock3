@@ -142,6 +142,29 @@ def csp_static_errors(index_html):
         errs.append("首页须外链 /app.css 与 /app.js")
     return errs
 
+OPERATOR_BANNED = (
+    ("接口路径", re.compile(r"/api/")),
+    ("内部调用", re.compile(r"\brr3\.call\b|\bctl\.")),
+    ("内部缩写/量纲", re.compile(r"\bCAS\b|\bsaved\b|\bactive\b|\bpending\b|0-1000|0\.\.1000")),
+)
+
+def operator_copy_errors(index_html):
+    try:
+        html = index_html.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"首页不可读: {exc}"]
+    idx = html.find('<section id="tab-debug">')
+    op = html[:idx] if idx >= 0 else html
+    visible = re.sub(r"<[^>]+>", " ", op)
+    attrs = re.findall(r'(?:placeholder|title|aria-label|alt)="([^"]*)"', op)
+    blob = visible + " " + " ".join(attrs)
+    errs = []
+    for name, pat in OPERATOR_BANNED:
+        hit = pat.search(blob)
+        if hit:
+            errs.append(f"操作员页面出现内部术语（{name}）: {hit.group(0)}")
+    return errs
+
 def token_hint_errors(server_rs, index_html):
     try:
         rs = server_rs.read_text(encoding="utf-8")
@@ -250,6 +273,7 @@ def check_host():
         drift_errs("host", js, OUT_JS)
         + drift_errs("host", css, OUT_CSS)
         + csp_static_errors(WWW / "index.html")
+        + operator_copy_errors(WWW / "index.html")
         + token_hint_errors(WWW.parent / "server.rs", WWW / "index.html")
     )
 
@@ -313,6 +337,7 @@ def main():
     print("PASS  CSP 静态面：首页无内联 style/script/on* 事件，外链 /app.css + /app.js")
     if args.carrier in ("host", "both"):
         print("PASS  首用提示对表：login-token placeholder == RR3_PANEL_TOKEN_FILE_DEFAULT")
+        print("PASS  操作员文案去工程化：内部术语/量纲 0 命中")
     if args.carrier in ("board", "both"):
         print(f"PASS  板载页对表：web 产物 ↔ RR3_BOARD_ROUTES 双向等值 + CSRF/会话 + 零外部依赖")
         print(f"PASS  板载包体积预算：gzip {size}B ≤ {BOARD_BUDGET}B（共享源 + board 载体）")

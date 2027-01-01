@@ -352,7 +352,6 @@ async function runPhase4(browser) {
   await page.waitForFunction(
     () => document.querySelectorAll("#catalog tbody tr").length >= 56,
     null, { timeout: 5000 });
-  await page.click('nav button[data-tab="maintenance"]');
   await page.waitForFunction(
     () => document.querySelectorAll("#counters tbody tr").length >= 1,
     null, { timeout: 5000 });
