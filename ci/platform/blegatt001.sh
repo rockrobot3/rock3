@@ -7,7 +7,7 @@
 #   1. GATT 服务与 4 特征对象模型齐全；
 #   2. 未配对写 ctrl 被拒（配对门）；
 #   3. 连续 3 次错码后锁定，正确码仍被拒；
-#   4. 干净会话配对（status 实发 PropertiesChanged 通知 Value=49）后写扫描请求分片，reply 读回 `RR 0x82` 应答帧；
+#   4. 干净会话配对（status 实发通知 Value=49）后写扫描请求分片，reply 读回应答帧并实发 Reply 通知（RR/0x82）；
 #   5. status/reply 特征 StartNotify/StopNotify 状态位切换正常；
 #   6. 写未知请求类型整帧，reply 读回 `RR 0x83` 错误帧（req=0x7f code=ARG）；
 #   7. 写空载荷 connect 整帧，reply 回 `RR 0x83`（req=0x02 code=ARG，不触网）；
@@ -158,6 +158,7 @@ check_pair_scan() {
   local pin plen mon
   local -a chunk
   busctl --system call "$BUS" "$SVC/status" "$IFACE" StartNotify >/dev/null
+  busctl --system call "$BUS" "$SVC/reply" "$IFACE" StartNotify >/dev/null
   SIG_OUT=$(mktemp)
   timeout 3 busctl --system monitor --json=short >"$SIG_OUT" 2>&1 &
   mon=$!
@@ -174,9 +175,11 @@ check_pair_scan() {
   wait "$mon" 2>/dev/null || true
   grep -q "\"path\":\"$SVC/status\".*\"member\":\"PropertiesChanged\".*\"Value\".*\[49\]" "$SIG_OUT" \
     || die "status 通知未实发 PropertiesChanged Value=49"
+  grep -q "\"path\":\"$SVC/reply\".*\"member\":\"PropertiesChanged\".*\"data\":\[82,82,1,130" "$SIG_OUT" \
+    || die "reply 通知未实发 PropertiesChanged RR/0x82"
   rm -f "$SIG_OUT"
   SIG_OUT=""
-  pass "配对触发 status 通知实发 PropertiesChanged Value=49"
+  pass "配对/扫描触发 status(49) 与 reply(RR/0x82) 通知实发"
   plen=$((RR_ARR[6] * 256 + RR_ARR[7]))
   [ "${RR_ARR[0]}" = "82" ] && [ "${RR_ARR[1]}" = "82" ] \
     || die "应答帧魔数非 RR（reply=${RR_REPLY}）"
