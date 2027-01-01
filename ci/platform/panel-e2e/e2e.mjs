@@ -13,7 +13,7 @@ if (!base || !token) {
 }
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const TABS = ["overview", "dialog", "model", "network", "maintenance"];
+const TABS = ["overview", "dialog", "device", "model", "network", "maintenance"];
 
 async function login(page, bad) {
   await page.waitForSelector("#login", { state: "visible", timeout: 5000 });
@@ -123,19 +123,30 @@ async function runPhase1(browser) {
   assert(sseCount >= 2, `SSE 断线后须自动重连，实得请求 ${sseCount}`);
   await views(page);
   await a11y(page, "phase1-views");
+  await page.click('nav button[data-tab="device"]');
+  await page.waitForFunction(
+    () => {
+      const t = document.querySelector("#device-hw-msg")?.textContent || "";
+      return t.length > 0 && !t.includes("从接线图装配单读取");
+    },
+    null, { timeout: 5000 });
+  assert(await page.isVisible("#face-sel") && await page.isVisible("#beep-msg"), "设备页须含表情与喇叭");
+  assert(await page.isVisible("#battery") === false, "不得出现未定义控件");
+  assert(await page.isVisible("#device-sensors") && await page.isVisible("#device-battery"), "设备页须含传感器与电池表");
+  assert(await page.isVisible("#board-state-msg"), "设备页须含舵机与板侧摘要卡");
   const dbgVisible = await page.isVisible('nav button[data-tab="debug"]');
   if (dbgVisible) {
     await page.click('nav button[data-tab="debug"]');
     await page.waitForSelector("#tab-debug.on", { timeout: 5000 });
   }
-  await page.click('nav button[data-tab="maintenance"]');
-  await page.click('#tab-maintenance button:has-text("吸合")');
+  await page.click('nav button[data-tab="device"]');
+  await page.click('#tab-device button:has-text("吸合")');
   await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
   const prompt = (await page.textContent("#confirm-text")) || "";
   assert(prompt.includes("确认吸合继电器"), `确认文案缺动作: ${prompt}`);
   await page.keyboard.press("Escape");
   await page.waitForSelector("#confirm", { state: "hidden", timeout: 5000 });
-  await page.click('#tab-maintenance button:has-text("吸合")');
+  await page.click('#tab-device button:has-text("吸合")');
   await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
   await page.keyboard.press("Enter");
   await page.waitForFunction(
@@ -185,8 +196,8 @@ async function runPhase2(browser) {
   await gotoLogin(page);
   await login(page, false);
   await page.waitForSelector("#health tbody tr", { timeout: 5000 });
-  await page.click('nav button[data-tab="maintenance"]');
-  await page.click('#tab-maintenance button:has-text("吸合")');
+  await page.click('nav button[data-tab="device"]');
+  await page.click('#tab-device button:has-text("吸合")');
   await page.waitForSelector("#confirm", { state: "visible", timeout: 5000 });
   await page.click("#confirm-ok");
   await page.waitForFunction(

@@ -535,7 +535,7 @@ test("写状态机 409 冲突给出明确提示且不自动重试", async () => 
   assert.ok(cache.get("confirm").style.display === "none");
 });
 
-test("tabLoaders 覆盖全部六页且网络页自动扫描", async () => {
+test("tabLoaders 覆盖全部七页且网络页自动扫描", async () => {
   const paths = [];
   const { ctx } = loadApp(async (path) => {
     paths.push(path);
@@ -546,8 +546,8 @@ test("tabLoaders 覆盖全部六页且网络页自动扫描", async () => {
   });
   assert.deepEqual(
     [...ctx.rr3TabKeys()].sort(),
-    ["debug", "dialog", "maintenance", "model", "network", "overview"],
-    "六页全部有加载器",
+    ["debug", "device", "dialog", "maintenance", "model", "network", "overview"],
+    "七页全部有加载器",
   );
   assert.equal(ctx.rr3TabLoad("unknown"), false);
   assert.equal(ctx.rr3TabLoad("network"), true);

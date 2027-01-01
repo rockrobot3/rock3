@@ -63,7 +63,7 @@ DANGERS = {"low", "medium", "high"}
 CONFIRMS = {"none", "required"}
 CASES = {"none", "required"}
 AUDIENCES = {"operator", "dev", "both"}
-PAGES = {"overview", "dialog", "model", "network", "maintenance", "debug"}
+PAGES = {"overview", "dialog", "model", "network", "maintenance", "debug", "device"}
 OPERATOR_BANNED = (
     ("端点路径", re.compile(r"(?:GET|POST)?\s*/api/")),
     ("内部方法", re.compile(r"\b(?:rr3|ctl)\.(?:ctl\.[a-z_]+|[a-z_]+)\b")),
