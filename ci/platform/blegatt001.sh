@@ -6,7 +6,7 @@
 # 验收/现场排查使用。按真实线协议验证：
 #   1. GATT 服务与 4 特征对象模型齐全；广播对象 Release 后自动恢复；
 #   2. 未配对写 ctrl 被拒（配对门）；
-#   3. 连续 3 次错码后锁定，正确码仍被拒；
+#   3. 连续 3 次错码后锁定，正确码仍被拒；未开启 StartNotify 时锁定变更不发 status 通知；
 #   4. 干净会话配对（status 实发通知 Value=49）后写扫描请求分片，reply 读回应答帧并实发 Reply 通知（RR/0x82）；
 #   5. status/reply 特征 StartNotify/StopNotify 状态位切换正常；
 #   6. 写未知请求类型整帧，reply 读回 `RR 0x83` 错误帧（req=0x7f code=ARG）；
@@ -147,7 +147,11 @@ check_unpaired_gate() {
 }
 
 check_lock_path() {
-  local pin wrong out i st
+  local pin wrong out i st mon
+  SIG_OUT=$(mktemp)
+  timeout 3 busctl --system monitor --json=short >"$SIG_OUT" 2>&1 &
+  mon=$!
+  sleep 0.3
   pin=$("$CTL" ble pin --show)
   [ "${#pin}" -eq 6 ] || die "配对码非 6 位"
   wrong="${pin:0:5}$(( (10#${pin:5:1} + 1) % 10 ))"
@@ -162,7 +166,16 @@ check_lock_path() {
     die "锁定后正确配对码仍被接受"
   fi
   grep -q "BLE 配对码拒绝" <<<"$out" || die "锁定拒写文案异常"
+  sleep 0.4
+  kill "$mon" 2>/dev/null || true
+  wait "$mon" 2>/dev/null || true
+  if grep -q "\"path\":\"$SVC/status\".*\"member\":\"PropertiesChanged\"" "$SIG_OUT"; then
+    die "未开启 StartNotify 时锁定变更仍发 status 通知"
+  fi
+  rm -f "$SIG_OUT"
+  SIG_OUT=""
   pass "错码 3 次锁定：status=2 且正确配对码仍拒绝"
+  pass "未开启 StartNotify 时锁定变更不发 status 通知"
 }
 
 check_pair_scan() {
