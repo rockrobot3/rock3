@@ -33,6 +33,15 @@ rr3_step_9d() {
     printf 'FAIL  ⑨-d ESP 日志门未过（见上点名；裸打印改走 facade 或登记白名单）\n'
     fail=1
   fi
+  # 宿主/Rust 日志门（C3/C4）：统一行契约/脱敏清洗 + 失败卡点字段（supervisor/cloud/OTA/panel）。
+  if ! python3 ci/audit/host_log_gate.py --self-test; then
+    printf 'FAIL  宿主/Rust 日志门自检失败（判据反证链断裂）\n'
+    fail=1
+  fi
+  if ! python3 ci/audit/host_log_gate.py --root .; then
+    printf 'FAIL  宿主/Rust 日志门未过（见上点名；统一行契约/脱敏/失败卡点字段回退）\n'
+    fail=1
+  fi
   # ESP 测试面登记门（质量基线项 1）：#[test] 要么宿主实跑，要么 xtensa-only 入账。
   if ! python3 ci/audit/xtensa_tests.py --self-test; then
     printf 'FAIL  ⑨-d ESP 测试面登记门自检失败（判据反证链断裂）\n'
