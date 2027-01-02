@@ -29,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 # 已登记基线文件：新增基线必须同批加入本表；未登记文件由审计判红。
@@ -43,6 +44,8 @@ BASELINES = (
     "ci/baseline/metrics-baseline.json",
     "ci/baseline/panel-reply-baseline.txt",
     "ci/baseline/unsafe-baseline.txt",
+    "ci/baseline/perf-baseline.toml",
+    "ci/baseline/semdup-baseline.txt",
 )
 # 方向政策：默认"上限"（值只降不升 = 收紧）；下列基线是"下限"（值只升不降 = 收紧）。
 # 语义随文件而定，新增方向类基线必须在此登记并写明理由，否则按默认上限审计。
@@ -144,9 +147,36 @@ def parse_json(text):
     return out
 
 
+def parse_semdup(text):
+    """语义重复台账：`<A> <-> <B> <N> | <说明>` → 键 `A <-> B` 值 N。"""
+    out = {}
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        head = line.split("|", 1)[0].strip()
+        parts = head.rsplit(None, 1)
+        if len(parts) != 2 or not parts[1].isdigit() or " <-> " not in parts[0]:
+            raise ValueError(f"无法解析语义重复行 {raw!r}")
+        out[parts[0]] = int(parts[1])
+    return out
+
+
+def _parse_file(name, text):
+    if name.endswith(".json"):
+        return parse_json(text)
+    if name.endswith(".toml"):
+        out = {}
+        _flatten(tomllib.loads(text), "", out)
+        return out
+    if name.endswith("semdup-baseline.txt"):
+        return parse_semdup(text)
+    return parse_txt(text)
+
+
 def _load(path):
-    text = Path(path).read_text(encoding="utf-8")
-    return parse_json(text) if str(path).endswith(".json") else parse_txt(text)
+    path = Path(path)
+    return _parse_file(str(path), path.read_text(encoding="utf-8"))
 
 
 def _unlisted(root, files):
@@ -199,7 +229,7 @@ def _file_result(root, point, rel):
     if base_text is None:
         return [], [f"{rel} 在基准 {point} 不存在（新基线，无棘轮可比）"], []
     try:
-        base = parse_json(base_text) if rel.endswith(".json") else parse_txt(base_text)
+        base = _parse_file(rel, base_text)
     except (ValueError, json.JSONDecodeError) as e:
         return [f"{rel} 基准形状坏（{point}）: {e}"], [], []
     return _diff(rel, cur, base, floor=rel in FLOOR)
