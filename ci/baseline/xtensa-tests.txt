@@ -3,11 +3,9 @@
 # #[path] 编译真跑，要么在此逐文件登记条数与依赖面；新增/计数变化同批改账。
 # 行形：<相对固件 crate 根路径> <条数> | <归属/依赖说明>
 
-src/autonomy/lease.rs 2 | 自治租约计时/续租；依赖板侧时钟与运行态
 src/autonomy/tests.rs 6 | 自治监控用例；依赖 esp 任务与运行态
 src/cloud/cfg/tests.rs 4 | 云配置 NVS 读回/锁串行/应答边界；依赖 NVS
 src/cred/tests.rs 4 | 凭据 NVS 读写；依赖 NVS
-src/degrade.rs 1 | 降级态切换；依赖平台状态面
 src/dialog/tests.rs 10 | 对话回合与定时；依赖板侧调度
 src/gateway.rs 1 | 网关会话状态；依赖 WS/网络面
 src/gateway/cfg.rs 2 | 网关配置解析；依赖板侧配置面（可后续迁宿主）
