@@ -21,4 +21,7 @@ done
 echo "== rr3-sim --profile（装配单驱动 boot，六模块真进程）=="
 # 产物落点随仓根 target-dir（源码区外）：cargo run 复用同一 target-dir，
 # 不写死 `<crate>/target`（写死会因产物不在源码区而误报缺件）。
-exec cargo run --locked -q --manifest-path rock3-tools/sim/rr3-sim/Cargo.toml -- --profile rock3-profiles/variants/distro.toml
+log="${TMPDIR:-/tmp}/rr3-sim-assemble.log"
+cargo run --locked -q --manifest-path rock3-tools/sim/rr3-sim/Cargo.toml -- --profile rock3-profiles/variants/distro.toml 2>&1 | tee "$log"
+# 性能基线门（F1）：装配演练结论（six face 全 running + denied_publish）与基线对账。
+python3 "$REPO_ROOT/ci/audit/perf_baseline.py" --assemble-log "$log" --baseline "$REPO_ROOT/ci/baseline/perf-baseline.toml"

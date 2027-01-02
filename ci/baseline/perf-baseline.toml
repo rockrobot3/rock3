@@ -1,11 +1,13 @@
-# 性能基线（质量项 6；2027-01-02 sim-chain 实测固化，门禁雏形）
-# 语义：observed = 当拍实测值（tick=200ms 设计周期，since/peak/boot 等见下）；
-#       ceiling = 门禁上限（首版与 ci/audit/ci_steady.py ASSERT_LIMITS 同源，
-#       后续只降不升；超限/缺摘要/缺键一律 fail-closed 红）。
-# 复现：bash ci/platform/sim-chain.sh；门禁：ci/audit/perf_baseline.py。
-# 观测值来源：sim-assemble/sim-chain 六真进程 mock 闭环，稳态摘要行
-# `稳态摘要：tick=200ms since_max=200ms peak_max=233ms wd_min=1000ms fd=0 wr=0
-#  slow=0 log_max_us=11 br=0 boot_max=54`；启动基线 `boot_ms 首=6 末=54 最大=54`。
+# 性能基线（质量项 6 + F1 扩展：sim-chain 稳态/启动 + sim-assemble）
+# 语义：observed = 当拍实测值；ceiling = 门禁上限（首版与 ci_steady.py 同源；
+#       后续只降不升；缺行/缺键/越界一律 fail-closed 红）。
+# 复现：bash ci/platform/sim-chain.sh、bash ci/platform/sim-assemble.sh；
+# 门禁：ci/audit/perf_baseline.py（--log / --assemble-log）。
+# 观测值来源：
+#   sim-chain 稳态：tick=200ms since_max=200ms peak_max=233ms wd_min=1000ms
+#     fd=0 wr=0 slow=0 log_max_us=11 br=0 boot_max=54
+#   sim-chain 启动基线：注册 4 个产品模块，boot_ms 首=6 末=54 最大=54 全列=[6,51,54,54]
+#   sim-assemble：6 个 face 模块全 running + denied_publish = 0
 
 [sim_chain]
 tick_ms = 200
@@ -27,3 +29,23 @@ boot_max_ms = 500
 fd = 0
 wr = 0
 slow = 0
+
+[sim_chain.launch]
+[sim_chain.launch.observed]
+modules = 4
+boot_first_ms = 6
+boot_last_ms = 54
+boot_max_ms = 54
+
+[sim_chain.launch.ceiling]
+modules_min = 4
+boot_max_ms = 500
+
+[sim_assemble]
+[sim_assemble.observed]
+modules = 6
+denied_publish = 0
+
+[sim_assemble.ceiling]
+modules_min = 6
+denied_publish = 0
