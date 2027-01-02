@@ -80,7 +80,8 @@ for path in sorted(root.rglob("*.md")):
             bad.append(f"{rel}: 相对链接断链: {target}")
 
 for path in sorted(root.rglob("*")):
-    if not path.is_file() or any(p in path.parts for p in ("target", "build", "node_modules")):
+    if not path.is_file() or any(p in path.relative_to(root).parts
+                                 for p in ("target", "build", "node_modules")):
         continue
     if path.suffix not in {".toml", ".json"}:
         continue

@@ -14,14 +14,14 @@ def rr3_parse_tree(root):
     """全树 TOML/JSON 可解析；返回坏件清单（`相对路径: 错因`）。"""
     bad = []
     for path in sorted(root.rglob("*.toml")):
-        if SKIP_PARTS & set(path.parts):
+        if SKIP_PARTS & set(path.relative_to(root).parts):
             continue
         try:
             tomllib.loads(path.read_text(encoding="utf-8"))
         except Exception as exc:  # noqa: BLE001 —— 门禁要指出任意解析错误
             bad.append(f"{path.relative_to(root)}: {exc}")
     for path in sorted(root.rglob("*.json")):
-        if SKIP_PARTS & set(path.parts):
+        if SKIP_PARTS & set(path.relative_to(root).parts):
             continue
         try:
             json.loads(path.read_text(encoding="utf-8"))

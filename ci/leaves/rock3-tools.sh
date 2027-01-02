@@ -63,7 +63,7 @@ import sys
 root = pathlib.Path(sys.argv[1])
 bad = 0
 for path in sorted(root.rglob("*.py")):
-    if "target" in path.parts:
+    if "target" in path.relative_to(root).parts:
         continue
     try:
         compile(path.read_text(encoding="utf-8"), str(path), "exec")
@@ -81,10 +81,7 @@ else
 fi
 
 if rr3_leaf_git_ok rock3-tools; then
-  # 两个检测器、⑬ 步骤体与本门禁自身持有被禁模式串（自检夹具/判据），
-  # 与伞仓 ⑬ 排除 self 同口径。
-  rr3_leaf_abs rock3-tools \
-    ci/audit/commit_msg_audit.py ci/audit/path_scan.py ci/steps/13.sh ci/leaf-check.sh
+  rr3_leaf_abs rock3-tools
   rr3_leaf_hygiene rock3-tools shell
 fi
 rr3_leaf_done rock3-tools
