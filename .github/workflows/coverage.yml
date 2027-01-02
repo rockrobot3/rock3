@@ -14,7 +14,9 @@ on:
     paths:
       - ".github/workflows/coverage.yml"
       - "ci/baseline/coverage-baseline.txt"
+      - "ci/baseline/coverage-by-crate.json"
       - "ci/audit/coverage_gate.py"
+      - "ci/audit/coverage_sum.py"
   # 定义自验证（批755）：本文件变更即跑一次——周程失败面此前只能靠管理员日志，
   # 匿名回读看不到；改定义时同拍验证新注解面，红也有据可查。
   push:
@@ -24,7 +26,9 @@ on:
       # 基线/判据变更即复跑：ratchet 的数值与解析逻辑改了就验证（否则门改坏了
       # 要等下一个周程才发现）。
       - "ci/baseline/coverage-baseline.txt"
+      - "ci/baseline/coverage-by-crate.json"
       - "ci/audit/coverage_gate.py"
+      - "ci/audit/coverage_sum.py"
 permissions:
   contents: read
 concurrency:
@@ -76,11 +80,21 @@ jobs:
         run: |
           python3 ci/audit/coverage_gate.py \
             --summary /tmp/coverage.txt --baseline ci/baseline/coverage-baseline.txt
+      - name: workspace 按 crate 覆盖率棘轮（coverage_sum）
+        # B1：TOTAL 之外按 crate 逐项棘轮（低覆盖 crate 不得回退）；report 复用
+        # 上一步产出的 profraw，不重跑测试。
+        run: |
+          cargo llvm-cov report --manifest-path rock3-base/runtime/Cargo.toml \
+            --summary-only --json --output-path /tmp/coverage.json
+          python3 ci/audit/coverage_sum.py --json /tmp/coverage.json \
+            --root . --check ci/baseline/coverage-by-crate.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: coverage-summary
-          path: /tmp/coverage.txt
+          path: |
+            /tmp/coverage.txt
+            /tmp/coverage.json
           if-no-files-found: error
           retention-days: 7
 
