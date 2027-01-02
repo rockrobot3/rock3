@@ -1,0 +1,88 @@
+# 跨文件语义重复台账（W=5 同构窗口；门 ⑪ 执法）
+# 口径：生产面 Rust 跨件克隆片段按 (A,B) 窗口数逐对入账；新克隆/上涨/陈旧均红，
+#       整改下降须同批下调。说明列记归类或整改方向。
+# 行形：<A> <-> <B> <窗口数> | <说明>
+
+rock3-tools/cli/rr3-prod/src/aging.rs <-> rock3-tools/cli/rr3-prod/src/factory.rs 11 | 同 crate 可抽公共件
+rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs 8 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/mechanisms/rr-dialog-runner/src/finish.rs <-> rock3-base/runtime/mechanisms/rr-dialog-runner/src/stages.rs 6 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/factory.rs 5 | 同 crate 可抽公共件
+rock3-modules/rr3-interact/src/adapters/panel/exec/ota_check.rs <-> rock3-modules/rr3-interact/src/adapters/panel/exec/ota_upgrade.rs 5 | 同 crate 可抽公共件
+rock3-tools/firmware/espidf-sentinel/src/worker.rs <-> rock3-tools/harness/rr3-sentinel-harness/src/probe/up.rs 5 | 跨 crate/层（核对共享边界后评估）
+rock3-base/ota/rr3-ota-ctl/src/upgrade_cmd/cmdline.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/trust.rs 4 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/platform/rr-hal/src/macaudio/sink.rs <-> rock3-base/runtime/platform/rr-hal/src/macaudio/source.rs 4 | 同 crate 可抽公共件
+rock3-base/runtime/protocols/rr-ipc/src/protocol/header.rs <-> rock3-tools/firmware/esp32-periph-base/src/board.rs 4 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/protocols/rr-ota/src/sign/image.rs <-> rock3-base/runtime/services/rr-registry/src/read.rs 4 | 同 crate 可抽公共件
+rock3-modules/rr3-act/src/app/boot/cfg.rs <-> rock3-modules/rr3-power/src/app/boot.rs 4 | 跨 crate/层（核对共享边界后评估）
+rock3-tools/cli/rr3-flash/src/backup.rs <-> rock3-tools/cli/rr3-flash/src/block.rs 4 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-flash/src/backup.rs <-> rock3-tools/cli/rr3-flash/src/rk_bk.rs 4 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/axis_write.rs <-> rock3-modules/rr3-interact/src/adapters/panel/secrets.rs 3 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-brain/src/app/dispatch/mech.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/mech.rs 3 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs 3 | 同 crate 可抽公共件
+rock3-modules/rr3-interact/atoms/face/mech/frames_digits.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_glyph.rs 3 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-flash/src/blk.rs <-> rock3-tools/cli/rr3-flash/src/rk.rs 3 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-prod/src/label.rs <-> rock3-tools/cli/rr3-prod/src/pack.rs 3 | 同 crate 可抽公共件
+rock3-base/ota/rr3-ota-ctl/src/fetch_cmd.rs <-> rock3-base/ota/rr3-ota-ctl/src/update_index_cmd.rs 2 | 同 crate 可抽公共件
+rock3-base/ota/rr3-ota-ctl/src/sign_cmd/io.rs <-> rock3-modules/rr3-interact/src/adapters/panel/server/serve/gate.rs 2 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/platform/rr-hal/src/backend/link.rs <-> rock3-base/runtime/platform/rr-hal/src/backend/power.rs 2 | 同 crate 可抽公共件
+rock3-base/runtime/protocols/rr-bus-api/src/client/conn.rs <-> rock3-tools/firmware/espidf-sentinel/src/main.rs 2 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs <-> rock3-base/runtime/protocols/rr-ipc/src/transport/uart/excl.rs 2 | 同 crate 可抽公共件
+rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/composite.rs 2 | 同 crate 可抽公共件
+rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/platform.rs 2 | 同 crate 可抽公共件
+rock3-base/runtime/services/rr-registry/src/devices.rs <-> rock3-base/runtime/services/rr-registry/src/roles.rs 2 | 同 crate 可抽公共件
+rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs 2 | 同 crate 可抽公共件
+rock3-modules/rr3-connect/src/app/boot.rs <-> rock3-modules/rr3-power/src/app/boot.rs 2 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-interact/src/adapters/panel/exec/operations.rs <-> rock3-modules/rr3-interact/src/adapters/panel/exec/ota_check.rs 2 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-codegen/src/chain.rs <-> rock3-tools/cli/rr3-codegen/src/cloud.rs 2 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-codegen/src/res.rs <-> rock3-tools/cli/rr3-flash/src/targets.rs 2 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-ctl/src/commands/mod.rs <-> rock3-tools/cli/rr3-flash/src/manifest.rs 2 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-ctl/src/main.rs <-> rock3-tools/cli/rr3-mkmod/src/main.rs 2 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-flash/src/host_snap.rs <-> rock3-tools/cli/rr3-flash/src/rk_bk.rs 2 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/cloud/cfg/store.rs <-> rock3-tools/firmware/esp32-periph-base/src/cloud/cfg/store.rs 2 | 同 crate 可抽公共件
+rock3-tools/services/rr3-bridge/src/link/conn/uds.rs <-> rock3-tools/services/rr3-bridge/src/link/life.rs 2 | 同 crate 可抽公共件
+rock3-tools/sim/rr3-sim/src/brain/state.rs <-> rock3-tools/sim/rr3-sim/src/chain/step.rs 2 | 同 crate 可抽公共件
+rock3-base/ota/rr3-ota-ctl/src/confirm_cmd/confirm_health.rs <-> rock3-tools/sim/rr3-sim/src/chain/step/obs.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/ota/rr3-ota-ctl/src/fetch_cmd/http.rs <-> rock3-tools/cli/rr3-flash/src/backup.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/mechanisms/rr-dialog-runner/src/finish.rs <-> rock3-base/runtime/mechanisms/rr-dialog-runner/src/finish.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/platform/rr-hal/src/esp32audio/core.rs <-> rock3-base/runtime/platform/rr-hal/src/macaudio/shared.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/protocols/rr-bus-api/src/client/conn/hb.rs <-> rock3-tools/firmware/espidf-sentinel/src/worker.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/protocols/rr-ipc/src/attr.rs <-> rock3-base/runtime/protocols/rr-ipc/src/read.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/protocols/rr-ipc/src/read.rs <-> rock3-base/runtime/services/rr-registry/src/read.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/bin/axis_write.rs <-> rock3-base/runtime/services/rrd/src/bin/cfg_backup.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/bin/sim_peer/peer.rs <-> rock3-base/runtime/services/rrd/src/conn/publish.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/cfg_bak.rs <-> rock3-base/runtime/services/rrd/src/counters/store.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn.rs <-> rock3-base/runtime/services/rrd/src/conn/publish.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn/beat.rs <-> rock3-base/runtime/services/rrd/src/conn/publish.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn/beat.rs <-> rock3-base/runtime/services/rrd/src/conn/route.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/index.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn/publish.rs <-> rock3-base/runtime/services/rrd/src/conn/reply.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/conn/reply.rs <-> rock3-modules/rr3-interact/src/adapters/panel/server/ctl.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/services/rrd/src/log/sink/perm.rs <-> rock3-base/runtime/services/rrd/src/log/sink/perm.rs 1 | 同 crate 可抽公共件
+rock3-base/runtime/services/rrd/src/manifest/entry.rs <-> rock3-tools/cli/rr3-pack/src/pack/copy.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/services/rrd/src/profile/boot/plan/axis.rs <-> rock3-base/runtime/services/rrd/src/profile/boot/reject/assemble.rs 1 | 同 crate 可抽公共件
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-interact/atoms/face/face.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-connect/atoms/bt/bt.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-act/src/app/dispatch.rs <-> rock3-modules/rr3-act/src/app/dispatch/state.rs 1 | 同 crate 可抽公共件
+rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_emotion.rs 1 | 同 crate 可抽公共件
+rock3-modules/rr3-interact/src/adapters/panel/exec/backup.rs <-> rock3-modules/rr3-interact/src/adapters/panel/exec/overview.rs 1 | 同 crate 可抽公共件
+rock3-modules/rr3-interact/src/adapters/panel/exec/restore.rs <-> rock3-modules/rr3-interact/src/adapters/panel/server/route/route_writes.rs 1 | 同 crate 可抽公共件
+rock3-modules/rr3-power/src/app/dispatch.rs <-> rock3-tools/libs/periph-mech/src/rail_judge.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-tools/cli/rr3-codegen/src/emit.rs <-> rock3-tools/cli/rr3-prod/src/args.rs 1 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-codegen/src/fw.rs <-> rock3-tools/cli/rr3-codegen/src/pins.rs 1 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-flash/src/backup.rs <-> rock3-tools/cli/rr3-flash/src/host_snap.rs 1 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-flash/src/blk.rs <-> rock3-tools/cli/rr3-flash/src/boot/ssh.rs 1 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-flash/src/boot.rs <-> rock3-tools/cli/rr3-flash/src/ota/mod.rs 1 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-prod/src/factory.rs <-> rock3-tools/cli/rr3-prod/src/rma_rec.rs 1 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-prod/src/provision.rs <-> rock3-tools/cli/rr3-prod/src/rma.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/boot.rs <-> rock3-tools/firmware/esp32-periph-base/src/periph.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/cloud/http.rs <-> rock3-tools/firmware/esp32-periph-base/src/cloud/http/asr.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/cloud/http.rs <-> rock3-tools/firmware/esp32-periph-base/src/cloud/http/stream.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/httpd.rs <-> rock3-tools/firmware/esp32-periph-base/src/state.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs <-> rock3-tools/firmware/esp32-periph-base/src/httpd/serve/control.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs <-> rock3-tools/firmware/esp32-periph-base/src/httpd/serve/gw.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/playout.rs <-> rock3-tools/firmware/esp32-periph-base/src/speaker.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/spool.rs <-> rock3-tools/firmware/esp32-periph-base/src/spool/exec.rs 1 | 同 crate 可抽公共件
+rock3-tools/sim/rr3-sim/src/brain/state/setup.rs <-> rock3-tools/sim/rr3-sim/src/chain/mount.rs 1 | 同 crate 可抽公共件
+rock3-tools/sim/rr3-sim/src/run.rs <-> rock3-tools/sim/rr3-sim/src/run/audit.rs 1 | 同 crate 可抽公共件
