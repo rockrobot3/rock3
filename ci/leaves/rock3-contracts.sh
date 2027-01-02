@@ -33,6 +33,7 @@ bad += rr3_required(root, (
     "deploy/legacy-flash-map.toml",
     "deploy/ota-targets.toml",
     "deploy/sources.toml",
+    "deploy/deploy-chain.toml",
     "messaging/topics.toml",
     "panel/protocol.schema.json",
     "panel/capability.schema.json",

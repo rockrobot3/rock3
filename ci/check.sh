@@ -347,8 +347,8 @@ run_audit "⑬p 计数键契约门（R6-b）" python3 ci/platform/counter-keys.p
 run_audit "⑬q 文档数字/帮助漂移门（R6-e）" python3 ci/platform/doc-drift.py
 run_audit "⑬r 面板协议契约（U12）" bash -c 'python3 ci/platform/panel-protocol-check.py --self-test && python3 ci/platform/panel-protocol-check.py'
 run_audit "⑬s 终端协议契约（U12/U20）" bash -c 'python3 ci/platform/terminal-protocol-check.py --self-test && python3 ci/platform/terminal-protocol-check.py'
-# ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许静默跳过）。
-# 计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，形状坏照 ⑩ 纪律 fail-closed。
+run_audit "⑬t 部署链规格（U12）" bash -c 'python3 ci/platform/deploy-chain-check.py --self-test && python3 ci/platform/deploy-chain-check.py'
+# ⑭ 装载门体量基线门（裁-13／基-38）：三项块计数不得超过 ci/baseline/gate-size-baseline.txt（只降不升）。锚函数缺失 = 基线失锚，红（B7 实证：失锚不许静默跳过）。计数命令与基线行尾注同源；钉数解析按 "^<名> = <纯整数>"，形状坏照 ⑩ 纪律 fail-closed。
 step "⑭ 装载门体量基线（块行数 / 读表样板 / 同形函数）"
 rr3_step_14
 
