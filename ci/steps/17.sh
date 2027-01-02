@@ -10,9 +10,6 @@
 # 真板装上才暴露。自检（1 正例 + 6 负例）归 gate 的 scripts job，本函数只执法。
 
 rr3_step_17() {
-  if ! command -v python3 >/dev/null 2>&1; then
-    printf 'SKIP  ⑰ python3 缺位——清单对拍不执行（CI runner 自带 python3）\n'
-    return
-  fi
+  rr3_need_tool python3 "⑰ 发布/部署面清单" || return 0
   run_audit "⑰ 发布/部署面清单" python3 ci/audit/release_sets.py
 }

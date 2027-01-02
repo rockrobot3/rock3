@@ -65,6 +65,22 @@ ci_note() {
   printf '::error title=check.sh::FAIL %s%s\n' "$*" "${why:+ —— $why}"
 }
 
+# 必需工具门（G3）：CI 内缺工具即红（禁静默 SKIP）；本机缺工具才显式 SKIP。
+# 用法：rr3_need_tool python3 "⑫ 质量度量" || return 0
+rr3_need_tool() { # 工具 门名
+  if command -v "$1" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "${CI:-}" = "true" ] || [ "${RR3_CI_STRICT:-}" = "1" ]; then
+    printf 'FAIL  缺必需工具 %s——%s不执行（CI 内禁静默 SKIP）\n' "$1" "$2" >&2
+    ci_note "缺必需工具 $1（$2）"
+    fail=1
+  else
+    printf 'SKIP  %s缺必需工具 %s（本机跳过；CI 内缺工具即红）\n' "$2" "$1"
+  fi
+  return 1
+}
+
 # 审计脚本调用（各门共用）：命令失败必须点名。脚本自身没打 FAIL（典型是 Python
 # traceback）时补一行并带末行原因——否则整门红在日志摘要里只剩"存在失败项"，
 # 归因无从下手（2026-12-09 gate conventions 实证）。输出照常流式落盘。

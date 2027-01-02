@@ -8,9 +8,6 @@
 # Python 标准库脚本（无外网依赖）；python3 缺位按 SKIP 纪律明说不放行静默。
 
 rr3_step_12() {
-  if command -v python3 >/dev/null 2>&1; then
-    run_audit "⑫ 质量度量" python3 ci/audit/metrics.py
-  else
-    printf 'SKIP  ⑫ python3 缺位——质量度量门不执行（CI runner 自带 python3）\n'
-  fi
+  rr3_need_tool python3 "⑫ 质量度量" || return 0
+  run_audit "⑫ 质量度量" python3 ci/audit/metrics.py
 }

@@ -13,10 +13,7 @@
 # 自检四例随本步执行（毫秒级），不另占 gate 步骤。
 
 rr3_step_18() {
-  if ! command -v python3 >/dev/null 2>&1; then
-    printf 'SKIP  ⑱ python3 缺位——两轨对表不执行（CI runner 自带 python3）\n'
-    return
-  fi
+  rr3_need_tool python3 "⑱ 两轨对表" || return 0
   run_audit "⑱ 两轨对表自检" python3 ci/audit/two_track.py --self-test
   run_audit "⑱ 两轨对表" python3 ci/audit/two_track.py --root .
 }

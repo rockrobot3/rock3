@@ -7,9 +7,6 @@
 # registry 方法；扫面打空即门禁失效（fail-closed）。
 
 rr3_step_15() {
-  if command -v python3 >/dev/null 2>&1; then
-    run_audit "⑮ 锁内 I/O" python3 ci/audit/lockio_audit.py
-  else
-    printf 'SKIP  ⑮ python3 缺位——锁内 I/O 门不执行（CI runner 自带 python3）\n'
-  fi
+  rr3_need_tool python3 "⑮ 锁内 I/O" || return 0
+  run_audit "⑮ 锁内 I/O" python3 ci/audit/lockio_audit.py
 }
