@@ -48,4 +48,14 @@ pwm_n="$(sed -n 's/^test result: ok\. \([0-9][0-9]*\) passed.*/\1/p' "$pwm_out" 
 [ "${pwm_n:-0}" -ge 9 ] || fail "linux_pwm 通过数 ${pwm_n:-0} < 9（疑似用例未跑）"
 echo "PASS  PWM sysfs 假树单测（${pwm_n} 项：角度映射/ensure/Drop 停脉冲）"
 
-echo "PASS  hw-shim-smoke（GPIO/INA219/PWM 容器无板验证）"
+# V1/G-A1-01 占位后端正例（第 3 条）：自检动作腿在占位后端下折 n-a（skipped 语义）
+# 而非 fail——relay/servo 双腿同一判据，跑真 selftest 回环用例（假总线注入占位 error）。
+st_out="$work/selftest.log"
+if ! cargo test --locked -q --manifest-path rock3-modules/rr3-interact/Cargo.toml \
+     selftest_placeholder_na >"$st_out" 2>&1; then
+  fail "自检占位后端正例失败：$(tr '\n' ' ' < "$st_out" | cut -c1-400)"
+fi
+grep -q "1 passed" "$st_out" || fail "自检占位后端正例未真跑（0 命中）"
+echo "PASS  自检占位后端正例（relay/servo 动作腿折 n-a 非 fail，hw-shim-smoke 接线）"
+
+echo "PASS  hw-shim-smoke（GPIO/INA219/PWM/自检占位面 容器无板验证）"

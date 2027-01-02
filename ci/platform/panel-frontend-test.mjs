@@ -207,11 +207,24 @@ test("selftestRenderText 与 selftestHistText/Summary 缺字段占位", () => {
   assert.equal(lines[0], "判定：— · 时间：—");
   const full = [...ctx.selftestRenderText({
     verdict: "pass",
-    legs: [{ leg: "gpio", pass: "pass" }, { leg: "spi", pass: "n-a", reason: "无器件" }, {}],
+    legs: [
+      { leg: "gpio", pass: "pass", leg_class: "declared" },
+      { leg: "spi", pass: "n-a", leg_class: "declared", reason: "无器件" },
+      {},
+    ],
   })];
   assert.equal(full[0], "判定：pass · 时间：—");
-  assert.deepEqual(full.slice(1), ["[通过] gpio", "[不适用] spi：无器件", "[—] —"]);
+  assert.deepEqual(full.slice(1), ["[申报通过] gpio", "[不适用] spi：无器件", "[—] —"]);
+  assert.equal(
+    ctx.selftestLegText({ leg: "relay", pass: "pass", leg_class: "actuated" }),
+    "[动作通过] relay",
+  );
+  assert.equal(
+    ctx.selftestLegText({ leg: "servo", pass: "fail", leg_class: "actuated", reason: "回读未变化" }),
+    "[动作失败] servo：回读未变化",
+  );
   assert.equal(ctx.selftestLegText({ leg: "x", pass: "fail", reason: "短路" }), "[失败] x：短路");
+  assert.equal(ctx.selftestLegText({ leg: "x", pass: "pass" }), "[通过] x");
   assert.equal(
     ctx.selftestHistText({ legs: [{ pass: "fail" }, { pass: "n-a" }, { pass: "pass" }] }),
     "—  判定：—  腿 3（失败 1 / 不适用 1）"
