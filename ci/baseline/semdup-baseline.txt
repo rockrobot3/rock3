@@ -4,7 +4,6 @@
 # 行形：<A> <-> <B> <窗口数> | <说明>
 
 rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs 8 | 跨 crate/层（核对共享边界后评估）
-rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/factory.rs 5 | 同 crate 可抽公共件
 rock3-modules/rr3-interact/src/adapters/panel/exec/ota_check.rs <-> rock3-modules/rr3-interact/src/adapters/panel/exec/ota_upgrade.rs 5 | 同 crate 可抽公共件
 rock3-tools/firmware/espidf-sentinel/src/worker.rs <-> rock3-tools/harness/rr3-sentinel-harness/src/probe/up.rs 5 | 跨 crate/层（核对共享边界后评估）
 rock3-base/ota/rr3-ota-ctl/src/upgrade_cmd/cmdline.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/trust.rs 4 | 跨 crate/层（核对共享边界后评估）
