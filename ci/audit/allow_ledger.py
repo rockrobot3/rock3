@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""豁免账（批699/700 立、批706 扩 todo，门 ⑪）：`#[allow(dead_code)]`、
-`#[allow(unused_imports)]` 与源码里的待办标记必须逐项有理由与解除条件。
+"""豁免账（批699/700 立、批706 扩 todo、质量项3 扩 clippy，门 ⑪）：
+`#[allow(dead_code)]`、`#[allow(unused_imports)]`、`#[allow(clippy::…)]` 与源码里的
+待办标记必须逐项有理由与解除条件。
 
 为什么要一条门：这两种 allow 是唯一能把"没人用"合法化的写法，一旦随手加上，
 编译器再也帮不了读者判断"这是骨架、是共享件、还是忘了删"。批688 的人工审计
@@ -39,6 +40,7 @@ LEDGER = "ci/baseline/allow-ledger.txt"
 KIND_PATTERNS = {
     "dead_code": re.compile(r"(?:^|,)\s*dead_code\s*(?:,|$)"),
     "unused_imports": re.compile(r"(?:^|,)\s*unused_imports\s*(?:,|$)"),
+    "clippy": re.compile(r"clippy::[a-z_]+"),
 }
 ALLOW_HEAD = re.compile(r"#!?\[\s*allow\s*\(")
 CFG_HEAD = re.compile(r"cfg_attr\s*\(")
@@ -54,7 +56,7 @@ TODO_SKIP = (
     LEDGER,
 )
 ROW = re.compile(
-    r"^(\S+)\s+(dead_code|unused_imports|todo)\s+(\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*$"
+    r"^(\S+)\s+(dead_code|unused_imports|clippy|todo)\s+(\d+)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*$"
 )
 
 
@@ -132,7 +134,9 @@ def _line_counts(line):
     counts = {kind: 0 for kind in KIND_PATTERNS}
     for args in _allow_args(line):
         for kind, pat in KIND_PATTERNS.items():
-            if pat.search(args):
+            if kind == "clippy":
+                counts[kind] += len(pat.findall(args))
+            elif pat.search(args):
                 counts[kind] += 1
     return counts
 
@@ -295,6 +299,15 @@ def _self_test():
     case("组合 cfg_attr 不进账",
          {"src/a.rs": "#[cfg_attr(not(unix), allow(dead_code, unused_imports))]\nfn x() {}\n"},
          led_ok, False)
+    case("clippy 未入账即红",
+         {"src/a.rs": "#[allow(clippy::too_many_arguments)]\nfn x(a: u8) {}\n"},
+         led_ok, False)
+    case("clippy 入账一致",
+         {"src/a.rs": "#[allow(clippy::too_many_arguments)]\nfn x(a: u8) {}\n"},
+         "src/a.rs clippy 1 | 参数多 | 结构体化后移除\n", True)
+    case("clippy 双项各计一次",
+         {"src/a.rs": "#[allow(clippy::too_many_arguments, clippy::type_complexity)]\nfn x() {}\n"},
+         "src/a.rs clippy 2 | 双项 | 重构后移除\n", True)
     return 0 if ok == 0 else 1
 
 
