@@ -3,7 +3,6 @@
 #       整改下降须同批下调。说明列记归类或整改方向。
 # 行形：<A> <-> <B> <窗口数> | <说明>
 
-rock3-tools/cli/rr3-prod/src/aging.rs <-> rock3-tools/cli/rr3-prod/src/factory.rs 11 | 同 crate 可抽公共件
 rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs 8 | 跨 crate/层（核对共享边界后评估）
 rock3-base/runtime/mechanisms/rr-dialog-runner/src/finish.rs <-> rock3-base/runtime/mechanisms/rr-dialog-runner/src/stages.rs 6 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/factory.rs 5 | 同 crate 可抽公共件
@@ -21,6 +20,7 @@ rock3-modules/rr3-brain/src/app/dispatch/mech.rs <-> rock3-tools/firmware/esp32-
 rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs 3 | 同 crate 可抽公共件
 rock3-modules/rr3-interact/atoms/face/mech/frames_digits.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_glyph.rs 3 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-flash/src/blk.rs <-> rock3-tools/cli/rr3-flash/src/rk.rs 3 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-prod/src/aging.rs <-> rock3-tools/cli/rr3-prod/src/factory.rs 3 | 共享记录头字段声明（契约形状保留）；其余 9 窗口已抽 record.rs
 rock3-tools/cli/rr3-prod/src/label.rs <-> rock3-tools/cli/rr3-prod/src/pack.rs 3 | 同 crate 可抽公共件
 rock3-base/ota/rr3-ota-ctl/src/fetch_cmd.rs <-> rock3-base/ota/rr3-ota-ctl/src/update_index_cmd.rs 2 | 同 crate 可抽公共件
 rock3-base/ota/rr3-ota-ctl/src/sign_cmd/io.rs <-> rock3-modules/rr3-interact/src/adapters/panel/server/serve/gate.rs 2 | 跨 crate/层（核对共享边界后评估）
