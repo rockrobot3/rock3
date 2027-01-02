@@ -15,6 +15,7 @@ rr3_step_11() {
     run_audit "⑪ 豁免账" python3 ci/audit/allow_ledger.py
     run_audit "⑪ unsafe 台账自检" python3 ci/audit/unsafe_ledger.py --self-test
     run_audit "⑪ unsafe 台账" python3 ci/audit/unsafe_ledger.py
+    run_audit "⑪ 性能基线门自检" python3 ci/audit/perf_baseline.py --self-test
   else
     printf 'SKIP  ⑪ python3 缺位——死码豁免账不执行（CI runner 自带 python3）\n'
   fi

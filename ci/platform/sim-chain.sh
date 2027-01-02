@@ -90,5 +90,10 @@ else
                 exit 1
         fi
         printf '%s\n' "$verdict"
+        # 性能基线门（质量项6雏形）：稳态摘要与 ci/baseline/perf-baseline.toml 上限对账。
+        if ! python3 "$REPO_ROOT/ci/audit/perf_baseline.py" --log "$log" --baseline "$REPO_ROOT/ci/baseline/perf-baseline.toml"; then
+                echo "::error title=sim-chain 性能基线::稳态摘要超出 perf-baseline.toml 上限或缺失"
+                exit 1
+        fi
 fi
 exit 0

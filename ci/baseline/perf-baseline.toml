@@ -1,0 +1,29 @@
+# 性能基线（质量项 6；2027-01-02 sim-chain 实测固化，门禁雏形）
+# 语义：observed = 当拍实测值（tick=200ms 设计周期，since/peak/boot 等见下）；
+#       ceiling = 门禁上限（首版与 ci/audit/ci_steady.py ASSERT_LIMITS 同源，
+#       后续只降不升；超限/缺摘要/缺键一律 fail-closed 红）。
+# 复现：bash ci/platform/sim-chain.sh；门禁：ci/audit/perf_baseline.py。
+# 观测值来源：sim-assemble/sim-chain 六真进程 mock 闭环，稳态摘要行
+# `稳态摘要：tick=200ms since_max=200ms peak_max=233ms wd_min=1000ms fd=0 wr=0
+#  slow=0 log_max_us=11 br=0 boot_max=54`；启动基线 `boot_ms 首=6 末=54 最大=54`。
+
+[sim_chain]
+tick_ms = 200
+wd_min_ms = 1000
+
+[sim_chain.observed]
+since_max_ms = 200
+peak_max_ms = 233
+boot_max_ms = 54
+log_max_us = 11
+fd = 0
+wr = 0
+slow = 0
+
+[sim_chain.ceiling]
+since_max_ms = 300
+peak_max_ms = 300
+boot_max_ms = 500
+fd = 0
+wr = 0
+slow = 0
