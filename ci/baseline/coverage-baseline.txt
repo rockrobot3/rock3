@@ -26,4 +26,8 @@
 # 拆出后端名裁决纯形 helper，单测直喂 sim/linux/esp32/mac/placeholder 覆盖各分支；
 # rr-hal 75.00%→77.46%（4103/5297），workspace TOTAL 87.79%（30578/34831），
 # 棘轮上调至 87.79。
-line_pct = 87.79
+# 2027-01-03 rr-hal 覆盖第七批：后端构造 seam（link/wifi/power/servo/gpio/esp32 桥）
+# 与桥面 env 纯裁决 helper 全分支单测，ap_cred 并发撞车回读/缺失回错用例；
+# rr-hal 77.46%→79.50%（4274/5376），workspace TOTAL 88.00%（30736/34929），
+# 棘轮上调至 88.00。
+line_pct = 88.00
