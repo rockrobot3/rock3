@@ -3,32 +3,32 @@
 #       整改下降须同批下调。说明列记归类或整改方向。
 # 行形：<A> <-> <B> <窗口数> | <说明>
 
-rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs 8 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs 8 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
 rock3-tools/firmware/espidf-sentinel/src/worker.rs <-> rock3-tools/harness/rr3-sentinel-harness/src/probe/up.rs 5 | 协议对拍镜像·复核保留（板端/宿主两端独立序列化保对拍判据，共享即失去对拍价值）
-rock3-base/ota/rr3-ota-ctl/src/upgrade_cmd/cmdline.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/trust.rs 1 | 跨 crate/层：uid/mode 判据已抽 rr-ipc::read::rr3_root_ro_meta，余 1 窗口为非 unix 降级分支文案形状
+rock3-base/ota/rr3-ota-ctl/src/upgrade_cmd/cmdline.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/trust.rs 1 | 跨 crate/层：uid/mode 判据已抽 rr-ipc::read::rr3_root_ro_meta，余 1 窗为非 unix 降级分支文案形状·复核保留
 rock3-base/runtime/protocols/rr-ota/src/sign/image.rs <-> rock3-base/runtime/services/rr-registry/src/read.rs 4 | 同 crate 可抽公共件
-rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 4 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 4 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
 rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_emotion.rs 4 | 同 crate 可抽公共件
 rock3-modules/rr3-interact/atoms/face/mech/frames_digits.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_glyph.rs 3 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-prod/src/aging.rs <-> rock3-tools/cli/rr3-prod/src/factory.rs 3 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-prod/src/label.rs <-> rock3-tools/cli/rr3-prod/src/pack.rs 3 | 同 crate 可抽公共件
 rock3-base/ota/rr3-ota-ctl/src/fetch_cmd.rs <-> rock3-base/ota/rr3-ota-ctl/src/update_index_cmd.rs 2 | 同 crate 可抽公共件
-rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 2 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 2 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
 rock3-base/runtime/platform/rr-hal/src/backend/link.rs <-> rock3-base/runtime/platform/rr-hal/src/backend/power.rs 1 | 同 crate 可抽公共件
-rock3-base/runtime/protocols/rr-bus-api/src/client/conn.rs <-> rock3-tools/firmware/espidf-sentinel/src/main.rs 2 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/protocols/rr-bus-api/src/client/conn.rs <-> rock3-tools/firmware/espidf-sentinel/src/main.rs 2 | 并发 pending 表清理惯用式·复核保留（两端应答/错误类型不同，共享即造伪泛型）
 rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs <-> rock3-base/runtime/protocols/rr-ipc/src/transport/uart/excl.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/composite.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/platform.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/devices.rs <-> rock3-base/runtime/services/rr-registry/src/roles.rs 2 | 同 crate 可抽公共件
-rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs 2 | 同 crate 可抽公共件
-rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 2 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs 2 | 端口 trait 签名复述·复核保留（同 crate 端口装配与调用点，非逻辑克隆）
+rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 2 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
 rock3-tools/cli/rr3-codegen/src/chain.rs <-> rock3-tools/cli/rr3-codegen/src/cloud.rs 2 | 同 crate 可抽公共件
-rock3-tools/cli/rr3-ctl/src/commands/mod.rs <-> rock3-tools/cli/rr3-flash/src/manifest.rs 2 | 同 crate 可抽公共件
+rock3-tools/cli/rr3-ctl/src/commands/mod.rs <-> rock3-tools/cli/rr3-flash/src/manifest.rs 2 | 跨 crate/层：数据形状·复核保留（各自 CLI 参数/清单表，无共享抽象收益）
 rock3-tools/cli/rr3-flash/src/host_snap.rs <-> rock3-tools/cli/rr3-flash/src/rk_bk.rs 2 | 同 crate 可抽公共件
 rock3-tools/services/rr3-bridge/src/link/conn/uds.rs <-> rock3-tools/services/rr3-bridge/src/link/life.rs 2 | 同 crate 可抽公共件
 rock3-tools/sim/rr3-sim/src/brain/state.rs <-> rock3-tools/sim/rr3-sim/src/chain/step.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/platform/rr-hal/src/esp32audio/core.rs <-> rock3-base/runtime/platform/rr-hal/src/macaudio/shared.rs 1 | 同 crate 可抽公共件
-rock3-base/runtime/protocols/rr-bus-api/src/client/conn/hb.rs <-> rock3-tools/firmware/espidf-sentinel/src/worker.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/protocols/rr-bus-api/src/client/conn/hb.rs <-> rock3-tools/firmware/espidf-sentinel/src/worker.rs 1 | 锁毒化恢复+机制核拍点查询惯用式·复核保留（锁对象属各端私有状态，不共享）
 rock3-base/runtime/protocols/rr-ipc/src/attr.rs <-> rock3-base/runtime/protocols/rr-ipc/src/read.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/protocols/rr-ipc/src/read.rs <-> rock3-base/runtime/services/rr-registry/src/read.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/devices.rs <-> rock3-base/runtime/services/rr-registry/src/slots.rs 1 | 同 crate 可抽公共件
@@ -40,49 +40,49 @@ rock3-base/runtime/services/rrd/src/conn/beat.rs <-> rock3-base/runtime/services
 rock3-base/runtime/services/rrd/src/conn/beat.rs <-> rock3-base/runtime/services/rrd/src/conn/route.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/index.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/profile/parse/pins.rs 1 | 同 crate 可抽公共件
-rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-tools/cli/rr3-flash/src/adapter.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-tools/cli/rr3-flash/src/adapter.rs 1 | 跨 crate/层：数据表形状·复核保留（各自协议词表/目标表，共享即造伪常量）
 rock3-base/runtime/services/rrd/src/conn/ctl/ota/index.rs <-> rock3-base/runtime/services/rrd/src/profile/parse/pins.rs 1 | 同 crate 可抽公共件
-rock3-base/runtime/services/rrd/src/conn/ctl/ota/index.rs <-> rock3-tools/cli/rr3-flash/src/adapter.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-base/runtime/services/rrd/src/manifest/entry.rs <-> rock3-tools/cli/rr3-pack/src/pack/copy.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/services/rrd/src/conn/ctl/ota/index.rs <-> rock3-tools/cli/rr3-flash/src/adapter.rs 1 | 跨 crate/层：数据表形状·复核保留（各自协议词表/目标表，共享即造伪常量）
+rock3-base/runtime/services/rrd/src/manifest/entry.rs <-> rock3-tools/cli/rr3-pack/src/pack/copy.rs 1 | 跨 crate/层：函数签名/参数形状·复核保留（两端域对象不同，无共享实现）
 rock3-base/runtime/services/rrd/src/profile/boot/plan/axis.rs <-> rock3-base/runtime/services/rrd/src/profile/boot/reject/assemble.rs 1 | 同 crate 可抽公共件
-rock3-base/runtime/services/rrd/src/profile/parse/pins.rs <-> rock3-tools/cli/rr3-flash/src/adapter.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-interact/atoms/face/face.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-interact/atoms/player/player.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-power/atoms/charger/charger.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-connect/atoms/bt/bt.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-connect/atoms/wifi/wifi.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-power/atoms/battery/battery.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-base/runtime/services/rrd/src/profile/parse/pins.rs <-> rock3-tools/cli/rr3-flash/src/adapter.rs 1 | 跨 crate/层：数据表形状·复核保留（各自协议词表/目标表，共享即造伪常量）
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-interact/atoms/face/face.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-interact/atoms/player/player.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-power/atoms/charger/charger.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-connect/atoms/bt/bt.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-connect/atoms/wifi/wifi.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-power/atoms/battery/battery.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-act/atoms/relay/relay.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
 rock3-modules/rr3-act/src/app/dispatch.rs <-> rock3-modules/rr3-act/src/app/dispatch/state.rs 1 | 同 crate 可抽公共件
-rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports_llm.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports_llm.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-connect/atoms/bt/bt.rs <-> rock3-modules/rr3-connect/atoms/wifi/wifi.rs 1 | 同 crate 可抽公共件
-rock3-modules/rr3-connect/atoms/bt/bt.rs <-> rock3-modules/rr3-power/atoms/battery/battery.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-connect/atoms/bt/bt.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-connect/atoms/wifi/wifi.rs <-> rock3-modules/rr3-power/atoms/battery/battery.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-connect/atoms/wifi/wifi.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-interact/atoms/player/player.rs 1 | 同 crate 可抽公共件
-rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-power/atoms/charger/charger.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-power/atoms/charger/charger.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 跨 crate/层（核对共享边界后评估）
+rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports_llm.rs 1 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
+rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports_llm.rs 1 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
+rock3-modules/rr3-connect/atoms/bt/bt.rs <-> rock3-modules/rr3-connect/atoms/wifi/wifi.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-connect/atoms/bt/bt.rs <-> rock3-modules/rr3-power/atoms/battery/battery.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-connect/atoms/bt/bt.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-connect/atoms/wifi/wifi.rs <-> rock3-modules/rr3-power/atoms/battery/battery.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-connect/atoms/wifi/wifi.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-interact/atoms/player/player.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-power/atoms/charger/charger.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/face/face.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-power/atoms/charger/charger.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-interact/atoms/player/player.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
 rock3-modules/rr3-interact/src/adapters/panel/exec/backup.rs <-> rock3-modules/rr3-interact/src/adapters/panel/exec/overview.rs 1 | 同 crate 可抽公共件
 rock3-modules/rr3-interact/src/adapters/panel/exec/restore.rs <-> rock3-modules/rr3-interact/src/adapters/panel/server/route/route_writes.rs 1 | 同 crate 可抽公共件
-rock3-modules/rr3-power/atoms/battery/battery.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-power/atoms/charger/charger.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-power/atoms/charger/charger.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-power/atoms/charger/charger.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-power/src/app/dispatch.rs <-> rock3-tools/libs/periph-mech/src/rail_judge.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-modules/rr3-sense/atoms/env/env.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 同 crate 可抽公共件
-rock3-modules/rr3-sense/atoms/env/env.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 同 crate 可抽公共件
-rock3-modules/rr3-sense/atoms/imu/imu.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 同 crate 可抽公共件
+rock3-modules/rr3-power/atoms/battery/battery.rs <-> rock3-modules/rr3-sense/atoms/capture/capture.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-power/atoms/charger/charger.rs <-> rock3-modules/rr3-sense/atoms/env/env.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-power/atoms/charger/charger.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-power/atoms/charger/charger.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-power/src/app/dispatch.rs <-> rock3-tools/libs/periph-mech/src/rail_judge.rs 1 | 跨 crate/层：结构体同字段构造形状·复核保留（域类型不同，共享无实现重合）
+rock3-modules/rr3-sense/atoms/env/env.rs <-> rock3-modules/rr3-sense/atoms/imu/imu.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-sense/atoms/env/env.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
+rock3-modules/rr3-sense/atoms/imu/imu.rs <-> rock3-modules/rr3-sense/atoms/vad/vad.rs 1 | 原子入口样板·复核保留（#[path] 模块装配 + SURFACE 契约形状，非逻辑克隆）
 rock3-tools/cli/rr3-codegen/src/chain.rs <-> rock3-tools/cli/rr3-codegen/src/pins.rs 1 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-codegen/src/chain.rs <-> rock3-tools/cli/rr3-codegen/src/res.rs 1 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-codegen/src/cloud.rs <-> rock3-tools/cli/rr3-codegen/src/pins.rs 1 | 同 crate 可抽公共件
@@ -97,7 +97,7 @@ rock3-tools/cli/rr3-prod/src/factory.rs <-> rock3-tools/cli/rr3-prod/src/rma_rec
 rock3-tools/cli/rr3-prod/src/provision.rs <-> rock3-tools/cli/rr3-prod/src/rma.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/boot.rs <-> rock3-tools/firmware/esp32-periph-base/src/periph.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/cloud/cfg/store.rs <-> rock3-tools/firmware/esp32-periph-base/src/cred.rs 1 | 同 crate 可抽公共件
-rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports_llm.rs 1 | 同 crate 可抽公共件
+rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports_llm.rs 1 | 端口 trait 签名复述·复核保留（同 crate 端口装配与调用点，非逻辑克隆）
 rock3-tools/firmware/esp32-periph-base/src/httpd.rs <-> rock3-tools/firmware/esp32-periph-base/src/state.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs <-> rock3-tools/firmware/esp32-periph-base/src/httpd/serve/control.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs <-> rock3-tools/firmware/esp32-periph-base/src/httpd/serve/gw.rs 1 | 同 crate 可抽公共件
