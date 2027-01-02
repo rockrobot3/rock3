@@ -1,0 +1,16 @@
+# unsafe 台账（质量项4；门 ⑪ 执法）
+# 口径：生产面 `unsafe` 出现次数按面精确入账（测试面/构建面不计）；
+# 机制核面（mechanisms/kernel/atoms）必须为 0，由门禁硬判。
+# 行形：<面> <次数> | <归属说明>
+
+rock3-base/runtime/platform 41 | 平台 HAL/FFI 适配层（真实硬件与 sys 调用边界）
+rock3-base/runtime/protocols 23 | 协议侧 sys/FFI（uds/uart/持久化边界）
+rock3-base/runtime/services 29 | 服务侧 sys/FFI（rrd/看门狗/信号边界）
+rock3-modules/rr3-interact 10 | 面板适配层 linux fd/sys 调用（exec/audit 自检）
+rock3-tools/cli/rr3-flash 3 | 烧录工具平台调用（块设备/分区 ioctl）
+rock3-tools/cli/rr3-prod 2 | 产线工具平台调用
+rock3-tools/firmware/esp32-periph-base 185 | ESP-IDF FFI 适配层（NVS/httpd/I2S/日志环）
+rock3-tools/firmware/espidf-sentinel 9 | 哨兵探针 FFI 适配
+rock3-tools/firmware/espidf-std-hello 2 | IDF std 示例 FFI
+rock3-tools/firmware/pi-periph-base 2 | Pi 档平台适配
+rock3-tools/services/rr3-bridge 1 | 桥接平台调用

@@ -13,6 +13,8 @@ rr3_step_11() {
   if command -v python3 >/dev/null 2>&1; then
     run_audit "⑪ 豁免账自检" python3 ci/audit/allow_ledger.py --self-test
     run_audit "⑪ 豁免账" python3 ci/audit/allow_ledger.py
+    run_audit "⑪ unsafe 台账自检" python3 ci/audit/unsafe_ledger.py --self-test
+    run_audit "⑪ unsafe 台账" python3 ci/audit/unsafe_ledger.py
   else
     printf 'SKIP  ⑪ python3 缺位——死码豁免账不执行（CI runner 自带 python3）\n'
   fi
