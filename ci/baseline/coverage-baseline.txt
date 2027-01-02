@@ -22,4 +22,8 @@
 # 2027-01-03 C2-3 config 判据收口 rr3mod：rr3mod 增 config 段/整数字段公共判据与
 # 正反例单测，rr3mod 93.31%→93.51%，workspace TOTAL 87.35%（29910/34241），
 # 棘轮上调至 87.35。
-line_pct = 87.35
+# 2027-01-03 rr-hal 后端选择纯形 seam + 全分支单测：link/acts/sink 各选择函数
+# 拆出后端名裁决纯形 helper，单测直喂 sim/linux/esp32/mac/placeholder 覆盖各分支；
+# rr-hal 75.00%→77.46%（4103/5297），workspace TOTAL 87.79%（30578/34831），
+# 棘轮上调至 87.79。
+line_pct = 87.79

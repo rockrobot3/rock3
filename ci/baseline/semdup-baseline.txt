@@ -14,7 +14,7 @@ rock3-tools/cli/rr3-prod/src/aging.rs <-> rock3-tools/cli/rr3-prod/src/factory.r
 rock3-tools/cli/rr3-prod/src/label.rs <-> rock3-tools/cli/rr3-prod/src/pack.rs 3 | 同 crate 可抽公共件
 rock3-base/ota/rr3-ota-ctl/src/fetch_cmd.rs <-> rock3-base/ota/rr3-ota-ctl/src/update_index_cmd.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 2 | 跨 crate/层（核对共享边界后评估）
-rock3-base/runtime/platform/rr-hal/src/backend/link.rs <-> rock3-base/runtime/platform/rr-hal/src/backend/power.rs 2 | 同 crate 可抽公共件
+rock3-base/runtime/platform/rr-hal/src/backend/link.rs <-> rock3-base/runtime/platform/rr-hal/src/backend/power.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/protocols/rr-bus-api/src/client/conn.rs <-> rock3-tools/firmware/espidf-sentinel/src/main.rs 2 | 跨 crate/层（核对共享边界后评估）
 rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs <-> rock3-base/runtime/protocols/rr-ipc/src/transport/uart/excl.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/composite.rs 2 | 同 crate 可抽公共件
