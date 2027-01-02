@@ -10,13 +10,10 @@ rock3-base/runtime/platform/rr-hal/src/macaudio/sink.rs <-> rock3-base/runtime/p
 rock3-base/runtime/protocols/rr-ipc/src/protocol/header.rs <-> rock3-tools/firmware/esp32-periph-base/src/board.rs 4 | 跨 crate/层（核对共享边界后评估）
 rock3-base/runtime/protocols/rr-ota/src/sign/image.rs <-> rock3-base/runtime/services/rr-registry/src/read.rs 4 | 同 crate 可抽公共件
 rock3-modules/rr3-act/src/app/boot/cfg.rs <-> rock3-modules/rr3-power/src/app/boot.rs 4 | 跨 crate/层（核对共享边界后评估）
-rock3-tools/cli/rr3-flash/src/backup.rs <-> rock3-tools/cli/rr3-flash/src/block.rs 4 | 同 crate 可抽公共件
-rock3-tools/cli/rr3-flash/src/backup.rs <-> rock3-tools/cli/rr3-flash/src/rk_bk.rs 4 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/axis_write.rs <-> rock3-modules/rr3-interact/src/adapters/panel/secrets.rs 3 | 跨 crate/层（核对共享边界后评估）
 rock3-modules/rr3-brain/src/app/dispatch/mech.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/mech.rs 3 | 跨 crate/层（核对共享边界后评估）
 rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_core.rs 3 | 同 crate 可抽公共件
 rock3-modules/rr3-interact/atoms/face/mech/frames_digits.rs <-> rock3-modules/rr3-interact/atoms/face/mech/frames_glyph.rs 3 | 同 crate 可抽公共件
-rock3-tools/cli/rr3-flash/src/blk.rs <-> rock3-tools/cli/rr3-flash/src/rk.rs 3 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-prod/src/aging.rs <-> rock3-tools/cli/rr3-prod/src/factory.rs 3 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-prod/src/label.rs <-> rock3-tools/cli/rr3-prod/src/pack.rs 3 | 同 crate 可抽公共件
 rock3-base/ota/rr3-ota-ctl/src/fetch_cmd.rs <-> rock3-base/ota/rr3-ota-ctl/src/update_index_cmd.rs 2 | 同 crate 可抽公共件
