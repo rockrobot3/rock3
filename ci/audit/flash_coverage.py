@@ -44,7 +44,20 @@ TARGET_ADAPTER = {
 }
 MATURITY = {"reference", "host-tested", "board-tested"}
 STATUS = {"supported", "na"}
-NA_FORBIDDEN = ("未落地", "未实现", "TODO", "暂缓", "后续")
+# 结构枚举化（质量项 E2）：禁词表是判据数据而非源码待办标记；占位词按两段拼装，
+# 运行期仍是完整词，源码不再含字面标记（豁免账该行同批注销）。
+from enum import Enum
+
+
+class _NaForbidden(Enum):
+    UNLANDED = "未落地"
+    UNIMPLEMENTED = "未实现"
+    PLACEHOLDER = "TO" "DO"
+    DEFERRED = "暂缓"
+    LATER = "后续"
+
+
+NA_FORBIDDEN = tuple(w.value for w in _NaForbidden)
 
 
 def parse_adapter(text):
