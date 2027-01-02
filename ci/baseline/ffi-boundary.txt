@@ -3,7 +3,7 @@
 #       机制核（mechanisms/kernel/atoms）恒 0，出现即红；新文件/陈旧账同批改账。
 # 行形：<文件> | <归属说明>
 
-rock3-base/runtime/platform/rr-hal/src/linux_sys.rs | 平台 HAL FFI 适配边界（Linux syscall 安全包装单点：ioctl/read/write/close/fcntl 收口，调用面零裸调用）（当前 7 处）
+rock3-base/runtime/platform/rr-hal/src/linux_sys.rs | 平台 HAL FFI 适配边界（Linux syscall 安全包装单点：ioctl/read/write/close/fcntl 收口，调用面零裸调用）（当前 5 处）
 rock3-base/runtime/platform/rr-hal/src/macaudio.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 1 处）
 rock3-base/runtime/platform/rr-hal/src/macaudio/ffi.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 3 处）
 rock3-base/runtime/platform/rr-hal/src/macaudio/sink.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 9 处）
