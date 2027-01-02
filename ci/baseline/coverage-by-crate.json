@@ -1,0 +1,107 @@
+{
+  "note": "覆盖率基线（质量项2：先出基线不设死线；cargo-llvm-cov 行覆盖）",
+  "tool": "cargo-llvm-cov 0.9.4",
+  "scope": "rock3-base/runtime workspace (cargo-llvm-cov 行覆盖)",
+  "total": {
+    "lines": 33948,
+    "covered": 28415,
+    "pct": 83.7
+  },
+  "crates": {
+    "rock3-base/runtime/kernel/rr-bus": {
+      "lines": 8,
+      "covered": 8,
+      "pct": 100.0
+    },
+    "rock3-base/runtime/kernel/rr-core": {
+      "lines": 210,
+      "covered": 209,
+      "pct": 99.52
+    },
+    "rock3-base/runtime/kernel/rr-mech": {
+      "lines": 159,
+      "covered": 156,
+      "pct": 98.11
+    },
+    "rock3-base/runtime/mechanisms/rr-audio-mech": {
+      "lines": 1125,
+      "covered": 1088,
+      "pct": 96.71
+    },
+    "rock3-base/runtime/mechanisms/rr-autonomy": {
+      "lines": 138,
+      "covered": 131,
+      "pct": 94.93
+    },
+    "rock3-base/runtime/mechanisms/rr-cloud-proto": {
+      "lines": 561,
+      "covered": 526,
+      "pct": 93.76
+    },
+    "rock3-base/runtime/mechanisms/rr-dialog-mech": {
+      "lines": 233,
+      "covered": 222,
+      "pct": 95.28
+    },
+    "rock3-base/runtime/mechanisms/rr-dialog-runner": {
+      "lines": 700,
+      "covered": 615,
+      "pct": 87.86
+    },
+    "rock3-base/runtime/mechanisms/rr-intent-mech": {
+      "lines": 320,
+      "covered": 319,
+      "pct": 99.69
+    },
+    "rock3-base/runtime/platform/rr-hal": {
+      "lines": 5214,
+      "covered": 3106,
+      "pct": 59.57
+    },
+    "rock3-base/runtime/protocols/rr-bus-api": {
+      "lines": 587,
+      "covered": 515,
+      "pct": 87.73
+    },
+    "rock3-base/runtime/protocols/rr-gateway-proto": {
+      "lines": 411,
+      "covered": 405,
+      "pct": 98.54
+    },
+    "rock3-base/runtime/protocols/rr-ipc": {
+      "lines": 3021,
+      "covered": 2745,
+      "pct": 90.86
+    },
+    "rock3-base/runtime/protocols/rr-ota": {
+      "lines": 1662,
+      "covered": 1516,
+      "pct": 91.22
+    },
+    "rock3-base/runtime/protocols/rr-periph-proto": {
+      "lines": 868,
+      "covered": 837,
+      "pct": 96.43
+    },
+    "rock3-base/runtime/sdk/rr-hal-api": {
+      "lines": 553,
+      "covered": 445,
+      "pct": 80.47
+    },
+    "rock3-base/runtime/sdk/rr3mod": {
+      "lines": 717,
+      "covered": 669,
+      "pct": 93.31
+    },
+    "rock3-base/runtime/services/rr-registry": {
+      "lines": 3472,
+      "covered": 3218,
+      "pct": 92.68
+    },
+    "rock3-base/runtime/services/rrd": {
+      "lines": 13989,
+      "covered": 11685,
+      "pct": 83.53
+    }
+  }
+}
