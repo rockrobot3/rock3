@@ -16,9 +16,9 @@
 用法：xtensa_tests.py [--root .] [--self-test]
 """
 
-import argparse
 import pathlib
 import re
+import sys
 import tempfile
 
 CRATE = "rock3-tools/firmware/esp32-periph-base"
@@ -167,19 +167,22 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="ESP 测试面登记门")
-    ap.add_argument("--root", default=".")
-    ap.add_argument("--write", action="store_true")
-    ap.add_argument("--self-test", action="store_true")
-    args = ap.parse_args()
-    root = pathlib.Path(args.root)
-    if args.self_test:
+    argv = sys.argv[1:]
+    root = "."
+    action = "check"
+    if "--self-test" in argv:
+        action = "selftest"
+    elif "--write" in argv:
+        action = "write"
+    elif "--root" in argv:
+        root = argv[argv.index("--root") + 1]
+    base = pathlib.Path(root)
+    if action == "selftest":
         return self_test()
-    if args.write:
-        p = _write(root)
-        print(f"WROTE  {p}")
+    if action == "write":
+        print(f"WROTE  {_write(base)}")
         return 0
-    errs, host, scan, led = _check(root)
+    errs, host, scan, led = _check(base)
     if errs:
         for e in errs:
             print("FAIL  " + e)

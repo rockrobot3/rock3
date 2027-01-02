@@ -12,7 +12,7 @@
   `rock3-modules/*/atoms`）必须零 unsafe：出现任何一处即红（质量目标立项）。
 - 自检：好例零误报、机制核 unsafe 必红、计数漂移必红、未入账面必红。
 
-用法：unsafe_ledger.py [--root .] [--write] [--self-test]
+用法：unsafe_ledger.py [--root .] [--self-test]
 """
 
 import argparse
@@ -23,20 +23,6 @@ KEY = re.compile(r"(?<![A-Za-z0-9_])unsafe(?![A-Za-z0-9_])")
 SKIP = ("/tests/", "/target/", "/.embuild/", "/node_modules/", "/.git/")
 SKIP_NAME = ("tests.rs", "test_support.rs", "tests_session.rs")
 LEDGER = "ci/baseline/unsafe-ledger.txt"
-REASONS = {
-    "rock3-base/runtime/platform": "平台 HAL/FFI 适配层（真实硬件与 sys 调用边界）",
-    "rock3-base/runtime/protocols": "协议侧 sys/FFI（uds/uart/持久化边界）",
-    "rock3-base/runtime/services": "服务侧 sys/FFI（rrd/看门狗/信号边界）",
-    "rock3-modules/rr3-interact": "面板适配层 linux fd/sys 调用（exec/audit 自检）",
-    "rock3-tools/cli/rr3-flash": "烧录工具平台调用（块设备/分区 ioctl）",
-    "rock3-tools/cli/rr3-prod": "产线工具平台调用",
-    "rock3-tools/firmware/esp32-periph-base": "ESP-IDF FFI 适配层（NVS/httpd/I2S/日志环）",
-    "rock3-tools/firmware/espidf-sentinel": "哨兵探针 FFI 适配",
-    "rock3-tools/firmware/espidf-std-hello": "IDF std 示例 FFI",
-    "rock3-tools/firmware/pi-periph-base": "Pi 档平台适配",
-    "rock3-tools/services/rr3-bridge": "桥接平台调用",
-}
-
 
 def _area(rel):
     p = rel.split("/")
@@ -115,23 +101,6 @@ def _check(root):
     return msgs, got, led
 
 
-def _write(root):
-    got, _ = _scan(root)
-    lines = [
-        "# unsafe 台账（质量项4；门 ⑪ 执法）",
-        "# 口径：生产面 `unsafe` 出现次数按面精确入账（测试面/构建面不计）；",
-        "# 机制核面（mechanisms/kernel/atoms）必须为 0，由门禁硬判。",
-        "# 行形：<面> <次数> | <归属说明>",
-        "",
-    ]
-    for a in sorted(got):
-        lines.append(f"{a} {got[a]} | {REASONS.get(a, '平台/FFI 适配边界')}")
-    p = root / LEDGER
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return p
-
-
 def _mk(root, with_mech=False, bad_area=False):
     p = root / "rock3-base/runtime/platform"
     p.mkdir(parents=True, exist_ok=True)
@@ -184,16 +153,11 @@ def self_test():
 def main():
     ap = argparse.ArgumentParser(description="unsafe 台账门")
     ap.add_argument("--root", default=".")
-    ap.add_argument("--write", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     root = pathlib.Path(args.root)
     if args.self_test:
         return self_test()
-    if args.write:
-        p = _write(root)
-        print(f"WROTE  {p}")
-        return 0
     msgs, got, led = _check(root)
     if msgs:
         for m in msgs:
