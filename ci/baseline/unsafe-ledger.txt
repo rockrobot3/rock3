@@ -3,7 +3,7 @@
 # 机制核面（mechanisms/kernel/atoms）必须为 0，由门禁硬判。
 # 行形：<面> <次数> | <归属说明>
 
-rock3-base/runtime/platform 35 | 平台 HAL/FFI 适配层（真实硬件与 sys 调用边界）
+rock3-base/runtime/platform 31 | 平台 HAL/FFI 适配层（Linux syscall 安全包装单点 linux_sys.rs + macOS AudioQueue 边界）
 rock3-base/runtime/protocols 23 | 协议侧 sys/FFI（uds/uart/持久化边界）
 rock3-base/runtime/services 29 | 服务侧 sys/FFI（rrd/看门狗/信号边界）
 rock3-modules/rr3-interact 4 | 面板适配层 fd syscall 收口于 exec/fs_safe.rs（openat/unlinkat/renameat 安全封装）
