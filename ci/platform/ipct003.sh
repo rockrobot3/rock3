@@ -42,7 +42,7 @@ fail=0
 skip=0
 
 # 宿主（当前架构）dump
-echo "=== [1/4] 宿主 dump ==="
+echo "=== [1/5] 宿主 dump ==="
 if ! cargo run --locked -q --manifest-path "$manifest" -p rr-ipc --bin ipct003_dump > "$tmp/host.txt"; then
   echo "FAIL  宿主 ipct003_dump 运行失败"
   exit 1
@@ -59,7 +59,7 @@ else
 fi
 
 # aarch64 交叉编译（const 断言求值；无需链接器）
-echo "=== [2/4] aarch64 交叉编译（编译期 const 断言） ==="
+echo "=== [2/5] aarch64 交叉编译（编译期 const 断言） ==="
 if rustup target list --installed 2>/dev/null | grep -q '^aarch64-unknown-linux-gnu$'; then
   if cargo check --locked -q --manifest-path "$manifest" -p rr-ipc \
       --target aarch64-unknown-linux-gnu; then

@@ -8,7 +8,7 @@
 # 七列把"本环境实跑了什么、跑出什么"记成一行矩阵，不另立第二套判定逻辑。
 #
 # 列 → 生产者（本环境能出的证据）：
-#   ① 字节契约      ci/platform/ipct003.sh（默认宽容口径跑，矩阵记**实跑 N/4 路** + SKIP 原因，
+#   ① 字节契约      ci/platform/ipct003.sh（默认宽容口径跑，矩阵记**实跑 N/5 路** + SKIP 原因，
 #                   §12.6：不许写"① 已过"）
 #   ② 机制核编译面  ci/platform/rr-core-xtensa-check.sh（工具链缺位 = 脚本自身 SKIP 明说）
 #   ③ 供给自证      cargo test -q -p rrd --lib profile::tests——装载门定性：只证
@@ -135,7 +135,7 @@ st5=skip tx5="未出数"; st6=skip tx6="未出数"
 st7=skip tx7="未出数"
 
 # ① 字节契约：ipct003.sh 默认宽容口径，矩阵只如实记"实跑 N/4 路"。
-echo "--- ① 字节契约（ci/platform/ipct003.sh，记实跑 N/4 路）---"
+echo "--- ① 字节契约（ci/platform/ipct003.sh，记实跑 N/5 路）---"
 if [ "$has_toolchain" -eq 0 ]; then
   tx1="无载体（rustc/cargo 缺位）"
 else
@@ -144,11 +144,11 @@ else
     s1="$(grep -c '^SKIP' "$scratch/c1.out" || true)"
     if [ "${s1:-0}" -eq 0 ]; then
       st1=pass
-      tx1="实跑 4/4 路全对拍（宿主 dump + aarch64 编译期 + arm64 容器 + xtensa 编译期）"
+      tx1="实跑 5/5 路全对拍（宿主 dump + aarch64 编译期 + riscv64 编译期 + arm64 容器 + xtensa 编译期）"
     else
       st1=skip
       reason1="$(grep '^SKIP' "$scratch/c1.out" | sed 's/^SKIP  //; s/——.*//; s/（.*//' | tr '\n' '；' | sed 's/；$//')"
-      tx1="实跑 ${p1:-0}/4 路，SKIP ${s1:-0} 路（${reason1}）——--strict 口径计未跑（§12.6：不许写\"① 已过\"）"
+      tx1="实跑 ${p1:-0}/5 路，SKIP ${s1:-0} 路（${reason1}）——--strict 口径计未跑（§12.6：不许写\"① 已过\"）"
     fi
   else
     st1=fail

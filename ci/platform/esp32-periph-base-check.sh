@@ -91,7 +91,13 @@ if [ -z "$tree_out" ]; then
 elif printf '%s\n' "$tree_out" | grep -q "rr-dialog-runner"; then
   echo "FAIL  classic 依赖图含 rr-dialog-runner（classic safe 必须裁剪运行器）" >&2
   fail=1
-elif [ -f "$elf" ] && nm "$elf" 2>/dev/null | grep -q "rr_dialog_runner"; then
+elif [ ! -f "$elf" ]; then
+  echo "FAIL  classic 裁剪门符号面无法核：ELF 不在树 $elf" >&2
+  fail=1
+elif ! command -v nm >/dev/null 2>&1; then
+  echo "FAIL  classic 裁剪门符号面无法核：缺 nm（binutils 未安装）" >&2
+  fail=1
+elif nm "$elf" 2>/dev/null | grep -q "rr_dialog_runner"; then
   echo "FAIL  classic ELF 含 rr_dialog_runner 符号（裁剪门未生效）" >&2
   fail=1
 else

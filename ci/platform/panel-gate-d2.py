@@ -4,7 +4,7 @@
 后端路由、前端渲染（去注释后调用点字面量键查找，非子串）、自动化测试证据（测试函数
 含断言且命中路径字面量或其引用表）、写/动作确认与回读/审计声明、危险级约束
 （danger=high ↔ confirmWrite/askConfirm 弹窗联动）；未渲染/无测试条目须有带 reason
-与 until 的在册豁免，过期或已恢复覆盖即红。自带正例 + 15 负例自检。
+与 until 的在册豁免，过期或已恢复覆盖即红。自带正例 + 17 负例自检。
 用法：`python3 ci/platform/panel-gate-d2.py [--self-test]`；退出码 0=全过，1=失败。
 """
 
@@ -369,7 +369,7 @@ def self_test():
         die("自检负例未拒绝: 豁免条目不在 catalog")
     if not nav_errs({"entries": [{"carrier": "host", "page": "ghost", "id": "x"}]}, '<button data-tab="overview">'):
         raise SystemExit("::error title=panel-gate-d2::自检负例未拒绝: 导航缺页")
-    print("PASS  panel-gate-d2 自检（正例 + 16 负例）")
+    print("PASS  panel-gate-d2 自检（正例 + 17 负例）")
 
 def main():
     ap = argparse.ArgumentParser(description="门 d v3 面板覆盖 3.0")
