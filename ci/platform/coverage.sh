@@ -20,6 +20,11 @@ command -v cargo-llvm-cov >/dev/null 2>&1 || {
 out="${TMPDIR:-/tmp}/rr3-coverage.json"
 rm -f "$out"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/rr3-build}"
+# rrd 守护由 supervisor 以白名单环境拉起，会丢失 LLVM_PROFILE_FILE 并在其工作目录
+# 留下 default_*.profraw；跑前跑后各清一次，保证源码区零构建产物。
+clean_prof() { find rock3-base rock3-tools rock3-modules \( -name 'default_*.profraw' -o -name '*.profdata' \) -delete 2>/dev/null || true; }
+trap clean_prof EXIT
+clean_prof
 
 cargo llvm-cov \
   --manifest-path rock3-base/runtime/Cargo.toml \
