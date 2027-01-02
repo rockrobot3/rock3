@@ -3,9 +3,9 @@
   "tool": "cargo-llvm-cov 0.9.4",
   "scope": "rock3-base/runtime workspace (cargo-llvm-cov 行覆盖)",
   "total": {
-    "lines": 34929,
-    "covered": 30736,
-    "pct": 88.0
+    "lines": 34836,
+    "covered": 30645,
+    "pct": 87.97
   },
   "crates": {
     "rock3-base/runtime/kernel/rr-bus": {
@@ -54,14 +54,14 @@
       "pct": 99.69
     },
     "rock3-base/runtime/platform/rr-hal": {
-      "lines": 5376,
-      "covered": 4274,
-      "pct": 79.5
+      "lines": 5283,
+      "covered": 4181,
+      "pct": 79.14
     },
     "rock3-base/runtime/protocols/rr-bus-api": {
       "lines": 583,
-      "covered": 511,
-      "pct": 87.65
+      "covered": 513,
+      "pct": 87.99
     },
     "rock3-base/runtime/protocols/rr-gateway-proto": {
       "lines": 411,

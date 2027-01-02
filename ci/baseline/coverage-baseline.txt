@@ -28,6 +28,7 @@
 # 棘轮上调至 87.79。
 # 2027-01-03 rr-hal 覆盖第七批：后端构造 seam（link/wifi/power/servo/gpio/esp32 桥）
 # 与桥面 env 纯裁决 helper 全分支单测，ap_cred 并发撞车回读/缺失回错用例；
-# rr-hal 77.46%→79.50%（4274/5376），workspace TOTAL 88.00%（30736/34929），
-# 棘轮上调至 88.00。
-line_pct = 88.00
+# 测试按行数门拆出 ap_cred/tests.rs 与 backend/tests/seams.rs 后实测
+# rr-hal 77.46%→79.14%（4181/5283），workspace TOTAL 87.97%（30645/34836），
+# 棘轮上调至 87.97。
+line_pct = 87.97
