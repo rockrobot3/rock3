@@ -73,15 +73,8 @@ hyg_repo_scan() { # 代码面扫描相位（批1032 拆相位）：git grep + rc
 }
 
 hyg_paths() {
-  local self hy_path hy_doc hy_doc_rc
-  # 步骤体自身与检测器必须排除（它们持有模式串本身）。BASH_SOURCE 在 zsh
-  # source 时为空——曾因此把排除面变成"排除全部"而本地恒绿（2026-11-25 实证），
-  # 故空值回落到固定路径，宁可点名也不静默放行。
-  # ci/leaves/ 与 ci/lib/leaf_common.sh 同属"叶门禁骨架"：路径判据本体住在那两处
-  # （批851 把十一份骨架收进 leaf_common.sh，排除面随判据走）。
-  self="${BASH_SOURCE[0]:-ci/steps/13.sh}"
-  [ -n "$self" ] || self=ci/steps/13.sh
-  case "$self" in "$root"/*) self="${self#"$root"/}" ;; esac
+  local hy_path hy_doc hy_doc_rc
+  # 步骤体自身与检测器在 hyg_repo_scan 的管道级过滤里排除（规则见该函数注释）。
   hyg_repo_scan || return
   hy_doc="$(hyg_doc_scan)"
   hy_doc_rc=$?

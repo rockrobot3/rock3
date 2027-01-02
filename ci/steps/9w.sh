@@ -183,8 +183,7 @@ dep_toml_forms() {
     fi
     return
   fi
-  dep_py="${root:-}/ci/audit/cargo_deps.py"
-  [ -n "${root:-}" ] || dep_py="ci/audit/cargo_deps.py"
+  dep_py="${root:-.}/ci/audit/cargo_deps.py"
   dep_out="$(python3 "$dep_py" 2>&1)"
   dep_rc=$?
   case "$dep_rc" in

@@ -26,7 +26,7 @@
 #    --target，SKIP 纪律同上（本地 SKIP / CI 即红）。
 
 rr3_step_4() {
-  found=0
+  local found=0
   # 用 NUL 分隔 + 进程替换：for 循环的单词分割会在路径带空格时把一份工程拆成两个，
   # 而管道里的 while 在子 shell 中执行，fail 计数带不回来。
   while IFS= read -r -d '' manifest; do

@@ -3,7 +3,7 @@
 # 由 check.sh 在启动段 source；函数读写入口的全局 fail via run_tests。
 
 rr3_step_6() {
-  found_mod=0
+  local found_mod=0
   while IFS= read -r -d '' manifest; do
     found_mod=1
     run_tests sh -c "cargo test --locked -q --manifest-path '$manifest'"
