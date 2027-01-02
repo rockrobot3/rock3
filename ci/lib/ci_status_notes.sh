@@ -178,7 +178,7 @@ chip_doc_skip() {
 }
 
 chip_note() { # <merged.json>；缺腿/取不到数返回 2
-  local merged=$1 rid out st crc=0 phead caveat=""
+  local merged=$1 rid out st crc=0 phead caveat="" slow
   rid=$(python3 "$verdict_py" --latest-id platforms "$merged" 2>/dev/null)
   st=$(python3 "$verdict_py" --latest-status platforms "$merged" 2>/dev/null)
   if [ -z "$rid" ]; then

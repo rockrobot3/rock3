@@ -191,7 +191,7 @@ rr3_mirror_pins() { # <伞仓根> <branch>
   # rock3-modules 下的七件嵌套叶（rr3-act/brain/connect/interact/power/sdk/sense）
   # 保持仅 atomgit 主仓（CI 检出走 atomgit 匿名 HTTPS 已验证；镜像面最小化），
   # 嵌套 .gitmodules 有意不入本核对。
-  local root=$1 branch=$2 name path sub aurl gorg ha hg
+  local root=$1 branch=$2 name path sub aurl gorg ha hg lbr
   local total=0 okc=0 stale="" unk=""
   local mods="$root/.gitmodules"
   [ -f "$mods" ] || {

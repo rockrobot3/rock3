@@ -26,7 +26,7 @@ rr3_cargo_artifact() {
 # 旧绿表冒充，也不惩罚缓存复用。无 CSV 入参时回退旧 marker 语义。
 # 用法：rr3_partition_has <target-triple> <label> <marker-file> [repo-csv]
 rr3_partition_has() {
-  local td f out_csv out_dir table
+  local td f out_csv out_dir table cfg
   td="$(cargo metadata --format-version 1 --no-deps 2>/dev/null \
         | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
   [ -n "$td" ] || return 1
@@ -76,7 +76,8 @@ rr3_partition_has() {
 # 返回 0 = 判据可信；非 0 = 判据自己坏了（调用方按 FAIL 计，不当作测试失败）。
 # 名字守 ⑫ 的 20 字节上限；机制住本册，芯片腿只给 triple/marker/csv 三样策略参数。
 rr3_part_selftest() { # <target-triple> <marker-file> <repo-csv>
-  local rc=0 fake=/tmp/rr3-part-selftest.$$.csv
+  local rc=0 fake
+  fake="$(mktemp "${TMPDIR:-/tmp}/rr3-part-selftest.XXXXXX.csv")" || return 1
   if rr3_partition_has "$1" rr3_no_such_label "$2" "$3" 2>/dev/null; then
     echo "FAIL  分区门自检：不存在的 label 被判命中（判据匹配恒真）" >&2
     rc=1

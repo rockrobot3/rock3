@@ -31,8 +31,8 @@ for i in 1 2 3; do
   if cargo "${args[@]}"; then
     exit 0
   fi
-  echo "cargo fetch 失败（第 ${i}/3 次，5s 后重试）" >&2
   if [ "${i}" -lt 3 ]; then
+    echo "cargo fetch 失败（第 ${i}/3 次，5s 后重试）" >&2
     sleep 5
   fi
 done

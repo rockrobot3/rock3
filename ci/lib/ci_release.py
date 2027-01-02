@@ -20,9 +20,8 @@ import sys
 from datetime import datetime, timezone
 
 from case_ring import run_raise_cases
-
-# 与 ci_verdict.RED / ci_sched.RED 同口径。
-RED = {"failure", "timed_out", "action_required", "stale"}
+from ci_jobs import RED
+from ci_runs import run_order
 
 
 def parse_iso(text):
@@ -42,10 +41,10 @@ def load_runs(path):
 
 
 def latest(runs):
-    """最近一条 run（按 created_at；无 run 返回 None）。"""
+    """最近一条 run（created_at 优先，同秒按 run id 决胜；无 run 返回 None）。"""
     if not runs:
         return None
-    return max(runs, key=lambda r: r.get("created_at") or "")
+    return max(runs, key=run_order)
 
 
 def target(run):
@@ -128,6 +127,9 @@ def self_test():
         ("未收口按未定",
          {"workflow_runs": [run(conclusion=None, status="in_progress")]}, 2),
         ("无 run 按未定", {"workflow_runs": []}, 2),
+        ("同秒并列按 id 取新判红",
+         {"workflow_runs": [run(id=10, conclusion="success"),
+                            run(id=11, conclusion="failure")]}, 3),
         ("缺 workflow_runs 即拒", {"message": "API rate limit exceeded"}, "raise"),
     ]
     now = parse_iso("2026-12-02T00:00:00Z")

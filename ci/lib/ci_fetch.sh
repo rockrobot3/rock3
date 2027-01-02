@@ -137,31 +137,30 @@ build_sched_fetch() { # 缓存取数相位（批1032 拆相位）：<name> <本�
   local name=$1 f=$2 cf=$3 age ttl
   age=-1
   ttl=$SCHED_TTL
-    ttl=$SCHED_TTL
-    if [ -f "$cf" ]; then
-      age=$(python3 -c 'import os,sys,time
+  if [ -f "$cf" ]; then
+    age=$(python3 -c 'import os,sys,time
 print(int(time.time()-os.path.getmtime(sys.argv[1])))' "$cf")
-      # 负缓存短 TTL（批758）：缓存里最新 run 不是 success 时只信 SCHED_NEG_TTL
-      # 秒——周程恢复绿后不必再等满 30 分钟；绿结果仍按 SCHED_TTL 省匿名配额。
-      if [ "$age" -lt "$SCHED_TTL" ] && ! rr3_runs_ok_now "$cf"; then
-        ttl=$SCHED_NEG_TTL
-      fi
+    # 负缓存短 TTL（批758）：缓存里最新 run 不是 success 时只信 SCHED_NEG_TTL
+    # 秒——周程恢复绿后不必再等满 30 分钟；绿结果仍按 SCHED_TTL 省匿名配额。
+    if [ "$age" -lt "$SCHED_TTL" ] && ! rr3_runs_ok_now "$cf"; then
+      ttl=$SCHED_NEG_TTL
     fi
-    if [ -f "$cf" ] && [ "$age" -ge 0 ] && [ "$age" -lt "$ttl" ] && rr3_runs_ok "$cf"; then
-      cp "$cf" "$f"
+  fi
+  if [ -f "$cf" ] && [ "$age" -ge 0 ] && [ "$age" -lt "$ttl" ] && rr3_runs_ok "$cf"; then
+    cp "$cf" "$f"
+  else
+    fetch_json \
+      "https://api.github.com/repos/${repo}/actions/workflows/${name}.yml/runs?per_page=1" \
+      "$f" "${name}周程"
+    # 缓存落盘靠 rename 原子替换（批425）：直接 cp 到目标时，写入中断会留下
+    # 半截 JSON，下一拍读缓存即"响应不可解析"——缓存设施不该制造新的未定。
+    # 写前先验形（批552）：错误体不进缓存，坏缓存同时清掉。
+    if rr3_runs_ok "$f" && cp "$f" "$cf.tmp" 2>/dev/null; then
+      mv "$cf.tmp" "$cf" 2>/dev/null || true
     else
-      fetch_json \
-        "https://api.github.com/repos/${repo}/actions/workflows/${name}.yml/runs?per_page=1" \
-        "$f" "${name}周程"
-      # 缓存落盘靠 rename 原子替换（批425）：直接 cp 到目标时，写入中断会留下
-      # 半截 JSON，下一拍读缓存即"响应不可解析"——缓存设施不该制造新的未定。
-      # 写前先验形（批552）：错误体不进缓存，坏缓存同时清掉。
-      if rr3_runs_ok "$f" && cp "$f" "$cf.tmp" 2>/dev/null; then
-        mv "$cf.tmp" "$cf" 2>/dev/null || true
-      else
-        rm -f "$cf"
-      fi
+      rm -f "$cf"
     fi
+  fi
 }
 
 build_sched_spec() { # <out>

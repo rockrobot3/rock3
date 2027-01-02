@@ -259,7 +259,7 @@ done
 [ -n "$title" ] || die "必须传 --title"
 [ -n "$log" ] || die "必须传 --log"
 printf '%s' "$tail_n" | grep -Eq '^[0-9]+$' || die "--tail 只认非负整数"
-printf '%s' "$max" | grep -Eq '^[0-9]+$' || die "--max 只认正整数"
+printf '%s' "$max" | grep -Eq '^[1-9][0-9]*$' || die "--max 只认正整数"
 printf '%s' "$ctx" | grep -Eq '^[0-9]+$' || die "--ctx 只认非负整数"
 
 digest
