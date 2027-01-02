@@ -86,8 +86,6 @@ runs:
           # 空真因也要显形：git 静默失败（无 stderr）时若打印空括号，读注解的人会以为
           # 注解坏了，反而更难定位。
           [ -n "$why" ] || why='git 无 stderr 输出（真因在步日志）'
-          printf '::warning title=submodules::第 %s/3 次子模块检出失败（%s），%ss 后重试\n' \
-            "$i" "${why:0:700}" "${delays[$((i - 1))]}"
           # 一次失败即判定"镜像这条路不通"（批1145）：镜像只是更快，不是覆盖成立的前件。
           # 缺 pin（漏推）/ 私有不可读时下一次立刻退 atomgit 直连，不让兜底等满三次。
           if [ "$i" -eq 1 ]; then
@@ -96,7 +94,14 @@ runs:
             done
             printf '::notice title=submodules-fallback::第 2 次尝试改回 atomgit 直连（镜像缺 pin 或不可读时的兜底）\n'
           fi
-          sleep "${delays[$((i - 1))]}"
+          # 末次失败不再退避空等（没有下一次尝试）；文案随之区分，避免"120s 后重试"误导排障。
+          if [ "$i" -lt 3 ]; then
+            printf '::warning title=submodules::第 %s/3 次子模块检出失败（%s），%ss 后重试\n' \
+              "$i" "${why:0:700}" "${delays[$((i - 1))]}"
+            sleep "${delays[$((i - 1))]}"
+          else
+            printf '::warning title=submodules::第 3/3 次子模块检出失败（%s），不再重试\n' "${why:0:700}"
+          fi
         done
         printf '::error title=submodules::子模块检出连续 3 次失败——真因见本步日志与上方三条警告（atomgit 可达性/凭据），不要把覆盖缺读成产品红\n'
         exit 1
