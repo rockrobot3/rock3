@@ -19,4 +19,7 @@
 # 2027-01-02 rr-hal 覆盖再提：补 ap_cred 文件形制/权限/坏内容用例与 descriptor 板侧键/
 # 校准键/坏 TOML 用例，rr-hal 73.84%→75.00%（3940/5253），workspace TOTAL 87.33%
 # （29881/34218），棘轮上调至 87.33。
-line_pct = 87.33
+# 2027-01-03 C2-3 config 判据收口 rr3mod：rr3mod 增 config 段/整数字段公共判据与
+# 正反例单测，rr3mod 93.31%→93.51%，workspace TOTAL 87.35%（29910/34241），
+# 棘轮上调至 87.35。
+line_pct = 87.35
