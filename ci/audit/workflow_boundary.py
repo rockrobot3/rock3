@@ -355,7 +355,7 @@ def checkout_cred_bads(text, rel):
         for i, line in enumerate(block):
             if not re.match(r"^\s*(?:-\s+)?uses:\s*actions/checkout@", line):
                 continue
-            sb = step_block(block, i)
+            sb = _uses_step(block, i)
             if not has_key(sb, "persist-credentials", "false"):
                 bad.append(
                     f"{rel} job {job} checkout 未设 persist-credentials: false"

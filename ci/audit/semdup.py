@@ -54,32 +54,14 @@ def _pairs(items):
             h = hashlib.md5(w.encode()).hexdigest()
             occ.setdefault(h, []).append((rel, i))
 
-    def comps(o):
-        by = {}
-        for rel, i in o:
-            by.setdefault(rel, []).append(i)
-        groups = []
-        for rel, ids in by.items():
-            ids.sort()
-            cur = [ids[0], ids[0]]
-            for x in ids[1:]:
-                if x - cur[1] < W:
-                    cur[1] = x
-                else:
-                    groups.append(rel)
-                    cur = [x, x]
-            groups.append(rel)
-        return groups
-
     out = {}
     for o in occ.values():
-        if len(o) < 2:
-            continue
-        files = comps(o)
-        if len(set(files)) < 2:
-            continue
-        pair = (files[0], files[1]) if files[0] <= files[1] else (files[1], files[0])
-        out[pair] = out.get(pair, 0) + 1
+        # 同文件相邻滑窗是连续区（表行/长表达式），只有跨文件的窗口才算克隆；
+        # 按去重文件集枚举两两文件对——每个窗口对每对文件只计一次。
+        files = sorted({rel for rel, _ in o})
+        for i, a in enumerate(files):
+            for b in files[i + 1 :]:
+                out[(a, b)] = out.get((a, b), 0) + 1
     return out
 
 
@@ -163,6 +145,20 @@ def _fixture(d, n=5):
     (d / "rock3-tools/b.rs").write_text(f"fn g() {{\n{body}\n}}\n", encoding="utf-8")
 
 
+def _twin_case(d):
+    """同文件两段相离 + 另一文件一处：跨文件对必须记成 (a.rs, b.rs) 而不是自对。"""
+    body = "\n".join(f"let x{i} = work_{i}(a, b);" for i in range(5))
+    (d / "rock3-base/twin.rs").write_text(
+        f"fn f() {{\n{body}\n}}\nfn g() {{\n{body}\n}}\n", encoding="utf-8"
+    )
+    got = _scan(d, ["rock3-base/a.rs", "rock3-base/twin.rs", "rock3-tools/b.rs"])
+    if not got.get(("rock3-base/a.rs", "rock3-tools/b.rs"), 0):
+        return f"同文件两段 + 跨文件一处被误记成自对 {got}"
+    if any(a == b for a, b in got):
+        return f"出现自对 (A, A) {got}"
+    return ""
+
+
 def _self_test():
     import tempfile
 
@@ -186,6 +182,10 @@ def _self_test():
             return 1
         if not any("陈旧" in m for m in _cmp({}, got)):
             print("FAIL  self-test 陈旧未拦住")
+            return 1
+        why = _twin_case(d)
+        if why:
+            print("FAIL  self-test " + why)
             return 1
     print("PASS  self-test 跨件克隆识别 + 新克隆/漂移/陈旧必红 + 好例零误报")
     return 0
