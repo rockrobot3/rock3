@@ -24,4 +24,13 @@ rr3_step_9d() {
     printf 'FAIL  ⑨-d ESP 共享核契约形制回退（见上点名；查 rock3-tools/firmware/esp32-periph-base 共享核接线与契约常量单源）\n'
     fail=1
   fi
+  # ESP 统一日志门（U25/T1-3）：facade 契约 + 裸打印白名单（仅启动兜底/观测行）。
+  if ! python3 ci/audit/esp_log_gate.py --self-test; then
+    printf 'FAIL  ⑨-d ESP 日志门自检失败（判据反证链断裂）\n'
+    fail=1
+  fi
+  if ! python3 ci/audit/esp_log_gate.py --root .; then
+    printf 'FAIL  ⑨-d ESP 日志门未过（见上点名；裸打印改走 facade 或登记白名单）\n'
+    fail=1
+  fi
 }
