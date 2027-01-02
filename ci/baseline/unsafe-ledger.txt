@@ -4,7 +4,7 @@
 # 行形：<面> <次数> | <归属说明>
 
 rock3-base/runtime/platform 29 | 平台 HAL/FFI 适配层（Linux syscall 安全包装单点 linux_sys.rs + macOS AudioQueue 边界）
-rock3-base/runtime/protocols 23 | 协议侧 sys/FFI（uds/uart/持久化边界）
+rock3-base/runtime/protocols 22 | 协议侧 sys/FFI（uds/uart/持久化边界）
 rock3-base/runtime/services 29 | 服务侧 sys/FFI（rrd/看门狗/信号边界）
 rock3-modules/rr3-interact 4 | 面板适配层 fd syscall 收口于 exec/fs_safe.rs（openat/unlinkat/renameat 安全封装）
 rock3-tools/cli/rr3-flash 3 | 烧录工具平台调用（块设备/分区 ioctl）

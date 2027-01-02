@@ -9,7 +9,7 @@ rock3-base/runtime/platform/rr-hal/src/macaudio/ffi.rs | 平台 HAL FFI 适配�
 rock3-base/runtime/platform/rr-hal/src/macaudio/sink.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 9 处）
 rock3-base/runtime/platform/rr-hal/src/macaudio/source.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 11 处）
 rock3-base/runtime/protocols/rr-ipc/src/audit.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 1 处）
-rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 4 处）
+rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 3 处）
 rock3-base/runtime/protocols/rr-ipc/src/transport/uart/excl.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 4 处）
 rock3-base/runtime/protocols/rr-ipc/src/transport/uart/io.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 4 处）
 rock3-base/runtime/protocols/rr-ipc/src/transport/uart/term.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 8 处）
