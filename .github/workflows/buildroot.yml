@@ -293,14 +293,14 @@ jobs:
         run: |
           set -o pipefail
           ok=0
-          for _ in 1 2 3; do
+          for i in 1 2 3; do
             rm -rf /tmp/buildroot
             if git clone --depth 1 --branch 2024.02.11 \
                 https://github.com/buildroot/buildroot.git /tmp/buildroot; then
               ok=1
               break
             fi
-            sleep 3
+            if [ "$i" -lt 3 ]; then sleep 3; fi
           done
           if [ "$ok" != 1 ]; then
             echo "::error title=br-clone::Buildroot 2024.02.11 clone 失败"

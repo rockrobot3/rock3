@@ -64,8 +64,10 @@ jobs:
             if rustup target add x86_64-pc-windows-msvc; then
               exit 0
             fi
-            echo "::warning title=rustup target::第 ${i} 次安装失败，5s 后重试"
-            sleep 5
+            if [ "$i" -lt 3 ]; then
+              echo "::warning title=rustup target::第 ${i} 次安装失败，5s 后重试"
+              sleep 5
+            fi
           done
           echo "::error title=rustup target::x86_64-pc-windows-msvc 连续 3 次安装失败（网络/镜像）"
           exit 1
