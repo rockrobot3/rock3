@@ -5,4 +5,6 @@
 # 调整纪律：上调须同批给出实测回执（coverage 工作流 notice 行）；下调须评审并写明理由。
 # 2026-12-10 起步实测：run 48400071722 的 workspace 腿行覆盖率 84.55%
 # （notice `coverage-line`），按"现状−1pp"钉 83.55；下次收紧以新实测为准。
-line_pct = 83.55
+# 2027-01-02 实测收紧：本地 cargo-llvm-cov 复跑 83.70%（28415/33948，
+# 与 ci/baseline/coverage-by-crate.json 同源），棘轮上调至 83.70。
+line_pct = 83.70

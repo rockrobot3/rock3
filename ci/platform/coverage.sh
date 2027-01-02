@@ -35,5 +35,7 @@ cargo llvm-cov \
 args=(--json "$out" --root "$root" --scope "rock3-base/runtime workspace (cargo-llvm-cov 行覆盖)")
 if [ "${1:-}" = "--write-baseline" ]; then
   args+=(--write-baseline "ci/baseline/coverage-by-crate.json")
+elif [ "${1:-}" = "--check-baseline" ]; then
+  args+=(--check "ci/baseline/coverage-by-crate.json")
 fi
 python3 ci/audit/coverage_sum.py "${args[@]}"
