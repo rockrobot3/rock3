@@ -4,8 +4,8 @@
   "scope": "rock3-base/runtime workspace (cargo-llvm-cov 行覆盖)",
   "total": {
     "lines": 33948,
-    "covered": 28415,
-    "pct": 83.7
+    "covered": 28707,
+    "pct": 84.56
   },
   "crates": {
     "rock3-base/runtime/kernel/rr-bus": {
@@ -55,8 +55,8 @@
     },
     "rock3-base/runtime/platform/rr-hal": {
       "lines": 5214,
-      "covered": 3106,
-      "pct": 59.57
+      "covered": 3396,
+      "pct": 65.13
     },
     "rock3-base/runtime/protocols/rr-bus-api": {
       "lines": 587,
@@ -70,8 +70,8 @@
     },
     "rock3-base/runtime/protocols/rr-ipc": {
       "lines": 3021,
-      "covered": 2745,
-      "pct": 90.86
+      "covered": 2746,
+      "pct": 90.9
     },
     "rock3-base/runtime/protocols/rr-ota": {
       "lines": 1662,
@@ -80,8 +80,8 @@
     },
     "rock3-base/runtime/protocols/rr-periph-proto": {
       "lines": 868,
-      "covered": 837,
-      "pct": 96.43
+      "covered": 838,
+      "pct": 96.54
     },
     "rock3-base/runtime/sdk/rr-hal-api": {
       "lines": 553,

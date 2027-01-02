@@ -7,4 +7,7 @@
 # （notice `coverage-line`），按"现状−1pp"钉 83.55；下次收紧以新实测为准。
 # 2027-01-02 实测收紧：本地 cargo-llvm-cov 复跑 83.70%（28415/33948，
 # 与 ci/baseline/coverage-by-crate.json 同源），棘轮上调至 83.70。
-line_pct = 83.70
+# 2027-01-02 rr-hal 覆盖率提升：补 BLE GATT 对象面/esp32audio 帧落账/显示与桥面
+# 纯逻辑单测，rr-hal 59.57%→65.13%，workspace TOTAL 84.56%（28707/33948），
+# 棘轮同步上调至 84.56。
+line_pct = 84.56
