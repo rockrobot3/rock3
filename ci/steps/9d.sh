@@ -33,4 +33,13 @@ rr3_step_9d() {
     printf 'FAIL  ⑨-d ESP 日志门未过（见上点名；裸打印改走 facade 或登记白名单）\n'
     fail=1
   fi
+  # ESP 测试面登记门（质量基线项 1）：#[test] 要么宿主实跑，要么 xtensa-only 入账。
+  if ! python3 ci/audit/xtensa_tests.py --self-test; then
+    printf 'FAIL  ⑨-d ESP 测试面登记门自检失败（判据反证链断裂）\n'
+    fail=1
+  fi
+  if ! python3 ci/audit/xtensa_tests.py --root .; then
+    printf 'FAIL  ⑨-d ESP 测试面登记未过（见上点名；宿主编入或同批改 ci/baseline/xtensa-tests.txt）\n'
+    fail=1
+  fi
 }
