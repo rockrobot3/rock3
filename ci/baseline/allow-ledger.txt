@@ -9,7 +9,6 @@
 # todo 类按独立词匹配，占位符（mktemp 模板、@XXX_SIZE@、设备名示例）与文档面都不算；
 # 现为零行——新增待办标记必须同批入账或删掉，不许只留在源码里。
 #
-rock3-tools/firmware/pi-periph-base/src/main.rs dead_code 1 | 共享原子件 `#[path]` 引入：仅剩 `servo` 一件 pi 只消费子集（face 已全量消费、rail_cal 的 espidf 编译期装载函数已移至 esp32 专属 `rail_cal_boot`、topics_gen 的 audio topic 已拆至 esp32 专属 `audio_gen`，三件不再需豁免），未消费项由 esp32 侧消费，不是死码；条件化 allow（cfg_attr 目标三元组）裁定不可行——dead_code 是 per-crate 分析，同一文件被两 crate 各自引入，消费差异与目标无关，④b host clippy 当拍实证 | 原子件按消费面拆分后逐项收窄（servo 的 UI/WANDER/SCAN 与 axis UI 生成表按消费面拆出，拆分须保两板共享真值语义，评审级）
 rock3-tools/firmware/esp32-periph-base/src/spool.rs clippy 2 | 大枚举变体为定长事务/状态机契约形状（避免堆分配） | 改索引表并评估板侧堆后移除
 rock3-modules/rr3-interact/src/app/playback/run.rs clippy 1 | 零堆错误枚举（机制面定长契约） | 终态契约豁免（ADR 裁定：no_std 定长 128B 错误文案不缩容/不 Box，不再逐版评估）
 rock3-base/runtime/platform/rr-hal/src/lib.rs clippy 1 | result_large_err：Rr3ErrText 定长 128B 契约（no_std 面，改 Box 破坏契约形状） | 终态契约豁免（ADR 裁定：不缩容/不 Box，不再逐版评估）
