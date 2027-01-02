@@ -7,6 +7,7 @@ hits 逐条点名与 PASS 行是**机制**（本件单点）；门号、判据�
 GATE_STEPS 锚定不受影响。
 """
 
+import pathlib
 import subprocess
 import sys
 
@@ -70,3 +71,39 @@ def audit_entry(scan_root_fn, self_test_fn, gate, subject, fix_hint, detail):
         return 1
     print(f"PASS  {gate} {subject} 0（{total} 份生产源，{detail}）")
     return 0
+
+
+def plain_cli(check_root_fn, self_test_fn, ok_msg):
+    """`check_root_fn(root) -> list[错误文案]` 形状判据件的统一入口（C3/D3 等）。"""
+    if "--self-test" in sys.argv[1:]:
+        return self_test_fn()
+    errs = check_root_fn(pathlib.Path(repo_root()))
+    if errs:
+        for msg in errs:
+            print("FAIL  " + msg)
+        return 1
+    print(ok_msg)
+    return 0
+
+
+def pipe_rows(root, ledger):
+    """读 `<头> | <说明>` 台账（空行/注释跳过）→ (行清单, 错误列表)。"""
+    p = root / ledger
+    if not p.is_file():
+        return [], [f"缺台账 {ledger}"]
+    rows = []
+    for i, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        head, sep, why = line.partition("|")
+        rows.append((i, head.strip(), why.strip(), sep))
+    return rows, []
+
+
+def expect_err(d, check_fn, needle, label):
+    """自检反证：check_fn(d) 必须含 needle，否则打印失败并回 False。"""
+    if any(needle in m for m in check_fn(d)):
+        return True
+    print(f"FAIL  self-test {label} 未拦住")
+    return False

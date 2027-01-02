@@ -1,0 +1,77 @@
+# FFI/unsafe 允许面白名单台账（D3；门 ⑪ 执法）
+# 口径：生产面含 unsafe 的每个文件必须逐件登记归属（与 unsafe-ledger.txt 面级计数互补）；
+#       机制核（mechanisms/kernel/atoms）恒 0，出现即红；新文件/陈旧账同批改账。
+# 行形：<文件> | <归属说明>
+
+rock3-base/runtime/platform/rr-hal/src/linux_display.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 1 处）
+rock3-base/runtime/platform/rr-hal/src/linux_gpio.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 3 处）
+rock3-base/runtime/platform/rr-hal/src/linux_oled.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 2 处）
+rock3-base/runtime/platform/rr-hal/src/linux_power.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 1 处）
+rock3-base/runtime/platform/rr-hal/src/linux_power/i2c.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 3 处）
+rock3-base/runtime/platform/rr-hal/src/macaudio.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 1 处）
+rock3-base/runtime/platform/rr-hal/src/macaudio/ffi.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 3 处）
+rock3-base/runtime/platform/rr-hal/src/macaudio/sink.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 9 处）
+rock3-base/runtime/platform/rr-hal/src/macaudio/source.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 11 处）
+rock3-base/runtime/platform/rr-hal/src/nmcli_support.rs | 平台 HAL FFI 适配边界（设备/系统调用，调用点带 SAFETY）（当前 1 处）
+rock3-base/runtime/protocols/rr-ipc/src/audit.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 1 处）
+rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 4 处）
+rock3-base/runtime/protocols/rr-ipc/src/transport/uart/excl.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 4 处）
+rock3-base/runtime/protocols/rr-ipc/src/transport/uart/io.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 4 处）
+rock3-base/runtime/protocols/rr-ipc/src/transport/uart/term.rs | 协议侧 sys/FFI 边界（UDS/UART/审计）（当前 8 处）
+rock3-base/runtime/protocols/rr-ota/src/bootenv/lock.rs | OTA bootenv 锁 sys/FFI 边界（当前 2 处）
+rock3-base/runtime/services/rrd/src/cli.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 1 处）
+rock3-base/runtime/services/rrd/src/conn/arm.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 1 处）
+rock3-base/runtime/services/rrd/src/daemon/ctl.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 8 处）
+rock3-base/runtime/services/rrd/src/daemon/notify.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 4 处）
+rock3-base/runtime/services/rrd/src/log/sink/perm.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 10 处）
+rock3-base/runtime/services/rrd/src/supervisor/peer_auth.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 3 处）
+rock3-base/runtime/services/rrd/src/supervisor/spawn.rs | rrd 服务侧 sys/FFI 边界（信号/落盘/监督/peer）（当前 2 处）
+rock3-modules/rr3-interact/src/adapters/panel/exec/fs_safe.rs | 面板 fs_safe FD syscall 安全封装（openat/unlinkat/renameat）（当前 4 处）
+rock3-tools/cli/rr3-flash/src/boot/port.rs | 烧录工具平台端口调用（当前 1 处）
+rock3-tools/cli/rr3-flash/src/hold.rs | 烧录工具平台端口调用（当前 1 处）
+rock3-tools/cli/rr3-flash/src/ota/port.rs | 烧录工具平台端口调用（当前 1 处）
+rock3-tools/cli/rr3-prod/src/fleet.rs | 产线工具平台调用（当前 2 处）
+rock3-tools/firmware/esp32-periph-base/src/autonomy.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/boot.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/boot/caps.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/boot/diag.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/boot/hw.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/boot/oled.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/boot/report.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 6 处）
+rock3-tools/firmware/esp32-periph-base/src/cloud/cfg/store.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 3 处）
+rock3-tools/firmware/esp32-periph-base/src/cloud/http.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 10 处）
+rock3-tools/firmware/esp32-periph-base/src/cloud/http/asr.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/cloud/http/stream.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 2 处）
+rock3-tools/firmware/esp32-periph-base/src/commands/info.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/cred.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 9 处）
+rock3-tools/firmware/esp32-periph-base/src/cred/nvs.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 5 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 2 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 14 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/control.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 4 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/gate.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 7 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/gw.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 2 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/req.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 10 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/session_http.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 6 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/start.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 9 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/wifi.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 12 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/wifi/config.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 2 处）
+rock3-tools/firmware/esp32-periph-base/src/httpd/serve/wifi/netif.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 3 处）
+rock3-tools/firmware/esp32-periph-base/src/link.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/log.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/log_ring.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 3 处）
+rock3-tools/firmware/esp32-periph-base/src/mem.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 3 处）
+rock3-tools/firmware/esp32-periph-base/src/mic.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/oled.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 3 处）
+rock3-tools/firmware/esp32-periph-base/src/ota.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 10 处）
+rock3-tools/firmware/esp32-periph-base/src/ota_gate.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 4 处）
+rock3-tools/firmware/esp32-periph-base/src/periph.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 1 处）
+rock3-tools/firmware/esp32-periph-base/src/psram.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 3 处）
+rock3-tools/firmware/esp32-periph-base/src/sntp.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 2 处）
+rock3-tools/firmware/esp32-periph-base/src/spool.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 7 处）
+rock3-tools/firmware/esp32-periph-base/src/state.rs | ESP-IDF FFI 适配层（NVS/httpd/OTA/堆/外设）（当前 2 处）
+rock3-tools/firmware/espidf-sentinel/src/main.rs | 哨兵探针 FFI 适配（当前 5 处）
+rock3-tools/firmware/espidf-sentinel/src/uart.rs | 哨兵探针 FFI 适配（当前 4 处）
+rock3-tools/firmware/espidf-std-hello/src/main.rs | IDF std 示例 FFI（当前 2 处）
+rock3-tools/firmware/pi-periph-base/src/ports.rs | Pi 档平台适配（当前 1 处）
+rock3-tools/firmware/pi-periph-base/src/ports/linux_i2c.rs | Pi 档平台适配（当前 1 处）
+rock3-tools/services/rr3-bridge/src/link/conn.rs | 桥接平台调用（当前 1 处）

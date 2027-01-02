@@ -45,9 +45,9 @@ def _is_mech(rel):
     )
 
 
-def _scan(root):
-    """返回 ({面: 次数}, 机制核违规行列表)。"""
-    areas, mech = {}, []
+def scan_prod_files(root):
+    """生产面含 unsafe 文件 → {相对路径: 次数}（跳过测试/构建面；含机制核）。"""
+    found = {}
     for top in ("rock3-base", "rock3-tools", "rock3-modules"):
         base = root / top
         if not base.is_dir():
@@ -57,27 +57,31 @@ def _scan(root):
             if any(k in "/" + rel for k in SKIP) or p.name in SKIP_NAME:
                 continue
             n = len(KEY.findall(p.read_text(encoding="utf-8", errors="ignore")))
-            if not n:
-                continue
-            if _is_mech(rel):
-                mech.append(f"{rel}: {n} 处 unsafe（机制核必须 0）")
-            a = _area(rel)
-            areas[a] = areas.get(a, 0) + n
+            if n:
+                found[rel] = n
+    return found
+
+
+def _scan(root):
+    """返回 ({面: 次数}, 机制核违规行列表)。"""
+    areas, mech = {}, []
+    for rel, n in scan_prod_files(root).items():
+        if _is_mech(rel):
+            mech.append(f"{rel}: {n} 处 unsafe（机制核必须 0）")
+            continue
+        a = _area(rel)
+        areas[a] = areas.get(a, 0) + n
     return areas, mech
 
 
 def _ledger(root):
-    p = root / LEDGER
-    if not p.is_file():
-        return {}, [f"缺台账 {LEDGER}"]
-    out, errs = {}, []
-    for i, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        head, sep, why = line.partition("|")
+    from gate_entry import pipe_rows
+
+    rows, errs = pipe_rows(root, LEDGER)
+    out = {}
+    for i, head, why, sep in rows:
         parts = head.split()
-        if not sep or not why.strip() or len(parts) != 2 or not parts[1].isdigit():
+        if not sep or not why or len(parts) != 2 or not parts[1].isdigit():
             errs.append(f"{LEDGER}:{i}: 行形坏（需 `<面> <次数> | <说明>`）")
             continue
         out[parts[0]] = int(parts[1])

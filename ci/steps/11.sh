@@ -15,6 +15,8 @@ rr3_step_11() {
     run_audit "⑪ 豁免账" python3 ci/audit/allow_ledger.py
     run_audit "⑪ unsafe 台账自检" python3 ci/audit/unsafe_ledger.py --self-test
     run_audit "⑪ unsafe 台账" python3 ci/audit/unsafe_ledger.py
+    run_audit "⑪ unsafe 边界白名单自检" python3 ci/audit/ffi_boundary.py --self-test
+    run_audit "⑪ unsafe 边界白名单" python3 ci/audit/ffi_boundary.py
     run_audit "⑪ 性能基线门自检" python3 ci/audit/perf_baseline.py --self-test
     run_audit "⑪ 覆盖率棘轮自检" python3 ci/audit/coverage_sum.py --self-test
     run_audit "⑪ 语义重复门自检" python3 ci/audit/semdup.py --self-test

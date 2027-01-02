@@ -14,7 +14,6 @@
 """
 
 import pathlib
-import sys
 import tempfile
 
 def _tbl(raw):
@@ -110,6 +109,8 @@ def _self_test():
             if not _case(pathlib.Path(td), rel, tok, rule):
                 print(f"FAIL  self-test {label} 未拦住")
                 return 1
+    from gate_entry import expect_err
+
     with tempfile.TemporaryDirectory() as td:
         d = pathlib.Path(td)
         _fixture(d)
@@ -117,26 +118,17 @@ def _self_test():
             print(f"FAIL  self-test 好例误报: {_check(d)[:2]}")
             return 1
         (d / SHARED[0]).unlink()
-        if not any("缺" in m for m in _check(d)):
-            print("FAIL  self-test 缺文件未拦住")
+        if not expect_err(d, _check, "缺", "缺文件"):
             return 1
     print("PASS  self-test 好例零误报 + 缺字段/脱敏/负例/缺文件必红")
     return 0
 
 
-def main():
-    args = sys.argv[1:]
-    if "--self-test" in args:
-        return _self_test()
-    root = pathlib.Path(args[args.index("--root") + 1]) if "--root" in args else pathlib.Path(".")
-    errs = _check(root)
-    if errs:
-        for m in errs:
-            print("FAIL  " + m)
-        return 1
-    print("PASS  host_log_gate: 统一行契约/脱敏清洗/失败卡点字段通过")
-    return 0
+def rr3_gate_main():
+    from gate_entry import plain_cli
+
+    return plain_cli(_check, _self_test, "PASS  host_log_gate: 统一行契约/脱敏清洗/失败卡点字段通过")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(rr3_gate_main())
