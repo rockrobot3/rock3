@@ -15,7 +15,6 @@ rock3-tools/cli/rr3-prod/src/label.rs <-> rock3-tools/cli/rr3-prod/src/pack.rs 3
 rock3-base/ota/rr3-ota-ctl/src/fetch_cmd.rs <-> rock3-base/ota/rr3-ota-ctl/src/update_index_cmd.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/mechanisms/rr-dialog-runner/src/ports.rs <-> rock3-tools/firmware/esp32-periph-base/src/dialog/ports.rs 2 | 端口 trait 签名复述·复核保留（两端各自契约实现，非逻辑克隆）
 rock3-base/runtime/protocols/rr-bus-api/src/client/conn.rs <-> rock3-tools/firmware/espidf-sentinel/src/main.rs 2 | 并发 pending 表清理惯用式·复核保留（两端应答/错误类型不同，共享即造伪泛型）
-rock3-base/runtime/protocols/rr-ipc/src/transport/uart.rs <-> rock3-base/runtime/protocols/rr-ipc/src/transport/uart/excl.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/composite.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/assemble.rs <-> rock3-base/runtime/services/rr-registry/src/platform.rs 2 | 同 crate 可抽公共件
 rock3-base/runtime/services/rr-registry/src/devices.rs <-> rock3-base/runtime/services/rr-registry/src/roles.rs 2 | 同 crate 可抽公共件
