@@ -32,6 +32,7 @@ bad += rr3_required(root, (
     "deploy/image-manifest.toml",
     "deploy/legacy-flash-map.toml",
     "deploy/ota-targets.toml",
+    "deploy/sources.toml",
     "messaging/topics.toml",
     "wire/envelope.schema.json",
     "wire/dialog-turn-record.schema.json",
@@ -87,6 +88,49 @@ try:
                 bad.append(f"ota-targets.toml machine 档案缺失: {machine}")
 except Exception as exc:  # noqa: BLE001 —— 缺件/语法已在上面点名
     bad.append(f"ota-targets.toml 校验失败: {exc}")
+
+try:
+    src = tomllib.loads((root / "deploy/sources.toml").read_text(encoding="utf-8"))
+    if src.get("schema_version") != 1 or src.get("schema") != "sources":
+        bad.append("sources.toml schema_version/schema 不符")
+    kinds = src.get("kinds") or []
+    if not isinstance(kinds, list) or sorted(kinds) != ["github_pages", "release", "server"]:
+        bad.append(f"sources.toml kinds 须为封闭三值: {kinds!r}")
+    srv = src.get("server") or {}
+    if (srv.get("status") != "reserved" or srv.get("proxy_redirect") != "off"
+            or not isinstance(srv.get("domain"), str) or not srv.get("domain")
+            or not str(srv.get("base_path", "")).startswith("/")
+            or not str(srv.get("base_path", "")).endswith("/")
+            or not srv.get("tls") or not srv.get("alerts")):
+        bad.append("sources.toml [server] 预埋面不完整（domain/base_path/status=reserved/"
+                   "proxy_redirect=off/tls/alerts）")
+    rows = src.get("source") or []
+    ids, usable_kinds = set(), set()
+    for row in rows:
+        rid, kind = row.get("id"), row.get("kind")
+        host, base = row.get("host"), str(row.get("base_url", ""))
+        if not isinstance(rid, str) or not tok.fullmatch(rid) or rid in ids:
+            bad.append(f"sources.toml source id 非法或重复: {rid!r}")
+        ids.add(rid)
+        if kind not in ("github_pages", "release", "server"):
+            bad.append(f"sources.toml source {rid!r} kind 非法: {kind!r}")
+        if not isinstance(host, str) or not host or not base.startswith(f"https://{host}/"):
+            bad.append(f"sources.toml source {rid!r} host/base_url 不匹配")
+        ch = row.get("channels") or []
+        if not isinstance(ch, list) or not ch or any(c not in ("stable", "edge") for c in ch):
+            bad.append(f"sources.toml source {rid!r} channels 非法: {ch!r}")
+        if kind == "server":
+            if row.get("status") != "reserved" or host != srv.get("domain") or \
+                    not base.startswith(f"https://{srv.get('domain')}{srv.get('base_path', '')}"):
+                bad.append(f"sources.toml source {rid!r} server 须 reserved 且对齐 [server] 占位")
+        elif row.get("status") != "declared":
+            bad.append(f"sources.toml source {rid!r} status 须 declared")
+        else:
+            usable_kinds.add(kind)
+    if not {"github_pages", "release"} <= usable_kinds:
+        bad.append(f"sources.toml 可用源缺 github_pages/release 任一面: {sorted(usable_kinds)}")
+except Exception as exc:  # noqa: BLE001 —— 缺件/语法已在上面点名
+    bad.append(f"sources.toml 校验失败: {exc}")
 rr3_report(bad)
 print("PASS  rock3-contracts 仓 TOML/JSON 可解析，必需件在位")
 PY
