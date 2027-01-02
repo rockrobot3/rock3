@@ -25,13 +25,14 @@ doc_link_targets() { # <md>
   python3 "$py" --links "$1"
 }
 
-# 闭源叶缺席是环境事实（匿名检出无私有叶访问）：链接目标是 docs-closed/… 且该叶
-# 未检出时跳过这一条；叶在而链接断仍判红。与 ci/leaves 的"闭源叶缺席明示跳过"同口径。
-# 缺席判据看 README.md（叶检出必有）：git 会留下空的挂载点目录，按目录存在性判
-# 在匿名检出上恒为"在场"，豁免失效（2026-12-09 CI 实测）。
+# 外部/闭源仓库缺席是环境事实：docs-closed 为不发 GitHub 的闭源叶；web 是独立仓
+# （rock3.toml 未收录，伞仓检出默认不带它），其 README 在完整工作区才存在。链接目标
+# 落在未检出的这两处时跳过该条；仓在而链接断仍判红（缺席按 README.md 判，防空挂载点
+# 误判在场——2026-12-09 CI 实测）。
 rr3_link_closed_skip() { # <链接目标>
   case "$1" in
     *docs-closed*) [ ! -f rock3-docs/docs-closed/README.md ] ;;
+    ../web/*) [ ! -f web/README.md ] ;;
     *) return 1 ;;
   esac
 }
@@ -239,6 +240,23 @@ docs_selftest_core() {
   [ "$ok" -eq 1 ]
 }
 
+# 外部独立仓豁免两例：web 缺席时 ../web/… 链接跳过；web 在位而链接断仍红（负例钉住）。
+docs_selftest_web() {
+  local root="$1" td="$2" ok=1
+  rr3_docs_case "$td" web >/dev/null \
+    && printf '# 索引\n\n[a](sub/a.md)\n[w](../web/README.md)\n' > "$td/web/rock3-docs/README.md" \
+    && ( cd "$td/web" && git add -A ) \
+    && rr3_docs_expect "$root" "$td/web" 0 "" "独立仓 web 缺席时 doc 链接豁免" || ok=0
+  rr3_docs_case "$td" web-bad >/dev/null \
+    && mkdir -p "$td/web-bad/web" \
+    && printf '# web\n' > "$td/web-bad/web/README.md" \
+    && printf '# 索引\n\n[a](sub/a.md)\n[w](../web/README.md)\n[x](../web/missing.md)\n' \
+       > "$td/web-bad/rock3-docs/README.md" \
+    && ( cd "$td/web-bad" && git add -A ) \
+    && rr3_docs_expect "$root" "$td/web-bad" 1 "断链" "web 在位时断链仍红" || ok=0
+  [ "$ok" -eq 1 ]
+}
+
 # 豁免三例：rock3-docs/docs-closed/status.md / rock3-base/os 板卡笔记 / 仓根 README_zh.md 必须放行。
 # ⑤-s 的机读最小夹具：敞口表一行 + 视图名单。夹具必须与真文件同形——⑤-s 是
 # fail-closed 的（视图段缺即红），"随便写一行 status.md"不再能当豁免样本用。
@@ -276,13 +294,14 @@ docs_selftest_exempt() {
   [ "$ok" -eq 1 ]
 }
 
-# 自检总入口：十三例（核心九 + 豁免四：status.md 豁免 / 视图漂移负例 / base-os / README_zh），
+# 自检总入口：十五例（核心九 + 外部仓二 + 豁免四：status.md 豁免 / 视图漂移负例 / base-os / README_zh），
 # 任一红即红。调用方见 ci/platform/docs_gate_selftest.sh。
 check_docs_selftest() {
   local root td ok=1
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || return 1
   td="$(mktemp -d)" || return 1
   docs_selftest_core "$root" "$td" || ok=0
+  docs_selftest_web "$root" "$td" || ok=0
   docs_selftest_exempt "$root" "$td" || ok=0
   rm -rf "$td"
   [ "$ok" -eq 1 ]
