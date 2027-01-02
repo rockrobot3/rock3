@@ -6,7 +6,7 @@
 rock3-base/runtime/platform 41 | 平台 HAL/FFI 适配层（真实硬件与 sys 调用边界）
 rock3-base/runtime/protocols 23 | 协议侧 sys/FFI（uds/uart/持久化边界）
 rock3-base/runtime/services 29 | 服务侧 sys/FFI（rrd/看门狗/信号边界）
-rock3-modules/rr3-interact 10 | 面板适配层 linux fd/sys 调用（exec/audit 自检）
+rock3-modules/rr3-interact 4 | 面板适配层 fd syscall 收口于 exec/fs_safe.rs（openat/unlinkat/renameat 安全封装）
 rock3-tools/cli/rr3-flash 3 | 烧录工具平台调用（块设备/分区 ioctl）
 rock3-tools/cli/rr3-prod 2 | 产线工具平台调用
 rock3-tools/firmware/esp32-periph-base 185 | ESP-IDF FFI 适配层（NVS/httpd/I2S/日志环）

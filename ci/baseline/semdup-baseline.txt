@@ -57,7 +57,6 @@ rock3-base/runtime/services/rrd/src/conn/beat.rs <-> rock3-base/runtime/services
 rock3-base/runtime/services/rrd/src/conn/ctl/ota.rs <-> rock3-base/runtime/services/rrd/src/conn/ctl/ota/index.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/conn/publish.rs <-> rock3-base/runtime/services/rrd/src/conn/reply.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/conn/reply.rs <-> rock3-modules/rr3-interact/src/adapters/panel/server/ctl.rs 1 | 跨 crate/层（核对共享边界后评估）
-rock3-base/runtime/services/rrd/src/log/sink/perm.rs <-> rock3-base/runtime/services/rrd/src/log/sink/perm.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/services/rrd/src/manifest/entry.rs <-> rock3-tools/cli/rr3-pack/src/pack/copy.rs 1 | 跨 crate/层（核对共享边界后评估）
 rock3-base/runtime/services/rrd/src/profile/boot/plan/axis.rs <-> rock3-base/runtime/services/rrd/src/profile/boot/reject/assemble.rs 1 | 同 crate 可抽公共件
 rock3-modules/rr3-act/atoms/led/led.rs <-> rock3-modules/rr3-interact/atoms/face/face.rs 1 | 跨 crate/层（核对共享边界后评估）
