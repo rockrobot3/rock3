@@ -715,3 +715,26 @@ test("cfgWrite 409 冲突后刷新读面而非重放旧写", async () => {
   assert.equal(cfgReads, 2, "冲突后按钮应刷新三态读面");
   assert.equal(writes, 1, "冲突后不得重放旧写");
 });
+
+test("flowSummary/flowRowCells 流程账本读面", () => {
+  const { ctx } = loadApp();
+  assert.equal(ctx.flowSummary(null, 0), "流程账本不可得");
+  assert.equal(ctx.flowSummary({ corrupt: 0 }, 0), "流程账本不可得");
+  assert.equal(ctx.flowSummary({ flows: [], corrupt: 0 }, 0), "流程实例 0 条");
+  assert.equal(
+    ctx.flowSummary({ flows: [{ operation_id: "op-1" }], corrupt: 2 }, 1),
+    "流程实例 1 条（损坏文件 2 份）"
+  );
+  assert.deepEqual(
+    [...ctx.flowRowCells({
+      operation_id: "op-1a2b-1",
+      flow_id: "ota",
+      phase: "running",
+      step: "write_slot",
+      attempt: 2,
+      updated_ms: 1700000000000,
+    })],
+    ["op-1a2b-1", "ota", "running", "write_slot", "2", "1700000000000"]
+  );
+  assert.deepEqual([...ctx.flowRowCells(null)], ["—", "—", "—", "—", "—", "—"]);
+});
