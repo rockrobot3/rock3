@@ -23,7 +23,7 @@ env:
 jobs:
   # 发行版快路轨冒烟（0.0.2 T5 / D8，ADR-0013 裁定 5 首证）：单步容器
   # （rust:bookworm，glibc 自洽，本机产物装本机 deb）内构建 → rr3-pack 出 deb →
-  # dpkg -i → rrd 装配单正门起 5 模块 + rr3-brain 缺格点名。macOS 本机无法真装
+  # dpkg -i → rrd 装配单正门起六模块（含 Rust brain）。macOS 本机无法真装
   # deb（方案 P1），真装只认这个 job 的远端回执。
   distro-smoke:
     runs-on: ubuntu-latest
@@ -145,7 +145,7 @@ jobs:
         with:
           title: ota-build
           command: CARGO_TARGET_DIR=/tmp/rr3-build cargo build -q --locked --release --manifest-path rock3-base/ota/rr3-ota-ctl/Cargo.toml
-      - name: 签名/验签 + slots 读侧 + install 正例 + 十二例拒路
+      - name: 签名/验签 + slots 读侧 + install/upgrade/fetch/online/rollback 正负例
         # 经 guarded-run：失败时把错误行压成单行注解（job 日志需鉴权，注解是
         # 匿名读面；批450 与 distro-smoke/install-smoke 同口径）。
         uses: ./.github/actions/guarded-run
