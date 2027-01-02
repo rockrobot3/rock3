@@ -518,3 +518,31 @@ test("恢复导入：备份文件非 JSON 对象须明确拒绝且不发写请�
   assert.match(cache.get("restore-msg").textContent, /不是合法 JSON/);
   assert.equal(writes, 0, "形制拒路不得发写请求");
 });
+
+test("宿主 401 会话失效：停轮询与状态定时器并弹登录，不继续空打", async () => {
+  const timers = { intervals: new Map(), timeouts: new Map(), seq: 1 };
+  const overrides = {
+    setInterval: (fn, ms) => { const id = timers.seq++; timers.intervals.set(id, { fn, ms }); return id; },
+    clearInterval: (id) => { timers.intervals.delete(id); },
+    setTimeout: (fn, ms) => { const id = timers.seq++; timers.timeouts.set(id, { fn, ms }); return id; },
+    clearTimeout: (id) => { timers.timeouts.delete(id); },
+  };
+  const { ctx, document } = loadApp(async (path) => {
+    if (path === "/api/state") {
+      return { ok: false, status: 401, json: async () => ({ error: "unauthorized" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  }, overrides);
+  document.getElementById("login").style.display = "none";
+  ctx.statusTimerStart();
+  assert.equal(timers.intervals.size, 1, "先有 2s 状态定时器");
+  await ctx.refreshStatus();
+  assert.equal(timers.intervals.size, 0, "401 后停 2s 状态定时器");
+  assert.equal(document.getElementById("login").style.display, "flex", "401 须弹登录");
+  document.getElementById("login").style.display = "none";
+  ctx.startPolling();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(timers.timeouts.size, 0, "轮询遇 401 不再排下一拍（停止空打）");
+  assert.equal(document.getElementById("login").style.display, "flex", "轮询 401 同样弹登录");
+});
