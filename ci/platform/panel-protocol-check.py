@@ -9,6 +9,7 @@
 import copy
 import json
 import pathlib
+import re
 import sys
 import tomllib
 
@@ -25,6 +26,26 @@ PROTO_EXAMPLES = (
 )
 CAP_EXAMPLES = ("capability-valid.json",)
 FLOW_COUNT = 12
+FLOW_SRC = ROOT / "rock3-base" / "runtime" / "services" / "rrd" / "src" / "flow" / "model.rs"
+
+
+def rr3_const_list(text, name):
+    m = re.search(rf"const {name}: \[&str; \d+\] = \[(.*?)\];", text, re.S)
+    return sorted(re.findall(r'"([^"]+)"', m.group(1))) if m else None
+
+
+def flow_src_errs(schema):
+    if not FLOW_SRC.is_file():
+        return [f"流程账本词表源缺失: {FLOW_SRC.name}"]
+    text = FLOW_SRC.read_text(encoding="utf-8")
+    errs = []
+    flows = rr3_const_list(text, "RR3_FLOW_IDS")
+    if flows != sorted(schema["properties"]["flow_id"]["enum"]):
+        errs.append("rrd RR3_FLOW_IDS 与协议 flow_id 词表不一致")
+    codes = rr3_const_list(text, "RR3_FLOW_ERR_CODES")
+    if codes != sorted(schema["$defs"]["error"]["properties"]["code"]["enum"]):
+        errs.append("rrd RR3_FLOW_ERR_CODES 与协议 error.code 词表不一致")
+    return errs
 
 
 def load_schema(name):
@@ -146,7 +167,7 @@ def negative_errs(p_val, c_val, p_valid, c_valid, catalog_ids):
 def check_all(verbose=True):
     p_schema, p_val = load_schema("protocol")
     c_schema, c_val = load_schema("capability")
-    errs = vocab_check(p_schema, c_schema)
+    errs = vocab_check(p_schema, c_schema) + flow_src_errs(p_schema)
     catalog_ids, p_valid, c_valid = load_examples()
     errs += valid_errs(p_val, c_val, p_valid, c_valid, catalog_ids)
     errs += negative_errs(p_val, c_val, p_valid, c_valid, catalog_ids)
