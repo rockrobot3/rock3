@@ -63,6 +63,19 @@ push_repo() { # 仓 分支
     echo "SKIP  ${repo}：本地分支 ${branch} 不存在"
     return 0
   fi
+  local origin_url origin_out head_origin
+  origin_url="$(git -C "$workdir" remote get-url origin 2>/dev/null || true)"
+  if [ -n "$origin_url" ]; then
+    origin_out="$(git ls-remote "$origin_url" "refs/heads/${branch}" 2>/dev/null)" || {
+      echo "FAIL  ${repo}@${branch}：atomgit 真值端不可读（无法确认本地=真值），拒绝镜像" >&2
+      return 1
+    }
+    head_origin="$(printf '%s\n' "$origin_out" | cut -f1)"
+    if [ "$head_origin" != "$head_local" ]; then
+      echo "FAIL  ${repo}@${branch}：本地 ${head_local} ≠ atomgit ${head_origin:-<无>}（先 push origin 再镜像）" >&2
+      return 1
+    fi
+  fi
   ls_out="$(git ls-remote "$remote" "refs/heads/${branch}" 2>/dev/null)" || ls_rc=$?
   if [ "$ls_rc" -ne 0 ]; then
     echo "FAIL  ${repo}：git ls-remote 失败（rc=${ls_rc}，网络或凭据不可用），无法判定镜像状态" >&2
@@ -87,7 +100,17 @@ push_repo() { # 仓 分支
     echo "FAIL  ${repo}@${branch}：推送失败（rc=${push_rc}，未更新镜像）" >&2
     return 1
   fi
-  echo "PUSH  ${repo}@${branch} → ${head_local}"
+  local try after
+  for try in 1 2 3; do
+    after="$(git ls-remote "$remote" "refs/heads/${branch}" 2>/dev/null | cut -f1)"
+    if [ "$after" = "$head_local" ]; then
+      echo "PUSH  ${repo}@${branch} → ${head_local}（回读一致）"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "FAIL  ${repo}@${branch}：推送后回读不一致（期望 ${head_local}，实得 ${after:-<空>}）" >&2
+  return 1
 }
 
 rc=0
