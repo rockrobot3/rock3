@@ -498,3 +498,23 @@ test("对话页 SSE turn 事件：实时状态与转录行刷新", async () => {
   assert.equal(cache.get("dialog-live-state").textContent, "待机");
   assert.equal(cache.get("dialog-live-detail").textContent, "等待下一次对话…");
 });
+
+test("恢复导入：备份文件非 JSON 对象须明确拒绝且不发写请求", async () => {
+  let writes = 0;
+  const { ctx, cache, document } = loadApp(async (path, opt) => {
+    if (opt && opt.method === "POST") writes += 1;
+    return { ok: false, status: 401, json: async () => ({}) };
+  });
+  document.getElementById("restore-evidence").value = "实测/0035";
+  for (const [raw, want] of [["null", "null"], ["[1,2]", "数组"], ["42", "number"], ["\"x\"", "string"]]) {
+    document.getElementById("restore-file").files = [{ text: async () => raw }];
+    await ctx.restoreImport();
+    const text = cache.get("restore-msg").textContent;
+    assert.match(text, /备份文件须为 JSON 对象/);
+    assert.ok(text.includes("实得 " + want), raw + " → " + text);
+  }
+  document.getElementById("restore-file").files = [{ text: async () => "{" }];
+  await ctx.restoreImport();
+  assert.match(cache.get("restore-msg").textContent, /不是合法 JSON/);
+  assert.equal(writes, 0, "形制拒路不得发写请求");
+});

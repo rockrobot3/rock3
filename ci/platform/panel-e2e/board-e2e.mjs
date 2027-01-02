@@ -44,7 +44,7 @@ function makeFixture() {
       asr_model: "whisper-1", llm_model: "deepseek-chat", llmBase: "",
       llmSrc: "inherit", ttsKey: "sk-demo", llmKey: "",
     },
-    pan: 90, tilt: 0, expr: "idle", status: false,
+    pan: 90, tilt: 0, expr: "idle", status: false, rejectServo: false,
     pushAudit(event, ok) {
       this.audit.push({ seq: this.audit.length + 1, ts: 1700000000 + this.audit.length, event, ok });
       if (this.audit.length > 12) this.audit.shift();
@@ -233,6 +233,10 @@ function makeFixture() {
           fx.servoReqs += 1;
           const v = JSON.parse(raw || "{}");
           fx.servoBody = v;
+          if (fx.rejectServo) {
+            fx.pushAudit("board.servo", false);
+            return send(200, JSON.stringify({ ok: false, err: "servo rejected (fixture)" }));
+          }
           if (v.pan !== undefined) fx.pan = v.pan;
           if (v.tilt !== undefined) fx.tilt = v.tilt;
           fx.pushAudit("board.servo", true);
@@ -458,6 +462,27 @@ async function run() {
       null, { timeout: 5000 });
     assert(fx.servoReqs === 4 && fx.tilt === 25 && fx.servoBody.pan === undefined,
       "低头预设只下发 tilt，不重发未改的 pan");
+    fx.rejectServo = true;
+    await page.evaluate(() => {
+      const p = document.getElementById("pan-num");
+      p.value = "105"; p.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await page.click("#servo-apply");
+    await page.waitForFunction(
+      () => /操作失败：servo rejected/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    await page.waitForTimeout(2300);
+    assert(await page.inputValue("#pan-slider") === "105" && await page.inputValue("#pan-num") === "105",
+      "下发失败须保留待下发目标（轮询回读不得覆盖）");
+    assert(fx.pan === 90, "失败请求不得改变设备角度");
+    fx.rejectServo = false;
+    await page.click("#servo-apply");
+    await page.waitForFunction(
+      () => /已受理目标角度：水平 105°/.test(document.querySelector("#servo-msg")?.textContent || "")
+        && /已回读 P105° T25°/.test(document.querySelector("#servo-msg")?.textContent || ""),
+      null, { timeout: 5000 });
+    assert(fx.servoReqs === 6 && fx.pan === 105 && fx.servoBody.tilt === undefined,
+      "重试只下发未确认的 pan，成功后清待下发标记");
     await page.click('.tab-btn[data-tab="wifi"]');
     await page.waitForFunction(
       () => /HomeWiFi/.test(document.querySelector("#wifi-current")?.textContent || "")
