@@ -26,7 +26,6 @@ rock3-base/runtime/services/rr-registry/src/devices.rs <-> rock3-base/runtime/se
 rock3-modules/rr3-brain/src/app/dispatch/turn/ports.rs <-> rock3-modules/rr3-brain/src/app/dispatch/turn_llm.rs 2 | 同 crate 可抽公共件
 rock3-modules/rr3-connect/src/app/boot.rs <-> rock3-modules/rr3-power/src/app/boot.rs 2 | 跨 crate/层（核对共享边界后评估）
 rock3-tools/cli/rr3-codegen/src/chain.rs <-> rock3-tools/cli/rr3-codegen/src/cloud.rs 2 | 同 crate 可抽公共件
-rock3-tools/cli/rr3-codegen/src/res.rs <-> rock3-tools/cli/rr3-flash/src/targets.rs 2 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-ctl/src/commands/mod.rs <-> rock3-tools/cli/rr3-flash/src/manifest.rs 2 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-flash/src/host_snap.rs <-> rock3-tools/cli/rr3-flash/src/rk_bk.rs 2 | 同 crate 可抽公共件
 rock3-tools/services/rr3-bridge/src/link/conn/uds.rs <-> rock3-tools/services/rr3-bridge/src/link/life.rs 2 | 同 crate 可抽公共件

@@ -3,9 +3,9 @@
   "tool": "cargo-llvm-cov 0.9.4",
   "scope": "rock3-base/runtime workspace (cargo-llvm-cov 行覆盖)",
   "total": {
-    "lines": 33948,
-    "covered": 28707,
-    "pct": 84.56
+    "lines": 33904,
+    "covered": 29061,
+    "pct": 85.72
   },
   "crates": {
     "rock3-base/runtime/kernel/rr-bus": {
@@ -44,9 +44,9 @@
       "pct": 95.28
     },
     "rock3-base/runtime/mechanisms/rr-dialog-runner": {
-      "lines": 700,
-      "covered": 615,
-      "pct": 87.86
+      "lines": 672,
+      "covered": 609,
+      "pct": 90.62
     },
     "rock3-base/runtime/mechanisms/rr-intent-mech": {
       "lines": 320,
@@ -54,14 +54,14 @@
       "pct": 99.69
     },
     "rock3-base/runtime/platform/rr-hal": {
-      "lines": 5214,
-      "covered": 3396,
-      "pct": 65.13
+      "lines": 5213,
+      "covered": 3398,
+      "pct": 65.18
     },
     "rock3-base/runtime/protocols/rr-bus-api": {
-      "lines": 587,
-      "covered": 515,
-      "pct": 87.73
+      "lines": 583,
+      "covered": 511,
+      "pct": 87.65
     },
     "rock3-base/runtime/protocols/rr-gateway-proto": {
       "lines": 411,
@@ -69,9 +69,9 @@
       "pct": 98.54
     },
     "rock3-base/runtime/protocols/rr-ipc": {
-      "lines": 3021,
-      "covered": 2746,
-      "pct": 90.9
+      "lines": 3037,
+      "covered": 2762,
+      "pct": 90.95
     },
     "rock3-base/runtime/protocols/rr-ota": {
       "lines": 1662,
@@ -79,14 +79,14 @@
       "pct": 91.22
     },
     "rock3-base/runtime/protocols/rr-periph-proto": {
-      "lines": 868,
-      "covered": 838,
-      "pct": 96.54
+      "lines": 798,
+      "covered": 772,
+      "pct": 96.74
     },
     "rock3-base/runtime/sdk/rr-hal-api": {
       "lines": 553,
-      "covered": 445,
-      "pct": 80.47
+      "covered": 490,
+      "pct": 88.61
     },
     "rock3-base/runtime/sdk/rr3mod": {
       "lines": 717,
@@ -99,9 +99,9 @@
       "pct": 92.68
     },
     "rock3-base/runtime/services/rrd": {
-      "lines": 13989,
-      "covered": 11685,
-      "pct": 83.53
+      "lines": 14032,
+      "covered": 12052,
+      "pct": 85.89
     }
   }
 }
