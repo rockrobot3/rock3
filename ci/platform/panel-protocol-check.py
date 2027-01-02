@@ -6,7 +6,6 @@
 用法：python3 ci/platform/panel-protocol-check.py [--self-test]；退出码 0=全过，1=失败。
 """
 
-import argparse
 import copy
 import json
 import pathlib
@@ -14,6 +13,7 @@ import sys
 import tomllib
 
 from jsonschema import Draft202012Validator, SchemaError
+from protocol_gate import rr3_proto_main
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PANEL = ROOT / "rock3-contracts" / "panel"
@@ -179,16 +179,8 @@ def self_test():
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--self-test", action="store_true")
-    args = ap.parse_args()
-    if args.self_test:
-        if not self_test():
-            return 1
-        n = len(proto_mutations()) + len(cap_mutations())
-        print(f"PASS panel-protocol 自检（非法 schema/词表漂移/负例 {n}）")
-        return 0
-    return 0 if check_all() else 1
+    n = len(proto_mutations()) + len(cap_mutations())
+    return rr3_proto_main(check_all, self_test, "panel-protocol", n)
 
 
 if __name__ == "__main__":
