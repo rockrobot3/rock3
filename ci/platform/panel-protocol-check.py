@@ -111,38 +111,52 @@ def vocab_check(proto_schema, cap_schema):
     return errs
 
 
-def check_all(verbose=True):
-    errs = []
-    p_schema, p_val = load_schema("protocol")
-    c_schema, c_val = load_schema("capability")
-    errs += vocab_check(p_schema, c_schema)
+def load_examples():
     catalog = tomllib.loads(CATALOG.read_text(encoding="utf-8"))
     catalog_ids = {e.get("id") for e in catalog.get("entries", [])}
     p_valid = [load_json(n) for n in PROTO_EXAMPLES]
     c_valid = [load_json(n) for n in CAP_EXAMPLES]
+    return catalog_ids, p_valid, c_valid
+
+
+def valid_errs(p_val, c_val, p_valid, c_valid, catalog_ids):
+    errs = []
     for name, doc in zip(PROTO_EXAMPLES, p_valid):
         errs += [f"{name}: {e}" for e in check_doc(p_val, doc, catalog_ids)]
     for name, doc in zip(CAP_EXAMPLES, c_valid):
         errs += [f"{name}: {e}" for e in check_doc(c_val, doc, catalog_ids)]
-    p_neg = cap_neg = 0
+    return errs
+
+
+def negative_errs(p_val, c_val, p_valid, c_valid, catalog_ids):
+    errs = []
     for label, idx, fn in proto_mutations():
         doc = copy.deepcopy(p_valid[idx])
         fn(doc)
         if not check_doc(p_val, doc, catalog_ids):
             errs.append(f"protocol 负例未拒: {label}")
-        p_neg += 1
     for label, fn in cap_mutations():
         doc = copy.deepcopy(c_valid[0])
         fn(doc)
         if not check_doc(c_val, doc, catalog_ids):
             errs.append(f"capability 负例未拒: {label}")
-        cap_neg += 1
+    return errs
+
+
+def check_all(verbose=True):
+    p_schema, p_val = load_schema("protocol")
+    c_schema, c_val = load_schema("capability")
+    errs = vocab_check(p_schema, c_schema)
+    catalog_ids, p_valid, c_valid = load_examples()
+    errs += valid_errs(p_val, c_val, p_valid, c_valid, catalog_ids)
+    errs += negative_errs(p_val, c_val, p_valid, c_valid, catalog_ids)
     if errs:
         for e in errs:
             print(f"::error title=panel-protocol::{e}", file=sys.stderr)
         return False
     if verbose:
-        print(f"PASS panel-protocol 正例 {len(p_valid) + len(c_valid)} + 负例 {p_neg + cap_neg}"
+        total = len(proto_mutations()) + len(cap_mutations())
+        print(f"PASS panel-protocol 正例 {len(p_valid) + len(c_valid)} + 负例 {total}"
               "（信封/能力裁剪词表与 catalog 同源）")
     return True
 
