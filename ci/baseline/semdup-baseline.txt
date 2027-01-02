@@ -68,8 +68,6 @@ rock3-tools/cli/rr3-flash/src/boot.rs <-> rock3-tools/cli/rr3-flash/src/ota/mod.
 rock3-tools/cli/rr3-prod/src/factory.rs <-> rock3-tools/cli/rr3-prod/src/rma_rec.rs 1 | 同 crate 可抽公共件
 rock3-tools/cli/rr3-prod/src/provision.rs <-> rock3-tools/cli/rr3-prod/src/rma.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/boot.rs <-> rock3-tools/firmware/esp32-periph-base/src/periph.rs 1 | 同 crate 可抽公共件
-rock3-tools/firmware/esp32-periph-base/src/cloud/http.rs <-> rock3-tools/firmware/esp32-periph-base/src/cloud/http/asr.rs 1 | 同 crate 可抽公共件
-rock3-tools/firmware/esp32-periph-base/src/cloud/http.rs <-> rock3-tools/firmware/esp32-periph-base/src/cloud/http/stream.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/httpd.rs <-> rock3-tools/firmware/esp32-periph-base/src/state.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs <-> rock3-tools/firmware/esp32-periph-base/src/httpd/serve/control.rs 1 | 同 crate 可抽公共件
 rock3-tools/firmware/esp32-periph-base/src/httpd/serve.rs <-> rock3-tools/firmware/esp32-periph-base/src/httpd/serve/gw.rs 1 | 同 crate 可抽公共件

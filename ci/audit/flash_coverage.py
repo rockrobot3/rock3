@@ -220,10 +220,10 @@ def self_test(manifest_text, adapter_text):
             ),
         ),
         (
-            "na 原因含 TODO 即红",
+            f"na 原因含 {NA_FORBIDDEN[2]} 即红",
             manifest_text.replace(
                 'reason = "ESP 供给由板侧配网/云配置写口落 NVS（凭据只进 NVS，不固化进可分发镜像；ADR-0035 裁项）"',
-                'reason = "TODO 后续补"',
+                f'reason = "{NA_FORBIDDEN[2]} 后续补"',
                 1,
             ),
         ),

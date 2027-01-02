@@ -11,17 +11,10 @@
 #
 rock3-tools/firmware/pi-periph-base/src/main.rs dead_code 4 | 共享原子件整文件 `#[path]` 引入：pi 只消费子集（face/servo/topics_gen/rail_cal 均有消费点，见 app/face_cmd/oled/motion/board/app），未消费项由 esp32 侧消费，不是死码；批1035 再评估：条件化 allow（cfg_attr 目标三元组）裁定不可行——dead_code 是 per-crate 分析，同一文件被两 crate 各自引入，消费差异与目标无关，④b host clippy 当拍实证；rail_cal 为 S07-A 同件复用新增（批B61，pi 只消费 text/divider/limits/armed，espidf 档装载函数仅 esp32 消费） | 原子件按消费面拆分后逐项收窄（拆分须保两板共享真值语义，评审级）
 rock3-modules/rr3-brain/atoms/dialog/mech.rs dead_code 1 | 历史轮次记录类型：生产路径只写入（`rr3_record`），字段读取在单测与后续日志面；字段集是契约形状，删字段等于改形状 | 对话日志面接读历史后移除
-ci/audit/flash_coverage.py todo 3 | NA 原因禁词门需匹配历史未完成占位词（含 TODO）并在自检夹具中验证必红，非待办标记 | 禁词表改为结构化枚举后移除自检字面量
-rock3-base/runtime/protocols/rr-bus-api/src/client/conn.rs clippy 2 | 32 位目标 fd/类型转换必需（平台宽度差异，clippy 误报）；同批 2 处为同因 | 目标统一 64 位或显式类型转换收口后移除
-rock3-tools/sim/rr3-sim/src/drill/repo.rs clippy 1 | 演练报告聚合参数多（表驱动重构前） | 并入配置结构体后移除
-rock3-tools/firmware/esp32-periph-base/src/cloud/http/stream.rs clippy 2 | 流式 HTTP 接入参数多（板侧零堆约束，结构体化增栈风险） | 统一请求上下文结构体后移除
-rock3-tools/firmware/esp32-periph-base/src/cloud/http/asr.rs clippy 2 | 流式 HTTP 接入参数多（同上） | 统一请求上下文结构体后移除
+ci/audit/flash_coverage.py todo 1 | NA 原因禁词门需匹配历史未完成占位词（含 TODO）并在自检夹具中验证必红，非待办标记；自检用例改引表元素，仅余禁词表本体 1 处 | 禁词表改为结构化枚举后移除
 rock3-tools/firmware/esp32-periph-base/src/spool.rs clippy 2 | 大枚举变体为定长事务/状态机契约形状（避免堆分配） | 改索引表并评估板侧堆后移除
 rock3-modules/rr3-interact/src/app/playback/run.rs clippy 1 | 零堆错误枚举（机制面定长契约） | 机制核错误类型瘦身后移除
 rock3-base/runtime/platform/rr-hal/src/lib.rs clippy 1 | result_large_err：Rr3ErrText 定长 128B 契约（no_std 面，改 Box 破坏契约形状） | 错误契约瘦身评审后移除
 rock3-base/runtime/sdk/rr-hal-api/src/lib.rs clippy 1 | result_large_err：同上（契约形状不让步） | 错误契约瘦身评审后移除
-rock3-base/runtime/services/rrd-testkit/tests/inst.rs clippy 1 | 测试夹具分层壳参数多（仅测试路径） | 夹具并入配置结构体后移除
-rock3-base/runtime/services/rrd/tests/e2e_connect.rs clippy 1 | e2e 场景返回多值元组（仅测试路径） | 改结果结构体后移除
 rock3-modules/rr3-act/atoms/relay/mech.rs clippy 1 | result_large_err：机制核定长错误契约（no_std 面） | 错误契约瘦身后移除
 rock3-modules/rr3-interact/atoms/player/mech.rs clippy 1 | result_large_err：机制核定长错误契约（no_std 面） | 错误契约瘦身后移除
-rock3-tools/services/rr3-bridge/src/link/tests/mod.rs clippy 1 | unnecessary_cast：跨目标 pty 接口 i8 转换差异（仅测试路径） | 统一 pty 封装后移除
