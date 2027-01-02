@@ -38,8 +38,10 @@ EOF
   trap 'rm -f "$askpass"; unset RR3_GH_TOKEN' EXIT
 fi
 
+# 推送顺序：先全部叶仓、最后伞仓（main）。GitHub Actions 在伞仓推送瞬间即按
+# 伞仓 gitlink 检子模块；若伞仓先推、叶仓新 pin 尚未上镜像，runner 只能回落
+# atomgit 直连（2027-01-02 实测 submodules-fallback），故顺序不可反。
 repos=(
-  "rock3 main"
   "rock3-contracts dev/hubs-01"
   "rock3-base dev/hubs-01"
   "rock3-tools dev/hubs-01"
@@ -47,6 +49,7 @@ repos=(
   "rock3-hardware dev/hubs-01"
   "rock3-modules main"
   "rock3-docs main"
+  "rock3 main"
 )
 
 push_repo() { # 仓 分支
