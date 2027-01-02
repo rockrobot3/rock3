@@ -27,7 +27,6 @@ rock3-tools/cli/rr3-ctl/src/commands/mod.rs <-> rock3-tools/cli/rr3-flash/src/ma
 rock3-tools/cli/rr3-flash/src/host_snap.rs <-> rock3-tools/cli/rr3-flash/src/rk_bk.rs 2 | 同 crate 可抽公共件
 rock3-tools/services/rr3-bridge/src/link/conn/uds.rs <-> rock3-tools/services/rr3-bridge/src/link/life.rs 2 | 同 crate 可抽公共件
 rock3-tools/sim/rr3-sim/src/brain/state.rs <-> rock3-tools/sim/rr3-sim/src/chain/step.rs 2 | 同 crate 可抽公共件
-rock3-base/ota/rr3-ota-ctl/src/fetch_cmd/http.rs <-> rock3-tools/cli/rr3-flash/src/backup.rs 1 | 跨 crate/层（核对共享边界后评估）
 rock3-base/runtime/platform/rr-hal/src/esp32audio/core.rs <-> rock3-base/runtime/platform/rr-hal/src/macaudio/shared.rs 1 | 同 crate 可抽公共件
 rock3-base/runtime/protocols/rr-bus-api/src/client/conn/hb.rs <-> rock3-tools/firmware/espidf-sentinel/src/worker.rs 1 | 跨 crate/层（核对共享边界后评估）
 rock3-base/runtime/protocols/rr-ipc/src/attr.rs <-> rock3-base/runtime/protocols/rr-ipc/src/read.rs 1 | 同 crate 可抽公共件
