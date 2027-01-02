@@ -1,0 +1,19 @@
+# 仅 xtensa 目标测试面登记（质量基线项 1；门 ⑨-d 执法）
+# 口径：ESP 固件 crate 内含 #[test] 的文件，要么由 periph-mech 宿主测试腿
+# #[path] 编译真跑，要么在此逐文件登记条数与依赖面；新增/计数变化同批改账。
+# 行形：<相对固件 crate 根路径> <条数> | <归属/依赖说明>
+
+src/autonomy/lease.rs 2 | 自治租约计时/续租；依赖板侧时钟与运行态
+src/autonomy/tests.rs 6 | 自治监控用例；依赖 esp 任务与运行态
+src/cloud/cfg/tests.rs 4 | 云配置 NVS 读回/锁串行/应答边界；依赖 NVS
+src/cred/tests.rs 4 | 凭据 NVS 读写；依赖 NVS
+src/degrade.rs 1 | 降级态切换；依赖平台状态面
+src/dialog/tests.rs 10 | 对话回合与定时；依赖板侧调度
+src/gateway.rs 1 | 网关会话状态；依赖 WS/网络面
+src/gateway/cfg.rs 2 | 网关配置解析；依赖板侧配置面（可后续迁宿主）
+src/httpd/tests.rs 12 | 面板 HTTP 路由/鉴权；依赖 httpd 任务
+src/httpd/tests_session.rs 7 | 面板会话/限速；依赖 httpd 任务
+src/log.rs 1 | 日志 uptime 面；依赖 esp_timer
+src/mic/voice/tests.rs 9 | 语音采集/VAD；依赖 I2S/音频面
+src/playout/tests.rs 4 | 播放链路；依赖 I2S/音频面
+src/speaker.rs 1 | 扬声器输出；依赖 I2S 面
