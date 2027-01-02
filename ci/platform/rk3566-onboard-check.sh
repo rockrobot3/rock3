@@ -132,9 +132,14 @@ for tok in \
   'RR3_HEARTBEAT_FILE=/var/run/rrd.heartbeat' \
   'RR3_SUPERVISE_HEARTBEAT=/var/run/rrd.heartbeat' \
   'RR3_SUPERVISE_PERSIST_DIR=/data/rr3/logs' \
-  'RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash'; do
+  'RR3_SUPERVISE_SNAPSHOT_DIR=/data/rr3/crash' \
+  'RR3_OTA_TRUST_KEYS=/data/rr3/keys' \
+  '/data/rr3/rrd-trust.env'; do
   grep -qF -- "$tok" "$s99" && ok "S99rrd 含 $tok" || bad "S99rrd 缺接线：$tok"
 done
+grep -qF -- '/data/rockrobot3' "$s99" \
+  && bad "S99rrd 仍写旧持久面 /data/rockrobot3（与 /data/rr3 裂面，配置不生效）" \
+  || ok "S99rrd 持久面统一 /data/rr3（无旧路径残留）"
 for f in \
   rock3-base/os/buildroot/board/radxa-zero3/S99rrd.sh \
   rock3-base/os/buildroot/board/radxa-zero3/rrd-supervise.sh \

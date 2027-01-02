@@ -149,7 +149,7 @@ def part_checks(r, doc, errs):
          "post-build 未安装 S99rrd.sh（镜像缺 /etc/init.d/S99rrd，开机不起 rrd）")
     s99t = (r / doc["s99_init"]).read_text(encoding="utf-8")
     for tok in ("RR3_OTA_TRUST_BOOTCONF=/boot/extlinux", "RR3_OTA_TRUST_SLOT_DEV=/dev",
-                "/data/rockrobot3/rrd-trust.env"):
+                "/data/rr3/rrd-trust.env"):
         need(errs, tok in s99t, f"S99rrd 缺 OTA 信任表注入 {tok}（ctl.ota 恒拒）")
     for tok in ("restart 失败", "未启动新实例"):
         need(errs, tok in s99t, f"S99rrd restart 超时未判红（缺 {tok}；旧实现落双启防抖 exit 0 假成功）")

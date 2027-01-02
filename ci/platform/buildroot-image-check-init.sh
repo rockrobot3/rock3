@@ -16,9 +16,9 @@ rr3_br_s99_tok() {
     "RR3_OTA_TRUST_BOOTCONF=/boot/extlinux" \
     "RR3_OTA_TRUST_ENV=/etc" \
     "RR3_OTA_TRUST_CMDLINE=/proc" \
-    "RR3_OTA_TRUST_KEYS=/data/rockrobot3/keys" \
+    "RR3_OTA_TRUST_KEYS=/data/rr3/keys" \
     "RR3_OTA_TRUST_SLOT_DEV=/dev" \
-    "/data/rockrobot3/rrd-trust.env" \
+    "/data/rr3/rrd-trust.env" \
     "restart 失败" "未启动新实例"; do
     if ! printf '%s\n' "$s99" | grep -q -- "$k"; then
       echo "::error title=br-s99rrd::S99rrd 缺 ${k}（崩溃后无人重启或自检判错对象）"
