@@ -6,26 +6,39 @@
 # 观测值来源：
 #   sim-chain 稳态：tick=200ms since_max=200ms peak_max=233ms wd_min=1000ms
 #     fd=0 wr=0 slow=0 log_max_us=11 br=0 boot_max=54
+#     F2 资源峰值（进程树 RSS/线程/fd 合计）：rss_kb=29124 threads=31 fds=52
 #   sim-chain 启动基线：注册 4 个产品模块，boot_ms 首=6 末=54 最大=54 全列=[6,51,54,54]
-#   sim-assemble：6 个 face 模块全 running + denied_publish = 0
+#   sim-assemble：6 个 face 模块全 running + denied_publish = 0 + 资源峰值
+#     rss_kb=37312 threads=39 fds=70（装配资源基线行）
+#   F4 趋势：perf_baseline.py --trend <tsv> 逐拍追加 tick/peak/boot/log_max/资源，
+#     汇总近 N 拍均值（sim-chain.sh 落 /tmp/rr3-perf-trend.tsv + notice 注解）
 
 [sim_chain]
 tick_ms = 200
 wd_min_ms = 1000
 
 [sim_chain.observed]
+tick_ms = 200
 since_max_ms = 200
 peak_max_ms = 233
 boot_max_ms = 54
 log_max_us = 11
+rss_kb = 29124
+threads = 31
+fds = 52
 fd = 0
 wr = 0
 slow = 0
 
 [sim_chain.ceiling]
+tick_ms = 200
 since_max_ms = 300
 peak_max_ms = 300
 boot_max_ms = 500
+log_max_us = 50000
+rss_kb = 262144
+threads = 64
+fds = 512
 fd = 0
 wr = 0
 slow = 0
@@ -49,3 +62,13 @@ denied_publish = 0
 [sim_assemble.ceiling]
 modules_min = 6
 denied_publish = 0
+
+[sim_assemble.resource.observed]
+rss_kb = 37312
+threads = 39
+fds = 70
+
+[sim_assemble.resource.ceiling]
+rss_kb = 262144
+threads = 64
+fds = 512

@@ -91,9 +91,14 @@ else
         fi
         printf '%s\n' "$verdict"
         # 性能基线门（质量项6雏形）：稳态摘要与 ci/baseline/perf-baseline.toml 上限对账。
-        if ! python3 "$REPO_ROOT/ci/audit/perf_baseline.py" --log "$log" --baseline "$REPO_ROOT/ci/baseline/perf-baseline.toml"; then
+        trend="${RR3_PERF_TREND:-/tmp/rr3-perf-trend.tsv}"
+        if ! perf_out=$(python3 "$REPO_ROOT/ci/audit/perf_baseline.py" --log "$log" --baseline "$REPO_ROOT/ci/baseline/perf-baseline.toml" --trend "$trend" 2>&1); then
+                printf '%s\n' "$perf_out"
                 echo "::error title=sim-chain 性能基线::稳态摘要超出 perf-baseline.toml 上限或缺失"
                 exit 1
         fi
+        printf '%s\n' "$perf_out"
+        trend_line=$(printf '%s\n' "$perf_out" | sed -n 's/^PASS  perf-baseline(trend): //p' | tail -1)
+        [ -n "$trend_line" ] && echo "::notice title=sim-chain 流畅度趋势::${trend_line}"
 fi
 exit 0
